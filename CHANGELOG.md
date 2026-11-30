@@ -6,12 +6,13 @@
 
 All notable project changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow the DeskMate rules in [CONTRIBUTING.md](CONTRIBUTING.md#versioning-and-release-workflow), based on [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Project progress and phase approvals are tracked in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md); planned milestones and open actions are tracked in [`ROADMAP.md`](ROADMAP.md) and [`TODO.md`](TODO.md). Historical entries are kept as written for their original dates.
 
-> **Current baseline:** `v0.1.0` · Phase 2 — Static screens (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 is closed; no functional integration is authorized before UI lock. `live_desktop.py` is a user-tested prototype only, not the production application. Historical entries below are retained as recorded.
+> **Current baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 is closed; no functional integration is authorized before UI lock. `live_desktop.py` is a user-tested prototype only, not the production application. Historical entries below are retained as recorded.
 
 ## [Unreleased]
 
 ### Added
 
+- Prepared the Phase 3 UI-lock review report and accessibility/scaling record for all six primary screens, six-step installer, tray preview, provider disclosures, session/recovery states, and overlay fallback. Marked Phase 3 and the UI-lock gate **Awaiting user review**; Phase 4/5 functional work remains unauthorized pending explicit owner approval. Build/test and manual GUI verification limits plus outstanding design/legal decisions are recorded in `DEVELOPMENT_GUIDE.md`, `DESIGN.md`, `TODO.md`, and `ROADMAP.md`.
 - Added a separate six-step installer UI preview with a keyboard-scrollable view of the full draft `TERMS.md`, mock 18+ acceptance, install-path Browse, optional masked API-key mock flow, Screen capture/Microphone-only permission rows, and Finish-to-Home focus. Added a separate tray-menu preview. Debug-only `Ctrl+Shift+F12` and `Ctrl+Shift+F11` triggers open the previews; no files, credentials, providers, tray icon, or OS permissions are touched.
 - Added reusable Phase 1 primary/secondary button state styles, selection pills, content-card styling, and static Lucide shell icon geometries. Embedded the supplied DeskMate SVG marks as Avalonia resources and retained Lucide/Feather notices; no runtime icon package or Phase 2 layout was added.
 - Closed Phase 0 with the owner-approved Windows 11 build 26100+ technical floor subject to active Microsoft servicing, Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke evidence. Native ARM64 device validation remains a later gate.
