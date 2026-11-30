@@ -43,8 +43,8 @@
                         <TextBlock Text="Model" FontSize="16" FontWeight="SemiBold" />
                         <TextBlock Text="Default for new sessions" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
                     </StackPanel>
-                    <ComboBox x:Name="DefaultModelSelector" Classes="form-select" SelectionChanged="OnModelSelectionChanged" />
-                    <TextBlock x:Name="NoDefaultModelText" Text="No default model selected yet." FontSize="12" Foreground="{DynamicResource TertiaryTextBrush}" IsVisible="True" TextWrapping="Wrap" />
+                    <ComboBox x:Name="DefaultModelSelector" Classes="form-select" AutomationProperties.Name="Default model" SelectionChanged="OnModelSelectionChanged" />
+                    <TextBlock x:Name="NoDefaultModelText" Text="No default model selected yet." FontSize="12" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" IsVisible="True" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
@@ -54,8 +54,8 @@
                         <TextBlock Text="Capture" FontSize="16" FontWeight="SemiBold" />
                         <TextBlock Text="Default capture mode" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
                     </StackPanel>
-                    <ComboBox x:Name="DefaultCaptureSelector" Classes="form-select" SelectionChanged="OnCaptureSelectionChanged" />
-                    <TextBlock Text="Choosing a default does not start capture or grant OS permission." FontSize="12" Foreground="{DynamicResource TertiaryTextBrush}" TextWrapping="Wrap" />
+                    <ComboBox x:Name="DefaultCaptureSelector" Classes="form-select" AutomationProperties.Name="Default capture source" SelectionChanged="OnCaptureSelectionChanged" />
+                    <TextBlock Text="Choosing a default does not start capture or grant OS permission." FontSize="12" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
@@ -89,7 +89,7 @@
                         <Button x:Name="DarkThemeButton" Classes="theme-choice" Content="Dark" Click="OnDarkThemeClick" AutomationProperties.Name="Use Dark theme" />
                         <Button x:Name="SystemThemeButton" Classes="theme-choice selected" Content="System" Click="OnSystemThemeClick" AutomationProperties.Name="Use System theme" />
                     </StackPanel>
-                    <TextBlock Text="Choose the app theme." FontSize="12" Foreground="{DynamicResource TertiaryTextBrush}" />
+                    <TextBlock Text="Choose the app theme." FontSize="12" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
                 </StackPanel>
             </Border>
 
@@ -100,8 +100,8 @@
                                FontSize="12"
                                Foreground="{DynamicResource SecondaryTextBrush}"
                                TextWrapping="Wrap" />
-                    <Button Classes="phase-secondary compact-action" HorizontalAlignment="Left" Content="Setup for API" Click="OnSetupApiClick" AutomationProperties.Name="Open Setup for API dialog" />
-                    <TextBlock x:Name="ApiKeyFeedback" FontSize="12" Foreground="{DynamicResource TertiaryTextBrush}" IsVisible="False" TextWrapping="Wrap" />
+                    <Button x:Name="SettingsApiSetupButton" Classes="phase-secondary compact-action" HorizontalAlignment="Left" Content="Setup for API" Click="OnSetupApiClick" AutomationProperties.Name="Open Setup for API dialog" />
+                    <TextBlock x:Name="ApiKeyFeedback" FontSize="12" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" IsVisible="False" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
@@ -114,10 +114,10 @@
                     </Grid>
                     <Slider x:Name="OpacitySlider" Classes="phase-slider" Minimum="10" Maximum="100" Value="100" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OnOpacityValueChanged" PointerPressed="OnOpacityInteraction" KeyDown="OnOpacityKeyDown" AutomationProperties.Name="Session icon opacity from 10 to 100 percent" />
                     <Grid ColumnDefinitions="*,*">
-                        <TextBlock Text="10% minimum" FontSize="11" Foreground="{DynamicResource TertiaryTextBrush}" />
-                        <TextBlock Grid.Column="1" Text="100% maximum" FontSize="11" Foreground="{DynamicResource TertiaryTextBrush}" HorizontalAlignment="Right" />
+                        <TextBlock Text="10% minimum" FontSize="11" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
+                        <TextBlock Grid.Column="1" Text="100% maximum" FontSize="11" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" HorizontalAlignment="Right" />
                     </Grid>
-                    <TextBlock Text="Temporary preview while adjusting · no overlay is active in this mock." FontSize="11" Foreground="{DynamicResource TertiaryTextBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="Temporary preview while adjusting · no overlay is active in this mock." FontSize="11" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" TextWrapping="Wrap" />
                     <Border x:Name="PreviewPanel" Classes="opacity-preview" IsVisible="False">
                         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                             <Viewbox x:Name="SessionIconPreview" Width="48" Height="38" Stretch="Uniform" Opacity="1" AutomationProperties.Name="DeskMate session icon preview">
@@ -136,7 +136,7 @@
 
         <TextBlock Text="Settings are mock-only; shortcut registration, tray behavior, credentials, and session overlay are not connected."
                    FontSize="11"
-                   Foreground="{DynamicResource TertiaryTextBrush}"
+                   Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
                    TextWrapping="Wrap" />
     </StackPanel>
 
@@ -165,12 +165,6 @@
             <Setter Property="CornerRadius" Value="10" />
             <Setter Property="Padding" Value="10,8" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.12" />
-                    <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
-                </Transitions>
-            </Setter>
         </Style>
         <Style Selector="Button.setting-choice:pointerover">
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
@@ -196,11 +190,6 @@
             <Setter Property="CornerRadius" Value="999" />
             <Setter Property="Padding" Value="10,7" />
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.12" />
-                </Transitions>
-            </Setter>
         </Style>
         <Style Selector="Button.theme-choice:pointerover">
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
@@ -227,7 +216,7 @@
             <Setter Property="BorderThickness" Value="1" />
         </Style>
         <Style Selector="TextBlock.shortcut-feedback">
-            <Setter Property="Foreground" Value="{DynamicResource TertiaryTextBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
         </Style>
         <Style Selector="TextBlock.shortcut-feedback.success">
             <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />

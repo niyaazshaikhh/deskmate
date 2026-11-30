@@ -33,7 +33,7 @@
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
         </Style>
         <Style Selector="TextBlock.model-thinking-info">
-            <Setter Property="Foreground" Value="{DynamicResource TertiaryTextBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
         </Style>
         <Style Selector="Button.model-action">
             <Setter Property="MinWidth" Value="128" />

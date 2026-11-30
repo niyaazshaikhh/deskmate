@@ -84,13 +84,12 @@ public partial class ModelView : UserControl
                 };
                 Avalonia.Automation.AutomationProperties.SetName(
                     action,
-                    isDefault ? $"{model.DisplayName} is the default model" : $"Set {model.DisplayName} as the default model");
+                    isDefault ? $"{model.DisplayName} is the current default model; activate to review its settings" : $"Set {model.DisplayName} as the default model");
                 action.Classes.Add("phase-secondary");
                 action.Classes.Add("model-action");
                 if (isDefault)
                 {
                     action.Classes.Add("is-default");
-                    action.IsEnabled = false;
                 }
                 action.Click += OnSelectModelClick;
 
@@ -114,7 +113,7 @@ public partial class ModelView : UserControl
 
     private async void OnSelectModelClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: string modelId })
+        if (sender is not Button action || action.Tag is not string modelId)
         {
             return;
         }
@@ -134,6 +133,7 @@ public partial class ModelView : UserControl
             var chosenLevel = await dialog.ShowDialog<ExtendedThinkingLevel?>(_owner);
             if (chosenLevel is null)
             {
+                action.Focus();
                 return;
             }
 
@@ -145,5 +145,18 @@ public partial class ModelView : UserControl
         }
 
         RenderCatalog();
+        FocusModelAction(model.Id);
+    }
+
+    private void FocusModelAction(string modelId)
+    {
+        foreach (var card in ModelCards.Children.OfType<Border>())
+        {
+            if (card.Child is Grid grid && grid.Children.OfType<Button>().FirstOrDefault(button => StringComparer.Ordinal.Equals(button.Tag as string, modelId)) is { } action)
+            {
+                action.Focus();
+                return;
+            }
+        }
     }
 }

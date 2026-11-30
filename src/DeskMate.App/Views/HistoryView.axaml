@@ -21,7 +21,7 @@
         <ContentControl x:Name="HistoryStateContent" />
         <TextBlock Text="Automatic 90-day retention · operational events only · no transcripts or captured media"
                    FontSize="{DynamicResource FontSizeMetadata}"
-                   Foreground="{DynamicResource TertiaryTextBrush}"
+                   Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
                    TextWrapping="Wrap" />
     </StackPanel>
 
@@ -39,11 +39,6 @@
             <Setter Property="CornerRadius" Value="999" />
             <Setter Property="Padding" Value="12,7" />
             <Setter Property="FontSize" Value="13" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.12" />
-                </Transitions>
-            </Setter>
         </Style>
         <Style Selector="Button.history-view-toggle:pointerover">
             <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
@@ -73,12 +68,6 @@
             <Setter Property="CornerRadius" Value="12" />
             <Setter Property="Padding" Value="12" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.12" />
-                    <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
-                </Transitions>
-            </Setter>
         </Style>
         <Style Selector="Button.history-session-row:pointerover">
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />

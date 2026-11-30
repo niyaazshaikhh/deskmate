@@ -11,6 +11,8 @@
         CanMaximize="False"
         ShowInTaskbar="False"
         ShowActivated="False"
+        Focusable="False"
+        IsTabStop="False"
         Topmost="True"
         WindowDecorations="None"
         WindowStartupLocation="Manual"

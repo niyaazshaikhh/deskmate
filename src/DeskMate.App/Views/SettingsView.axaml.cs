@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Automation;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -71,6 +72,9 @@ public partial class SettingsView : UserControl
         DefaultCaptureSelector.SelectedItem = DefaultCaptureSelector.Items
             .OfType<ComboBoxItem>()
             .FirstOrDefault(item => item.Tag is CaptureSource source && source == settings.CaptureSource);
+        var selectedModelName = settings.SelectedModelId is null ? null : MockModelCatalog.FindModel(settings.SelectedModelId)?.DisplayName;
+        AutomationProperties.SetName(DefaultModelSelector, selectedModelName is null ? "Default model, no model selected" : $"Default model, {selectedModelName} selected");
+        AutomationProperties.SetName(DefaultCaptureSelector, $"Default capture source, {(settings.CaptureSource == CaptureSource.Window ? "Capture a Window" : "Capture full Screen")} selected");
 
         SetChoice(HideToTrayChoice, settings.CloseBehavior == CloseBehavior.HideToTray);
         SetChoice(CloseApplicationChoice, settings.CloseBehavior == CloseBehavior.CloseApplication);
@@ -106,14 +110,17 @@ public partial class SettingsView : UserControl
                 _initializing = true;
                 ApplyState();
                 _initializing = false;
+                DefaultModelSelector.Focus();
                 return;
             }
 
             _state.SetDefaultModelFromSettings(model.Id, level.Value);
+            DefaultModelSelector.Focus();
         }
         else
         {
             _state.SetDefaultModelFromSettings(model.Id);
+            DefaultModelSelector.Focus();
         }
 
         NoDefaultModelText.IsVisible = false;
@@ -127,6 +134,7 @@ public partial class SettingsView : UserControl
         }
 
         _state.SetDefaultCaptureSourceFromSettings(source);
+        AutomationProperties.SetName(DefaultCaptureSelector, $"Default capture source, {(source == CaptureSource.Window ? "Capture a Window" : "Capture full Screen")} selected");
     }
 
     private void OnHideToTrayClick(object? sender, RoutedEventArgs e)
@@ -178,6 +186,14 @@ public partial class SettingsView : UserControl
         {
             button.Classes.Add("selected");
         }
+
+        var accessibleName = AutomationProperties.GetName(button) ?? button.Content?.ToString() ?? "Option";
+        if (accessibleName.EndsWith(", selected", StringComparison.Ordinal))
+        {
+            accessibleName = accessibleName[..^10];
+        }
+
+        AutomationProperties.SetName(button, selected ? $"{accessibleName}, selected" : accessibleName);
     }
 
     private void OnEditShortcutClick(object? sender, RoutedEventArgs e)
@@ -196,6 +212,13 @@ public partial class SettingsView : UserControl
     {
         if (!_recordingShortcut)
         {
+            return;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            StopShortcutRecording("Recording cancelled. The current shortcut is unchanged.");
             return;
         }
 
@@ -228,11 +251,14 @@ public partial class SettingsView : UserControl
     }
 
     private void OnCancelShortcutRecordingClick(object? sender, RoutedEventArgs e)
+        => StopShortcutRecording("Recording cancelled. The current shortcut is unchanged.");
+
+    private void StopShortcutRecording(string message)
     {
         _recordingShortcut = false;
         ShortcutRecordingPanel.IsVisible = false;
         ShortcutCurrentPanel.IsVisible = true;
-        ShortcutFeedback.Text = "Recording cancelled. The current shortcut is unchanged.";
+        ShortcutFeedback.Text = message;
         ShortcutFeedback.Classes.Remove("success");
         ShortcutFeedback.Classes.Remove("warning");
         ShortcutFeedback.IsVisible = true;
@@ -247,6 +273,8 @@ public partial class SettingsView : UserControl
             ApiKeyFeedback.Text = "Mock format accepted. No key was sent or stored; provider availability is simulated for this preview.";
             ApiKeyFeedback.IsVisible = true;
         }
+
+        SettingsApiSetupButton.Focus();
     }
 
     private void OnOpacityValueChanged(object? sender, RangeBaseValueChangedEventArgs e)

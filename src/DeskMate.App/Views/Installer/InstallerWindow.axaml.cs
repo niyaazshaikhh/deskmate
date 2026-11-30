@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using DeskMate.App;
 using DeskMate.Domain;
 using MediaFontWeight = Avalonia.Media.FontWeight;
 
@@ -29,11 +30,14 @@ public partial class InstallerWindow : Window
     private int _stepIndex;
     private ComboBox? _providerSelector;
     private TextBox? _apiKeyInput;
+    private Button? _browseButton;
+    private readonly List<Button> _permissionRequestButtons = [];
     private ScrollViewer _termsDocumentScroll = null!;
     private TextBlock _browseFeedback = null!;
     private bool _termsAcceptedMock;
     private bool _ageConfirmedMock;
     private string? _apiOutcome;
+    private string _apiKeyDraft = string.Empty;
 
     public InstallerWindow() : this(MockModelCatalog.Providers)
     {
@@ -43,6 +47,7 @@ public partial class InstallerWindow : Window
     {
         _providers = providers;
         InitializeComponent();
+        KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
         BuildStepIndicator();
         ShowStep(0);
     }
@@ -59,7 +64,7 @@ public partial class InstallerWindow : Window
                 Width = 22,
                 Height = 22,
                 CornerRadius = new CornerRadius(11),
-                Background = new SolidColorBrush(Color.Parse("#E0E4EC")),
+                Classes = { "installer-step-number" },
                 Child = new TextBlock
                 {
                     Text = (i + 1).ToString(CultureInfo.InvariantCulture),
@@ -68,7 +73,7 @@ public partial class InstallerWindow : Window
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                     TextAlignment = TextAlignment.Center,
-                    Classes = { "step-number-text" }
+                    Classes = { "installer-step-number-text" }
                 }
             };
             var content = new StackPanel
@@ -90,6 +95,11 @@ public partial class InstallerWindow : Window
                     }
                 }
             };
+            var stepState = i == 0 ? "current" : "upcoming";
+            if (content.Children.OfType<TextBlock>().LastOrDefault() is { } stepLabel)
+            {
+                Avalonia.Automation.AutomationProperties.SetName(stepLabel, $"Step {i + 1} of {StepNames.Length}: {StepNames[i]}, {stepState}");
+            }
             var pill = new Border
             {
                 Classes = { "installer-step" },
@@ -111,6 +121,11 @@ public partial class InstallerWindow : Window
             _stepIndicators[i].Classes.Remove("current");
             _stepIndicators[i].Classes.Remove("done");
             _stepIndicators[i].Classes.Add(i == _stepIndex ? "current" : i < _stepIndex ? "done" : "future");
+            var stepStatus = i == _stepIndex ? "current" : i < _stepIndex ? "completed" : "upcoming";
+            if (_stepIndicators[i].Child is StackPanel stepContent && stepContent.Children.OfType<TextBlock>().LastOrDefault() is { } stepLabel)
+            {
+                Avalonia.Automation.AutomationProperties.SetName(stepLabel, $"Step {i + 1} of {StepNames.Length}: {StepNames[i]}, {stepStatus}");
+            }
         }
 
         BackButton.IsVisible = _stepIndex >= 2;
@@ -129,6 +144,8 @@ public partial class InstallerWindow : Window
             5 => "Finish setup preview and return to Home",
             _ => $"Continue to {StepNames[_stepIndex + 1]}"
         });
+        Avalonia.Automation.AutomationProperties.SetName(BackButton, $"Back from {StepNames[_stepIndex]}");
+        Avalonia.Automation.AutomationProperties.SetName(DeclineButton, "Decline the draft Terms and exit setup");
         StepContent.Content = _stepIndex switch
         {
             0 => BuildWelcomeStep(),
@@ -138,7 +155,7 @@ public partial class InstallerWindow : Window
             4 => BuildPermissionsStep(),
             _ => BuildFinishStep()
         };
-        PrimaryButton.Focus(NavigationMethod.Unspecified, KeyModifiers.None);
+        FocusCurrentStepControl();
     }
 
     private Control BuildWelcomeStep()
@@ -210,6 +227,7 @@ public partial class InstallerWindow : Window
             Content = document
         };
         Avalonia.Automation.AutomationProperties.SetName(_termsDocumentScroll, "Full draft Terms and Conditions document");
+        KeyboardNavigation.SetTabNavigation(_termsDocumentScroll, KeyboardNavigationMode.Continue);
         _termsDocumentScroll.KeyDown += OnTermsDocumentKeyDown;
 
         var termsFrame = new Border { Classes = { "terms-document-frame" }, Child = _termsDocumentScroll };
@@ -241,6 +259,8 @@ public partial class InstallerWindow : Window
             MinWidth = 92,
             MinHeight = 40
         };
+        Avalonia.Automation.AutomationProperties.SetName(browse, "Browse for a mock installation folder");
+        _browseButton = browse;
         browse.Click += OnBrowseClick;
         var pathRow = new Grid
         {
@@ -249,7 +269,7 @@ public partial class InstallerWindow : Window
             Children = { installPath, browse }
         };
         Grid.SetColumn(browse, 1);
-        _browseFeedback = new TextBlock { Text = "Browse is a mock; no folder was selected.", FontSize = 12, Foreground = Brush("TertiaryTextBrush"), IsVisible = false };
+        _browseFeedback = new TextBlock { Text = "Browse is a mock; no folder was selected.", FontSize = 12, Foreground = Brush("AccessibleTertiaryTextBrush"), IsVisible = false };
 
         var content = new StackPanel
         {
@@ -287,6 +307,7 @@ public partial class InstallerWindow : Window
     private Control BuildApiKeyStep()
     {
         _providerSelector = new ComboBox { Classes = { "form-select" }, MinHeight = 40 };
+        Avalonia.Automation.AutomationProperties.SetName(_providerSelector, "Provider");
         foreach (var provider in _providers)
         {
             _providerSelector.Items.Add(new ComboBoxItem { Content = provider.DisplayName, Tag = provider.Id });
@@ -299,12 +320,14 @@ public partial class InstallerWindow : Window
 
         _apiKeyInput = new TextBox
         {
+            Text = _apiKeyDraft,
             Classes = { "form-input" },
             PasswordChar = '●',
             MinHeight = 42,
             PlaceholderText = "Enter API key"
         };
         Avalonia.Automation.AutomationProperties.SetName(_apiKeyInput, "Optional API key (masked)");
+        _apiKeyInput.TextChanged += (_, _) => _apiKeyDraft = _apiKeyInput.Text ?? string.Empty;
         var content = new StackPanel
         {
             Spacing = 12,
@@ -326,7 +349,7 @@ public partial class InstallerWindow : Window
         {
             Text = "Fictional provider examples for this mock. No provider is connected.",
             FontSize = 11,
-            Foreground = Brush("TertiaryTextBrush"),
+            Foreground = Brush("AccessibleTertiaryTextBrush"),
             TextWrapping = TextWrapping.Wrap
         });
         content.Children.Add(FormField("API key", _apiKeyInput));
@@ -334,7 +357,7 @@ public partial class InstallerWindow : Window
         {
             Text = "The key stays masked. This mock does not send, validate, or store it.",
             FontSize = 11,
-            Foreground = Brush("TertiaryTextBrush"),
+            Foreground = Brush("AccessibleTertiaryTextBrush"),
             TextWrapping = TextWrapping.Wrap
         });
         content.Children.Add(BuildInfoCard("Secure credential storage", "The intended storage location is your operating system’s secure credential store. Keys are not written to app settings or logs. This preview does not save keys."));
@@ -350,6 +373,7 @@ public partial class InstallerWindow : Window
 
     private Control BuildPermissionsStep()
     {
+        _permissionRequestButtons.Clear();
         var content = new StackPanel { Spacing = 16, MaxWidth = 690, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         content.Children.Add(new StackPanel
         {
@@ -405,11 +429,12 @@ public partial class InstallerWindow : Window
 
     private Control BuildPermissionCard(string title, string description)
     {
-        var status = new TextBlock { Text = "Not requested", FontSize = 12, Foreground = Brush("TertiaryTextBrush"), VerticalAlignment = VerticalAlignment.Center };
-        var feedback = new TextBlock { Text = "Mock only · no OS prompt opened", FontSize = 11, Foreground = Brush("TertiaryTextBrush"), IsVisible = false, TextWrapping = TextWrapping.Wrap };
+        var status = new TextBlock { Text = "Not requested", FontSize = 12, Foreground = Brush("AccessibleTertiaryTextBrush"), VerticalAlignment = VerticalAlignment.Center };
+        var feedback = new TextBlock { Text = "Mock only · no OS prompt opened", FontSize = 11, Foreground = Brush("AccessibleTertiaryTextBrush"), IsVisible = false, TextWrapping = TextWrapping.Wrap };
         var request = new Button { Content = "Request", Classes = { "phase-secondary", "permission-request" } };
         Avalonia.Automation.AutomationProperties.SetName(request, $"Request {title} permission (mock only)");
         request.Click += (_, _) => feedback.IsVisible = true;
+        _permissionRequestButtons.Add(request);
 
         var right = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Children = { status, request } };
         var body = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = title, FontSize = 15, FontWeight = MediaFontWeight.SemiBold }, new TextBlock { Text = description, FontSize = 12, Foreground = Brush("SecondaryTextBrush"), TextWrapping = TextWrapping.Wrap }, feedback } };
@@ -626,18 +651,18 @@ public partial class InstallerWindow : Window
                 ShowStep(3);
                 break;
             case 3:
-                // No key value is retained or sent. A non-empty field takes only the mock path.
-                var hasKeyInput = !string.IsNullOrWhiteSpace(_apiKeyInput?.Text);
+                // The key draft is retained only in this mock window so Back/Escape does not lose input.
+                var hasKeyInput = !string.IsNullOrWhiteSpace(_apiKeyDraft);
                 _apiOutcome = hasKeyInput
                     ? "Mock validation was simulated. No provider was contacted and no key was saved."
                     : "API key setup was skipped. No key was saved.";
-                _apiKeyInput?.Clear();
                 ShowStep(4);
                 break;
             case 4:
                 ShowStep(5);
                 break;
             case 5:
+                ClearSensitiveMockDraft();
                 Close(InstallerWizardResult.Finished);
                 break;
         }
@@ -649,10 +674,77 @@ public partial class InstallerWindow : Window
     {
         _termsAcceptedMock = false;
         _ageConfirmedMock = false;
+        ClearSensitiveMockDraft();
         Close(InstallerWizardResult.Declined);
     }
 
     private void OnMinimizeClick(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
-    private void OnCloseClick(object? sender, RoutedEventArgs e) => Close(InstallerWizardResult.Declined);
+    private void OnCloseClick(object? sender, RoutedEventArgs e)
+    {
+        _termsAcceptedMock = false;
+        _ageConfirmedMock = false;
+        ClearSensitiveMockDraft();
+        Close(InstallerWizardResult.Declined);
+    }
+
+    private void OnWindowOpened(object? sender, EventArgs e)
+    {
+        ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
+        FocusCurrentStepControl();
+    }
+
+    private void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (_stepIndex == 0)
+        {
+            ClearSensitiveMockDraft();
+            Close(InstallerWizardResult.Declined);
+        }
+        else if (_stepIndex == 1)
+        {
+            _termsAcceptedMock = false;
+            _ageConfirmedMock = false;
+            ClearSensitiveMockDraft();
+            Close(InstallerWizardResult.Declined);
+        }
+        else
+        {
+            ShowStep(_stepIndex - 1);
+        }
+    }
+
+    private void FocusCurrentStepControl()
+    {
+        switch (_stepIndex)
+        {
+            case 1 when _termsDocumentScroll is not null:
+                _termsDocumentScroll.Focus(NavigationMethod.Unspecified, KeyModifiers.None);
+                break;
+            case 2 when _browseButton is not null:
+                _browseButton.Focus(NavigationMethod.Unspecified, KeyModifiers.None);
+                break;
+            case 3 when _providerSelector is not null:
+                _providerSelector.Focus(NavigationMethod.Unspecified, KeyModifiers.None);
+                break;
+            case 4 when _permissionRequestButtons.Count > 0:
+                _permissionRequestButtons[0].Focus(NavigationMethod.Unspecified, KeyModifiers.None);
+                break;
+            default:
+                PrimaryButton.Focus(NavigationMethod.Unspecified, KeyModifiers.None);
+                break;
+        }
+    }
+
+    private void ClearSensitiveMockDraft()
+    {
+        _apiKeyDraft = string.Empty;
+        _apiKeyInput?.Clear();
+    }
 }

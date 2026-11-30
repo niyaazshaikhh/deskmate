@@ -8,7 +8,9 @@
         CanResize="False"
         CanMaximize="False"
         WindowStartupLocation="CenterOwner"
-        Background="Transparent">
+        Background="Transparent"
+        Opened="OnWindowOpened"
+        KeyDown="OnWindowKeyDown">
     <Border Background="{DynamicResource WindowSurfaceBrush}"
             BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="1"
@@ -24,7 +26,7 @@
             </StackPanel>
             <Border Classes="content-card tray-preview-card">
                 <StackPanel Spacing="5">
-                    <Button Classes="tray-preview-action" Click="OnPreviewActionClick" AutomationProperties.Name="Preview Open DeskMate action">
+                    <Button x:Name="OpenDeskMatePreviewButton" Classes="tray-preview-action" Click="OnPreviewActionClick" AutomationProperties.Name="Preview Open DeskMate action">
                         <StackPanel Orientation="Horizontal" Spacing="12">
                             <Path Classes="tray-preview-icon" Data="{StaticResource IconWindow}" />
                             <TextBlock Text="Open DeskMate" FontSize="14" VerticalAlignment="Center" />
@@ -46,7 +48,7 @@
             </Border>
             <TextBlock x:Name="PreviewFeedback" Text="Select an item to review its label; no action will run."
                        FontSize="12"
-                       Foreground="{DynamicResource TertiaryTextBrush}"
+                       Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
                        TextWrapping="Wrap" />
         </StackPanel>
     </Border>

@@ -159,3 +159,10 @@ These messages are UI proposals; Phase 3 uses only deterministic mock failures. 
 | Date | Screen/flow | Copy changes | Approval |
 |---|---|---|---|
 | — | — | No UI copy has been reviewed yet. | Pending |
+
+## Phase 3C accessibility copy review (2026-12-01)
+
+- Status, selection, validation, permission, and overlay-unavailable feedback remains expressed in words; semantic icons and color are supporting cues. Small tertiary and placeholder-link text use the accessible text variants recorded in `DESIGN.md`.
+- No new product copy was approved by this audit. Placeholder destinations still use `https://example.com/` and must be replaced before release.
+- `TERMS.md` is still a draft, not legally approved. The maintainer/legal entity, contact address, governing law/venue, effective date, and Terms revision remain open; provider eligibility and current provider-specific disclosures still require review. Do not treat the mock installer acceptance or provider disclosures as legal approval.
+- The Windows display/accessibility bridge was unavailable, so rendered text clipping, focus-ring visibility, and manual keyboard traversal at 1280×720/100–150% remain pending owner desktop review. See the [DESIGN.md accessibility matrix](DESIGN.md#phase-3c-accessibility-and-scaling-audit-2026-12-01).

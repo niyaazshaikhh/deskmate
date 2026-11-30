@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Automation;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -22,6 +23,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        KeyboardNavigation.SetTabNavigation(Header, KeyboardNavigationMode.Local);
+        KeyboardNavigation.SetTabNavigation(PageContent, KeyboardNavigationMode.Local);
 
 #if DEBUG
         AddHandler(KeyDownEvent, OnMockPreviewKeyDown, RoutingStrategies.Tunnel);
@@ -34,6 +37,7 @@ public partial class MainWindow : Window
         _historyView.Initialize(_mockState);
         _aboutView = new AboutView();
         PageContent.Content = _homeView;
+        UpdateNavigationAccessibility("Home");
 
         ConfigureScreenBounds();
         UpdateNavigationOffset(Width);
@@ -115,8 +119,9 @@ public partial class MainWindow : Window
             if (result == InstallerWizardResult.Finished)
             {
                 NavigateTo("Home");
-                HomeTab.Focus();
             }
+
+            HomeTab.Focus();
         }
         else if (e.Key == Key.F11)
         {
@@ -137,6 +142,8 @@ public partial class MainWindow : Window
             }
         }
 
+        UpdateNavigationAccessibility(tabName);
+
         PageContent.Content = tabName switch
         {
             "Home" => _homeView,
@@ -147,6 +154,19 @@ public partial class MainWindow : Window
             "About" => _aboutView,
             _ => CreatePlaceholder(tabName)
         };
+    }
+
+    private void UpdateNavigationAccessibility(string selectedTabName)
+    {
+        foreach (var tab in NavigationTabs.Children.OfType<Button>())
+        {
+            if (tab.Tag is string tabName)
+            {
+                AutomationProperties.SetName(tab, StringComparer.Ordinal.Equals(tabName, selectedTabName)
+                    ? $"{tabName}, selected page"
+                    : tabName);
+            }
+        }
     }
 
     private Control CreateModelView()

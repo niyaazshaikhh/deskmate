@@ -3,28 +3,32 @@
         x:Class="DeskMate.App.Views.Dialogs.ThinkingLevelDialog"
         Title="Extended Thinking level"
         Width="420"
-        SizeToContent="Height"
-        MinHeight="400"
+        Height="560"
+        MinHeight="360"
         CanResize="False"
         CanMaximize="False"
         WindowDecorations="None"
         WindowStartupLocation="CenterOwner"
-        Background="Transparent">
+        Background="Transparent"
+        Opened="OnDialogOpened"
+        KeyDown="OnDialogKeyDown">
     <Border Background="{DynamicResource WindowSurfaceBrush}"
             BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="1"
             CornerRadius="18"
             Padding="24">
-        <StackPanel Spacing="14">
-            <StackPanel Spacing="5">
+        <Grid RowDefinitions="*,Auto" RowSpacing="12">
+          <ScrollViewer x:Name="ThinkingDialogContentScroll" Grid.Row="0" Focusable="True" IsTabStop="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Extended Thinking options and usage notice">
+            <StackPanel Spacing="14">
+              <StackPanel Spacing="5">
                 <TextBlock Text="Extended Thinking level" FontSize="21" FontWeight="SemiBold" />
                 <TextBlock Text="Choose the reasoning level for new sessions."
                            FontSize="14"
                            Foreground="{DynamicResource SecondaryTextBrush}"
                            TextWrapping="Wrap" />
-            </StackPanel>
+              </StackPanel>
 
-            <StackPanel Spacing="8">
+              <StackPanel Spacing="8">
                 <Button x:Name="LowOption" Classes="thinking-option selected" Click="OnLowClick">
                     <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Spacing="2">
@@ -52,9 +56,9 @@
                         <Path Classes="thinking-check" Data="{StaticResource IconCheck}" IsVisible="False" />
                     </Grid>
                 </Button>
-            </StackPanel>
+              </StackPanel>
 
-            <Border Background="{DynamicResource MutedSurfaceBrush}" CornerRadius="12" Padding="12">
+              <Border Background="{DynamicResource MutedSurfaceBrush}" CornerRadius="12" Padding="12">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Path Classes="thinking-warning-icon" Data="{StaticResource IconAlertTriangle}" />
                     <TextBlock Text="Higher reasoning levels can consume more tokens."
@@ -63,18 +67,19 @@
                                TextWrapping="Wrap"
                                VerticalAlignment="Center" />
                 </StackPanel>
-            </Border>
+              </Border>
 
-            <TextBlock Text="You can change this level later in the Model section."
+              <TextBlock Text="You can change this level later in the Model section."
                        FontSize="12"
-                       Foreground="{DynamicResource TertiaryTextBrush}"
+                       Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
                        TextWrapping="Wrap" />
-
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,2,0,0">
+            </StackPanel>
+          </ScrollViewer>
+          <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,2,0,0">
                 <Button Classes="phase-secondary" Content="Cancel" MinWidth="90" Click="OnCancelClick" />
                 <Button x:Name="ApplyButton" Classes="phase-primary" Content="Use Low" MinWidth="118" Click="OnApplyClick" />
-            </StackPanel>
-        </StackPanel>
+          </StackPanel>
+        </Grid>
     </Border>
 
     <Window.Styles>
@@ -87,12 +92,6 @@
             <Setter Property="Padding" Value="12,10" />
             <Setter Property="MinHeight" Value="54" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.12" />
-                    <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
-                </Transitions>
-            </Setter>
         </Style>
         <Style Selector="Button.thinking-option:pointerover">
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />

@@ -29,7 +29,7 @@
                            TextWrapping="Wrap" />
                 <TextBlock Text="Version shown is derived from the app assembly build metadata."
                            FontSize="12"
-                           Foreground="{DynamicResource TertiaryTextBrush}"
+                           Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
                            TextAlignment="Center"
                            HorizontalAlignment="Center"
                            TextWrapping="Wrap" />
@@ -46,7 +46,7 @@
                                TextWrapping="Wrap" />
                     <TextBlock Text="Placeholder destinations: https://example.com/"
                                FontSize="12"
-                               Foreground="{DynamicResource TertiaryTextBrush}"
+                               Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
                                TextWrapping="Wrap" />
                 </StackPanel>
                 <WrapPanel Orientation="Horizontal" ItemWidth="164" ItemHeight="66">
@@ -55,7 +55,7 @@
                             <Path Classes="github-icon" Data="{StaticResource IconAboutGithub}" />
                             <StackPanel Spacing="1" VerticalAlignment="Center">
                                 <TextBlock Text="GitHub" FontSize="13" FontWeight="SemiBold" />
-                                <TextBlock Text="https://example.com/" FontSize="9" Foreground="{DynamicResource TertiaryTextBrush}" />
+                                <TextBlock Text="https://example.com/" FontSize="11" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
                             </StackPanel>
                         </StackPanel>
                     </Button>
@@ -64,7 +64,7 @@
                             <Border Classes="linkedin-icon"><TextBlock Text="in" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" HorizontalAlignment="Center" /></Border>
                             <StackPanel Spacing="1" VerticalAlignment="Center">
                                 <TextBlock Text="LinkedIn" FontSize="13" FontWeight="SemiBold" />
-                                <TextBlock Text="https://example.com/" FontSize="9" Foreground="{DynamicResource TertiaryTextBrush}" />
+                                <TextBlock Text="https://example.com/" FontSize="11" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
                             </StackPanel>
                         </StackPanel>
                     </Button>
@@ -73,7 +73,7 @@
                             <Path Classes="x-icon" Data="{StaticResource IconAboutX}" />
                             <StackPanel Spacing="1" VerticalAlignment="Center">
                                 <TextBlock Text="X" FontSize="13" FontWeight="SemiBold" />
-                                <TextBlock Text="https://example.com/" FontSize="9" Foreground="{DynamicResource TertiaryTextBrush}" />
+                                <TextBlock Text="https://example.com/" FontSize="11" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
                             </StackPanel>
                         </StackPanel>
                     </Button>
@@ -87,7 +87,7 @@
                             </Viewbox>
                             <StackPanel Spacing="1" VerticalAlignment="Center">
                                 <TextBlock Text="YouTube" FontSize="13" FontWeight="SemiBold" />
-                                <TextBlock Text="https://example.com/" FontSize="9" Foreground="{DynamicResource TertiaryTextBrush}" />
+                                <TextBlock Text="https://example.com/" FontSize="11" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
                             </StackPanel>
                         </StackPanel>
                     </Button>
@@ -96,7 +96,7 @@
                             <Path Classes="website-icon" Data="{StaticResource IconAboutWebsite}" />
                             <StackPanel Spacing="1" VerticalAlignment="Center">
                                 <TextBlock Text="Website" FontSize="13" FontWeight="SemiBold" />
-                                <TextBlock Text="https://example.com/" FontSize="9" Foreground="{DynamicResource TertiaryTextBrush}" />
+                                <TextBlock Text="https://example.com/" FontSize="11" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
                             </StackPanel>
                         </StackPanel>
                     </Button>
@@ -160,12 +160,6 @@
             <Setter Property="CornerRadius" Value="12" />
             <Setter Property="Padding" Value="9,7" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.12" />
-                    <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
-                </Transitions>
-            </Setter>
         </Style>
         <Style Selector="Button.about-link-chip:pointerover">
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />

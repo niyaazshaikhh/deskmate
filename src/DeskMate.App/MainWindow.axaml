@@ -85,7 +85,7 @@
                     <TextBlock x:Name="VersionText"
                                HorizontalAlignment="Right"
                                FontSize="{DynamicResource FontSizeMetadata}"
-                               Foreground="{DynamicResource TertiaryTextBrush}" />
+                               Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
                 </StackPanel>
             </ScrollViewer>
         </Grid>

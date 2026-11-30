@@ -10,7 +10,9 @@
         CanMaximize="False"
         WindowDecorations="None"
         WindowStartupLocation="CenterOwner"
-        Background="Transparent">
+        Background="Transparent"
+        Opened="OnWindowOpened"
+        KeyDown="OnWindowKeyDown">
     <Border Background="{DynamicResource WindowSurfaceBrush}"
             BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="1"
@@ -100,6 +102,15 @@
         </Style>
         <Style Selector="Border.installer-step.done">
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        </Style>
+        <Style Selector="Border.installer-step-number">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        </Style>
+        <Style Selector="Border.installer-step.current Border.installer-step-number">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        </Style>
+        <Style Selector="TextBlock.installer-step-number-text">
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         </Style>
     </Window.Styles>
 </Window>

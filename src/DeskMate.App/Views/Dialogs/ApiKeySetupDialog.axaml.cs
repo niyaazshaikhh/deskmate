@@ -1,5 +1,7 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using DeskMate.App;
 using DeskMate.Domain;
 using System.Threading;
 
@@ -14,6 +16,8 @@ public partial class ApiKeySetupDialog : Window
     public ApiKeySetupDialog()
     {
         InitializeComponent();
+        KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
+        ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
     }
 
     public ApiKeySetupDialog(IReadOnlyList<ProviderCatalogEntry> providers, string? preferredProviderId = null) : this()
@@ -57,7 +61,6 @@ public partial class ApiKeySetupDialog : Window
         _validationCancellation = new CancellationTokenSource();
         _isValidating = true;
         SaveButton.IsEnabled = false;
-        ValidationProgress.IsVisible = true;
         SaveFeedback.Classes.Add("pending");
         SaveFeedback.Text = "Checking the mock key format…";
         SaveFeedback.IsVisible = true;
@@ -77,7 +80,6 @@ public partial class ApiKeySetupDialog : Window
         var result = MockApiKeyValidator.Validate(ApiKeyInput.Text);
         _isValidating = false;
         SaveButton.IsEnabled = true;
-        ValidationProgress.IsVisible = false;
         switch (result)
         {
             case MockApiKeyValidationResult.Empty:
@@ -112,7 +114,6 @@ public partial class ApiKeySetupDialog : Window
     {
         _isValidating = false;
         SaveButton.IsEnabled = true;
-        ValidationProgress.IsVisible = false;
         SaveFeedback.Classes.Remove("pending");
         SaveFeedback.Text = message;
         SaveFeedback.IsVisible = true;
@@ -131,6 +132,22 @@ public partial class ApiKeySetupDialog : Window
     {
         CancelPendingValidation();
         ApiKeyInput.Clear();
+    }
+
+    private void OnDialogOpened(object? sender, EventArgs e)
+    {
+        ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
+        ProviderSelector.Focus(NavigationMethod.Unspecified, KeyModifiers.None);
+    }
+
+    private void OnDialogKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            CancelPendingValidation();
+            Close(false);
+        }
     }
 }
 

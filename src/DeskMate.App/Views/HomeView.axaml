@@ -22,7 +22,7 @@
                        TextAlignment="Center" />
             <TextBlock Text="No screen or microphone capture is active."
                        FontSize="{DynamicResource FontSizeMetadata}"
-                       Foreground="{DynamicResource TertiaryTextBrush}"
+                       Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
                        HorizontalAlignment="Center" />
             <Button x:Name="StartSessionButton"
                     Classes="phase-primary home-start"
@@ -51,7 +51,7 @@
                 </StackPanel>
                 <TextBlock x:Name="SourceSelectionDetails" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                    <Button Classes="phase-secondary session-action" Content="Cancel" Click="OnCancelSourceClick" />
+                    <Button x:Name="CancelSourceButton" Classes="phase-secondary session-action" Content="Cancel" Click="OnCancelSourceClick" />
                     <Button Classes="phase-primary session-action" Content="Continue" Click="OnContinueSourceClick" />
                 </StackPanel>
             </StackPanel>
@@ -64,9 +64,9 @@
                 <TextBlock Text="Tier unverified. Some free or trial plans may use content to improve services; check the provider’s current terms and avoid sensitive information. Nothing is sent in this mock."
                            FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
                 <Button x:Name="InlineTermsLink" Classes="text-link" Content="Provider terms and data-use policy (placeholder) ↗" Click="OnTermsPlaceholderClick" />
-                <TextBlock x:Name="InlineTermsLinkStatus" FontSize="11" Foreground="{DynamicResource TertiaryTextBrush}" IsVisible="False" />
+                <TextBlock x:Name="InlineTermsLinkStatus" FontSize="11" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" IsVisible="False" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                    <Button Classes="phase-secondary session-action" Content="Cancel" Click="OnCancelDisclosureClick" />
+                    <Button x:Name="CancelInlineDisclosureButton" Classes="phase-secondary session-action" Content="Cancel" Click="OnCancelDisclosureClick" />
                     <Button Classes="phase-primary session-action" Content="Confirm &amp; Start Session" Click="OnInlineConfirmClick" />
                 </StackPanel>
             </StackPanel>
@@ -79,12 +79,12 @@
                     <ProgressBar Width="60" Height="4" IsIndeterminate="True" Foreground="#FFFFFF" Background="#70747B" />
                 </StackPanel>
             </Border>
-            <Button Grid.Column="1" Classes="phase-secondary session-action" Content="Cancel" Margin="8,0,0,0" Click="OnCancelConnectionClick" />
+            <Button x:Name="CancelConnectionButton" Grid.Column="1" Classes="phase-secondary session-action" Content="Cancel" Margin="8,0,0,0" Click="OnCancelConnectionClick" />
         </Grid>
 
         <Grid x:Name="ActiveSessionPanel" ColumnDefinitions="*,Auto" IsVisible="False">
             <StackPanel Spacing="5">
-                <TextBlock Text="MOCK ACTIVE · no provider or capture is connected" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TertiaryTextBrush}" />
+                <TextBlock Text="MOCK ACTIVE · no provider or capture is connected" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
                 <TextBlock x:Name="ActiveStateDetails" Text="Session preview" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
@@ -138,7 +138,7 @@
                     <StackPanel Spacing="3">
                         <TextBlock Text="Recent Activity" FontSize="{DynamicResource FontSizeControl}" FontWeight="SemiBold" />
                         <TextBlock Text="View sessions in History." FontSize="{DynamicResource FontSizeHelper}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
-                        <TextBlock Text="No sessions yet" FontSize="{DynamicResource FontSizeMetadata}" Foreground="{DynamicResource TertiaryTextBrush}" />
+                        <TextBlock Text="No sessions yet" FontSize="{DynamicResource FontSizeMetadata}" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
                     </StackPanel>
                 </StackPanel>
             </Button>
@@ -155,12 +155,12 @@
                 </Grid>
                 <Border Classes="guidance-message">
                     <StackPanel Spacing="7">
-                        <TextBlock Text="Latest exchange · fictional sample" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TertiaryTextBrush}" />
+                        <TextBlock Text="Latest exchange · fictional sample" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
                         <TextBlock Text="What should I review here?" FontSize="14" FontWeight="SemiBold" />
                         <TextBlock Text="This sample response demonstrates a guidance-only explanation. DeskMate will not change files or operate another app." FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
-                <TextBlock Text="Guidance only · no controls or actions are performed in other apps." FontSize="12" Foreground="{DynamicResource TertiaryTextBrush}" />
+                <TextBlock Text="Guidance only · no controls or actions are performed in other apps." FontSize="12" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
             </StackPanel>
         </Border>
 
@@ -191,7 +191,7 @@
                         <Button Classes="phase-secondary state-switcher-action" Content="Cancel recovery" Click="OnPreviewCancelRecoveryClick" />
                         <Button Classes="phase-secondary state-switcher-action" Content="Reset mock session" Click="OnResetMockSessionClick" />
                     </WrapPanel>
-                    <TextBlock x:Name="StateSwitcherStatus" FontSize="11" Foreground="{DynamicResource TertiaryTextBrush}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="StateSwitcherStatus" FontSize="11" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" TextWrapping="Wrap" />
                 </StackPanel>
             </StackPanel>
         </Border>
@@ -219,12 +219,6 @@
             <Setter Property="MinHeight" Value="148" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
             <Setter Property="VerticalContentAlignment" Value="Top" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.12" />
-                    <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
-                </Transitions>
-            </Setter>
         </Style>
         <Style Selector="Button.support-card:pointerover">
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
@@ -348,7 +342,7 @@
         </Style>
         <Style Selector="Button.text-link">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccessibleAccentTextBrush}" />
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />

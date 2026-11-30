@@ -1,5 +1,8 @@
 using Avalonia.Controls;
+using Avalonia.Automation;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using DeskMate.App;
 using DeskMate.Domain;
 
 namespace DeskMate.App.Views.Dialogs;
@@ -15,6 +18,8 @@ public partial class ThinkingLevelDialog : Window
     public ThinkingLevelDialog(ExtendedThinkingLevel initialLevel)
     {
         InitializeComponent();
+        KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
+        ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
         SetSelection(initialLevel);
     }
 
@@ -34,7 +39,30 @@ public partial class ThinkingLevelDialog : Window
         SetOption(LowOption, level == ExtendedThinkingLevel.Low);
         SetOption(MediumOption, level == ExtendedThinkingLevel.Medium);
         SetOption(HighOption, level == ExtendedThinkingLevel.High);
+        AutomationProperties.SetName(LowOption, $"Low, default, lower token use{(level == ExtendedThinkingLevel.Low ? ", selected" : string.Empty)}");
+        AutomationProperties.SetName(MediumOption, $"Medium, more reasoning, more token use{(level == ExtendedThinkingLevel.Medium ? ", selected" : string.Empty)}");
+        AutomationProperties.SetName(HighOption, $"High, highest token use{(level == ExtendedThinkingLevel.High ? ", selected" : string.Empty)}");
         ApplyButton.Content = $"Use {level}";
+    }
+
+    private void OnDialogOpened(object? sender, EventArgs e)
+    {
+        ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
+        (SelectedLevel switch
+        {
+            ExtendedThinkingLevel.Low => LowOption,
+            ExtendedThinkingLevel.Medium => MediumOption,
+            _ => HighOption
+        }).Focus(NavigationMethod.Unspecified, KeyModifiers.None);
+    }
+
+    private void OnDialogKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            Close(null);
+        }
     }
 
     private static void SetOption(Button option, bool selected)

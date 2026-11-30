@@ -196,7 +196,41 @@ Initial checklist to carry through Phases 1–3 and complete before UI lock:
 
 See the full usability requirements in [Section 11 of DeskMate_Context.md](DeskMate_Context.md#11-standard-app-expectations).
 
-The Phase 1 shell assigns explicit TabIndex values in this order: Home, Model, Capture, History, Settings, About, Minimize, Close; Shift+Tab follows the reverse order. Navigation and caption controls have a visible accent focus border; Minimize and Close expose AutomationProperties.Name and tooltips. The 16:9 sizing/clamping math is unit-tested at 100%, 125%, and 150% scale. Native GUI traversal, focus rendering, and clipping at the minimum size still require manual confirmation; the available Windows UI automation bridge could not connect during implementation.
+The Phase 1 shell assigns explicit TabIndex values in this order: Home, Model, Capture, History, Settings, About, Minimize, Close; Shift+Tab follows the reverse order. Navigation and caption controls have a visible accent focus border; Minimize and Close expose AutomationProperties.Name and tooltips. The 16:9 sizing/clamping math is unit-tested at 100%, 125%, and 150% scale.
+
+### Phase 3C accessibility and scaling audit (2026-12-01)
+
+The source/layout pass covers all six main pages, the three dialogs, the six installer steps, and both overlay states. It adds selected-state names to navigation and choice controls, cycles keyboard focus inside modal windows, adds Escape cancellation/back behavior where safe, returns focus after dialogs, gives the installer Terms region keyboard focus/scroll keys, and keeps modal footers visible while long content scrolls. App-defined brush transitions were removed so control feedback changes immediately. Status is communicated with text and/or an icon as well as color. The exact Phase 1 Light palette tokens remain unchanged; accessible text variants are used for small tertiary and link text.
+
+#### Per-screen check matrix
+
+| Screen or state | Keyboard and accessibility pass | Contrast and status | Layout/scaling pass |
+|---|---|---|---|
+| Home | Start/source/recovery actions remain keyboard controls; active guidance stays in the main scroll region; the unavailable notice is inline and non-modal. Disclosure cancel/confirm returns focus to the next visible action. | Active, interrupted, failure, and unavailable states each have readable labels and status copy; icon/color are supplemental. | The shared shell scrolls vertically at its 768×432 logical minimum. |
+| Model | Model actions have model-specific accessible names; the thinking dialog returns focus to its triggering model action. | Default and thinking level are named; the selected dialog choice includes “selected” in its automation name and a check icon. | Model descriptions wrap in the shared page scroll region. |
+| Capture | Both source cards expose selected state in their names and remain keyboard-operable. | Capture-off and default-source states use text/badges, not color alone. | Two cards remain within the shared content inset and wrap descriptions. |
+| History | Empty/populated toggles and the selected session row announce selection; event details remain readable text. | Lifecycle icons are paired with event labels. | The page and populated two-column layout remain inside the shared scroll region. |
+| Settings | Model/capture selectors, close choices, theme buttons, shortcut recorder, API entry, and opacity slider have accessible names. The slider remains keyboard-adjustable with a live numeric value. | Selected choices are announced; validation/conflict feedback is text and uses accessible text colors. | Equal-width cards wrap within the shared page scroll region; slider and temporary preview remain in their card. |
+| About | Social/website chips expose names and placeholder destinations; update and support actions have visible text. | Links retain readable text; provider/social colors are not the only labels. | Link chips wrap into rows; card copy wraps in the page scroll region. |
+| Thinking, API setup, provider disclosure dialogs | Modal focus cycles within each dialog. Escape cancels; opening focus is placed on the selected option, provider selector, or disclosure details. Callers restore focus after close. | Selected reasoning, validation results, and consent actions have text/icon cues. API errors never echo the entered value. | Dialogs cap to the usable work area; long content scrolls while action rows remain visible. |
+| Installer steps 1–6 | Step labels announce number/current/completed state. Focus starts on the primary content action for each step; Escape declines at T&C and goes back elsewhere. The T&C document supports Tab, PageUp/PageDown, Ctrl+Home, and Ctrl+End. | Permission status and draft/acceptance state are written in text. | Installer width/height and dialog heights are capped to the primary work area; T&C, API, permissions, and finish content scroll inside the frame. |
+| Active overlay and unavailable state | The overlay is not activated on show and has an accessible active-status name; all keyboard status/control remains in DeskMate. The unavailable state is an inline Home notice and takes no focus. | Green active dot is paired with “MOCK ACTIVE”/session text; unavailable state has a title and full message. | 64 logical-pixel overlay bounds scale to 64/80/96 physical pixels at 100/125/150% and clamp to `Screen.WorkingArea` (taskbar excluded). |
+
+#### 1280×720 sizing and contrast checks
+
+| Display scale | Shell minimum (logical) | Shell minimum (physical) | 64-unit overlay (physical) | Dialog/installer limit |
+|---|---:|---:|---:|---|
+| 100% | 768×432 | 768×432 | 64×64 | `WorkingArea / scale - 24` logical pixels |
+| 125% | 768×432 | 960×540 | 80×80 | `WorkingArea / scale - 24` logical pixels |
+| 150% | 768×432 | 1152×648 | 96×96 | `WorkingArea / scale - 24` logical pixels |
+
+The 16:9 shell values are covered by the existing `WindowSizing` unit cases. Overlay clamping is covered by `SettingsInteractionTests`; overlay placement uses physical work-area coordinates and excludes the taskbar. Light text variants measure at least 4.5:1 on white/card and muted surfaces: accessible tertiary `#696E78` is 5.12:1 on white and 4.61:1 on `#F1F3F7`; accessible link `#275FA6` is 6.41:1 on white. Dark accessible tertiary `#9299A5` is 5.49:1 on `#202329` and 5.08:1 on `#252932`; dark link `#7EAFF3` is 6.98:1 on `#202329` and 6.46:1 on `#252932`. Warning badges use theme-appropriate foregrounds.
+
+#### Verification limits and remaining review
+
+Debug and Release locked builds passed with zero warnings/errors. The requested `dotnet test DeskMate.sln` entry point still exits before discovery with an xUnit/Microsoft Testing Platform handshake failure (zero tests reported); invoking the built xUnit in-process runner directly passed all 46 tests. The requested native-window traversal/render check could not run: the Windows Computer Use bridge failed to connect twice before returning a window list. The 1280×720/100–150% matrix above is therefore source/layout and sizing-math evidence, not a screenshot-based confirmation of zero clipping or collision. The connecting indeterminate indicator remains paired with the visible “Connecting…” text. Avalonia 12.2's public `IPlatformSettings` API does not expose a reduced-motion preference, so dynamic OS preference switching remains an open platform/accessibility decision; nonessential app-authored control transitions are disabled unconditionally.
+
+Copy review found no new user-facing copy/legal approval. `TERMS.md` remains a draft requiring legal review, the owner/contact/governing-law/effective-date fields remain open, and provider eligibility/policy copy remains fictional. The UI-lock gate is still awaiting owner review.
 
 Review the shell and all screens at 100%, 125%, and 150% display scaling; check minimum-size layout, keyboard traversal, focus visibility, contrast, icon names, and reduced-motion behavior. Compare the six app pages together and all installer step/state samples together to catch spacing, icon, and footer drift. Review both unchecked/accepted consent states, provider-disclosure cancel/confirm paths, and the overlay's drag bounds, caption-control usability, 10–100% opacity range, capture exclusion, and accessible in-app/tray status. Record the user review and explicit UI-lock decision in DEVELOPMENT_GUIDE.md.
 

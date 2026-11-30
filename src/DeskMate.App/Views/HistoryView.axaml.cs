@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia.Controls;
+using Avalonia.Automation;
 using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -129,7 +130,7 @@ public partial class HistoryView : UserControl
             {
                 Text = $"{FormatTimestamp(record.StartedAtUtc, record.TimeZoneId)} · {FormatActiveDuration(record.CumulativeActiveDuration)} active",
                 FontSize = 12,
-                Foreground = Brush("TertiaryTextBrush"),
+                Foreground = Brush("AccessibleTertiaryTextBrush"),
                 TextWrapping = TextWrapping.Wrap
             });
             rowText.Children.Add(new TextBlock
@@ -154,11 +155,12 @@ public partial class HistoryView : UserControl
                 Tag = record.Id,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch
             };
+            var rowSelected = StringComparer.Ordinal.Equals(record.Id, _selectedRecordId);
             Avalonia.Automation.AutomationProperties.SetName(
                 button,
-                $"Select session {142 - index:0000}, {modelName}, {FormatActiveDuration(record.CumulativeActiveDuration)} active");
+                $"{(rowSelected ? "Selected" : "Select")} session {142 - index:0000}, {modelName}, {FormatActiveDuration(record.CumulativeActiveDuration)} active");
             button.Classes.Add("history-session-row");
-            if (StringComparer.Ordinal.Equals(record.Id, _selectedRecordId))
+            if (rowSelected)
             {
                 button.Classes.Add("selected");
             }
@@ -250,7 +252,7 @@ public partial class HistoryView : UserControl
                             {
                                 Text = FormatEventTime(item.OccurredAtUtc, record.TimeZoneId),
                                 FontSize = 12,
-                                Foreground = Brush("TertiaryTextBrush")
+                                Foreground = Brush("AccessibleTertiaryTextBrush")
                             }
                         }
                     }
@@ -276,7 +278,7 @@ public partial class HistoryView : UserControl
             Text = label,
             FontSize = 11,
             FontWeight = Avalonia.Media.FontWeight.SemiBold,
-            Foreground = Brush("TertiaryTextBrush")
+            Foreground = Brush("AccessibleTertiaryTextBrush")
         });
         content.Children.Add(new TextBlock
         {
@@ -309,6 +311,8 @@ public partial class HistoryView : UserControl
     {
         SetActive(EmptyViewButton, !_showPopulated);
         SetActive(PopulatedViewButton, _showPopulated);
+        AutomationProperties.SetName(EmptyViewButton, $"Show empty History mock state{(!_showPopulated ? ", selected" : string.Empty)}");
+        AutomationProperties.SetName(PopulatedViewButton, $"Show populated History mock state{(_showPopulated ? ", selected" : string.Empty)}");
     }
 
     private static void SetActive(Button button, bool active)

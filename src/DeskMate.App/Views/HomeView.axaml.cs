@@ -25,6 +25,7 @@ public partial class HomeView : UserControl
     private readonly DispatcherTimer _activeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer _stopTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private SessionOverlayWindow? _sessionOverlay;
+    private Button? _firstRecoveryAction;
     private CaptureSource _selectedSource = CaptureSource.Window;
     private string? _stateSwitcherMessage;
 
@@ -105,6 +106,10 @@ public partial class HomeView : UserControl
         }
 
         RenderSessionState();
+        if (_session.State == SessionState.SelectingSource)
+        {
+            WindowSourceButton.Focus();
+        }
     }
 
     private void OnWindowSourceClick(object? sender, RoutedEventArgs e)
@@ -123,6 +128,12 @@ public partial class HomeView : UserControl
     {
         SetSelected(WindowSourceButton, _selectedSource == CaptureSource.Window);
         SetSelected(FullScreenSourceButton, _selectedSource == CaptureSource.FullScreen);
+        Avalonia.Automation.AutomationProperties.SetName(
+            WindowSourceButton,
+            _selectedSource == CaptureSource.Window ? "Capture a Window, selected source" : "Select Capture a Window");
+        Avalonia.Automation.AutomationProperties.SetName(
+            FullScreenSourceButton,
+            _selectedSource == CaptureSource.FullScreen ? "Capture full Screen, selected source" : "Select Capture full Screen");
         SourceSelectionDetails.Text = _selectedSource switch
         {
             CaptureSource.Window => "At session start, the real flow uses the OS picker for one application window. This preview opens no picker.",
@@ -144,6 +155,7 @@ public partial class HomeView : UserControl
             {
                 _session.CancelDisclosure();
                 RenderSessionState();
+                StartSessionButton.Focus();
                 return;
             }
 
@@ -153,12 +165,25 @@ public partial class HomeView : UserControl
             {
                 _session.ConfirmDisclosure();
                 BeginMockConnection();
+                CancelConnectionButton.Focus();
             }
             else
             {
                 _session.CancelDisclosure();
                 RenderSessionState();
+                if (_session.State == SessionState.Interrupted)
+                {
+                    FocusFirstRecoveryAction();
+                }
+                else
+                {
+                    StartSessionButton.Focus();
+                }
             }
+        }
+        else if (_session.State == SessionState.Disclosure)
+        {
+            CancelInlineDisclosureButton.Focus();
         }
     }
 
@@ -166,12 +191,21 @@ public partial class HomeView : UserControl
     {
         _session.ConfirmDisclosure();
         BeginMockConnection();
+        CancelConnectionButton.Focus();
     }
 
     private void OnCancelDisclosureClick(object? sender, RoutedEventArgs e)
     {
         _session.CancelDisclosure();
         RenderSessionState();
+        if (_session.State == SessionState.Interrupted)
+        {
+            FocusFirstRecoveryAction();
+        }
+        else
+        {
+            StartSessionButton.Focus();
+        }
     }
 
     private void OnTermsPlaceholderClick(object? sender, RoutedEventArgs e)
@@ -205,6 +239,14 @@ public partial class HomeView : UserControl
         _connectionTimer.Stop();
         _session.CancelConnecting();
         RenderSessionState();
+        if (_session.State == SessionState.Idle)
+        {
+            StartSessionButton.Focus();
+        }
+        else if (_session.State == SessionState.Interrupted)
+        {
+            FocusFirstRecoveryAction();
+        }
     }
 
     private void OnStopSessionClick(object? sender, RoutedEventArgs e) => BeginStopSession();
@@ -225,6 +267,7 @@ public partial class HomeView : UserControl
         {
             _session.CompleteStopping();
             RenderSessionState();
+            StartSessionButton.Focus();
         }
     }
 
@@ -244,6 +287,14 @@ public partial class HomeView : UserControl
     {
         _session.CancelSourceSelection();
         RenderSessionState();
+        if (_session.State == SessionState.Idle)
+        {
+            StartSessionButton.Focus();
+        }
+        else if (_session.State == SessionState.Interrupted)
+        {
+            FocusFirstRecoveryAction();
+        }
     }
 
     private async void OnRecoveryPrimaryClick(string action)
@@ -264,12 +315,14 @@ public partial class HomeView : UserControl
             case "retry-resume":
                 _session.RetryAndResume();
                 BeginMockConnectionAfterTransition();
+                CancelConnectionButton.Focus();
                 return;
             case "choose-source":
                 _session.BeginSourceReselection();
                 _selectedSource = _session.SelectedSource;
                 UpdateSourceSelection();
                 RenderSessionState();
+                WindowSourceButton.Focus();
                 return;
             case "stop":
                 BeginStopSession();
@@ -290,6 +343,7 @@ public partial class HomeView : UserControl
         if (owner is not null)
         {
             await new ApiKeySetupDialog(MockModelCatalog.Providers, preferredProviderId).ShowDialog<bool>(owner);
+            owner.FindControl<Button>("SettingsApiSetupButton")?.Focus();
         }
     }
 
@@ -302,6 +356,7 @@ public partial class HomeView : UserControl
 
     private Control BuildRecoveryCard()
     {
+        _firstRecoveryAction = null;
         var (iconKey, title, message, actions) = _session.Failure switch
         {
             SessionFailureCode.CredentialRequired => (
@@ -384,9 +439,12 @@ public partial class HomeView : UserControl
             buttons.Children.Add(button);
         }
 
+        _firstRecoveryAction = buttons.Children.OfType<Button>().FirstOrDefault();
         content.Children.Add(buttons);
         return new Border { Classes = { "recovery-card" }, Child = content };
     }
+
+    private void FocusFirstRecoveryAction() => _firstRecoveryAction?.Focus();
 
     private Path CreateIcon(string resourceKey)
     {

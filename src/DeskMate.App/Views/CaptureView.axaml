@@ -13,7 +13,7 @@
         <StackPanel Spacing="5">
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Text="Capture modes" FontSize="{DynamicResource FontSizeSectionTitle}" FontWeight="SemiBold" />
-                <TextBlock Grid.Column="1" Text="Capture is off" FontSize="{DynamicResource FontSizeHelper}" Foreground="{DynamicResource TertiaryTextBrush}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="Capture is off" FontSize="{DynamicResource FontSizeHelper}" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" VerticalAlignment="Center" />
             </Grid>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="16" Margin="0,8,0,0">
                 <Button x:Name="WindowCard" Grid.Column="0" Classes="source-card selected" Click="OnWindowSourceClick" AutomationProperties.Name="Set Capture a Window as the default source">
@@ -27,7 +27,7 @@
                         <StackPanel Spacing="5">
                             <TextBlock Text="Capture a Window" FontSize="18" FontWeight="SemiBold" />
                             <TextBlock Text="Share one currently open application window." FontSize="14" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
-                            <TextBlock Text="At session start, choose one open window in the OS picker." FontSize="13" Foreground="{DynamicResource TertiaryTextBrush}" TextWrapping="Wrap" />
+                            <TextBlock Text="At session start, choose one open window in the OS picker." FontSize="13" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                         <TextBlock x:Name="WindowSelectLabel" Text="Default" FontSize="13" FontWeight="Medium" />
                     </StackPanel>
@@ -43,7 +43,7 @@
                         <StackPanel Spacing="5">
                             <TextBlock Text="Capture full Screen" FontSize="18" FontWeight="SemiBold" />
                             <TextBlock Text="Share the Windows Main monitor (primary display)." FontSize="14" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
-                            <TextBlock Text="Main is targeted automatically; no monitor chooser or secondary-display fallback." FontSize="13" Foreground="{DynamicResource TertiaryTextBrush}" TextWrapping="Wrap" />
+                            <TextBlock Text="Main is targeted automatically; no monitor chooser or secondary-display fallback." FontSize="13" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                         <TextBlock x:Name="FullScreenSelectLabel" Text="Set as default" FontSize="13" FontWeight="Medium" />
                     </StackPanel>
@@ -70,12 +70,6 @@
             <Setter Property="MinHeight" Value="250" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Stretch" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.12" />
-                    <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
-                </Transitions>
-            </Setter>
         </Style>
         <Style Selector="Button.source-card:pointerover">
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />

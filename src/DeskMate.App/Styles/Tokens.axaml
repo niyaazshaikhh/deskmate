@@ -13,11 +13,17 @@
             <SolidColorBrush x:Key="BorderBrush" Color="#E0E4EC" />
             <SolidColorBrush x:Key="PrimaryTextBrush" Color="#17181B" />
             <SolidColorBrush x:Key="PrimaryActionBrush" Color="#111214" />
+            <SolidColorBrush x:Key="PrimaryActionTextBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="PrimaryActionHoverBrush" Color="#292C32" />
+            <SolidColorBrush x:Key="PrimaryActionPressedBrush" Color="#363941" />
             <SolidColorBrush x:Key="SecondaryTextBrush" Color="#616570" />
             <SolidColorBrush x:Key="TertiaryTextBrush" Color="#777C86" />
+            <SolidColorBrush x:Key="AccessibleTertiaryTextBrush" Color="#696E78" />
             <SolidColorBrush x:Key="AccentBrush" Color="#3478D4" />
+            <SolidColorBrush x:Key="AccessibleAccentTextBrush" Color="#275FA6" />
             <SolidColorBrush x:Key="SuccessBrush" Color="#25804E" />
             <SolidColorBrush x:Key="WarningBrush" Color="#A65A00" />
+            <SolidColorBrush x:Key="WarningOnBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="ErrorBrush" Color="#C0392B" />
         </ResourceDictionary>
 
@@ -32,11 +38,17 @@
             <SolidColorBrush x:Key="BorderBrush" Color="#E0E4EC" />
             <SolidColorBrush x:Key="PrimaryTextBrush" Color="#17181B" />
             <SolidColorBrush x:Key="PrimaryActionBrush" Color="#111214" />
+            <SolidColorBrush x:Key="PrimaryActionTextBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="PrimaryActionHoverBrush" Color="#292C32" />
+            <SolidColorBrush x:Key="PrimaryActionPressedBrush" Color="#363941" />
             <SolidColorBrush x:Key="SecondaryTextBrush" Color="#616570" />
             <SolidColorBrush x:Key="TertiaryTextBrush" Color="#777C86" />
+            <SolidColorBrush x:Key="AccessibleTertiaryTextBrush" Color="#696E78" />
             <SolidColorBrush x:Key="AccentBrush" Color="#3478D4" />
+            <SolidColorBrush x:Key="AccessibleAccentTextBrush" Color="#275FA6" />
             <SolidColorBrush x:Key="SuccessBrush" Color="#25804E" />
             <SolidColorBrush x:Key="WarningBrush" Color="#A65A00" />
+            <SolidColorBrush x:Key="WarningOnBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="ErrorBrush" Color="#C0392B" />
         </ResourceDictionary>
 
@@ -48,11 +60,17 @@
             <SolidColorBrush x:Key="BorderBrush" Color="#3B414C" />
             <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F1F2F5" />
             <SolidColorBrush x:Key="PrimaryActionBrush" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="PrimaryActionTextBrush" Color="#17191E" />
+            <SolidColorBrush x:Key="PrimaryActionHoverBrush" Color="#E0E4EC" />
+            <SolidColorBrush x:Key="PrimaryActionPressedBrush" Color="#B5BAC5" />
             <SolidColorBrush x:Key="SecondaryTextBrush" Color="#B5BAC5" />
             <SolidColorBrush x:Key="TertiaryTextBrush" Color="#9299A5" />
+            <SolidColorBrush x:Key="AccessibleTertiaryTextBrush" Color="#9299A5" />
             <SolidColorBrush x:Key="AccentBrush" Color="#6FA8F2" />
+            <SolidColorBrush x:Key="AccessibleAccentTextBrush" Color="#7EAFF3" />
             <SolidColorBrush x:Key="SuccessBrush" Color="#55C58A" />
             <SolidColorBrush x:Key="WarningBrush" Color="#F0B45A" />
+            <SolidColorBrush x:Key="WarningOnBrush" Color="#17191E" />
             <SolidColorBrush x:Key="ErrorBrush" Color="#F07870" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>

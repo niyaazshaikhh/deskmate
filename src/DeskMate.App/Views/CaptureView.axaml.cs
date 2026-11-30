@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Automation;
 using Avalonia.Interactivity;
 using DeskMate.Application;
 using DeskMate.Domain;
@@ -41,6 +42,8 @@ public partial class CaptureView : UserControl
         FullScreenDefaultBadge.IsVisible = !windowSelected;
         WindowSelectLabel.Text = windowSelected ? "Default" : "Set as default";
         FullScreenSelectLabel.Text = windowSelected ? "Set as default" : "Default";
+        AutomationProperties.SetName(WindowCard, windowSelected ? "Capture a Window, selected as the default source" : "Set Capture a Window as the default source");
+        AutomationProperties.SetName(FullScreenCard, windowSelected ? "Set Capture full Screen as the default source" : "Capture full Screen, selected as the default source");
     }
 
     private static void SetSelected(Button card, bool selected)
