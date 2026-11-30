@@ -62,14 +62,22 @@
             <Border Grid.Row="1" Grid.Column="0" Classes="content-card settings-card">
                 <StackPanel Spacing="8">
                     <TextBlock Text="Keyboard shortcut" FontSize="16" FontWeight="SemiBold" />
-                    <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                    <Grid x:Name="ShortcutCurrentPanel" ColumnDefinitions="*,Auto" VerticalAlignment="Center">
                         <Border Classes="shortcut-keycap" HorizontalAlignment="Left">
                             <TextBlock x:Name="ShortcutReadout" Text="Ctrl + Alt + G" FontSize="13" FontWeight="Medium" />
                         </Border>
-                        <Button Grid.Column="1" Classes="phase-secondary compact-action" Content="Edit" Click="OnEditShortcutClick" AutomationProperties.Name="Edit session shortcut (mock only)" />
+                        <Button x:Name="ShortcutEditButton" Grid.Column="1" Classes="phase-secondary compact-action" Content="Edit" Click="OnEditShortcutClick" AutomationProperties.Name="Edit session shortcut (mock only)" />
                     </Grid>
-                    <TextBlock Text="Ctrl + Alt + one key · applies immediately if available" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
-                    <TextBlock x:Name="ShortcutFeedback" Text="Shortcut editing is mock-only; no system hotkey is registered." FontSize="12" Foreground="{DynamicResource TertiaryTextBrush}" IsVisible="False" TextWrapping="Wrap" />
+                    <StackPanel x:Name="ShortcutRecordingPanel" IsVisible="False" Spacing="7">
+                        <TextBlock Text="Recording shortcut" FontSize="13" FontWeight="SemiBold" />
+                        <TextBlock Text="Ctrl + Alt are fixed. Press one additional letter or number key." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBox x:Name="ShortcutCaptureBox" Classes="form-input shortcut-recording-readout" Text="Ctrl + Alt + [key]" IsReadOnly="True" KeyDown="OnShortcutCaptureKeyDown" AutomationProperties.Name="Shortcut recording field. Press one letter or number key." />
+                            <Button Grid.Column="1" Classes="phase-secondary compact-action" Content="Cancel" Click="OnCancelShortcutRecordingClick" AutomationProperties.Name="Cancel shortcut recording" />
+                        </Grid>
+                    </StackPanel>
+                    <TextBlock Text="Ctrl + Alt + one key · mock binding applies immediately; R demonstrates a mock conflict." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="ShortcutFeedback" Classes="shortcut-feedback" Text="Shortcut editing is mock-only; no system hotkey is registered." FontSize="12" IsVisible="False" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
@@ -210,6 +218,22 @@
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
             <Setter Property="CornerRadius" Value="6" />
             <Setter Property="Padding" Value="9,6" />
+        </Style>
+        <Style Selector="TextBox.shortcut-recording-readout">
+            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="TextBlock.shortcut-feedback">
+            <Setter Property="Foreground" Value="{DynamicResource TertiaryTextBrush}" />
+        </Style>
+        <Style Selector="TextBlock.shortcut-feedback.success">
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+        </Style>
+        <Style Selector="TextBlock.shortcut-feedback.warning">
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
         </Style>
         <Style Selector="Button.compact-action">
             <Setter Property="MinHeight" Value="34" />

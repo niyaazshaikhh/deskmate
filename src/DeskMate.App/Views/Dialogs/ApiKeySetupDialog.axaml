@@ -40,7 +40,7 @@
             <StackPanel Spacing="6">
                 <TextBlock Text="API key" FontSize="13" FontWeight="Medium" />
                 <TextBox x:Name="ApiKeyInput" Classes="form-input" PasswordChar="●" MinHeight="42" PlaceholderText="Enter API key" AutomationProperties.Name="API key (masked)" />
-                <TextBlock Text="The key stays masked. This mock does not validate or store it." FontSize="11" Foreground="{DynamicResource TertiaryTextBrush}" TextWrapping="Wrap" />
+                <TextBlock Text="The key stays masked. Mock format checks never contact a provider or store the key." FontSize="11" Foreground="{DynamicResource TertiaryTextBrush}" TextWrapping="Wrap" />
             </StackPanel>
 
             <Border Background="{DynamicResource MutedSurfaceBrush}" CornerRadius="12" Padding="12">
@@ -61,11 +61,12 @@
                        Foreground="{DynamicResource SecondaryTextBrush}"
                        TextWrapping="Wrap" />
 
-            <TextBlock x:Name="SaveFeedback" IsVisible="False" FontSize="12" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" />
+            <ProgressBar x:Name="ValidationProgress" Height="4" IsIndeterminate="True" IsVisible="False" />
+            <TextBlock x:Name="SaveFeedback" Classes="api-validation-message" IsVisible="False" FontSize="12" TextWrapping="Wrap" />
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,2,0,0">
                 <Button Classes="phase-secondary api-footer-button" Content="Cancel" Click="OnCancelClick" AutomationProperties.Name="Cancel API setup" />
-                <Button Classes="phase-primary api-footer-button" Content="Save API Key" Click="OnSaveClick" AutomationProperties.Name="Save API key (mock only)" />
+                <Button x:Name="SaveButton" Classes="phase-primary api-footer-button" Content="Save API Key" Click="OnSaveClick" AutomationProperties.Name="Save API key (mock only)" />
             </StackPanel>
         </StackPanel>
     </Border>
@@ -112,6 +113,12 @@
         <Style Selector="Button.api-footer-button">
             <Setter Property="MinWidth" Value="98" />
             <Setter Property="MinHeight" Value="38" />
+        </Style>
+        <Style Selector="TextBlock.api-validation-message">
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+        </Style>
+        <Style Selector="TextBlock.api-validation-message.pending">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
         </Style>
     </Window.Styles>
 </Window>

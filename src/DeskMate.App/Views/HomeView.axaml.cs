@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using DeskMate.App.Views.Dialogs;
+using DeskMate.App.Views.Overlay;
 using DeskMate.Application.Session;
 using DeskMate.Domain;
 using DeskMate.Domain.Session;
@@ -23,6 +24,7 @@ public partial class HomeView : UserControl
     private readonly DispatcherTimer _connectionTimer = new() { Interval = TimeSpan.FromMilliseconds(900) };
     private readonly DispatcherTimer _activeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer _stopTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private SessionOverlayWindow? _sessionOverlay;
     private CaptureSource _selectedSource = CaptureSource.Window;
     private string? _stateSwitcherMessage;
 
@@ -62,20 +64,30 @@ public partial class HomeView : UserControl
     }
 
     private string? SelectedMockModelId => (MockModelSelector.SelectedItem as ComboBoxItem)?.Tag as string;
+    private string? SelectedMockProviderId
+    {
+        get
+        {
+            var model = SelectedMockModelId is { } modelId ? MockModelCatalog.FindModel(modelId) : null;
+            return model is null
+                ? null
+                : MockModelCatalog.Providers.FirstOrDefault(provider => provider.Models.Any(item => item.Id == model.Id))?.Id;
+        }
+    }
     private CaptureSource MockSource => (MockSourceSelector.SelectedItem as ComboBoxItem)?.Tag is CaptureSource source ? source : CaptureSource.Window;
-    private bool MockCredentialAvailable => MockCredentialToggle.IsChecked == true;
+    private bool MockCredentialAvailable => MockCredentialToggle.IsChecked == true || MockCredentialAvailability.IsConfigured(SelectedMockProviderId);
     private bool MockMicrophoneEnabled => MockMicrophoneToggle.IsChecked == true;
 
     private void OnStartSessionClick(object? sender, RoutedEventArgs e) => BeginSessionPreflight();
 
-    private async void BeginSessionPreflight()
+    private async void BeginSessionPreflight(bool forceMissingCredential = false)
     {
         _stateSwitcherMessage = null;
         _connectionTimer.Stop();
         _stopTimer.Stop();
         var outcome = _session.BeginPreflight(
             SelectedMockModelId,
-            MockCredentialAvailable,
+            !forceMissingCredential && MockCredentialAvailable,
             MockSource,
             MockMicrophoneEnabled,
             DateTimeOffset.UtcNow);
@@ -84,7 +96,7 @@ public partial class HomeView : UserControl
         {
             case SessionPreflightOutcome.ApiSetupRequired:
                 _stateSwitcherMessage = "Preflight stayed Idle. Open Settings → Setup for API; this mock does not save credentials.";
-                await OpenSettingsApiSetupAsync();
+                await OpenSettingsApiSetupAsync(SelectedMockProviderId);
                 break;
             case SessionPreflightOutcome.ModelSelectionRequired:
                 _stateSwitcherMessage = "Preflight stayed Idle. Choose a default model before continuing.";
@@ -271,13 +283,13 @@ public partial class HomeView : UserControl
         RenderSessionState();
     }
 
-    private async Task OpenSettingsApiSetupAsync()
+    private async Task OpenSettingsApiSetupAsync(string? preferredProviderId = null)
     {
         var owner = TopLevel.GetTopLevel(this) as Window;
         _navigate("Settings");
         if (owner is not null)
         {
-            await new ApiKeySetupDialog(MockModelCatalog.Providers).ShowDialog(owner);
+            await new ApiKeySetupDialog(MockModelCatalog.Providers, preferredProviderId).ShowDialog<bool>(owner);
         }
     }
 
@@ -398,11 +410,13 @@ public partial class HomeView : UserControl
 
     private void OnToggleStateSwitcherClick(object? sender, RoutedEventArgs e) => StateSwitcherPanel.IsVisible = !StateSwitcherPanel.IsVisible;
 
+    private void OnMockOverlayUnavailableChanged(object? sender, RoutedEventArgs e) => SynchronizeOverlay(_session.State == SessionState.Active);
+
     private void OnPreviewMissingCredentialClick(object? sender, RoutedEventArgs e)
     {
         ResetForDebugPreview();
         MockCredentialToggle.IsChecked = false;
-        BeginSessionPreflight();
+        BeginSessionPreflight(forceMissingCredential: true);
         _stateSwitcherMessage = "Preview: missing credential · coordinator returned to Idle · Settings route requested.";
         RenderSessionState();
     }
@@ -532,6 +546,7 @@ public partial class HomeView : UserControl
     private void RenderSessionState()
     {
         var state = _session.State;
+        SynchronizeOverlay(state == SessionState.Active);
         StartSessionButton.IsVisible = state == SessionState.Idle;
         SourceSelectionPanel.IsVisible = state is SessionState.SelectingSource or SessionState.ReselectingSource;
         ConnectingPanel.IsVisible = state == SessionState.Connecting;
@@ -562,6 +577,29 @@ public partial class HomeView : UserControl
         StateSwitcherStatus.Text = stateMessage is null
             ? $"Coordinator state: {state}."
             : $"{stateMessage} · Coordinator state: {state}.";
+    }
+
+    private void SynchronizeOverlay(bool active)
+    {
+        var unavailable = active && MockOverlayUnavailableToggle.IsChecked == true;
+        OverlayUnavailableNotice.IsVisible = unavailable;
+        if (!active || unavailable)
+        {
+            _sessionOverlay?.Close();
+            _sessionOverlay = null;
+            return;
+        }
+
+        if (_sessionOverlay is { IsVisible: true })
+        {
+            return;
+        }
+
+        if (TopLevel.GetTopLevel(this) is Window owner)
+        {
+            _sessionOverlay = new SessionOverlayWindow(owner);
+            _sessionOverlay.Show(owner);
+        }
     }
 
     private static void SetSelected(Button button, bool selected)

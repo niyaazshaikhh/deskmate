@@ -7,14 +7,17 @@ using Avalonia.Styling;
 using DeskMate.Application;
 using DeskMate.Domain;
 using DeskMate.App.Views.Dialogs;
+using DeskMate.App.Views.Overlay;
 
 namespace DeskMate.App.Views;
 
 public partial class SettingsView : UserControl
 {
+    private static readonly IReadOnlySet<char> MockConflictingShortcutKeys = new HashSet<char> { 'R' };
     private MockUiStateStore _state = null!;
     private Window _owner = null!;
     private bool _initializing;
+    private bool _recordingShortcut;
     private readonly DispatcherTimer _previewTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
 
     public SettingsView()
@@ -73,6 +76,7 @@ public partial class SettingsView : UserControl
         SetChoice(CloseApplicationChoice, settings.CloseBehavior == CloseBehavior.CloseApplication);
         ShortcutReadout.Text = settings.Shortcut.ToString();
         ApplyThemeChoice(settings.Theme);
+        SessionOverlayWindow.SetSessionOpacity(settings.SessionIconOpacity.Value);
         OpacitySlider.Value = settings.SessionIconOpacity.Value;
         UpdateOpacityPreview(settings.SessionIconOpacity.Value);
     }
@@ -176,12 +180,73 @@ public partial class SettingsView : UserControl
         }
     }
 
-    private void OnEditShortcutClick(object? sender, RoutedEventArgs e) => ShortcutFeedback.IsVisible = true;
+    private void OnEditShortcutClick(object? sender, RoutedEventArgs e)
+    {
+        _recordingShortcut = true;
+        ShortcutFeedback.IsVisible = false;
+        ShortcutFeedback.Classes.Remove("success");
+        ShortcutFeedback.Classes.Remove("warning");
+        ShortcutCurrentPanel.IsVisible = false;
+        ShortcutRecordingPanel.IsVisible = true;
+        ShortcutCaptureBox.Text = "Ctrl + Alt + [key]";
+        Dispatcher.UIThread.Post(() => ShortcutCaptureBox.Focus());
+    }
+
+    private void OnShortcutCaptureKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (!_recordingShortcut)
+        {
+            return;
+        }
+
+        var result = ShortcutRecordingLogic.Process(
+            e.Key,
+            e.KeyModifiers,
+            _state.Settings.Shortcut,
+            MockConflictingShortcutKeys);
+        e.Handled = true;
+        if (result.Status == ShortcutRecordStatus.WaitingForKey)
+        {
+            return;
+        }
+
+        _recordingShortcut = false;
+        ShortcutRecordingPanel.IsVisible = false;
+        ShortcutCurrentPanel.IsVisible = true;
+        if (result.Status == ShortcutRecordStatus.Applied && result.Shortcut is { } shortcut)
+        {
+            _state.SetShortcut(shortcut);
+            ShortcutReadout.Text = shortcut.ToString();
+        }
+
+        ShortcutFeedback.Text = result.Message;
+        ShortcutFeedback.Classes.Remove("success");
+        ShortcutFeedback.Classes.Remove("warning");
+        ShortcutFeedback.Classes.Add(result.Status == ShortcutRecordStatus.Applied ? "success" : "warning");
+        ShortcutFeedback.IsVisible = true;
+        ShortcutEditButton.Focus();
+    }
+
+    private void OnCancelShortcutRecordingClick(object? sender, RoutedEventArgs e)
+    {
+        _recordingShortcut = false;
+        ShortcutRecordingPanel.IsVisible = false;
+        ShortcutCurrentPanel.IsVisible = true;
+        ShortcutFeedback.Text = "Recording cancelled. The current shortcut is unchanged.";
+        ShortcutFeedback.Classes.Remove("success");
+        ShortcutFeedback.Classes.Remove("warning");
+        ShortcutFeedback.IsVisible = true;
+        ShortcutEditButton.Focus();
+    }
 
     private async void OnSetupApiClick(object? sender, RoutedEventArgs e)
     {
         var dialog = new ApiKeySetupDialog(_state.Providers);
-        await dialog.ShowDialog(_owner);
+        if (await dialog.ShowDialog<bool>(_owner))
+        {
+            ApiKeyFeedback.Text = "Mock format accepted. No key was sent or stored; provider availability is simulated for this preview.";
+            ApiKeyFeedback.IsVisible = true;
+        }
     }
 
     private void OnOpacityValueChanged(object? sender, RangeBaseValueChangedEventArgs e)
@@ -193,6 +258,7 @@ public partial class SettingsView : UserControl
 
         var percent = Math.Clamp((int)Math.Round(e.NewValue), OpacityPercent.Minimum, OpacityPercent.Maximum);
         _state.SetSessionIconOpacity(percent);
+        SessionOverlayWindow.SetSessionOpacity(percent);
         UpdateOpacityPreview(percent);
         ShowTemporaryPreview();
     }
@@ -218,5 +284,76 @@ public partial class SettingsView : UserControl
     {
         _previewTimer.Stop();
         PreviewPanel.IsVisible = false;
+    }
+}
+
+public enum ShortcutRecordStatus
+{
+    WaitingForKey,
+    Applied,
+    Conflict,
+    Invalid
+}
+
+public readonly record struct ShortcutRecordingResult(
+    ShortcutRecordStatus Status,
+    SessionShortcut? Shortcut,
+    string Message);
+
+/// <summary>Pure app-focused shortcut capture rules; this does not inspect global/system bindings.</summary>
+public static class ShortcutRecordingLogic
+{
+    public static ShortcutRecordingResult Process(
+        Key key,
+        KeyModifiers modifiers,
+        SessionShortcut current,
+        IReadOnlySet<char> conflictingMockKeys)
+    {
+        if (IsModifier(key))
+        {
+            return new ShortcutRecordingResult(ShortcutRecordStatus.WaitingForKey, current, "Ctrl + Alt are fixed. Press one additional letter or number key.");
+        }
+
+        if ((modifiers & (KeyModifiers.Shift | KeyModifiers.Meta)) != 0 || !TryGetShortcutCharacter(key, out var character))
+        {
+            return new ShortcutRecordingResult(ShortcutRecordStatus.Invalid, current, "That key is not supported. The current shortcut is unchanged; select Edit to try again.");
+        }
+
+        var candidate = new SessionShortcut(character);
+        if (conflictingMockKeys.Contains(candidate.Key))
+        {
+            return new ShortcutRecordingResult(ShortcutRecordStatus.Conflict, current, $"Mock conflict for {candidate}; the current shortcut is unchanged. Select Edit to try again.");
+        }
+
+        return new ShortcutRecordingResult(ShortcutRecordStatus.Applied, candidate, $"{candidate} applied in this mock. No system hotkey was registered.");
+    }
+
+    private static bool IsModifier(Key key) => key is
+        Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or
+        Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin;
+
+    private static bool TryGetShortcutCharacter(Key key, out char character)
+    {
+        var name = key.ToString();
+        if (name.Length == 1 && name[0] is >= 'A' and <= 'Z')
+        {
+            character = name[0];
+            return true;
+        }
+
+        if (name.Length == 2 && name[0] == 'D' && name[1] is >= '0' and <= '9')
+        {
+            character = name[1];
+            return true;
+        }
+
+        if (name.StartsWith("NumPad", StringComparison.Ordinal) && name.Length == 7 && name[^1] is >= '0' and <= '9')
+        {
+            character = name[^1];
+            return true;
+        }
+
+        character = default;
+        return false;
     }
 }
