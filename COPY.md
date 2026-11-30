@@ -132,6 +132,21 @@
 
 Create approved copy for each case in [`DeskMate_Context.md`](DeskMate_Context.md#11-standard-app-expectations). Each error needs a plain-language cause and a useful recovery action. Do not include secrets or private screen contents in copy, logs, or status messages. App-generated toast notifications are out of the MVP.
 
+#### Session error catalog
+
+These messages are UI proposals; Phase 3 uses only deterministic mock failures. Safe codes contain no provider payloads, key material, or captured content.
+
+| Safe code | Cause shown to the user | Message | Recovery action |
+|---|---|---|---|
+| `SESSION_MODEL_REQUIRED` | No default model is selected. | “Choose a model before starting a session.” | **Choose Model** opens Model. |
+| `SESSION_CREDENTIAL_REQUIRED` | No provider credential is available. | “Set up a provider key before starting.” | **Setup for API** opens Settings; preflight stays Idle and no source picker opens. |
+| `SESSION_SOURCE_UNAVAILABLE` | The selected source cannot be created or is no longer available. | “Screen access isn’t available. No session was started.” | **Try Again** or return to source selection. During recovery, retain Interrupted and offer **Choose Source**. |
+| `SESSION_PERMISSION_DENIED` | The user cancelled or denied the applicable OS request. | “Access wasn’t granted. No session was started.” | **Try Again** or return to source selection; do not imply access was granted. |
+| `SESSION_CONNECT_FAILED` | The provider connection failed before the session became Active. | “DeskMate couldn’t connect. No session was started and nothing was shared.” | **Retry** / **Cancel · Home**. Recovery retries that fail remain Interrupted. |
+| `SESSION_PROVIDER_DISCONNECTED` | The provider disconnected after Active. | “Connection interrupted. Your session is paused.” | **Retry & Resume** or **Stop Session**. Active time stays paused until an explicit successful resume. |
+| `SESSION_CAPTURE_SOURCE_LOST` | The selected window closed or capture stopped. | “Capture stopped because the selected source is unavailable. Your session is paused.” | **Choose Source** or **Stop Session**; confirm a changed source before resuming. |
+| `SESSION_RECOVERY_CANCELLED` | The user cancelled source selection or a retry while Interrupted. | “Recovery was cancelled. Your session is still paused.” | Keep the existing session and paused active time; let the user retry, choose a source, or stop. |
+
 <a id="copy-installer-finish"></a>
 ### Installer finish
 

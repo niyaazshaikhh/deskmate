@@ -362,6 +362,21 @@ Every failure should end in a visible safe state, a short user-facing explanatio
 | Update signature, publisher, or architecture mismatch | Refuse installation; leave the current installed build intact; show a safe diagnostic code |
 | Unexpected app shutdown | OS releases process-owned capture/audio/socket handles; finalize/mark any persisted Active record as interrupted where possible. Next startup starts Idle, checks single-instance state, and never resumes media |
 
+#### Phase 3 safe session error catalog
+
+The shared UI and application layer use provider-neutral codes and copy. Adapters translate provider/OS-specific causes into these codes; never put exception text, credentials, raw screen contents, prompts, responses, or media in an error or diagnostic. The Phase 3 coordinator is UI-only and emits these mock outcomes without contacting a provider or the operating system.
+
+| Safe code | Cause | User-facing message | Recovery action |
+|---|---|---|---|
+| `SESSION_MODEL_REQUIRED` | No supported default model was selected. | “Choose a model before starting a session.” | Open Model. |
+| `SESSION_CREDENTIAL_REQUIRED` | No stored credential is available for the selected provider. | “Set up a provider key before starting.” | Stay Idle; open Settings → Setup for API before source selection. |
+| `SESSION_SOURCE_UNAVAILABLE` | Source creation failed, the target disappeared, or the primary display cannot be targeted. | “Screen access isn’t available. No session was started.” | For a new session, retry or return to source selection; during recovery, stay Interrupted and offer Choose Source. Full Screen remains Main-only. |
+| `SESSION_PERMISSION_DENIED` | The user cancelled or denied source/OS access. | “Access wasn’t granted. No session was started.” | Keep capture off; retry or return to source selection. During recovery, preserve the logical session and paused timer. |
+| `SESSION_CONNECT_FAILED` | Provider connection failed before Active. | “DeskMate couldn’t connect. No session was started and nothing was shared.” | Close partial work, release the selected source, and offer Retry / Cancel · Home. Failed resume remains Interrupted. |
+| `SESSION_PROVIDER_DISCONNECTED` | Provider disconnected after Active. | “Connection interrupted. Your session is paused.” | Stop media, clear queues, close the transport, pause active time, hide the overlay, then offer Retry & Resume / Stop Session. |
+| `SESSION_CAPTURE_SOURCE_LOST` | The selected window closed or capture ended. | “Capture stopped because the selected source is unavailable. Your session is paused.” | Stop media and pause active time; offer Choose Source / Stop Session. A changed source requires updated summary and confirmation. |
+| `SESSION_RECOVERY_CANCELLED` | The user cancelled retry or source reselection during recovery. | “Recovery was cancelled. Your session is still paused.” | Preserve the logical session and timer; remain Interrupted and wait for a new explicit action. |
+
 These cases need phase-specific acceptance criteria before their adapters are implemented. The initial failure matrix is intentionally conservative; any changed recovery behavior must be documented and reviewed before implementation.
 
 ## Deployment and operational model

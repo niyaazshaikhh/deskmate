@@ -24,7 +24,8 @@
                        FontSize="{DynamicResource FontSizeMetadata}"
                        Foreground="{DynamicResource TertiaryTextBrush}"
                        HorizontalAlignment="Center" />
-            <Button Classes="phase-primary home-start"
+            <Button x:Name="StartSessionButton"
+                    Classes="phase-primary home-start"
                     Content="Start Session"
                     AutomationProperties.Name="Start Session (mock only; not connected)"
                     ToolTip.Tip="Session start is a visual mock; no provider or capture is connected."
@@ -36,6 +37,67 @@
                        HorizontalAlignment="Center"
                        Text="Session start is not connected in this mock." />
         </StackPanel>
+
+        <Border x:Name="SourceSelectionPanel" Classes="session-flow-panel" IsVisible="False">
+            <StackPanel Spacing="10">
+                <StackPanel Spacing="3">
+                    <TextBlock Text="Choose a capture source" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock Text="This is a mock selection only. No picker, OS consent, or capture will start."
+                               FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="WindowSourceButton" Classes="source-choice selected" Content="Capture a Window" Click="OnWindowSourceClick" />
+                    <Button x:Name="FullScreenSourceButton" Classes="source-choice" Content="Capture full Screen" Click="OnFullScreenSourceClick" />
+                </StackPanel>
+                <TextBlock x:Name="SourceSelectionDetails" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                    <Button Classes="phase-secondary session-action" Content="Cancel" Click="OnCancelSourceClick" />
+                    <Button Classes="phase-primary session-action" Content="Continue" Click="OnContinueSourceClick" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Border x:Name="InlineDisclosurePanel" Classes="session-flow-panel" IsVisible="False">
+            <StackPanel Spacing="8">
+                <TextBlock Text="Review before starting · mock only" FontSize="14" FontWeight="SemiBold" />
+                <TextBlock x:Name="InlineDisclosureSummaryText" FontSize="13" Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap" />
+                <TextBlock Text="Tier unverified. Some free or trial plans may use content to improve services; check the provider’s current terms and avoid sensitive information. Nothing is sent in this mock."
+                           FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                <Button x:Name="InlineTermsLink" Classes="text-link" Content="Provider terms and data-use policy (placeholder) ↗" Click="OnTermsPlaceholderClick" />
+                <TextBlock x:Name="InlineTermsLinkStatus" FontSize="11" Foreground="{DynamicResource TertiaryTextBrush}" IsVisible="False" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                    <Button Classes="phase-secondary session-action" Content="Cancel" Click="OnCancelDisclosureClick" />
+                    <Button Classes="phase-primary session-action" Content="Confirm &amp; Start Session" Click="OnInlineConfirmClick" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Grid x:Name="ConnectingPanel" ColumnDefinitions="*,Auto" IsVisible="False">
+            <Border Classes="connecting-capsule">
+                <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+                    <TextBlock Text="Connecting…" Foreground="#FFFFFF" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <ProgressBar Width="60" Height="4" IsIndeterminate="True" Foreground="#FFFFFF" Background="#70747B" />
+                </StackPanel>
+            </Border>
+            <Button Grid.Column="1" Classes="phase-secondary session-action" Content="Cancel" Margin="8,0,0,0" Click="OnCancelConnectionClick" />
+        </Grid>
+
+        <Grid x:Name="ActiveSessionPanel" ColumnDefinitions="*,Auto" IsVisible="False">
+            <StackPanel Spacing="5">
+                <TextBlock Text="MOCK ACTIVE · no provider or capture is connected" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TertiaryTextBrush}" />
+                <TextBlock x:Name="ActiveStateDetails" Text="Session preview" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <TextBlock x:Name="ActiveTimerText" Text="00:00" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Button Classes="phase-primary session-action" Content="Stop Session" Click="OnStopSessionClick" />
+            </StackPanel>
+        </Grid>
+
+        <Border x:Name="StoppingPanel" Classes="session-flow-panel" IsVisible="False">
+            <TextBlock Text="Stopping mock session…" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
+        </Border>
+
+        <ContentControl x:Name="RecoveryCardHost" />
 
         <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16">
             <Button Grid.Column="0" Classes="support-card" AutomationProperties.Name="Quick Start: choose the default model" Click="OnQuickStartClick">
@@ -70,7 +132,64 @@
                 </StackPanel>
             </Button>
         </Grid>
+
+        <Border x:Name="SessionGuidancePanel" Classes="session-guidance-panel" IsVisible="False">
+            <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="Session guidance" FontSize="19" FontWeight="SemiBold" />
+                        <TextBlock Text="Responses from your active session appear here." FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
+                    </StackPanel>
+                    <Border Grid.Column="1" Classes="mock-active-badge"><TextBlock Text="MOCK EXAMPLE" FontSize="10" FontWeight="SemiBold" /></Border>
+                </Grid>
+                <Border Classes="guidance-message">
+                    <StackPanel Spacing="7">
+                        <TextBlock Text="Latest exchange · fictional sample" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TertiaryTextBrush}" />
+                        <TextBlock Text="What should I review here?" FontSize="14" FontWeight="SemiBold" />
+                        <TextBlock Text="This sample response demonstrates a guidance-only explanation. DeskMate will not change files or operate another app." FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="Guidance only · no controls or actions are performed in other apps." FontSize="12" Foreground="{DynamicResource TertiaryTextBrush}" />
+            </StackPanel>
+        </Border>
+
+        <Border Classes="state-switcher-frame">
+            <StackPanel Spacing="8">
+                <Button Classes="state-switcher-heading" Content="Debug / mock-only session state switcher" Click="OnToggleStateSwitcherClick" AutomationProperties.Name="Expand the mock session state review panel" />
+                <StackPanel x:Name="StateSwitcherPanel" IsVisible="False" Spacing="9">
+                    <TextBlock Text="Use these controls to preview each error and recovery state. They do not call providers or operating-system services."
+                               FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto">
+                        <ComboBox x:Name="MockModelSelector" Grid.Row="0" Grid.Column="0" Classes="form-select" AutomationProperties.Name="Mock session model" />
+                        <ComboBox x:Name="MockSourceSelector" Grid.Row="0" Grid.Column="1" Classes="form-select" AutomationProperties.Name="Mock session capture source" />
+                        <CheckBox x:Name="MockCredentialToggle" Grid.Row="0" Grid.Column="2" Content="Mock credential available" VerticalAlignment="Center" />
+                    </Grid>
+                    <CheckBox x:Name="MockMicrophoneToggle" Content="Mock microphone enabled" />
+                    <WrapPanel Orientation="Horizontal" ItemWidth="154" ItemHeight="36">
+                        <Button Classes="phase-secondary state-switcher-action" Content="Missing credential" Click="OnPreviewMissingCredentialClick" />
+                        <Button Classes="phase-secondary state-switcher-action" Content="Missing model" Click="OnPreviewMissingModelClick" />
+                        <Button Classes="phase-secondary state-switcher-action" Content="Source / permission failure" Click="OnPreviewSourceFailureClick" />
+                        <Button Classes="phase-secondary state-switcher-action" Content="Pre-active connection failure" Click="OnPreviewConnectionFailureClick" />
+                        <Button Classes="phase-secondary state-switcher-action" Content="Preview Connecting" Click="OnPreviewConnectingClick" />
+                        <Button Classes="phase-secondary state-switcher-action" Content="Preview Active" Click="OnPreviewActiveClick" />
+                        <Button Classes="phase-secondary state-switcher-action" Content="Provider disconnect" Click="OnPreviewProviderDisconnectClick" />
+                        <Button Classes="phase-secondary state-switcher-action" Content="Capture source loss" Click="OnPreviewCaptureLossClick" />
+                        <Button Classes="phase-secondary state-switcher-action" Content="Failed resume" Click="OnPreviewFailedResumeClick" />
+                        <Button Classes="phase-secondary state-switcher-action" Content="Recovery source failure" Click="OnPreviewRecoverySourceFailureClick" />
+                        <Button Classes="phase-secondary state-switcher-action" Content="Cancel recovery" Click="OnPreviewCancelRecoveryClick" />
+                        <Button Classes="phase-secondary state-switcher-action" Content="Reset mock session" Click="OnResetMockSessionClick" />
+                    </WrapPanel>
+                    <TextBlock x:Name="StateSwitcherStatus" FontSize="11" Foreground="{DynamicResource TertiaryTextBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
     </StackPanel>
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <Geometry x:Key="IconMockShieldAlert">M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11ZM12 8v4M12 16h.01</Geometry>
+        </ResourceDictionary>
+    </UserControl.Resources>
 
     <UserControl.Styles>
         <Style Selector="Button.home-start">
@@ -126,6 +245,103 @@
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
             <Setter Property="CornerRadius" Value="6" />
             <Setter Property="Padding" Value="8,4" />
+        </Style>
+        <Style Selector="Border.session-flow-panel">
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Padding" Value="16" />
+        </Style>
+        <Style Selector="Button.session-action">
+            <Setter Property="MinWidth" Value="102" />
+            <Setter Property="MinHeight" Value="38" />
+        </Style>
+        <Style Selector="Button.source-choice">
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Padding" Value="12,8" />
+        </Style>
+        <Style Selector="Button.source-choice.selected">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.source-choice:focus, Button.text-link:focus, Button.state-switcher-heading:focus">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Border.connecting-capsule">
+            <Setter Property="Background" Value="#111214" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Padding" Value="18,10" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.session-guidance-panel">
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Padding" Value="20" />
+        </Style>
+        <Style Selector="Border.guidance-message">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="16" />
+        </Style>
+        <Style Selector="Border.mock-active-badge">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Padding" Value="9,5" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+        <Style Selector="Border.state-switcher-frame">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="10" />
+        </Style>
+        <Style Selector="Button.state-switcher-heading">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.state-switcher-action">
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+        <Style Selector="Button.text-link">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="0,3" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Border.recovery-card">
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Padding" Value="16" />
+        </Style>
+        <Style Selector="Path.recovery-icon">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Fill" Value="Transparent" />
+            <Setter Property="Stroke" Value="{DynamicResource WarningBrush}" />
+            <Setter Property="StrokeThickness" Value="2" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
         </Style>
     </UserControl.Styles>
 </UserControl>

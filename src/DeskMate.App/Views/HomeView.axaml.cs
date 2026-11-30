@@ -1,15 +1,44 @@
+using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using DeskMate.App.Views.Dialogs;
+using DeskMate.Application.Session;
+using DeskMate.Domain;
+using DeskMate.Domain.Session;
+using Path = Avalonia.Controls.Shapes.Path;
 
 namespace DeskMate.App.Views;
 
 public partial class HomeView : UserControl
 {
+    private static readonly Geometry ShieldAlertGeometry = Geometry.Parse("M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11ZM12 8v4M12 16h.01");
     private Action<string> _navigate = static _ => { };
+    private readonly MockSessionCoordinator _session = new();
+    private readonly DispatcherTimer _connectionTimer = new() { Interval = TimeSpan.FromMilliseconds(900) };
+    private readonly DispatcherTimer _activeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _stopTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private CaptureSource _selectedSource = CaptureSource.Window;
+    private string? _stateSwitcherMessage;
 
     public HomeView()
     {
         InitializeComponent();
+        InitializeMockStateSwitcher();
+        _connectionTimer.Tick += OnMockConnectionElapsed;
+        _activeTimer.Tick += OnActiveTimerTick;
+        _stopTimer.Tick += OnStopAnimationElapsed;
+        RenderSessionState();
+    }
+
+    public HomeView(Action<string> navigate) : this()
+    {
+        _navigate = navigate;
     }
 
     public void SetNavigationHandler(Action<string> navigate) => _navigate = navigate;
@@ -18,5 +47,542 @@ public partial class HomeView : UserControl
 
     private void OnRecentActivityClick(object? sender, RoutedEventArgs e) => _navigate("History");
 
-    private void OnStartSessionClick(object? sender, RoutedEventArgs e) => StartSessionFeedback.IsVisible = true;
+    private void InitializeMockStateSwitcher()
+    {
+        foreach (var model in MockModelCatalog.Models)
+        {
+            var provider = MockModelCatalog.Providers.First(item => item.Models.Any(candidate => candidate.Id == model.Id));
+            MockModelSelector.Items.Add(new ComboBoxItem { Content = $"{model.DisplayName} · {provider.DisplayName}", Tag = model.Id });
+        }
+
+        MockModelSelector.SelectedIndex = MockModelSelector.Items.Count > 0 ? 0 : -1;
+        MockSourceSelector.Items.Add(new ComboBoxItem { Content = "Capture a Window", Tag = CaptureSource.Window });
+        MockSourceSelector.Items.Add(new ComboBoxItem { Content = "Capture full Screen", Tag = CaptureSource.FullScreen });
+        MockSourceSelector.SelectedIndex = 0;
+    }
+
+    private string? SelectedMockModelId => (MockModelSelector.SelectedItem as ComboBoxItem)?.Tag as string;
+    private CaptureSource MockSource => (MockSourceSelector.SelectedItem as ComboBoxItem)?.Tag is CaptureSource source ? source : CaptureSource.Window;
+    private bool MockCredentialAvailable => MockCredentialToggle.IsChecked == true;
+    private bool MockMicrophoneEnabled => MockMicrophoneToggle.IsChecked == true;
+
+    private void OnStartSessionClick(object? sender, RoutedEventArgs e) => BeginSessionPreflight();
+
+    private async void BeginSessionPreflight()
+    {
+        _stateSwitcherMessage = null;
+        _connectionTimer.Stop();
+        _stopTimer.Stop();
+        var outcome = _session.BeginPreflight(
+            SelectedMockModelId,
+            MockCredentialAvailable,
+            MockSource,
+            MockMicrophoneEnabled,
+            DateTimeOffset.UtcNow);
+
+        switch (outcome)
+        {
+            case SessionPreflightOutcome.ApiSetupRequired:
+                _stateSwitcherMessage = "Preflight stayed Idle. Open Settings → Setup for API; this mock does not save credentials.";
+                await OpenSettingsApiSetupAsync();
+                break;
+            case SessionPreflightOutcome.ModelSelectionRequired:
+                _stateSwitcherMessage = "Preflight stayed Idle. Choose a default model before continuing.";
+                _navigate("Model");
+                break;
+        }
+
+        RenderSessionState();
+    }
+
+    private void OnWindowSourceClick(object? sender, RoutedEventArgs e)
+    {
+        _selectedSource = CaptureSource.Window;
+        UpdateSourceSelection();
+    }
+
+    private void OnFullScreenSourceClick(object? sender, RoutedEventArgs e)
+    {
+        _selectedSource = CaptureSource.FullScreen;
+        UpdateSourceSelection();
+    }
+
+    private void UpdateSourceSelection()
+    {
+        SetSelected(WindowSourceButton, _selectedSource == CaptureSource.Window);
+        SetSelected(FullScreenSourceButton, _selectedSource == CaptureSource.FullScreen);
+        SourceSelectionDetails.Text = _selectedSource switch
+        {
+            CaptureSource.Window => "At session start, the real flow uses the OS picker for one application window. This preview opens no picker.",
+            CaptureSource.FullScreen => "The real flow targets Windows Main (primary display) automatically; there is no monitor chooser or secondary-display fallback. This preview requests no OS access.",
+            _ => string.Empty
+        };
+    }
+
+    private void OnContinueSourceClick(object? sender, RoutedEventArgs e) => ContinueFromSourceSelection();
+
+    private async void ContinueFromSourceSelection()
+    {
+        var needsFullDisclosure = _session.ChooseSource(_selectedSource, MockMicrophoneEnabled);
+        RenderSessionState();
+
+        if (needsFullDisclosure && _session.CurrentDisclosure is { } context)
+        {
+            if (TopLevel.GetTopLevel(this) is not Window owner)
+            {
+                _session.CancelDisclosure();
+                RenderSessionState();
+                return;
+            }
+
+            var dialog = new ProviderDisclosureDialog(context);
+            var confirmed = await dialog.ShowDialog<bool>(owner);
+            if (confirmed)
+            {
+                _session.ConfirmDisclosure();
+                BeginMockConnection();
+            }
+            else
+            {
+                _session.CancelDisclosure();
+                RenderSessionState();
+            }
+        }
+    }
+
+    private void OnInlineConfirmClick(object? sender, RoutedEventArgs e)
+    {
+        _session.ConfirmDisclosure();
+        BeginMockConnection();
+    }
+
+    private void OnCancelDisclosureClick(object? sender, RoutedEventArgs e)
+    {
+        _session.CancelDisclosure();
+        RenderSessionState();
+    }
+
+    private void OnTermsPlaceholderClick(object? sender, RoutedEventArgs e)
+    {
+        InlineTermsLinkStatus.Text = "Placeholder destination · no website was opened.";
+        InlineTermsLinkStatus.IsVisible = true;
+    }
+
+    private void BeginMockConnection()
+    {
+        _connectionTimer.Stop();
+        RenderSessionState();
+        _connectionTimer.Start();
+    }
+
+    private void OnMockConnectionElapsed(object? sender, EventArgs e)
+    {
+        _connectionTimer.Stop();
+        if (_session.State != SessionState.Connecting)
+        {
+            return;
+        }
+
+        _session.CompleteMockConnection(DateTimeOffset.UtcNow);
+        _activeTimer.Start();
+        RenderSessionState();
+    }
+
+    private void OnCancelConnectionClick(object? sender, RoutedEventArgs e)
+    {
+        _connectionTimer.Stop();
+        _session.CancelConnecting();
+        RenderSessionState();
+    }
+
+    private void OnStopSessionClick(object? sender, RoutedEventArgs e) => BeginStopSession();
+
+    private void BeginStopSession()
+    {
+        _activeTimer.Stop();
+        _connectionTimer.Stop();
+        _session.BeginStopping(DateTimeOffset.UtcNow);
+        RenderSessionState();
+        _stopTimer.Start();
+    }
+
+    private void OnStopAnimationElapsed(object? sender, EventArgs e)
+    {
+        _stopTimer.Stop();
+        if (_session.State == SessionState.Stopping)
+        {
+            _session.CompleteStopping();
+            RenderSessionState();
+        }
+    }
+
+    private void OnActiveTimerTick(object? sender, EventArgs e)
+    {
+        if (_session.State == SessionState.Active)
+        {
+            ActiveTimerText.Text = FormatElapsed(_session.ActiveElapsed(DateTimeOffset.UtcNow));
+        }
+        else
+        {
+            _activeTimer.Stop();
+        }
+    }
+
+    private void OnCancelSourceClick(object? sender, RoutedEventArgs e)
+    {
+        _session.CancelSourceSelection();
+        RenderSessionState();
+    }
+
+    private async void OnRecoveryPrimaryClick(string action)
+    {
+        switch (action)
+        {
+            case "setup-api":
+                _stateSwitcherMessage = "Open Settings → Setup for API. Key setup remains a mock and cannot create a credential.";
+                await OpenSettingsApiSetupAsync();
+                break;
+            case "model":
+                _navigate("Model");
+                break;
+            case "retry-initial":
+                _session.ClearIdleFailure();
+                BeginSessionPreflight();
+                return;
+            case "retry-resume":
+                _session.RetryAndResume();
+                BeginMockConnectionAfterTransition();
+                return;
+            case "choose-source":
+                _session.BeginSourceReselection();
+                _selectedSource = _session.SelectedSource;
+                UpdateSourceSelection();
+                RenderSessionState();
+                return;
+            case "stop":
+                BeginStopSession();
+                return;
+            case "cancel-idle":
+                _session.ClearIdleFailure();
+                _stateSwitcherMessage = null;
+                break;
+        }
+
+        RenderSessionState();
+    }
+
+    private async Task OpenSettingsApiSetupAsync()
+    {
+        var owner = TopLevel.GetTopLevel(this) as Window;
+        _navigate("Settings");
+        if (owner is not null)
+        {
+            await new ApiKeySetupDialog(MockModelCatalog.Providers).ShowDialog(owner);
+        }
+    }
+
+    private void BeginMockConnectionAfterTransition()
+    {
+        _connectionTimer.Stop();
+        RenderSessionState();
+        _connectionTimer.Start();
+    }
+
+    private Control BuildRecoveryCard()
+    {
+        var (iconKey, title, message, actions) = _session.Failure switch
+        {
+            SessionFailureCode.CredentialRequired => (
+                "IconKey",
+                "Set up a provider key",
+                "A provider credential is required before a session can start. This mock stays in Idle and does not open a source picker or contact a provider.",
+                new[] { ("Setup for API", "setup-api", false) }),
+            SessionFailureCode.ModelRequired => (
+                "IconModel",
+                "Choose a model first",
+                "Select a default model in the Model section before starting a session.",
+                new[] { ("Choose Model", "model", false) }),
+            SessionFailureCode.PermissionDenied or SessionFailureCode.SourceUnavailable => (
+                "IconMockShieldAlert",
+                "Source or permission unavailable",
+                "No source is ready or access was denied. No provider connection, capture, timer, or History session started.",
+                new[] { ("Try Again", "retry-initial", true), ("Cancel · Home", "cancel-idle", false) }),
+            SessionFailureCode.ConnectionFailed when _session.State == SessionState.Interrupted => (
+                "IconLinkOff",
+                "Could not resume connection",
+                "The retry failed. The logical session remains paused, active time is preserved, and no content was sent.",
+                new[] { ("Retry & Resume", "retry-resume", true), ("Stop Session", "stop", false) }),
+            SessionFailureCode.ConnectionFailed => (
+                "IconLinkOff",
+                "Could not connect",
+                "The session did not become active. The partial mock connection was closed; no capture, timer, or History record started.",
+                new[] { ("Retry", "retry-initial", true), ("Cancel · Home", "cancel-idle", false) }),
+            SessionFailureCode.ProviderDisconnected => (
+                "IconPauseCircle",
+                "Connection interrupted",
+                "The logical session is retained. Media is stopped, active time is paused, and DeskMate will not reconnect automatically.",
+                new[] { ("Retry & Resume", "retry-resume", true), ("Stop Session", "stop", false) }),
+            SessionFailureCode.CaptureSourceLost => (
+                "IconMonitorX",
+                "Capture source lost",
+                "The selected source is no longer available. The session is paused and no source switch or content send happens automatically.",
+                new[] { ("Choose Source", "choose-source", true), ("Stop Session", "stop", false) }),
+            SessionFailureCode.RecoveryCancelled => (
+                "IconMockShieldAlert",
+                "Session still paused",
+                _session.Notice ?? "Recovery was cancelled. No new source was confirmed and the active timer remains paused.",
+                new[] { ("Choose Source", "choose-source", true), ("Stop Session", "stop", false) }),
+            _ => (string.Empty, string.Empty, string.Empty, Array.Empty<(string, string, bool)>())
+        };
+
+        if (title.Length == 0)
+        {
+            return new Border { IsVisible = false };
+        }
+
+        var icon = CreateIcon(iconKey);
+        var content = new StackPanel { Spacing = 10 };
+        var heading = new Grid { ColumnDefinitions = new ColumnDefinitions("30,*"), ColumnSpacing = 10 };
+        heading.Children.Add(icon);
+        var headingText = new StackPanel
+        {
+            Spacing = 4,
+            Children =
+            {
+                new TextBlock { Text = title, FontSize = 16, FontWeight = Avalonia.Media.FontWeight.SemiBold },
+                new TextBlock { Text = message, FontSize = 12, Foreground = Brush("SecondaryTextBrush"), TextWrapping = TextWrapping.Wrap }
+            }
+        };
+        Grid.SetColumn(headingText, 1);
+        heading.Children.Add(headingText);
+        content.Children.Add(heading);
+
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 };
+        foreach (var (label, action, primary) in actions)
+        {
+            var button = new Button
+            {
+                Content = label,
+                MinHeight = 36,
+                MinWidth = 102,
+                Classes = { primary ? "phase-primary" : "phase-secondary" }
+            };
+            Avalonia.Automation.AutomationProperties.SetName(button, label);
+            button.Click += (_, _) => OnRecoveryPrimaryClick(action);
+            buttons.Children.Add(button);
+        }
+
+        content.Children.Add(buttons);
+        return new Border { Classes = { "recovery-card" }, Child = content };
+    }
+
+    private Path CreateIcon(string resourceKey)
+    {
+        var geometry = resourceKey == "IconMockShieldAlert"
+            ? ShieldAlertGeometry
+            : Avalonia.Application.Current?.FindResource(resourceKey) as Geometry;
+        return new Path
+        {
+            Data = geometry,
+            Width = 24,
+            Height = 24,
+            Fill = Brushes.Transparent,
+            Stroke = Brush(resourceKey is "IconMockShieldAlert" or "IconMonitorX" or "IconLinkOff" ? "WarningBrush" : "SecondaryTextBrush"),
+            StrokeThickness = 2,
+            StrokeLineCap = PenLineCap.Round,
+            StrokeJoin = PenLineJoin.Round,
+            VerticalAlignment = VerticalAlignment.Top,
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+    }
+
+    private void OnToggleStateSwitcherClick(object? sender, RoutedEventArgs e) => StateSwitcherPanel.IsVisible = !StateSwitcherPanel.IsVisible;
+
+    private void OnPreviewMissingCredentialClick(object? sender, RoutedEventArgs e)
+    {
+        ResetForDebugPreview();
+        MockCredentialToggle.IsChecked = false;
+        BeginSessionPreflight();
+        _stateSwitcherMessage = "Preview: missing credential · coordinator returned to Idle · Settings route requested.";
+        RenderSessionState();
+    }
+
+    private void OnPreviewMissingModelClick(object? sender, RoutedEventArgs e)
+    {
+        ResetForDebugPreview();
+        MockCredentialToggle.IsChecked = true;
+        MockModelSelector.SelectedIndex = -1;
+        BeginSessionPreflight();
+        _stateSwitcherMessage = "Preview: missing model · coordinator returned to Idle · Model route requested.";
+        RenderSessionState();
+    }
+
+    private void OnPreviewSourceFailureClick(object? sender, RoutedEventArgs e)
+    {
+        ResetForDebugPreview();
+        MockCredentialToggle.IsChecked = true;
+        _session.PreviewSourceFailure(SelectedMockModelId, MockSource, MockMicrophoneEnabled, SessionFailureCode.PermissionDenied, DateTimeOffset.UtcNow);
+        _stateSwitcherMessage = "Preview: source / permission failure · no OS prompt was opened.";
+        RenderSessionState();
+    }
+
+    private void OnPreviewConnectionFailureClick(object? sender, RoutedEventArgs e)
+    {
+        ResetForDebugPreview();
+        MockCredentialToggle.IsChecked = true;
+        _session.PreviewConnectionFailure(SelectedMockModelId, MockSource, MockMicrophoneEnabled, DateTimeOffset.UtcNow);
+        _stateSwitcherMessage = "Preview: pre-active connection failure · no provider request or History record.";
+        RenderSessionState();
+    }
+
+    private void OnPreviewConnectingClick(object? sender, RoutedEventArgs e)
+    {
+        ResetForDebugPreview();
+        MockCredentialToggle.IsChecked = true;
+        _session.PreviewConnecting(SelectedMockModelId, MockSource, MockMicrophoneEnabled, DateTimeOffset.UtcNow);
+        _stateSwitcherMessage = "Preview: Connecting · select Cancel to return to Idle.";
+        RenderSessionState();
+    }
+
+    private void OnPreviewActiveClick(object? sender, RoutedEventArgs e)
+    {
+        ResetForDebugPreview();
+        MockCredentialToggle.IsChecked = true;
+        _session.PreviewActive(SelectedMockModelId, MockSource, MockMicrophoneEnabled, DateTimeOffset.UtcNow);
+        StartActiveTimer();
+        _stateSwitcherMessage = "Preview: mock Active · timer runs only in this local UI preview.";
+        RenderSessionState();
+    }
+
+    private void OnPreviewProviderDisconnectClick(object? sender, RoutedEventArgs e)
+    {
+        ResetForDebugPreview();
+        MockCredentialToggle.IsChecked = true;
+        _session.PreviewProviderDisconnect(SelectedMockModelId, MockSource, MockMicrophoneEnabled, DateTimeOffset.UtcNow);
+        _activeTimer.Stop();
+        _stateSwitcherMessage = "Preview: provider disconnect · logical session retained and active time paused.";
+        RenderSessionState();
+    }
+
+    private void OnPreviewCaptureLossClick(object? sender, RoutedEventArgs e)
+    {
+        ResetForDebugPreview();
+        MockCredentialToggle.IsChecked = true;
+        _session.PreviewCaptureLoss(SelectedMockModelId, MockSource, MockMicrophoneEnabled, DateTimeOffset.UtcNow);
+        _activeTimer.Stop();
+        _stateSwitcherMessage = "Preview: capture source lost · no source was changed automatically.";
+        RenderSessionState();
+    }
+
+    private void OnPreviewFailedResumeClick(object? sender, RoutedEventArgs e)
+    {
+        ResetForDebugPreview();
+        MockCredentialToggle.IsChecked = true;
+        _session.PreviewFailedResume(SelectedMockModelId, MockSource, MockMicrophoneEnabled, DateTimeOffset.UtcNow);
+        _activeTimer.Stop();
+        _stateSwitcherMessage = "Preview: resume failed · session remains Interrupted and active time remains paused.";
+        RenderSessionState();
+    }
+
+    private void OnPreviewRecoverySourceFailureClick(object? sender, RoutedEventArgs e)
+    {
+        ResetForDebugPreview();
+        MockCredentialToggle.IsChecked = true;
+        _session.PreviewRecoverySourceFailure(SelectedMockModelId, MockSource, MockMicrophoneEnabled, SessionFailureCode.SourceUnavailable, DateTimeOffset.UtcNow);
+        _activeTimer.Stop();
+        _stateSwitcherMessage = "Preview: recovery source failed · session remains Interrupted and active time remains paused.";
+        RenderSessionState();
+    }
+
+    private void OnPreviewCancelRecoveryClick(object? sender, RoutedEventArgs e)
+    {
+        ResetForDebugPreview();
+        MockCredentialToggle.IsChecked = true;
+        _session.PreviewCancelledRecovery(SelectedMockModelId, MockSource, MockMicrophoneEnabled, DateTimeOffset.UtcNow);
+        _stateSwitcherMessage = "Preview: source recovery cancelled · session remains Interrupted with paused time.";
+        RenderSessionState();
+    }
+
+    private void OnResetMockSessionClick(object? sender, RoutedEventArgs e)
+    {
+        ResetForDebugPreview();
+        MockCredentialToggle.IsChecked = false;
+        _stateSwitcherMessage = "Mock session state reset to Idle.";
+        RenderSessionState();
+    }
+
+    private void ResetForDebugPreview()
+    {
+        _connectionTimer.Stop();
+        _activeTimer.Stop();
+        _stopTimer.Stop();
+        _session.ResetPreview(DateTimeOffset.UtcNow);
+        MockModelSelector.SelectedIndex = MockModelSelector.Items.Count > 0 ? 0 : -1;
+        MockSourceSelector.SelectedIndex = 0;
+        MockMicrophoneToggle.IsChecked = false;
+    }
+
+    private void StartActiveTimer()
+    {
+        _activeTimer.Stop();
+        _activeTimer.Start();
+        ActiveTimerText.Text = FormatElapsed(_session.ActiveElapsed(DateTimeOffset.UtcNow));
+    }
+
+    private void RenderSessionState()
+    {
+        var state = _session.State;
+        StartSessionButton.IsVisible = state == SessionState.Idle;
+        SourceSelectionPanel.IsVisible = state is SessionState.SelectingSource or SessionState.ReselectingSource;
+        ConnectingPanel.IsVisible = state == SessionState.Connecting;
+        ActiveSessionPanel.IsVisible = state == SessionState.Active;
+        SessionGuidancePanel.IsVisible = state == SessionState.Active;
+        InlineDisclosurePanel.IsVisible = state == SessionState.Disclosure && !_session.RequiresFullDisclosure;
+        StoppingPanel.IsVisible = state == SessionState.Stopping;
+        RecoveryCardHost.Content = _session.Failure is null ? null : BuildRecoveryCard();
+        RecoveryCardHost.IsVisible = _session.Failure is not null;
+        ActiveTimerText.Text = FormatElapsed(_session.ActiveElapsed(DateTimeOffset.UtcNow));
+        if (_session.CurrentDisclosure is { } activeContext && state == SessionState.Active)
+        {
+            ActiveStateDetails.Text = $"{activeContext.ProviderName} · {activeContext.ModelName} · {activeContext.SourceLabel} · Microphone {(activeContext.MicrophoneEnabled ? "On" : "Off")}";
+        }
+        if (_session.CurrentDisclosure is { } context && InlineDisclosurePanel.IsVisible)
+        {
+            InlineDisclosureSummaryText.Text = context.Summary;
+            InlineTermsLinkStatus.IsVisible = false;
+        }
+
+        if (SourceSelectionPanel.IsVisible)
+        {
+            _selectedSource = _session.SelectedSource;
+            UpdateSourceSelection();
+        }
+
+        var stateMessage = _stateSwitcherMessage ?? _session.Notice;
+        StateSwitcherStatus.Text = stateMessage is null
+            ? $"Coordinator state: {state}."
+            : $"{stateMessage} · Coordinator state: {state}.";
+    }
+
+    private static void SetSelected(Button button, bool selected)
+    {
+        button.Classes.Remove("selected");
+        if (selected)
+        {
+            button.Classes.Add("selected");
+        }
+    }
+
+    private static IBrush Brush(string key) =>
+        Avalonia.Application.Current?.TryFindResource(key, out var resource) == true && resource is IBrush brush
+            ? brush
+            : Brushes.Black;
+
+    private static string FormatElapsed(TimeSpan elapsed)
+    {
+        var totalHours = (int)elapsed.TotalHours;
+        return totalHours > 0
+            ? $"{totalHours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00}"
+            : $"{elapsed.Minutes:00}:{elapsed.Seconds:00}";
+    }
 }

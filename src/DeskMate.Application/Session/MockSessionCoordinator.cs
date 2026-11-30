@@ -1,0 +1,452 @@
+using DeskMate.Domain;
+using DeskMate.Domain.Session;
+
+namespace DeskMate.Application.Session;
+
+public enum SessionPreflightOutcome
+{
+    SourceSelectionRequired,
+    ModelSelectionRequired,
+    ApiSetupRequired
+}
+
+public sealed record ProviderDisclosureContext(
+    string ProviderId,
+    string ProviderName,
+    string ModelId,
+    string ModelName,
+    CaptureSource Source,
+    bool MicrophoneEnabled,
+    string TierStatus,
+    string TermsUrl,
+    string PolicyContextVersion)
+{
+    public string AcknowledgementKey => $"{ProviderId}|{ModelId}|{PolicyContextVersion}";
+
+    public string SourceLabel => Source switch
+    {
+        CaptureSource.Window => "Window",
+        CaptureSource.FullScreen => "Windows Main monitor",
+        _ => "Unknown source"
+    };
+
+    public string Summary =>
+        $"Sending to {ProviderName} · {ModelName} · {SourceLabel} · Microphone {(MicrophoneEnabled ? "On" : "Off")}.";
+}
+
+/// <summary>
+/// UI-only session coordinator. It owns legal transitions and a mock active-time clock, but never
+/// connects a provider, requests OS access, or captures content.
+/// </summary>
+public sealed class MockSessionCoordinator
+{
+    private const string MockPolicyContextVersion = "mock-policy-v1";
+    private readonly ActiveTimeTracker _activeTime = new();
+    private readonly HashSet<string> _acknowledgedContexts = new(StringComparer.Ordinal);
+    private bool _recoveryFlow;
+    private bool _hasBeenActive;
+
+    public SessionState State { get; private set; } = SessionState.Idle;
+    public SessionFailureCode? Failure { get; private set; }
+    public string? Notice { get; private set; }
+    public string? SelectedModelId { get; private set; }
+    public CaptureSource SelectedSource { get; private set; } = CaptureSource.Window;
+    public bool MicrophoneEnabled { get; private set; }
+    public ProviderDisclosureContext? CurrentDisclosure { get; private set; }
+    public bool RequiresFullDisclosure => CurrentDisclosure is not null && !_acknowledgedContexts.Contains(CurrentDisclosure.AcknowledgementKey);
+    public bool HasActiveSession => _hasBeenActive && State is (
+        SessionState.Active or SessionState.Interrupted or SessionState.ReselectingSource or
+        SessionState.Disclosure or SessionState.Connecting or SessionState.Stopping);
+    public bool ActiveTimeIsRunning => _activeTime.IsRunning;
+    public TimeSpan ActiveElapsed(DateTimeOffset nowUtc) => _activeTime.ElapsedAt(nowUtc);
+
+    public SessionPreflightOutcome BeginPreflight(
+        string? modelId,
+        bool mockCredentialAvailable,
+        CaptureSource source,
+        bool microphoneEnabled,
+        DateTimeOffset nowUtc)
+    {
+        EnsureState(SessionState.Idle);
+        EnsureUtc(nowUtc, nameof(nowUtc));
+        Failure = null;
+        Notice = null;
+        CurrentDisclosure = null;
+        SelectedModelId = modelId;
+        SelectedSource = source;
+        MicrophoneEnabled = microphoneEnabled;
+        _recoveryFlow = false;
+        TransitionTo(SessionState.Preflight);
+
+        // A missing credential must keep a new attempt in Home/Idle and route to API setup.
+        if (!mockCredentialAvailable)
+        {
+            Failure = SessionFailureCode.CredentialRequired;
+            TransitionTo(SessionState.Idle);
+            return SessionPreflightOutcome.ApiSetupRequired;
+        }
+
+        if (string.IsNullOrWhiteSpace(modelId) || MockModelCatalog.FindModel(modelId) is null)
+        {
+            Failure = SessionFailureCode.ModelRequired;
+            TransitionTo(SessionState.Idle);
+            return SessionPreflightOutcome.ModelSelectionRequired;
+        }
+
+        TransitionTo(SessionState.SelectingSource);
+        return SessionPreflightOutcome.SourceSelectionRequired;
+    }
+
+    public bool ChooseSource(CaptureSource source, bool microphoneEnabled)
+    {
+        if (State is not (SessionState.SelectingSource or SessionState.ReselectingSource))
+        {
+            throw new InvalidOperationException($"A source cannot be selected while the session is {State}.");
+        }
+
+        _recoveryFlow = State == SessionState.ReselectingSource;
+        SelectedSource = source;
+        MicrophoneEnabled = microphoneEnabled;
+        CurrentDisclosure = CreateDisclosureContext(source, microphoneEnabled);
+        Notice = null;
+        TransitionTo(SessionState.Disclosure);
+        return RequiresFullDisclosure;
+    }
+
+    /// <summary>Records the mock local acknowledgement only after explicit confirmation.</summary>
+    public void ConfirmDisclosure()
+    {
+        EnsureState(SessionState.Disclosure);
+        if (CurrentDisclosure is null)
+        {
+            throw new InvalidOperationException("A disclosure context is required before confirmation.");
+        }
+
+        _acknowledgedContexts.Add(CurrentDisclosure.AcknowledgementKey);
+        Failure = null;
+        Notice = null;
+        TransitionTo(SessionState.Connecting);
+    }
+
+    public void CancelDisclosure()
+    {
+        EnsureState(SessionState.Disclosure);
+        CurrentDisclosure = null;
+        if (_recoveryFlow)
+        {
+            Notice = "Still paused. No new source was confirmed and no content was sent.";
+            Failure = SessionFailureCode.RecoveryCancelled;
+            TransitionTo(SessionState.Interrupted);
+        }
+        else
+        {
+            Notice = null;
+            Failure = null;
+            TransitionTo(SessionState.Idle);
+        }
+    }
+
+    public void CompleteMockConnection(DateTimeOffset nowUtc)
+    {
+        EnsureState(SessionState.Connecting);
+        if (_hasBeenActive)
+        {
+            _activeTime.Resume(nowUtc);
+        }
+        else
+        {
+            _activeTime.Start(nowUtc);
+        }
+
+        _hasBeenActive = true;
+        Failure = null;
+        Notice = "Mock connection ready; no provider or capture service is connected.";
+        TransitionTo(SessionState.Active);
+    }
+
+    public void FailConnection()
+    {
+        EnsureState(SessionState.Connecting);
+        CurrentDisclosure = null;
+        Failure = SessionFailureCode.ConnectionFailed;
+        Notice = null;
+        TransitionTo(_recoveryFlow ? SessionState.Interrupted : SessionState.Idle);
+    }
+
+    public void CancelConnecting()
+    {
+        EnsureState(SessionState.Connecting);
+        CurrentDisclosure = null;
+        if (_recoveryFlow)
+        {
+            Failure = SessionFailureCode.RecoveryCancelled;
+            Notice = "Retry cancelled. The logical session remains paused.";
+            TransitionTo(SessionState.Interrupted);
+        }
+        else
+        {
+            Failure = null;
+            Notice = null;
+            TransitionTo(SessionState.Idle);
+        }
+    }
+
+    public void FailSource(SessionFailureCode failure)
+    {
+        if (State is not (SessionState.SelectingSource or SessionState.ReselectingSource))
+        {
+            throw new InvalidOperationException("Source failure must occur while choosing a source.");
+        }
+        if (failure is not (SessionFailureCode.SourceUnavailable or SessionFailureCode.PermissionDenied))
+        {
+            throw new ArgumentOutOfRangeException(nameof(failure), "Only source or permission failures are valid here.");
+        }
+
+        if (_recoveryFlow || State == SessionState.ReselectingSource)
+        {
+            Failure = failure;
+            Notice = "The logical session is retained and active time remains paused.";
+            TransitionTo(SessionState.Interrupted);
+        }
+        else
+        {
+            Failure = failure;
+            Notice = null;
+            TransitionTo(SessionState.Idle);
+        }
+    }
+
+    public void Interrupt(SessionFailureCode failure, DateTimeOffset nowUtc)
+    {
+        EnsureState(SessionState.Active);
+        if (failure is not (SessionFailureCode.ProviderDisconnected or SessionFailureCode.CaptureSourceLost))
+        {
+            throw new ArgumentOutOfRangeException(nameof(failure), "An active session can be interrupted by disconnect or capture loss.");
+        }
+
+        _activeTime.Pause(nowUtc);
+        _recoveryFlow = true;
+        Failure = failure;
+        Notice = "The logical session remains open and the active-time clock is paused.";
+        TransitionTo(SessionState.Interrupted);
+    }
+
+    public void RetryAndResume()
+    {
+        EnsureState(SessionState.Interrupted);
+        _recoveryFlow = true;
+        Notice = null;
+        TransitionTo(SessionState.Connecting);
+    }
+
+    public void BeginSourceReselection()
+    {
+        EnsureState(SessionState.Interrupted);
+        _recoveryFlow = true;
+        Notice = null;
+        TransitionTo(SessionState.ReselectingSource);
+    }
+
+    public void CancelSourceSelection()
+    {
+        EnsureState(State is SessionState.SelectingSource or SessionState.ReselectingSource ? State : throw new InvalidOperationException("Source selection is not active."));
+        if (State == SessionState.ReselectingSource || _recoveryFlow)
+        {
+            Failure = SessionFailureCode.RecoveryCancelled;
+            Notice = "Source selection was cancelled. The session remains paused.";
+            TransitionTo(SessionState.Interrupted);
+        }
+        else
+        {
+            Failure = null;
+            Notice = null;
+            TransitionTo(SessionState.Idle);
+        }
+    }
+
+    public void BeginStopping(DateTimeOffset nowUtc)
+    {
+        if (State is not (SessionState.Active or SessionState.Interrupted))
+        {
+            throw new InvalidOperationException($"A session cannot be stopped from {State}.");
+        }
+
+        _activeTime.Pause(nowUtc);
+        TransitionTo(SessionState.Stopping);
+    }
+
+    public void CompleteStopping()
+    {
+        EnsureState(SessionState.Stopping);
+        _activeTime.Reset();
+        _hasBeenActive = false;
+        _recoveryFlow = false;
+        CurrentDisclosure = null;
+        Failure = null;
+        Notice = null;
+        TransitionTo(SessionState.Idle);
+    }
+
+    public void ClearIdleFailure()
+    {
+        EnsureState(SessionState.Idle);
+        Failure = null;
+        Notice = null;
+    }
+
+    public void ResetPreview(DateTimeOffset nowUtc)
+    {
+        switch (State)
+        {
+            case SessionState.Idle:
+                ClearIdleFailure();
+                break;
+            case SessionState.Active:
+            case SessionState.Interrupted:
+                BeginStopping(nowUtc);
+                CompleteStopping();
+                break;
+            case SessionState.Stopping:
+                CompleteStopping();
+                break;
+            case SessionState.Connecting:
+                CancelConnecting();
+                if (State == SessionState.Interrupted)
+                {
+                    BeginStopping(nowUtc);
+                    CompleteStopping();
+                }
+                break;
+            case SessionState.Disclosure:
+                CancelDisclosure();
+                if (State == SessionState.Interrupted)
+                {
+                    BeginStopping(nowUtc);
+                    CompleteStopping();
+                }
+                break;
+            case SessionState.ReselectingSource:
+                CancelSourceSelection();
+                BeginStopping(nowUtc);
+                CompleteStopping();
+                break;
+            case SessionState.SelectingSource:
+                CancelSourceSelection();
+                break;
+            case SessionState.Preflight:
+                TransitionTo(SessionState.Idle);
+                ClearIdleFailure();
+                break;
+            default:
+                throw new ArgumentOutOfRangeException();
+        }
+
+        _acknowledgedContexts.Clear();
+        _activeTime.Reset();
+        _hasBeenActive = false;
+        _recoveryFlow = false;
+        CurrentDisclosure = null;
+    }
+
+    public void PreviewSourceFailure(string? modelId, CaptureSource source, bool microphoneEnabled, SessionFailureCode failure, DateTimeOffset nowUtc)
+    {
+        ResetPreview(nowUtc);
+        _ = BeginPreflight(modelId, mockCredentialAvailable: true, source, microphoneEnabled, nowUtc);
+        FailSource(failure);
+    }
+
+    public void PreviewConnectionFailure(string? modelId, CaptureSource source, bool microphoneEnabled, DateTimeOffset nowUtc)
+    {
+        ResetPreview(nowUtc);
+        _ = BeginPreflight(modelId, mockCredentialAvailable: true, source, microphoneEnabled, nowUtc);
+        _ = ChooseSource(source, microphoneEnabled);
+        ConfirmDisclosure();
+        FailConnection();
+    }
+
+    public void PreviewConnecting(string? modelId, CaptureSource source, bool microphoneEnabled, DateTimeOffset nowUtc)
+    {
+        ResetPreview(nowUtc);
+        _ = BeginPreflight(modelId, mockCredentialAvailable: true, source, microphoneEnabled, nowUtc);
+        _ = ChooseSource(source, microphoneEnabled);
+        ConfirmDisclosure();
+    }
+
+    public void PreviewActive(string? modelId, CaptureSource source, bool microphoneEnabled, DateTimeOffset nowUtc)
+    {
+        PreviewConnecting(modelId, source, microphoneEnabled, nowUtc);
+        CompleteMockConnection(nowUtc);
+    }
+
+    public void PreviewProviderDisconnect(string? modelId, CaptureSource source, bool microphoneEnabled, DateTimeOffset nowUtc)
+    {
+        PreviewActive(modelId, source, microphoneEnabled, nowUtc.AddSeconds(-30));
+        Interrupt(SessionFailureCode.ProviderDisconnected, nowUtc);
+    }
+
+    public void PreviewCaptureLoss(string? modelId, CaptureSource source, bool microphoneEnabled, DateTimeOffset nowUtc)
+    {
+        PreviewActive(modelId, source, microphoneEnabled, nowUtc.AddSeconds(-30));
+        Interrupt(SessionFailureCode.CaptureSourceLost, nowUtc);
+    }
+
+    public void PreviewCancelledRecovery(string? modelId, CaptureSource source, bool microphoneEnabled, DateTimeOffset nowUtc)
+    {
+        PreviewCaptureLoss(modelId, source, microphoneEnabled, nowUtc.AddSeconds(-30));
+        BeginSourceReselection();
+        CancelSourceSelection();
+    }
+
+    public void PreviewRecoverySourceFailure(string? modelId, CaptureSource source, bool microphoneEnabled, SessionFailureCode failure, DateTimeOffset nowUtc)
+    {
+        PreviewCaptureLoss(modelId, source, microphoneEnabled, nowUtc);
+        BeginSourceReselection();
+        FailSource(failure);
+    }
+
+    public void PreviewFailedResume(string? modelId, CaptureSource source, bool microphoneEnabled, DateTimeOffset nowUtc)
+    {
+        PreviewProviderDisconnect(modelId, source, microphoneEnabled, nowUtc);
+        RetryAndResume();
+        FailConnection();
+    }
+
+    private ProviderDisclosureContext CreateDisclosureContext(CaptureSource source, bool microphoneEnabled)
+    {
+        var model = MockModelCatalog.FindModel(SelectedModelId!)
+            ?? throw new InvalidOperationException("The selected model is not in the mock catalog.");
+        var provider = MockModelCatalog.Providers.First(item => item.Models.Any(candidate => candidate.Id == model.Id));
+        return new ProviderDisclosureContext(
+            provider.Id,
+            provider.DisplayName,
+            model.Id,
+            model.DisplayName,
+            source,
+            microphoneEnabled,
+            "Unverified",
+            "https://example.com/",
+            MockPolicyContextVersion);
+    }
+
+    private void TransitionTo(SessionState target)
+    {
+        SessionTransitionRules.EnsureTransition(State, target);
+        State = target;
+    }
+
+    private void EnsureState(SessionState expected)
+    {
+        if (State != expected)
+        {
+            throw new InvalidOperationException($"Expected session state {expected}, current state is {State}.");
+        }
+    }
+
+    private static void EnsureUtc(DateTimeOffset value, string parameterName)
+    {
+        if (value.Offset != TimeSpan.Zero)
+        {
+            throw new ArgumentException("Session timestamps must use UTC offset zero.", parameterName);
+        }
+    }
+}

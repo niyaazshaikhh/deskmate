@@ -1,0 +1,124 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="DeskMate.App.Views.Dialogs.ProviderDisclosureDialog"
+        Title="Review provider data use"
+        Width="540"
+        SizeToContent="Height"
+        MaxHeight="640"
+        CanResize="False"
+        CanMaximize="False"
+        WindowDecorations="None"
+        WindowStartupLocation="CenterOwner"
+        Background="Transparent">
+    <Border Background="{DynamicResource WindowSurfaceBrush}"
+            BorderBrush="{DynamicResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="18"
+            Padding="22">
+        <StackPanel Spacing="13">
+            <StackPanel Spacing="4">
+                <TextBlock Text="Review provider data use" FontSize="21" FontWeight="SemiBold" />
+                <TextBlock Text="First use of this model · shown again if provider policy or account details change."
+                           FontSize="12"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+
+            <Border Classes="disclosure-recipient-card">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <StackPanel Spacing="3">
+                        <TextBlock x:Name="ProviderModelText" FontSize="15" FontWeight="SemiBold" />
+                        <TextBlock Text="Recipient: fictional provider API · no connection is made by this mock."
+                                   FontSize="12"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Border Grid.Column="1" Classes="unverified-tier-badge">
+                        <TextBlock Text="PLAN NOT VERIFIED" FontSize="9" FontWeight="SemiBold" />
+                    </Border>
+                </Grid>
+            </Border>
+
+            <StackPanel Spacing="6">
+                <TextBlock Text="Content involved" FontSize="14" FontWeight="SemiBold" />
+                <Border Classes="disclosure-fact">
+                    <TextBlock x:Name="SourceText" FontSize="12" TextWrapping="Wrap" />
+                </Border>
+                <Border Classes="disclosure-fact">
+                    <TextBlock x:Name="MicrophoneText" FontSize="12" TextWrapping="Wrap" />
+                </Border>
+                <Border Classes="disclosure-fact">
+                    <TextBlock Text="Your prompts and generated responses" FontSize="12" TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+
+            <Border Classes="disclosure-caution">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="How this provider may use data" FontSize="14" FontWeight="SemiBold" />
+                    <TextBlock Text="The plan and tier are unverified. Some free or trial plans may use content to improve services; some providers may retain or review it. Practices vary by provider, plan, region, and settings. Avoid sensitive or confidential information and check the provider’s current terms."
+                               FontSize="12"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="A real session would require source selection, provider confirmation, and any required OS consent. This mock sends no screen, audio, or prompt content."
+                               FontSize="11"
+                               Foreground="{DynamicResource TertiaryTextBrush}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <Button x:Name="TermsLinkButton" Classes="disclosure-terms-link" Content="Provider terms and data-use policy ↗ · https://example.com/ (placeholder)" Click="OnTermsLinkClick" />
+            <TextBlock x:Name="TermsLinkFeedback" Text="Placeholder link · no website was opened." IsVisible="False" FontSize="11" Foreground="{DynamicResource TertiaryTextBrush}" />
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,2,0,0">
+                <Button Classes="phase-secondary disclosure-action" Content="Cancel" Click="OnCancelClick" AutomationProperties.Name="Cancel session disclosure" />
+                <Button Classes="phase-primary disclosure-action" Content="Confirm &amp; Start Session" Click="OnConfirmClick" AutomationProperties.Name="Confirm disclosure and continue to mock connection" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+
+    <Window.Styles>
+        <Style Selector="Border.disclosure-recipient-card">
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="12" />
+        </Style>
+        <Style Selector="Border.unverified-tier-badge">
+            <Setter Property="Background" Value="{DynamicResource WarningBrush}" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+        <Style Selector="Border.unverified-tier-badge TextBlock">
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+        <Style Selector="Border.disclosure-fact">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="10,8" />
+        </Style>
+        <Style Selector="Border.disclosure-caution">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="12" />
+        </Style>
+        <Style Selector="Button.disclosure-terms-link">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="0,4" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Button.disclosure-terms-link:focus">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Button.disclosure-action">
+            <Setter Property="MinWidth" Value="104" />
+            <Setter Property="MinHeight" Value="40" />
+        </Style>
+    </Window.Styles>
+</Window>
