@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs><style type="text/css">@font-face{font-family:Inter;src:url("../Font/inter/Inter-VariableFont_opsz,wght.ttf") format("truetype");font-style:normal;font-weight:100 900;}</style>
+    <filter id="shadow" x="-12%" y="-12%" width="124%" height="130%"><feDropShadow dx="0" dy="12" stdDeviation="15" flood-color="#20242b" flood-opacity=".15"/></filter>
+    <linearGradient id="desk" x2="0" y2="1"><stop stop-color="#dce9f6"/><stop offset="1" stop-color="#a9c5e3"/></linearGradient>
+    <linearGradient id="surface" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f8f8fa"/></linearGradient>
+    <!-- Cropped symbols from the current supplied SVG assets; cropped viewBoxes keep them legible at UI sizes. -->
+    <symbol id="deskmate-black" viewBox="2000 2200 7200 4000">
+      <path fill="#000" d="M3790.1 2523.19l3419.8 0c909.66,0 1653.92,744.26 1653.92,1653.92l0 145.77c0,909.66 -744.26,1653.92 -1653.92,1653.92l-3419.8 0c-909.66,0 -1653.92,-744.26 -1653.92,-1653.92l0 -145.77c0,-909.66 744.26,-1653.92 1653.92,-1653.92z"/>
+      <path fill="#fff" d="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49z"/>
+      <path fill="#fff" d="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39z"/>
+    </symbol>
+    <symbol id="deskmate-white" viewBox="2000 2200 7200 4000">
+      <path fill="#fff" d="M3790.1 2523.19l3419.8 0c909.66,0 1653.92,744.26 1653.92,1653.92l0 145.77c0,909.66 -744.26,1653.92 -1653.92,1653.92l-3419.8 0c-909.66,0 -1653.92,-744.26 -1653.92,-1653.92l0 -145.77c0,-909.66 744.26,-1653.92 1653.92,-1653.92z"/>
+      <path fill="#000" d="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49z"/>
+      <path fill="#000" d="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39z"/>
+    </symbol>
+    <symbol id="deskmate-taskbar" viewBox="0 0 1000 1000"><svg x="0" y="0" width="1000" height="1000" viewBox="2382 1132 6236 6236" preserveAspectRatio="xMidYMid meet"><path fill="#000000" d="M3586.44 7367.31l3827.11 0c662.13,0 1203.78,-701.03 1203.78,-1557.75l0 -3119.13c0,-856.72 -541.65,-1557.75 -1203.78,-1557.75l-3827.11 0c-662.13,0 -1203.78,701.03 -1203.78,1557.75l0 3119.13c0,856.72 541.65,1557.75 1203.78,1557.75z"/><path fill="#ffffff" d="M7129.72 3620.56c-76.39,9.54 -345.83,102.35 -441.35,133.41 -118.84,38.6 -333.49,91.54 -417.6,154.93 -98.49,74.28 -184.53,237.98 -110.83,407.78 54.1,124.81 181.37,226.11 370.81,182.13 154.93,-35.97 305.42,-75.74 461.11,-110.95 156.57,-35.5 329.05,-52.76 426.96,-145.57 46.5,-44.28 87.2,-96.27 105.16,-181.07 19.01,-90.19 2.81,-166.69 -33.57,-238.28 -56.32,-110.95 -181.37,-224.59 -360.57,-202.48l0 0 -0.18 0.17 0.06 -0.06z"/><path fill="#ffffff" d="M3796.65 3621.61c-342.74,42.93 -444.91,479.71 -173.35,661.67 93.17,62.41 510.59,140.95 675.94,182.13 77.38,19.3 160.72,49.19 243.36,49.59 351.92,2.11 441.64,-484.45 135.17,-637.04 -99.66,-49.6 -489.65,-165.05 -644,-214.36 -83.17,-26.61 -137.56,-54.51 -237.11,-42.05l0 0 0 0 0 0.06z"/></svg></symbol>
+  </defs>
+  <rect width="1600" height="900" fill="url(#desk)"/>
+  <circle cx="1310" cy="125" r="245" fill="#fff" opacity=".12"/><circle cx="185" cy="800" r="265" fill="#fff" opacity=".12"/>
+  <!-- Window shown at approximately 60% of the desktop size -->
+    <!-- Canonical 960x540 app frame; the populated History state follows the shared page grid. -->
+  <rect x="320" y="180" width="960" height="540" rx="18" fill="url(#surface)" filter="url(#shadow)"/>
+  <g font-family="Inter, 'Segoe UI', sans-serif" fill="#17181b">
+    <text x="356" y="281" font-size="28" font-weight="650">History</text>
+    <text x="356" y="305" font-size="14" fill="#686d78">Review sessions from the last 90 days.</text>
+
+    <text x="356" y="353" font-size="14" font-weight="620">Recent sessions</text>
+    <g role="list" aria-label="Recent sessions">
+      <g role="listitem" aria-label="Session 0142, Vision Model Alpha, 22 minutes 14 seconds">
+        <rect x="356" y="366" width="388" height="74" rx="14" fill="#fff" stroke="#17181b" stroke-width="1.4"/>
+        <circle cx="382" cy="403" r="17" fill="#eff0f6"/>
+        <path d="M374 403l5 5 10-11" fill="none" stroke="#343841" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="410" y="397" font-size="14" font-weight="620">Session #0142</text>
+        <text x="728" y="397" text-anchor="end" font-size="11.5" fill="#343841">22 min 14 sec</text>
+        <text x="410" y="419" font-size="11.5" fill="#626773">Vision Model Alpha</text>
+        <text x="728" y="419" text-anchor="end" font-size="11.5" fill="#626773">Apr 18, 2026 · 10:24 AM PDT</text>
+      </g>
+      <g role="listitem" aria-label="Session 0141, Reasoning Model Beta, 8 minutes 42 seconds">
+        <rect x="356" y="449" width="388" height="74" rx="14" fill="#fff" stroke="#e4e6ec"/>
+        <circle cx="382" cy="486" r="17" fill="#eff0f6"/>
+        <path d="M374 486l5 5 10-11" fill="none" stroke="#343841" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="410" y="480" font-size="14" font-weight="620">Session #0141</text>
+        <text x="728" y="480" text-anchor="end" font-size="11.5" fill="#343841">8 min 42 sec</text>
+        <text x="410" y="502" font-size="11.5" fill="#626773">Reasoning Model Beta</text>
+        <text x="728" y="502" text-anchor="end" font-size="11.5" fill="#626773">Apr 17, 2026 · 3:08 PM PDT</text>
+      </g>
+      <g role="listitem" aria-label="Session 0140, Vision Model Alpha, 16 minutes 05 seconds">
+        <rect x="356" y="532" width="388" height="74" rx="14" fill="#fff" stroke="#e4e6ec"/>
+        <circle cx="382" cy="569" r="17" fill="#eff0f6"/>
+        <path d="M374 569l5 5 10-11" fill="none" stroke="#343841" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="410" y="563" font-size="14" font-weight="620">Session #0140</text>
+        <text x="728" y="563" text-anchor="end" font-size="11.5" fill="#343841">16 min 05 sec</text>
+        <text x="410" y="585" font-size="11.5" fill="#626773">Vision Model Alpha</text>
+        <text x="728" y="585" text-anchor="end" font-size="11.5" fill="#626773">Apr 16, 2026 · 11:42 AM PDT</text>
+      </g>
+    </g>
+    <text x="356" y="638" font-size="11.5" fill="#747985">Select a session to view its details.</text>
+
+    <g role="group" aria-label="Selected session 0142 details">
+      <rect x="760" y="333" width="484" height="345" rx="16" fill="#fff" stroke="#e4e6ec"/>
+      <text x="780" y="360" font-size="18" font-weight="650">Session #0142</text>
+      <text x="780" y="381" font-size="12" fill="#626773">Apr 18, 2026 · 10:24 AM–10:46 AM PDT</text>
+      <path d="M780 394h444" stroke="#e8e9ee"/>
+      <text x="780" y="416" font-size="13" font-weight="620">Session summary</text>
+
+      <rect x="780" y="428" width="211" height="52" rx="11" fill="#f7f7fa"/>
+      <text x="794" y="447" font-size="10.5" fill="#727782">DURATION</text>
+      <text x="794" y="468" font-size="13.5" font-weight="620">22 min 14 sec</text>
+      <rect x="1001" y="428" width="223" height="52" rx="11" fill="#f7f7fa"/>
+      <text x="1015" y="447" font-size="10.5" fill="#727782">MODEL</text>
+      <text x="1015" y="468" font-size="13.5" font-weight="620">Vision Model Alpha</text>
+
+      <text x="780" y="502" font-size="13" font-weight="620">Essential activity</text>
+      <path d="M788 522v96" stroke="#d9dce4" stroke-width="1.7"/>
+      <circle cx="788" cy="522" r="5" fill="#17181b"/>
+      <text x="802" y="526" font-size="11.5" font-weight="600">Session started</text>
+      <text x="1224" y="526" text-anchor="end" font-size="11" fill="#626773">10:24:03 AM</text>
+      <circle cx="788" cy="546" r="5" fill="#d9dce4"/>
+      <text x="802" y="550" font-size="11.5" font-weight="600">Connection established</text>
+      <text x="1224" y="550" text-anchor="end" font-size="11" fill="#626773">10:24:08 AM</text>
+      <circle cx="788" cy="570" r="5" fill="#d9dce4"/>
+      <text x="802" y="574" font-size="11.5" font-weight="600">Screen capture started</text>
+      <text x="1224" y="574" text-anchor="end" font-size="11" fill="#626773">10:24:16 AM</text>
+      <circle cx="788" cy="594" r="5" fill="#d9dce4"/>
+      <text x="802" y="598" font-size="11.5" font-weight="600">Screen capture stopped</text>
+      <text x="1224" y="598" text-anchor="end" font-size="11" fill="#626773">10:46:09 AM</text>
+      <circle cx="788" cy="618" r="5" fill="#17181b"/>
+      <text x="802" y="622" font-size="11.5" font-weight="600">Session ended</text>
+      <text x="1224" y="622" text-anchor="end" font-size="11" fill="#626773">10:46:17 AM</text>
+      <text x="780" y="653" font-size="10.5" fill="#747985">90-day retention · operational events only, no transcript or captured media</text>
+    </g>
+  </g>  <!-- Same Windows taskbar treatment as the other application-page samples. -->
+  <rect x="0" y="850" width="1600" height="50" fill="#f1f3f7" opacity=".98"/>
+  <!-- Selected running DeskMate taskbar button (centered Windows 11 taskbar) -->
+  <rect x="777" y="854" width="46" height="41" rx="8" fill="#e0e4ec"/>
+  <rect x="785" y="860" width="30" height="28" rx="6" fill="#292c32"/>
+  <use xlink:href="#deskmate-taskbar" href="#deskmate-taskbar" x="786" y="859" width="28" height="28"/>
+  <rect x="791" y="894" width="18" height="3" rx="1.5" fill="#3478d4"/>
+  <g fill="#434750"><circle cx="1450" cy="875" r="3"/><path d="M1462 869h12v12h-12z" fill="none" stroke="#434750"/><text x="1480" y="880" font-family="Segoe UI, sans-serif" font-size="12">ENG</text><text x="1528" y="880" font-family="Segoe UI, sans-serif" font-size="12">4:18 PM</text></g>
+  <!-- DeskMate remains visible in the notification area; only the open flyout/menu is removed. -->
+  <rect x="1401" y="861" width="31" height="28" rx="6" fill="#292c32"/>
+  <use xlink:href="#deskmate-taskbar" href="#deskmate-taskbar" x="1402" y="861" width="29" height="28"/>
+  <!-- Shared app shell header: same frame, navigation slots, and chrome on Home through About. -->
+  <defs><style type="text/css">@font-face{font-family:Inter;src:url("../Font/inter/Inter-VariableFont_opsz,wght.ttf") format("truetype");font-style:normal;font-weight:100 900;}</style><clipPath id="common-app-header-clip"><path d="M338 180H1262A18 18 0 0 1 1280 198V236H320V198A18 18 0 0 1 338 180Z"/></clipPath></defs>
+  <rect x="320" y="180" width="960" height="56" fill="url(#surface)" clip-path="url(#common-app-header-clip)"/>
+  <g id="common-app-header" font-family="Inter, 'Segoe UI', sans-serif" fill="#191a1e">
+    <text x="348" y="218" font-size="19" font-weight="650">DeskMate</text>
+    <g role="navigation" aria-label="Primary navigation">
+      <g role="link" aria-label="Home"><text x="654" y="215" text-anchor="middle" font-size="13" font-weight="400" fill="#616570">Home</text></g>
+      <g role="link" aria-label="Model"><text x="734" y="215" text-anchor="middle" font-size="13" font-weight="400" fill="#616570">Model</text></g>
+      <g role="link" aria-label="Capture"><text x="814" y="215" text-anchor="middle" font-size="13" font-weight="400" fill="#616570">Capture</text></g>
+      <g role="link" aria-current="page" aria-label="History"><rect x="857" y="192" width="74" height="36" rx="18" fill="#eff0f3"/><text x="894" y="215" text-anchor="middle" font-size="13" font-weight="600" fill="#191a1e">History</text></g>
+      <g role="link" aria-label="Settings"><text x="974" y="215" text-anchor="middle" font-size="13" font-weight="400" fill="#616570">Settings</text></g>
+      <g role="link" aria-label="About"><text x="1054" y="215" text-anchor="middle" font-size="13" font-weight="400" fill="#616570">About</text></g>
+    </g>
+    <path d="M1190 207h14" stroke="#363941" stroke-width="2"/>
+    <path d="M1232 201l12 12m0-12l-12 12" stroke="#363941" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <path d="M344 236H1256" stroke="#e7e8ec"/>
+</svg>
+

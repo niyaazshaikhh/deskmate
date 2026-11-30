@@ -1,0 +1,309 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using DeskMate.Application;
+using DeskMate.App.Views;
+
+namespace DeskMate.App;
+
+public partial class MainWindow : Window
+{
+    private bool _adjustingAspectRatio;
+    private readonly MockUiStateStore _mockState = new();
+    private readonly HomeView _homeView;
+    private readonly HistoryView _historyView;
+    private readonly AboutView _aboutView;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        _homeView = new HomeView();
+        _homeView.SetNavigationHandler(NavigateTo);
+        _historyView = new HistoryView();
+        _historyView.Initialize(_mockState);
+        _aboutView = new AboutView();
+        PageContent.Content = _homeView;
+
+        ConfigureScreenBounds();
+        UpdateNavigationOffset(Width);
+
+        var version = typeof(MainWindow).Assembly.GetName().Version;
+        var versionText = version is null
+            ? string.Empty
+            : $"v{version.Major}.{version.Minor}.{Math.Max(version.Build, 0)}";
+        VersionText.Text = versionText;
+        _aboutView.Initialize(versionText);
+    }
+
+    private void ConfigureScreenBounds()
+    {
+        var screen = Screens.Primary;
+        if (screen is null || screen.WorkingArea.Width <= 0 || screen.WorkingArea.Height <= 0)
+        {
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            return;
+        }
+
+        var workArea = screen.WorkingArea;
+        WindowLaunchBounds bounds;
+        try
+        {
+            bounds = WindowSizing.CalculateInitialBounds(
+                workArea.X,
+                workArea.Y,
+                workArea.Width,
+                workArea.Height,
+                screen.Scaling > 0 ? screen.Scaling : 1d,
+                MinWidth,
+                MinHeight);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // A work area below the supported minimum cannot contain the shell without clipping.
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            return;
+        }
+
+        MaxWidth = bounds.MaxWidth;
+        MaxHeight = bounds.MaxHeight;
+        Width = bounds.Width;
+        Height = bounds.Height;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Position = new PixelPoint(bounds.PositionX, bounds.PositionY);
+    }
+
+    private void OnNavigationTabClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button selectedTab || selectedTab.Tag is not string tabName)
+        {
+            return;
+        }
+
+        foreach (var tab in NavigationTabs.Children.OfType<Button>())
+        {
+            tab.Classes.Remove("active");
+        }
+
+        selectedTab.Classes.Add("active");
+        NavigateTo(tabName);
+    }
+
+    private void NavigateTo(string tabName)
+    {
+        foreach (var tab in NavigationTabs.Children.OfType<Button>())
+        {
+            tab.Classes.Remove("active");
+            if (tab.Tag is string candidate && StringComparer.Ordinal.Equals(candidate, tabName))
+            {
+                tab.Classes.Add("active");
+            }
+        }
+
+        PageContent.Content = tabName switch
+        {
+            "Home" => _homeView,
+            "Model" => CreateModelView(),
+            "Capture" => CreateCaptureView(),
+            "History" => _historyView,
+            "Settings" => CreateSettingsView(),
+            "About" => _aboutView,
+            _ => CreatePlaceholder(tabName)
+        };
+    }
+
+    private Control CreateModelView()
+    {
+        var view = new ModelView();
+        view.Initialize(_mockState, this);
+        return view;
+    }
+
+    private Control CreateCaptureView()
+    {
+        var view = new CaptureView();
+        view.Initialize(_mockState);
+        return view;
+    }
+
+    private Control CreateSettingsView()
+    {
+        var view = new SettingsView();
+        view.Initialize(_mockState, this);
+        return view;
+    }
+
+    private static Control CreatePlaceholder(string tabName)
+    {
+        var heading = new TextBlock
+        {
+            Text = tabName,
+            FontSize = 29,
+            FontWeight = FontWeight.SemiBold
+        };
+        var message = new TextBlock
+        {
+            Text = tabName == "History" ? "No sessions yet" : $"The {tabName} screen is a mock placeholder.",
+            FontSize = 16,
+            TextWrapping = TextWrapping.Wrap,
+            Classes = { "shell-secondary-copy" }
+        };
+
+        return new StackPanel
+        {
+            Spacing = 12,
+            Children = { heading, message }
+        };
+    }
+
+    private void OnMinimizeClick(object? sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState.Minimized;
+    }
+
+    private void OnCloseClick(object? sender, RoutedEventArgs e)
+    {
+        Close();
+    }
+
+    private void OnHeaderPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && e.Source is not Button)
+        {
+            BeginMoveDrag(e);
+        }
+    }
+
+    private void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        if (_adjustingAspectRatio)
+        {
+            return;
+        }
+
+        var widthChange = Math.Abs(e.NewSize.Width - e.PreviousSize.Width);
+        var heightChange = Math.Abs(e.NewSize.Height - e.PreviousSize.Height);
+        if (widthChange < 0.01 && heightChange < 0.01)
+        {
+            UpdateNavigationOffset(e.NewSize.Width);
+            return;
+        }
+
+        _adjustingAspectRatio = true;
+        try
+        {
+            var size = WindowSizing.PreserveAspectRatio(
+                e.NewSize.Width,
+                e.NewSize.Height,
+                widthChange / 16d >= heightChange / 9d,
+                MinWidth,
+                MaxWidth);
+            Width = size.Width;
+            Height = size.Height;
+        }
+        finally
+        {
+            _adjustingAspectRatio = false;
+        }
+
+        UpdateNavigationOffset(ClientSize.Width);
+    }
+
+    private void OnWindowOpened(object? sender, EventArgs e)
+    {
+        UpdateNavigationOffset(ClientSize.Width);
+    }
+
+    private void UpdateNavigationOffset(double clientWidth)
+    {
+        var offset = Math.Min(54d, Math.Max(0d, (clientWidth - MinWidth) / 2d));
+        NavigationTabs.RenderTransform = new TranslateTransform(offset, 0);
+    }
+}
+
+public readonly record struct WindowLaunchBounds(
+    double Width,
+    double Height,
+    double MaxWidth,
+    double MaxHeight,
+    int PositionX,
+    int PositionY);
+
+public readonly record struct WindowResizeBounds(double Width, double Height);
+
+/// <summary>Pure helpers for work-area-aware 16:9 launch and resize calculations.</summary>
+public static class WindowSizing
+{
+    public const double AspectRatio = 16d / 9d;
+    public const double DefaultOccupancy = 0.6d;
+
+    public static WindowLaunchBounds CalculateInitialBounds(
+        double workAreaX,
+        double workAreaY,
+        double workAreaWidthPixels,
+        double workAreaHeightPixels,
+        double scalingFactor,
+        double minWidth,
+        double minHeight,
+        double occupancy = DefaultOccupancy)
+    {
+        if (!double.IsFinite(workAreaX) || !double.IsFinite(workAreaY) ||
+            !double.IsFinite(workAreaWidthPixels) || !double.IsFinite(workAreaHeightPixels) ||
+            !double.IsFinite(scalingFactor) || !double.IsFinite(minWidth) || !double.IsFinite(minHeight) ||
+            !double.IsFinite(occupancy) || workAreaWidthPixels <= 0 || workAreaHeightPixels <= 0 ||
+            scalingFactor <= 0 || minWidth <= 0 || minHeight <= 0 || occupancy <= 0 || occupancy > 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(workAreaWidthPixels), "Sizing values must be finite and positive.");
+        }
+
+        if (Math.Abs(minWidth / minHeight - AspectRatio) > 0.001d)
+        {
+            throw new ArgumentOutOfRangeException(nameof(minHeight), "Minimum bounds must preserve the 16:9 ratio.");
+        }
+
+        var availableWidth = workAreaWidthPixels / scalingFactor;
+        var availableHeight = workAreaHeightPixels / scalingFactor;
+        var maxWidth = Math.Min(availableWidth, availableHeight * AspectRatio);
+        var maxHeight = maxWidth / AspectRatio;
+        if (maxWidth < minWidth || maxHeight < minHeight)
+        {
+            throw new ArgumentOutOfRangeException(nameof(workAreaWidthPixels), "The work area is smaller than the minimum window bounds.");
+        }
+
+        var initialWidth = Math.Min(availableWidth * occupancy, availableHeight * occupancy * AspectRatio);
+        initialWidth = Math.Clamp(initialWidth, minWidth, maxWidth);
+        var initialHeight = initialWidth / AspectRatio;
+        var x = (int)Math.Round(workAreaX + (workAreaWidthPixels - initialWidth * scalingFactor) / 2d);
+        var y = (int)Math.Round(workAreaY + (workAreaHeightPixels - initialHeight * scalingFactor) / 2d);
+
+        return new WindowLaunchBounds(initialWidth, initialHeight, maxWidth, maxHeight, x, y);
+    }
+
+    public static WindowResizeBounds PreserveAspectRatio(
+        double requestedWidth,
+        double requestedHeight,
+        bool widthIsDriver,
+        double minWidth,
+        double maxWidth)
+    {
+        if (!double.IsFinite(requestedWidth) || !double.IsFinite(requestedHeight) ||
+            !double.IsFinite(minWidth) || double.IsNaN(maxWidth) || requestedWidth <= 0 ||
+            requestedHeight <= 0 || minWidth <= 0 || maxWidth < minWidth)
+        {
+            throw new ArgumentOutOfRangeException(nameof(requestedWidth), "Resize bounds must be valid positive dimensions.");
+        }
+
+        var minHeight = minWidth / AspectRatio;
+        var maxHeight = maxWidth / AspectRatio;
+        if (widthIsDriver)
+        {
+            var width = Math.Clamp(requestedWidth, minWidth, maxWidth);
+            return new WindowResizeBounds(width, width / AspectRatio);
+        }
+
+        var height = Math.Clamp(requestedHeight, minHeight, maxHeight);
+        return new WindowResizeBounds(height * AspectRatio, height);
+    }
+}

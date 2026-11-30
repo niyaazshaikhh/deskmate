@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs><style type="text/css">@font-face{font-family:Inter;src:url("../Font/inter/Inter-VariableFont_opsz,wght.ttf") format("truetype");font-style:normal;font-weight:100 900;}</style>
+    <filter id="shadow" x="-12%" y="-12%" width="124%" height="130%"><feDropShadow dx="0" dy="12" stdDeviation="15" flood-color="#20242b" flood-opacity=".15"/></filter>
+    <linearGradient id="desk" x2="0" y2="1"><stop stop-color="#dce9f6"/><stop offset="1" stop-color="#a9c5e3"/></linearGradient>
+    <linearGradient id="surface" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f8f8fa"/></linearGradient>
+    <!-- Current supplied DeskMate mark paths, cropped so they stay legible at UI sizes. -->
+    <symbol id="deskmate-black" viewBox="2000 2200 7200 4000">
+      <path fill="#000" d="M3790.1 2523.19l3419.8 0c909.66,0 1653.92,744.26 1653.92,1653.92l0 145.77c0,909.66 -744.26,1653.92 -1653.92,1653.92l-3419.8 0c-909.66,0 -1653.92,-744.26 -1653.92,-1653.92l0 -145.77c0,-909.66 744.26,-1653.92 1653.92,-1653.92z"/>
+      <path fill="#fff" d="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49z"/>
+      <path fill="#fff" d="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39z"/>
+    </symbol>
+    <symbol id="deskmate-white" viewBox="2000 2200 7200 4000">
+      <path fill="#fff" d="M3790.1 2523.19l3419.8 0c909.66,0 1653.92,744.26 1653.92,1653.92l0 145.77c0,909.66 -744.26,1653.92 -1653.92,1653.92l-3419.8 0c-909.66,0 -1653.92,-744.26 -1653.92,-1653.92l0 -145.77c0,-909.66 744.26,-1653.92 1653.92,-1653.92z"/>
+      <path fill="#000" d="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49z"/>
+      <path fill="#000" d="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39z"/>
+    </symbol>
+    <symbol id="deskmate-taskbar" viewBox="0 0 1000 1000"><svg x="0" y="0" width="1000" height="1000" viewBox="2382 1132 6236 6236" preserveAspectRatio="xMidYMid meet"><path fill="#000000" d="M3586.44 7367.31l3827.11 0c662.13,0 1203.78,-701.03 1203.78,-1557.75l0 -3119.13c0,-856.72 -541.65,-1557.75 -1203.78,-1557.75l-3827.11 0c-662.13,0 -1203.78,701.03 -1203.78,1557.75l0 3119.13c0,856.72 541.65,1557.75 1203.78,1557.75z"/><path fill="#ffffff" d="M7129.72 3620.56c-76.39,9.54 -345.83,102.35 -441.35,133.41 -118.84,38.6 -333.49,91.54 -417.6,154.93 -98.49,74.28 -184.53,237.98 -110.83,407.78 54.1,124.81 181.37,226.11 370.81,182.13 154.93,-35.97 305.42,-75.74 461.11,-110.95 156.57,-35.5 329.05,-52.76 426.96,-145.57 46.5,-44.28 87.2,-96.27 105.16,-181.07 19.01,-90.19 2.81,-166.69 -33.57,-238.28 -56.32,-110.95 -181.37,-224.59 -360.57,-202.48l0 0 -0.18 0.17 0.06 -0.06z"/><path fill="#ffffff" d="M3796.65 3621.61c-342.74,42.93 -444.91,479.71 -173.35,661.67 93.17,62.41 510.59,140.95 675.94,182.13 77.38,19.3 160.72,49.19 243.36,49.59 351.92,2.11 441.64,-484.45 135.17,-637.04 -99.66,-49.6 -489.65,-165.05 -644,-214.36 -83.17,-26.61 -137.56,-54.51 -237.11,-42.05l0 0 0 0 0 0.06z"/></svg></symbol>
+  </defs>
+  <rect width="1600" height="900" fill="url(#desk)"/>
+  <circle cx="1320" cy="130" r="250" fill="#fff" opacity=".12"/><circle cx="190" cy="800" r="270" fill="#fff" opacity=".12"/>
+
+  <!-- Fixed-size, centered application window: 60% of the 1600x900 work area. -->
+  <rect x="320" y="180" width="960" height="540" rx="18" fill="url(#surface)" filter="url(#shadow)"/>
+  <g font-family="Inter, 'Segoe UI', sans-serif" fill="#191a1e">
+    <text x="348" y="218" font-size="19" font-weight="650">DeskMate</text>
+    <text x="642" y="215" font-size="13" fill="#616570">Home</text>
+    <rect x="692" y="192" width="78" height="36" rx="18" fill="#eff0f3"/>
+    <text x="731" y="215" font-size="13" font-weight="600" text-anchor="middle">Model</text>
+    <text x="792" y="215" font-size="13" fill="#616570">Capture</text>
+    <text x="862" y="215" font-size="13" fill="#616570">History</text>
+    <text x="927" y="215" font-size="13" fill="#616570">Settings</text>
+    <text x="1002" y="215" font-size="13" fill="#616570">About</text>
+    <path d="M1190 207h13" stroke="#363941" stroke-width="2"/>
+    <path d="M1230 201l12 12m0-12l-12 12" stroke="#363941" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <path d="M344 236H1256" stroke="#e7e8ec"/>
+
+  <g font-family="Inter, 'Segoe UI', sans-serif">
+    <text x="356" y="282" font-size="29" font-weight="650" fill="#17181b">Model</text>
+    <text x="356" y="307" font-size="15" fill="#656a75">Choose the default model used for new sessions.</text>
+    <text x="356" y="350" font-size="17" font-weight="600" fill="#1b1c20">Available models</text>
+    <text x="1244" y="350" text-anchor="end" font-size="12" fill="#7c818a">Catalog maintained by DeskMate</text>
+
+    <!-- Recommended Live model -->
+    <rect x="354" y="367" width="892" height="112" rx="16" fill="#fff" stroke="#c8cbd3" stroke-width="1.2"/>
+    <text x="378" y="397" font-size="17" font-weight="620" fill="#17181b">Vision Model Alpha</text>
+    <text x="1050" y="397" text-anchor="end" font-size="11" fill="#737985">Example Provider A</text>
+    <rect x="1100" y="379" width="124" height="25" rx="12.5" fill="#f0f1f4"/>
+    <text x="1162" y="396" text-anchor="middle" font-size="11.5" font-weight="600" fill="#40434b">Recommended</text>
+    <text x="378" y="421" font-size="13" fill="#666b75">Natural, low-latency live voice help for everyday tasks.</text>
+    <rect x="378" y="435" width="96" height="23" rx="11.5" fill="#f1f2f4"/><text x="426" y="451" text-anchor="middle" font-size="11" fill="#42454d">Live audio</text>
+    <rect x="482" y="435" width="93" height="23" rx="11.5" fill="#f1f2f4"/><text x="528.5" y="451" text-anchor="middle" font-size="11" fill="#42454d">Text + images</text>
+    <rect x="1117" y="423" width="107" height="36" rx="18" fill="#17181b"/>
+    <text x="1170.5" y="446" text-anchor="middle" font-size="13" font-weight="600" fill="#fff">Default</text>
+
+    <!-- Extended Thinking model -->
+    <rect x="354" y="493" width="892" height="112" rx="16" fill="#fff" stroke="#e0e2e7" stroke-width="1.2"/>
+    <text x="378" y="523" font-size="17" font-weight="620" fill="#17181b">Reasoning Model Beta</text>
+    <text x="1050" y="523" text-anchor="end" font-size="11" fill="#737985">Example Provider B</text>
+    <text x="378" y="547" font-size="13" fill="#666b75">For complex, multi-step tasks where additional reasoning can help.</text>
+    <rect x="378" y="561" width="135" height="23" rx="11.5" fill="#f1f2f4"/><text x="445.5" y="577" text-anchor="middle" font-size="11" fill="#42454d">Extended reasoning</text>
+    <rect x="521" y="561" width="172" height="23" rx="11.5" fill="#f1f2f4"/><text x="607" y="577" text-anchor="middle" font-size="11" fill="#42454d">Default level: Low</text>
+    <rect x="1117" y="531" width="107" height="36" rx="18" fill="#fff" stroke="#aeb2bc" stroke-width="1.2"/>
+    <text x="1170.5" y="554" text-anchor="middle" font-size="13" font-weight="600" fill="#25272d">Set as default</text>
+
+    <circle cx="362" cy="644" r="7" fill="#f0f1f4"/>
+    <text x="362" y="648" text-anchor="middle" font-size="10" font-weight="600" fill="#646974">i</text>
+    <text x="377" y="648" font-size="12" fill="#747983">Model and Settings share one default. Extended Thinking opens a Low/Medium/High dialog with token-use guidance.</text>
+  </g>
+
+  <!-- Windows taskbar: selected running app and separate notification area. -->
+    <!-- Mock modal shown after selecting the Extended Thinking model. -->
+  <rect x="320" y="236" width="960" height="484" fill="#17181b" opacity=".30"/>
+  <g font-family="Inter, 'Segoe UI', sans-serif" fill="#17181b" role="dialog" aria-label="Choose Extended Thinking level">
+    <rect x="498" y="284" width="604" height="382" rx="20" fill="#fff" stroke="#dfe1e7" stroke-width="1.2" filter="url(#shadow)"/>
+    <text x="530" y="324" font-size="21" font-weight="650">Extended Thinking level</text>
+    <text x="530" y="349" font-size="13" fill="#656a75">Choose the reasoning level for new sessions.</text>
+    <rect x="530" y="369" width="540" height="48" rx="11" fill="#f7f8fb" stroke="#17181b" stroke-width="1.4"/>
+    <circle cx="552" cy="393" r="8" fill="#fff" stroke="#17181b" stroke-width="1.5"/><circle cx="552" cy="393" r="4" fill="#17181b"/>
+    <text x="573" y="390" font-size="14" font-weight="620">Low</text><text x="573" y="406" font-size="11" fill="#69707b">Default · lower token use</text>
+    <rect x="530" y="425" width="540" height="48" rx="11" fill="#fff" stroke="#e1e3e8"/>
+    <circle cx="552" cy="449" r="8" fill="#fff" stroke="#8b9099" stroke-width="1.4"/>
+    <text x="573" y="446" font-size="14" font-weight="600">Medium</text><text x="573" y="462" font-size="11" fill="#69707b">More reasoning · more token use</text>
+    <rect x="530" y="481" width="540" height="48" rx="11" fill="#fff" stroke="#e1e3e8"/>
+    <circle cx="552" cy="505" r="8" fill="#fff" stroke="#8b9099" stroke-width="1.4"/>
+    <text x="573" y="502" font-size="14" font-weight="600">High</text><text x="573" y="518" font-size="11" fill="#69707b">Deepest reasoning · highest token use</text>
+    <rect x="530" y="541" width="540" height="44" rx="11" fill="#f1f2f6"/>
+    <circle cx="550" cy="563" r="8" fill="none" stroke="#555b66" stroke-width="1.4"/><text x="550" y="567" text-anchor="middle" font-size="11" font-weight="600" fill="#555b66">i</text>
+    <text x="568" y="558" font-size="11.5" fill="#555b66">Higher reasoning levels can consume more tokens.</text><text x="568" y="575" font-size="11.5" fill="#555b66">You can change this level later in the Model section.</text>
+    <rect x="824" y="602" width="98" height="40" rx="20" fill="#fff" stroke="#d8dbe2"/>
+    <text x="873" y="627" text-anchor="middle" font-size="12.5" font-weight="600">Cancel</text>
+    <rect x="934" y="602" width="136" height="40" rx="20" fill="#17181b"/>
+    <text x="1002" y="627" text-anchor="middle" font-size="12.5" font-weight="600" fill="#fff">Use Low</text>
+  </g>
+  <rect x="0" y="850" width="1600" height="50" fill="#f1f3f7" opacity=".98"/>
+  <rect x="777" y="854" width="46" height="41" rx="8" fill="#e0e4ec"/>
+  <rect x="785" y="860" width="30" height="28" rx="6" fill="#292c32"/>
+  <use xlink:href="#deskmate-taskbar" href="#deskmate-taskbar" x="787" y="864" width="26" height="20"/>
+  <rect x="791" y="894" width="18" height="3" rx="1.5" fill="#3478d4"/>
+  <g fill="#434750"><circle cx="1450" cy="875" r="3"/><path d="M1462 869h12v12h-12z" fill="none" stroke="#434750"/><text x="1480" y="880" font-size="12" font-family="Segoe UI, sans-serif">ENG</text><text x="1528" y="880" font-size="12" font-family="Segoe UI, sans-serif">4:18 PM</text></g>
+  <rect x="1401" y="861" width="31" height="28" rx="6" fill="#292c32"/>
+  <use xlink:href="#deskmate-taskbar" href="#deskmate-taskbar" x="1402" y="861" width="29" height="28"/>
+
+  <!-- Shared app shell header: same frame, navigation slots, and chrome on Home through About. -->
+  <defs><style type="text/css">@font-face{font-family:Inter;src:url("../Font/inter/Inter-VariableFont_opsz,wght.ttf") format("truetype");font-style:normal;font-weight:100 900;}</style><clipPath id="common-app-header-clip"><path d="M338 180H1262A18 18 0 0 1 1280 198V236H320V198A18 18 0 0 1 338 180Z"/></clipPath></defs>
+  <rect x="320" y="180" width="960" height="56" fill="url(#surface)" clip-path="url(#common-app-header-clip)"/>
+  <g id="common-app-header" font-family="Inter, 'Segoe UI', sans-serif" fill="#191a1e">
+    <text x="348" y="218" font-size="19" font-weight="650">DeskMate</text>
+    <g role="navigation" aria-label="Primary navigation">
+      <g role="link" aria-label="Home"><text x="654" y="215" text-anchor="middle" font-size="13" font-weight="400" fill="#616570">Home</text></g>
+      <g role="link" aria-current="page" aria-label="Model"><rect x="697" y="192" width="74" height="36" rx="18" fill="#eff0f3"/><text x="734" y="215" text-anchor="middle" font-size="13" font-weight="600" fill="#191a1e">Model</text></g>
+      <g role="link" aria-label="Capture"><text x="814" y="215" text-anchor="middle" font-size="13" font-weight="400" fill="#616570">Capture</text></g>
+      <g role="link" aria-label="History"><text x="894" y="215" text-anchor="middle" font-size="13" font-weight="400" fill="#616570">History</text></g>
+      <g role="link" aria-label="Settings"><text x="974" y="215" text-anchor="middle" font-size="13" font-weight="400" fill="#616570">Settings</text></g>
+      <g role="link" aria-label="About"><text x="1054" y="215" text-anchor="middle" font-size="13" font-weight="400" fill="#616570">About</text></g>
+    </g>
+    <path d="M1190 207h14" stroke="#363941" stroke-width="2"/>
+    <path d="M1232 201l12 12m0-12l-12 12" stroke="#363941" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <path d="M344 236H1256" stroke="#e7e8ec"/>
+</svg>

@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1250" height="1280" viewBox="0 0 1250 1280">
+  <defs><style type="text/css">@font-face{font-family:Inter;src:url("../Font/inter/Inter-VariableFont_opsz,wght.ttf") format("truetype");font-style:normal;font-weight:100 900;}</style>
+    <filter id="shadow" x="-12%" y="-10%" width="124%" height="125%"><feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#27313d" flood-opacity=".15"/></filter>
+    <linearGradient id="desk" x2="0" y2="1"><stop stop-color="#e3edf8"/><stop offset="1" stop-color="#b4cbe5"/></linearGradient>
+    <linearGradient id="surface" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#fafafd"/></linearGradient>
+    <symbol id="deskmate-black" viewBox="2000 2200 7200 4000">
+      <path fill="#000" d="M3790.1 2523.19l3419.8 0c909.66,0 1653.92,744.26 1653.92,1653.92l0 145.77c0,909.66 -744.26,1653.92 -1653.92,1653.92l-3419.8 0c-909.66,0 -1653.92,-744.26 -1653.92,-1653.92l0 -145.77c0,-909.66 744.26,-1653.92 1653.92,-1653.92z"/>
+      <path fill="#fff" d="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49z"/>
+      <path fill="#fff" d="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39z"/>
+    </symbol>
+    <symbol id="deskmate-white" viewBox="2000 2200 7200 4000">
+      <path fill="#fff" d="M3790.1 2523.19l3419.8 0c909.66,0 1653.92,744.26 1653.92,1653.92l0 145.77c0,909.66 -744.26,1653.92 -1653.92,1653.92l-3419.8 0c-909.66,0 -1653.92,-744.26 -1653.92,-1653.92l0 -145.77c0,-909.66 744.26,-1653.92 1653.92,-1653.92z"/>
+      <path fill="#000" d="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49z"/>
+      <path fill="#000" d="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39z"/>
+      <path fill="#fff" d="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49z"/>
+      <path fill="#fff" d="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39z"/>
+    </symbol>
+    <symbol id="deskmate-taskbar" viewBox="0 0 1000 1000"><svg x="0" y="0" width="1000" height="1000" viewBox="2382 1132 6236 6236" preserveAspectRatio="xMidYMid meet"><path fill="#000000" d="M3586.44 7367.31l3827.11 0c662.13,0 1203.78,-701.03 1203.78,-1557.75l0 -3119.13c0,-856.72 -541.65,-1557.75 -1203.78,-1557.75l-3827.11 0c-662.13,0 -1203.78,701.03 -1203.78,1557.75l0 3119.13c0,856.72 541.65,1557.75 1203.78,1557.75z"/><path fill="#ffffff" d="M7129.72 3620.56c-76.39,9.54 -345.83,102.35 -441.35,133.41 -118.84,38.6 -333.49,91.54 -417.6,154.93 -98.49,74.28 -184.53,237.98 -110.83,407.78 54.1,124.81 181.37,226.11 370.81,182.13 154.93,-35.97 305.42,-75.74 461.11,-110.95 156.57,-35.5 329.05,-52.76 426.96,-145.57 46.5,-44.28 87.2,-96.27 105.16,-181.07 19.01,-90.19 2.81,-166.69 -33.57,-238.28 -56.32,-110.95 -181.37,-224.59 -360.57,-202.48l0 0 -0.18 0.17 0.06 -0.06z"/><path fill="#ffffff" d="M3796.65 3621.61c-342.74,42.93 -444.91,479.71 -173.35,661.67 93.17,62.41 510.59,140.95 675.94,182.13 77.38,19.3 160.72,49.19 243.36,49.59 351.92,2.11 441.64,-484.45 135.17,-637.04 -99.66,-49.6 -489.65,-165.05 -644,-214.36 -83.17,-26.61 -137.56,-54.51 -237.11,-42.05l0 0 0 0 0 0.06z"/></svg></symbol>
+  </defs>
+  <rect width="1250" height="1280" fill="url(#desk)"/>
+  <circle cx="1150" cy="550" r="260" fill="#fff" opacity=".14"/><circle cx="180" cy="1120" r="300" fill="#fff" opacity=".13"/>
+
+  <rect x="250" y="226" width="750" height="768" rx="22" fill="url(#surface)" filter="url(#shadow)"/>
+  <use xlink:href="#deskmate-black" href="#deskmate-black" x="278" y="247" width="42" height="24"/>
+  <text x="332" y="266" font-family="Inter, 'Segoe UI', sans-serif" font-size="18" font-weight="620" fill="#191a1e">DeskMate Setup</text>
+  <path d="M916 258h16" stroke="#34373e" stroke-width="2"/>
+  <path d="M960 251l14 14m0-14l-14 14" stroke="#34373e" stroke-width="2" stroke-linecap="round"/>
+  <path d="M250 286H1000" stroke="#e7e8ec"/>
+
+  <!-- Six-step installer progress indicator. -->
+  <g font-family="Inter, 'Segoe UI', sans-serif" text-anchor="middle" role="list" aria-label="Setup progress">
+    <path d="M300 355H950" stroke="#d6d8de" stroke-width="2"/>
+    <circle cx="300" cy="355" r="20" fill="#fff" stroke="#c9ccd3" stroke-width="1.6"/>
+    <path d="M292 355l6 6 12-14" fill="none" stroke="#30343c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="300" y="398" font-size="13" fill="#777c86">Welcome</text>
+    <circle cx="430" cy="355" r="20" fill="#fff" stroke="#c9ccd3" stroke-width="1.6"/>
+    <path d="M422 355l6 6 12-14" fill="none" stroke="#30343c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="430" y="398" font-size="13" fill="#777c86">T&amp;C</text>
+    <circle cx="560" cy="355" r="20" fill="#fff" stroke="#c9ccd3" stroke-width="1.6"/>
+    <path d="M552 355l6 6 12-14" fill="none" stroke="#30343c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="560" y="398" font-size="13" fill="#777c86">Location</text>
+    <circle cx="690" cy="355" r="20" fill="#17181b"/>
+    <text x="690" y="361" font-size="17" font-weight="600" fill="#fff">4</text>
+    <text x="690" y="398" font-size="13" font-weight="600" fill="#17181b">API key</text>
+    <circle cx="820" cy="355" r="20" fill="#fff" stroke="#c9ccd3" stroke-width="1.6"/>
+    <text x="820" y="361" font-size="17" fill="#4b4f58">5</text>
+    <text x="820" y="398" font-size="13" fill="#777c86">Permissions</text>
+    <circle cx="950" cy="355" r="20" fill="#fff" stroke="#c9ccd3" stroke-width="1.6"/>
+    <text x="950" y="361" font-size="17" fill="#4b4f58">6</text>
+    <text x="950" y="398" font-size="13" fill="#777c86">Finish</text>
+  </g>
+
+  <g font-family="Inter, 'Segoe UI', sans-serif" text-anchor="middle">
+    <text x="625" y="444" font-size="29" font-weight="650" fill="#17181b">Connect an AI provider</text>
+    <text x="625" y="474" font-size="15" fill="#5f6470">Optional. Leave blank to skip; an entered key is validated before storage.</text>
+  </g>
+
+  <!-- Populated password-field state, masked with bullets; no key is placed in the sample. -->
+  <text x="320" y="515" font-family="Inter, 'Segoe UI', sans-serif" font-size="13" font-weight="600" fill="#30333b">Provider</text>
+  <g role="combobox" aria-label="Provider plug-in: Example Provider A. Provider plug-ins are reviewed and shipped with DeskMate">
+    <rect x="320" y="526" width="610" height="38" rx="11" fill="#fff" stroke="#cfd3dc" stroke-width="1.3"/>
+    <text x="340" y="550" font-family="Inter, 'Segoe UI', sans-serif" font-size="13" fill="#30333b">Example Provider A</text>
+    <path d="M904 540l6 6 6-6" fill="none" stroke="#555963" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="320" y="594" font-family="Inter, 'Segoe UI', sans-serif" font-size="13" font-weight="600" fill="#30333b">API key</text>
+  <rect x="320" y="608" width="610" height="58" rx="14" fill="#fff" stroke="#cfd3dc" stroke-width="1.3"/>
+  <!-- Key-round icon: circular bow with a clean stem and two teeth. -->
+  <circle cx="354" cy="631" r="6.5" fill="none" stroke="#646a75" stroke-width="2"/>
+  <path d="M359 636l10 10m-4-4l-4 4m1-7l-4 4" fill="none" stroke="#646a75" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="384" y="644" font-family="Inter, 'Segoe UI', sans-serif" font-size="17" letter-spacing="3" fill="#30333b">••••••••••••••••</text>
+  <text x="320" y="690" font-family="Inter, 'Segoe UI', sans-serif" font-size="12" fill="#717681">The selected provider receives the key for validation; any possible charge is shown first.</text>
+
+  <!-- Security explanation follows the project's OS credential-store requirement. -->
+  <rect x="320" y="704" width="610" height="94" rx="15" fill="#f2f3f7" stroke="#e5e7ed"/>
+  <!-- Shield with check: secure credential storage. -->
+  <path d="M360 724l13 5v13c0 9-6 15-13 18-7-3-13-9-13-18v-13z" fill="none" stroke="#41454e" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M354 742l4 4 8-9" fill="none" stroke="#41454e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="390" y="738" font-family="Inter, 'Segoe UI', sans-serif" font-size="13" font-weight="600" fill="#292c33">Secure credential storage</text>
+  <text x="390" y="762" font-family="Inter, 'Segoe UI', sans-serif" font-size="12" fill="#666b75">DeskMate stores your key in your operating system’s secure</text>
+  <text x="390" y="781" font-family="Inter, 'Segoe UI', sans-serif" font-size="12" fill="#666b75">credential store. It is not written to app settings or logs.</text>
+
+  <g role="button" aria-disabled="false" aria-label="Skip and Continue; with a blank field continue without a key, otherwise validate and securely save the entered key">
+    <title>Skip &amp; Continue; leave the field blank to set up an API key later, or enter a key to validate and store it before continuing</title>
+    <rect x="709" y="927" width="256" height="48" rx="24" fill="#17181b"/>
+    <text x="837" y="957" text-anchor="middle" font-family="Inter, 'Segoe UI', sans-serif" font-size="13" font-weight="600" fill="#fff">Skip &amp; Continue</text>
+    <path d="M930 951h16m-6-6l6 6-6 6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <path d="M300 950h-18m6-6l-6 6 6 6" fill="none" stroke="#30343c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="315" y="955" font-family="Inter, 'Segoe UI', sans-serif" font-size="13" fill="#30343c">Back</text>
+
+  <!-- Windows taskbar: setup is open and selected; notification-area tray icon is separate. -->
+  <rect x="0" y="1230" width="1250" height="50" fill="#f1f3f7" opacity=".98"/>
+  <rect x="602" y="1234" width="46" height="41" rx="8" fill="#e0e4ec"/>
+  <rect x="610" y="1240" width="30" height="28" rx="6" fill="#292c32"/>
+  <use xlink:href="#deskmate-taskbar" href="#deskmate-taskbar" x="612" y="1244" width="26" height="20"/>
+  <rect x="616" y="1274" width="18" height="3" rx="1.5" fill="#3478d4"/>
+  <g fill="#434750"><circle cx="1112" cy="1255" r="3"/><path d="M1124 1249h12v12h-12z" fill="none" stroke="#434750"/><text x="1142" y="1260" font-size="11" font-family="Segoe UI, sans-serif">ENG</text></g>
+  <rect x="1080" y="1241" width="30" height="28" rx="6" fill="#292c32"/>
+  <use xlink:href="#deskmate-taskbar" href="#deskmate-taskbar" x="1081" y="1241" width="28" height="28"/>
+</svg>

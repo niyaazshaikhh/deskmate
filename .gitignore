@@ -1,15 +1,31 @@
-/RESOURCES/
-live_desktop.py
-DeskMate_Context.md
-AGENTS.md
-API.md
-ARCHITECTURE.md
-CHANGELOG.md    
-CONTRIBUTING.md
-COPY.md
-DESIGN.md
-DeskMate_Context.md
-DEVELOPMENT_GUIDE.md
-README.md
-ROADMAP.md
-TODO.md
+# .NET build output
+bin/
+obj/
+artifacts/
+TestResults/
+*.nupkg
+PublishProfiles/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# VS Code workspace state
+.vscode/
+
+# Windows Explorer and local recycle data
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Local application databases and SQLite sidecars
+*.db
+*.sqlite
+*.sqlite3
+*.db-shm
+*.db-wal
+*.sqlite-shm
+*.sqlite-wal

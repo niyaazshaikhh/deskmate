@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs><style type="text/css">@font-face{font-family:Inter;src:url("../Font/inter/Inter-VariableFont_opsz,wght.ttf") format("truetype");font-style:normal;font-weight:100 900;}</style>
+    <filter id="shadow" x="-12%" y="-12%" width="124%" height="130%"><feDropShadow dx="0" dy="12" stdDeviation="15" flood-color="#20242b" flood-opacity=".15"/></filter>
+    <linearGradient id="desk" x2="0" y2="1"><stop stop-color="#dce9f6"/><stop offset="1" stop-color="#a9c5e3"/></linearGradient>
+    <linearGradient id="surface" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f8f8fa"/></linearGradient>
+    <symbol id="deskmate-black" viewBox="2000 2200 7200 4000">
+      <path fill="#000" d="M3790.1 2523.19l3419.8 0c909.66,0 1653.92,744.26 1653.92,1653.92l0 145.77c0,909.66 -744.26,1653.92 -1653.92,1653.92l-3419.8 0c-909.66,0 -1653.92,-744.26 -1653.92,-1653.92l0 -145.77c0,-909.66 744.26,-1653.92 1653.92,-1653.92z"/>
+      <path fill="#fff" d="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49z"/>
+      <path fill="#fff" d="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39z"/>
+    </symbol>
+    <symbol id="deskmate-white" viewBox="2000 2200 7200 4000">
+      <path fill="#fff" d="M3790.1 2523.19l3419.8 0c909.66,0 1653.92,744.26 1653.92,1653.92l0 145.77c0,909.66 -744.26,1653.92 -1653.92,1653.92l-3419.8 0c-909.66,0 -1653.92,-744.26 -1653.92,-1653.92l0 -145.77c0,-909.66 744.26,-1653.92 1653.92,-1653.92z"/>
+      <path fill="#000" d="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49z"/>
+      <path fill="#000" d="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39z"/>
+      <path fill="#fff" d="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49z"/>
+      <path fill="#fff" d="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39z"/>
+    </symbol>
+    <symbol id="deskmate-taskbar" viewBox="0 0 1000 1000"><svg x="0" y="0" width="1000" height="1000" viewBox="2382 1132 6236 6236" preserveAspectRatio="xMidYMid meet"><path fill="#000000" d="M3586.44 7367.31l3827.11 0c662.13,0 1203.78,-701.03 1203.78,-1557.75l0 -3119.13c0,-856.72 -541.65,-1557.75 -1203.78,-1557.75l-3827.11 0c-662.13,0 -1203.78,701.03 -1203.78,1557.75l0 3119.13c0,856.72 541.65,1557.75 1203.78,1557.75z"/><path fill="#ffffff" d="M7129.72 3620.56c-76.39,9.54 -345.83,102.35 -441.35,133.41 -118.84,38.6 -333.49,91.54 -417.6,154.93 -98.49,74.28 -184.53,237.98 -110.83,407.78 54.1,124.81 181.37,226.11 370.81,182.13 154.93,-35.97 305.42,-75.74 461.11,-110.95 156.57,-35.5 329.05,-52.76 426.96,-145.57 46.5,-44.28 87.2,-96.27 105.16,-181.07 19.01,-90.19 2.81,-166.69 -33.57,-238.28 -56.32,-110.95 -181.37,-224.59 -360.57,-202.48l0 0 -0.18 0.17 0.06 -0.06z"/><path fill="#ffffff" d="M3796.65 3621.61c-342.74,42.93 -444.91,479.71 -173.35,661.67 93.17,62.41 510.59,140.95 675.94,182.13 77.38,19.3 160.72,49.19 243.36,49.59 351.92,2.11 441.64,-484.45 135.17,-637.04 -99.66,-49.6 -489.65,-165.05 -644,-214.36 -83.17,-26.61 -137.56,-54.51 -237.11,-42.05l0 0 0 0 0 0.06z"/></svg></symbol>
+  </defs>
+  <rect width="1600" height="900" fill="url(#desk)"/>
+  <circle cx="1310" cy="125" r="245" fill="#fff" opacity=".12"/><circle cx="185" cy="800" r="265" fill="#fff" opacity=".12"/>
+
+  <!-- Centered 60% window, with only the shared app-level navigation. -->
+  <rect x="320" y="180" width="960" height="540" rx="18" fill="url(#surface)" filter="url(#shadow)"/>
+
+  <g font-family="Inter, 'Segoe UI', sans-serif">
+    <text x="356" y="281" font-size="28" font-weight="650" fill="#17181b">Settings</text>
+    <text x="356" y="305" font-size="14" fill="#656a75">A few clear preferences for how DeskMate works.</text>
+
+    <!-- Full-width General preference. -->
+    <rect x="356" y="318" width="888" height="80" rx="16" fill="#fff" stroke="#dfe1e7" stroke-width="1.2"/>
+    <g transform="translate(380 326)" fill="none" stroke="#343841" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12.2 2h-.4a2 2 0 0 0-2 1.7l-.1 1a8 8 0 0 0-1.8 1l-1-.4a2 2 0 0 0-2.4.9l-.2.4a2 2 0 0 0 .4 2.5l.9.7a8 8 0 0 0 0 2l-.9.7a2 2 0 0 0-.4 2.5l.2.4a2 2 0 0 0 2.4.9l1-.4a8 8 0 0 0 1.8 1l.1 1a2 2 0 0 0 2 1.7h.4a2 2 0 0 0 2-1.7l.1-1a8 8 0 0 0 1.8-1l1 .4a2 2 0 0 0 2.4-.9l.2-.4a2 2 0 0 0-.4-2.5l-.9-.7a8 8 0 0 0 0-2l.9-.7a2 2 0 0 0 .4-2.5l-.2-.4a2 2 0 0 0-2.4-.9l-1 .4a8 8 0 0 0-1.8-1l-.1-1a2 2 0 0 0-2-1.7z"/>
+      <circle cx="12" cy="12" r="3"/>
+    </g>
+    <text x="411" y="344" font-size="16" font-weight="620" fill="#17181b">General</text>
+    <text x="411" y="369" font-size="13" font-weight="560" fill="#25272d">Close button behavior</text>
+    <text x="411" y="387" font-size="11.5" fill="#717680">Hide keeps sessions running; Close ends sessions and exits DeskMate.</text>
+    <g role="combobox" aria-label="Close button behavior: Hide to tray. Options: Hide to tray, Close the application">
+      <rect x="960" y="340" width="260" height="36" rx="10" fill="#fff" stroke="#d6dbe5" stroke-width="1.2"/>
+      <text x="976" y="363" font-size="12" font-weight="560" fill="#292c32">Hide to tray</text>
+      <text x="1078" y="363" font-size="11" fill="#777c86">Default</text>
+      <path d="M1188 354l5 5 5-5" fill="none" stroke="#555963" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Synchronized default model and capture source. -->
+    <rect x="356" y="410" width="432" height="88" rx="16" fill="#fff" stroke="#dfe1e7" stroke-width="1.2"/>
+    <path d="M391 425l3.2 7.8 7.8 3.2-7.8 3.2-3.2 7.8-3.2-7.8-7.8-3.2 7.8-3.2z" fill="none" stroke="#343841" stroke-width="2" stroke-linejoin="round"/>
+    <text x="411" y="440" font-size="15" font-weight="620" fill="#17181b">Model</text>
+    <text x="411" y="462" font-size="11.5" fill="#666b75">Default for new sessions</text>
+    <g role="combobox" aria-label="Default model: Vision Model Alpha. Options: Vision Model Alpha, Reasoning Model Beta">
+      <rect x="554" y="429" width="210" height="36" rx="10" fill="#fff" stroke="#d6dbe5" stroke-width="1.2"/>
+      <path d="M579 436l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#4285f4"/>
+      <text x="592" y="452" font-size="11" font-weight="560" fill="#343740">Vision Model Alpha</text>
+      <path d="M745 443l5 5 5-5" fill="none" stroke="#555963" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <rect x="812" y="410" width="432" height="88" rx="16" fill="#fff" stroke="#dfe1e7" stroke-width="1.2"/>
+    <rect x="837" y="429" width="22" height="16" rx="2" fill="none" stroke="#343841" stroke-width="1.7"/>
+    <path d="M848 445v4m-7 0h14" fill="none" stroke="#343841" stroke-width="2" stroke-linecap="round"/>
+    <text x="869" y="440" font-size="15" font-weight="620" fill="#17181b">Capture</text>
+    <text x="869" y="462" font-size="11.5" fill="#666b75">Default capture mode</text>
+    <g role="combobox" aria-label="Default capture mode: Capture a Window. Options: Capture a Window, Capture full Screen">
+      <rect x="1010" y="429" width="210" height="36" rx="10" fill="#fff" stroke="#d6dbe5" stroke-width="1.2"/>
+      <text x="1026" y="452" font-size="11" fill="#292c32">Capture a Window</text>
+      <path d="M1198 443l5 5 5-5" fill="none" stroke="#555963" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Keyboard shortcut and theme preferences. -->
+    <rect x="356" y="510" width="432" height="88" rx="16" fill="#fff" stroke="#dfe1e7" stroke-width="1.2"/>
+    <g transform="translate(380 518)" fill="none" stroke="#343841" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="2" y="4" width="20" height="15" rx="2"/>
+      <path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M10 12h.01M14 12h.01M8 16h8"/>
+    </g>
+    <text x="411" y="535" font-size="15" font-weight="620" fill="#17181b">Keyboard shortcut</text>
+    <rect x="380" y="548" width="154" height="29" rx="8" fill="#f1f2f5"/>
+    <text x="457" y="567" font-size="12" font-weight="550" text-anchor="middle" fill="#343740">Ctrl + Alt + G</text>
+    <g role="button" tabindex="0" aria-label="Edit global session shortcut">
+      <rect x="668" y="548" width="96" height="29" rx="15" fill="#fff" stroke="#d9dce4" stroke-width="1.2"/>
+      <text x="716" y="567" font-size="11.5" font-weight="600" text-anchor="middle" fill="#30343c">Edit</text>
+    </g>
+    <text x="380" y="590" font-size="9.5" fill="#777c86">Ctrl + Alt + one key · applies immediately if available</text>
+
+    <rect x="812" y="510" width="432" height="88" rx="16" fill="#fff" stroke="#dfe1e7" stroke-width="1.2"/>
+    <g transform="translate(836 518)" fill="none" stroke="#343841" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 3a9 9 0 0 0 0 18h1.5a2.5 2.5 0 0 0 1.9-4.1 1.5 1.5 0 0 1 1.1-2.5H19a2 2 0 0 0 2-2A9 9 0 0 0 12 3z"/>
+      <circle cx="7.5" cy="10" r=".8" fill="#343841" stroke="none"/><circle cx="11" cy="7" r=".8" fill="#343841" stroke="none"/><circle cx="15" cy="8" r=".8" fill="#343841" stroke="none"/>
+    </g>
+    <text x="869" y="535" font-size="15" font-weight="620" fill="#17181b">Appearance</text>
+    <g aria-label="Theme, System selected by default">
+      <rect x="836" y="548" width="384" height="36" rx="18" fill="#f1f2f5"/>
+      <rect x="1096" y="550" width="120" height="32" rx="16" fill="#17181b"/>
+      <circle cx="860" cy="566" r="5" fill="none" stroke="#555963" stroke-width="1.3"/><path d="M860 558v-2m0 20v-2m-8-8h-2m20 0h-2m-13-6-1-1m14 14-1-1m0-12 1-1m-14 14 1-1" stroke="#555963" stroke-width="1" stroke-linecap="round"/>
+      <text x="879" y="570" font-size="11.5" fill="#444750">Light</text>
+      <circle cx="988" cy="566" r="5" fill="none" stroke="#555963" stroke-width="1.3"/><path d="M990 560a6 6 0 1 0 4 10 7 7 0 0 1-4-10z" fill="#555963"/>
+      <text x="1007" y="570" font-size="11.5" fill="#444750">Dark</text>
+      <rect x="1108" y="561" width="12" height="10" rx="1.5" fill="none" stroke="#fff" stroke-width="1.2"/><path d="M1114 571v2m-4 0h8" stroke="#fff" stroke-width="1"/>
+      <text x="1132" y="570" font-size="11.5" font-weight="600" fill="#fff">System</text>
+    </g>
+
+    <!-- Dedicated cards give API setup and the active-session icon room of their own. -->
+    <rect x="356" y="610" width="432" height="94" rx="16" fill="#fff" stroke="#dfe1e7" stroke-width="1.2"/>
+    <g transform="translate(380 626)" fill="none" stroke="#343841" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.5 12.5L21 21m-5-5l-3 3m1-6l-3 3"/>
+    </g>
+    <text x="411" y="638" font-size="15" font-weight="620" fill="#17181b">Provider API key</text>
+    <text x="411" y="660" font-size="11" fill="#666b75">Add or replace a key securely</text>
+    <g role="button" tabindex="0" aria-label="Setup for API; opens secure provider API key setup dialog">
+      <rect x="630" y="647" width="134" height="34" rx="17" fill="#17181b"/>
+      <text x="697" y="669" font-size="11.5" font-weight="600" text-anchor="middle" fill="#fff">Setup for API</text>
+    </g>
+
+    <rect x="812" y="610" width="432" height="94" rx="16" fill="#fff" stroke="#dfe1e7" stroke-width="1.2"/>
+    <g role="img" aria-label="Temporary DeskMate overlay preview at the current opacity, shown while adjusting this setting">
+      <rect x="832" y="629" width="40" height="40" rx="11" fill="#f1f2f5" stroke="#e0e4ec"/>
+      <image x="835" y="632" width="34" height="34" preserveAspectRatio="xMidYMid meet" href="../new-deskmate-app-icon-black-svg.svg" xlink:href="../new-deskmate-app-icon-black-svg.svg" opacity="1"/>
+    </g>
+    <text x="880" y="638" font-size="14" font-weight="620" fill="#17181b">Session icon opacity</text>
+    <text x="1218" y="638" font-size="12" font-weight="600" text-anchor="end" fill="#17181b">100%</text>
+    <text x="880" y="658" font-size="10.5" fill="#666b75">Temporary preview if idle · live overlay if active</text>
+    <g role="slider" tabindex="0" aria-label="Session icon opacity" aria-valuemin="10" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%">
+      <rect x="880" y="675" width="338" height="4" rx="2" fill="#dfe2e9"/>
+      <rect x="880" y="675" width="338" height="4" rx="2" fill="#17181b"/>
+      <circle cx="1218" cy="677" r="7" fill="#fff" stroke="#17181b" stroke-width="2"/>
+      <text x="880" y="696" font-size="9.5" fill="#777c86">10% minimum</text>
+      <text x="1218" y="696" font-size="9.5" text-anchor="end" fill="#777c86">100% maximum</text>
+    </g>
+  </g>
+
+  <!-- Selected/running DeskMate taskbar icon and separate notification-area tray icon. -->
+  <rect x="0" y="850" width="1600" height="50" fill="#f1f3f7" opacity=".98"/>
+  <rect x="777" y="854" width="46" height="41" rx="8" fill="#e0e4ec"/>
+  <rect x="785" y="860" width="30" height="28" rx="6" fill="#292c32"/>
+  <use xlink:href="#deskmate-taskbar" href="#deskmate-taskbar" x="786" y="859" width="28" height="28"/>
+  <rect x="791" y="894" width="18" height="3" rx="1.5" fill="#3478d4"/>
+  <g fill="#434750"><circle cx="1450" cy="875" r="3"/><path d="M1462 869h12v12h-12z" fill="none" stroke="#434750"/><text x="1480" y="880" font-size="12" font-family="Segoe UI, sans-serif">ENG</text><text x="1580" y="880" font-size="12" text-anchor="end" font-family="Segoe UI, sans-serif">4:18 PM</text></g>
+  <rect x="1401" y="861" width="31" height="28" rx="6" fill="#292c32"/>
+  <use xlink:href="#deskmate-taskbar" href="#deskmate-taskbar" x="1402" y="861" width="29" height="28"/>
+
+  <!-- Shared app shell header: same frame, navigation slots, and chrome on Home through About. -->
+  <defs><style type="text/css">@font-face{font-family:Inter;src:url("../Font/inter/Inter-VariableFont_opsz,wght.ttf") format("truetype");font-style:normal;font-weight:100 900;}</style><clipPath id="common-app-header-clip"><path d="M338 180H1262A18 18 0 0 1 1280 198V236H320V198A18 18 0 0 1 338 180Z"/></clipPath></defs>
+  <rect x="320" y="180" width="960" height="56" fill="url(#surface)" clip-path="url(#common-app-header-clip)"/>
+  <g id="common-app-header" font-family="Inter, 'Segoe UI', sans-serif" fill="#191a1e">
+    <text x="348" y="218" font-size="19" font-weight="650">DeskMate</text>
+    <g role="navigation" aria-label="Primary navigation">
+      <g role="link" aria-label="Home"><text x="654" y="215" text-anchor="middle" font-size="13" font-weight="400" fill="#616570">Home</text></g>
+      <g role="link" aria-label="Model"><text x="734" y="215" text-anchor="middle" font-size="13" font-weight="400" fill="#616570">Model</text></g>
+      <g role="link" aria-label="Capture"><text x="814" y="215" text-anchor="middle" font-size="13" font-weight="400" fill="#616570">Capture</text></g>
+      <g role="link" aria-label="History"><text x="894" y="215" text-anchor="middle" font-size="13" font-weight="400" fill="#616570">History</text></g>
+      <g role="link" aria-current="page" aria-label="Settings"><rect x="937" y="192" width="74" height="36" rx="18" fill="#eff0f3"/><text x="974" y="215" text-anchor="middle" font-size="13" font-weight="600" fill="#191a1e">Settings</text></g>
+      <g role="link" aria-label="About"><text x="1054" y="215" text-anchor="middle" font-size="13" font-weight="400" fill="#616570">About</text></g>
+    </g>
+    <path d="M1190 207h14" stroke="#363941" stroke-width="2"/>
+    <path d="M1232 201l12 12m0-12l-12 12" stroke="#363941" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <path d="M344 236H1256" stroke="#e7e8ec"/>
+</svg>

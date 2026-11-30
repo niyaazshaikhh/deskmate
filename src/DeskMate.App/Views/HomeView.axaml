@@ -1,0 +1,131 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="DeskMate.App.Views.HomeView">
+    <StackPanel Spacing="20">
+        <StackPanel HorizontalAlignment="Center" Spacing="7">
+            <!-- Exact vector paths from the supplied black DeskMate app mark, kept package-free. -->
+            <Viewbox Width="110" Height="85" Stretch="Uniform" AutomationProperties.Name="DeskMate mark">
+                <Canvas Width="11000" Height="8500">
+                    <Path Fill="#000000" Data="M3790.1 2523.19l3419.8 0c909.66 0 1653.92,744.26 1653.92,1653.92l0 145.77c0,909.66 -744.26,1653.92 -1653.92,1653.92l-3419.8 0c-909.66,0 -1653.92,-744.26 -1653.92,-1653.92l0 -145.77c0,-909.66 744.26,-1653.92 1653.92,-1653.92z" />
+                    <Path Fill="#FFFFFF" Data="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49z" />
+                    <Path Fill="#FFFFFF" Data="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39z" />
+                </Canvas>
+            </Viewbox>
+            <TextBlock Text="Welcome to DeskMate"
+                       FontSize="{DynamicResource FontSizeHero}"
+                       FontWeight="Bold"
+                       HorizontalAlignment="Center" />
+            <TextBlock Text="Your AI workspace for quick actions and guided tasks."
+                       FontSize="{DynamicResource FontSizeBody}"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       HorizontalAlignment="Center"
+                       TextAlignment="Center" />
+            <TextBlock Text="No screen or microphone capture is active."
+                       FontSize="{DynamicResource FontSizeMetadata}"
+                       Foreground="{DynamicResource TertiaryTextBrush}"
+                       HorizontalAlignment="Center" />
+            <Button Classes="phase-primary home-start"
+                    Content="Start Session"
+                    AutomationProperties.Name="Start Session (mock only; not connected)"
+                    ToolTip.Tip="Session start is a visual mock; no provider or capture is connected."
+                    Click="OnStartSessionClick" />
+            <TextBlock x:Name="StartSessionFeedback"
+                       IsVisible="False"
+                       FontSize="{DynamicResource FontSizeMetadata}"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       HorizontalAlignment="Center"
+                       Text="Session start is not connected in this mock." />
+        </StackPanel>
+
+        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16">
+            <Button Grid.Column="0" Classes="support-card" AutomationProperties.Name="Quick Start: choose the default model" Click="OnQuickStartClick">
+                <StackPanel Spacing="10">
+                    <Path Classes="support-icon" Data="{StaticResource IconModel}" />
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="Quick Start" FontSize="{DynamicResource FontSizeControl}" FontWeight="SemiBold" />
+                        <TextBlock Text="Choose the default model." FontSize="{DynamicResource FontSizeHelper}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+            </Button>
+            <Border Grid.Column="1" Classes="support-card-static">
+                <StackPanel Spacing="10">
+                    <Path Classes="support-icon" Data="{StaticResource IconKey}" />
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="Keyboard shortcut" FontSize="{DynamicResource FontSizeControl}" FontWeight="SemiBold" />
+                        <TextBlock Text="Start a session from anywhere." FontSize="{DynamicResource FontSizeHelper}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                        <Border Classes="shortcut-keycap" HorizontalAlignment="Left">
+                            <TextBlock Text="Ctrl + Alt + G" FontSize="{DynamicResource FontSizeMetadata}" FontWeight="Medium" />
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <Button Grid.Column="2" Classes="support-card" AutomationProperties.Name="Recent Activity: open History" Click="OnRecentActivityClick">
+                <StackPanel Spacing="10">
+                    <Path Classes="support-icon" Data="{StaticResource IconHistory}" />
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="Recent Activity" FontSize="{DynamicResource FontSizeControl}" FontWeight="SemiBold" />
+                        <TextBlock Text="View sessions in History." FontSize="{DynamicResource FontSizeHelper}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="No sessions yet" FontSize="{DynamicResource FontSizeMetadata}" Foreground="{DynamicResource TertiaryTextBrush}" />
+                    </StackPanel>
+                </StackPanel>
+            </Button>
+        </Grid>
+    </StackPanel>
+
+    <UserControl.Styles>
+        <Style Selector="Button.home-start">
+            <Setter Property="MinWidth" Value="172" />
+            <Setter Property="MinHeight" Value="46" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+        </Style>
+        <Style Selector="Button.support-card">
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Padding" Value="16" />
+            <Setter Property="MinHeight" Value="148" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.12" />
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.support-card:pointerover">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        </Style>
+        <Style Selector="Button.support-card:pressed">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        </Style>
+        <Style Selector="Button.support-card:focus">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Border.support-card-static">
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Padding" Value="16" />
+            <Setter Property="MinHeight" Value="148" />
+        </Style>
+        <Style Selector="Path.support-icon">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="Fill" Value="Transparent" />
+            <Setter Property="Stroke" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="StrokeThickness" Value="2" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+        </Style>
+        <Style Selector="Border.shortcut-keycap">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="8,4" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>

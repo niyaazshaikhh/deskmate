@@ -1,0 +1,129 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="DeskMate.App.Views.Dialogs.ThinkingLevelDialog"
+        Title="Extended Thinking level"
+        Width="420"
+        SizeToContent="Height"
+        MinHeight="400"
+        CanResize="False"
+        CanMaximize="False"
+        WindowDecorations="None"
+        WindowStartupLocation="CenterOwner"
+        Background="Transparent">
+    <Border Background="{DynamicResource WindowSurfaceBrush}"
+            BorderBrush="{DynamicResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="18"
+            Padding="24">
+        <StackPanel Spacing="14">
+            <StackPanel Spacing="5">
+                <TextBlock Text="Extended Thinking level" FontSize="21" FontWeight="SemiBold" />
+                <TextBlock Text="Choose the reasoning level for new sessions."
+                           FontSize="14"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Spacing="8">
+                <Button x:Name="LowOption" Classes="thinking-option selected" Click="OnLowClick">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Low" FontWeight="SemiBold" />
+                            <TextBlock Text="Default · lower token use" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </StackPanel>
+                        <Path Grid.Column="1" Classes="thinking-check" Data="{StaticResource IconCheck}" IsVisible="True" />
+                    </Grid>
+                </Button>
+                <Button x:Name="MediumOption" Classes="thinking-option" Click="OnMediumClick">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Medium" FontWeight="SemiBold" />
+                            <TextBlock Text="More reasoning · more token use" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </StackPanel>
+                        <Path Classes="thinking-check" Data="{StaticResource IconCheck}" IsVisible="False" />
+                    </Grid>
+                </Button>
+                <Button x:Name="HighOption" Classes="thinking-option" Click="OnHighClick">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="High" FontWeight="SemiBold" />
+                            <TextBlock Text="Deepest reasoning · highest token use" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </StackPanel>
+                        <Path Classes="thinking-check" Data="{StaticResource IconCheck}" IsVisible="False" />
+                    </Grid>
+                </Button>
+            </StackPanel>
+
+            <Border Background="{DynamicResource MutedSurfaceBrush}" CornerRadius="12" Padding="12">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Classes="thinking-warning-icon" Data="{StaticResource IconAlertTriangle}" />
+                    <TextBlock Text="Higher reasoning levels can consume more tokens."
+                               FontSize="13"
+                               Foreground="{DynamicResource WarningBrush}"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="You can change this level later in the Model section."
+                       FontSize="12"
+                       Foreground="{DynamicResource TertiaryTextBrush}"
+                       TextWrapping="Wrap" />
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,2,0,0">
+                <Button Classes="phase-secondary" Content="Cancel" MinWidth="90" Click="OnCancelClick" />
+                <Button x:Name="ApplyButton" Classes="phase-primary" Content="Use Low" MinWidth="118" Click="OnApplyClick" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+
+    <Window.Styles>
+        <Style Selector="Button.thinking-option">
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="MinHeight" Value="54" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.12" />
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.thinking-option:pointerover">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        </Style>
+        <Style Selector="Button.thinking-option:focus">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Button.thinking-option.selected">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        </Style>
+        <Style Selector="Path.thinking-check">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Margin" Value="12,0,0,0" />
+            <Setter Property="Fill" Value="Transparent" />
+            <Setter Property="Stroke" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="StrokeThickness" Value="2" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+        </Style>
+        <Style Selector="Path.thinking-warning-icon">
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="Fill" Value="Transparent" />
+            <Setter Property="Stroke" Value="{DynamicResource WarningBrush}" />
+            <Setter Property="StrokeThickness" Value="2" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Window.Styles>
+</Window>

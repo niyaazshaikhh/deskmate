@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+  <title id="title">DeskMate overlay unavailable notice</title>
+  <desc id="desc">An in-app, non-modal notice explains that the floating status icon could not be displayed above the current application. The session remains active and status is still available in DeskMate and the system tray.</desc>
+  <defs>
+    <style type="text/css">@font-face{font-family:Inter;src:url("../Font/inter/Inter-VariableFont_opsz,wght.ttf") format("truetype");font-style:normal;font-weight:100 900;}</style>
+    <linearGradient id="desktop" x2="0.9" y2="1"><stop stop-color="#DCE9F6"/><stop offset="1" stop-color="#A9C5E3"/></linearGradient>
+    <linearGradient id="surface" x2="0" y2="1"><stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#F8F8FA"/></linearGradient>
+    <filter id="shadow" x="-12%" y="-12%" width="124%" height="132%"><feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#27313D" flood-opacity=".16"/></filter>
+    <filter id="noticeShadow" x="-10%" y="-15%" width="120%" height="140%"><feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#27313D" flood-opacity=".14"/></filter>
+  </defs>
+  <rect width="1600" height="900" fill="url(#desktop)"/>
+  <circle cx="1300" cy="125" r="245" fill="#fff" opacity=".12"/><circle cx="180" cy="790" r="260" fill="#fff" opacity=".10"/>
+
+  <!-- Shared 960×540 application frame and Home header. -->
+  <rect x="320" y="180" width="960" height="540" rx="18" fill="url(#surface)" filter="url(#shadow)"/>
+  <path d="M338 180h924a18 18 0 0 1 18 18v38H320v-38a18 18 0 0 1 18-18z" fill="#fff"/>
+  <text x="348" y="215" font-family="Inter,'Segoe UI',sans-serif" font-size="19" font-weight="650" fill="#191a1e">DeskMate</text>
+  <g font-family="Inter,'Segoe UI',sans-serif" font-size="13" fill="#616570" text-anchor="middle">
+    <text x="654" y="215" fill="#191a1e" font-weight="600">Home</text>
+    <text x="734" y="215">Model</text><text x="814" y="215">Capture</text>
+    <text x="894" y="215">History</text><text x="974" y="215">Settings</text><text x="1054" y="215">About</text>
+  </g>
+  <path d="M1190 207h14m28-6 12 12m0-12-12 12" fill="none" stroke="#363941" stroke-width="2" stroke-linecap="round"/>
+  <path d="M344 236h912" stroke="#e7e8ec"/>
+
+  <!-- Active Home remains usable; the notice stays inside DeskMate and does not cover the host app. -->
+  <g font-family="Inter,'Segoe UI',sans-serif">
+    <text x="356" y="280" font-size="23" font-weight="680" fill="#17181b">Home</text>
+    <text x="356" y="304" font-size="12.5" fill="#666b75">Your session is active. DeskMate keeps its status available here and in the system tray.</text>
+    <rect x="356" y="328" width="888" height="112" rx="16" fill="#fff" stroke="#dfe1e7"/>
+    <circle cx="388" cy="363" r="12" fill="#e5f5eb"/><circle cx="388" cy="363" r="5" fill="#26834a"/>
+    <text x="412" y="360" font-size="15" font-weight="650" fill="#17181b">Session active</text>
+    <text x="412" y="382" font-size="11.5" fill="#666b75">Vision Model Alpha · Capture a Window</text>
+    <text x="1218" y="366" font-size="14" font-weight="620" text-anchor="end" fill="#17181b">00:04:21</text>
+    <rect x="1082" y="390" width="136" height="34" rx="17" fill="#17181b"/>
+    <path d="M1098 401v12m6-12v12" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+    <text x="1161" y="412" font-size="11.5" font-weight="620" text-anchor="middle" fill="#fff">Stop Session</text>
+
+    <rect x="356" y="458" width="888" height="114" rx="16" fill="#fff" stroke="#dfe1e7"/>
+    <path d="M384 490h20m-10-10v20" stroke="#343841" stroke-width="2" stroke-linecap="round"/>
+    <text x="420" y="490" font-size="13" font-weight="620" fill="#17181b">Session guidance</text>
+    <text x="384" y="520" font-size="11.5" fill="#666b75">Your guided response and current session controls remain available even when a host app blocks the floating icon.</text>
+    <text x="384" y="543" font-size="11.5" fill="#666b75">The overlay is never forced over protected or incompatible applications.</text>
+  </g>
+
+  <!-- Non-modal in-app popup: no focus stealing and no popup over the protected host app. -->
+  <g id="overlay-unavailable-notice" role="status" aria-label="Overlay unavailable in this app. DeskMate can't show its floating icon above this app, so it won't force the overlay. Your session remains active; check DeskMate or the system tray for status." font-family="Inter,'Segoe UI',sans-serif" filter="url(#noticeShadow)">
+    <rect x="496" y="590" width="572" height="96" rx="14" fill="#fff" stroke="#d8dce5"/>
+    <circle cx="524" cy="618" r="13" fill="#f1f2f5"/>
+    <g transform="translate(516 610)" fill="none" stroke="#343841" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="1.5" y="2.5" width="13" height="10" rx="1.5"/><path d="M5 6l6 5m0-5-6 5M5 16h6m-3-3v3"/>
+    </g>
+    <text x="548" y="618" font-size="12.5" font-weight="650" fill="#17181b">Overlay unavailable in this app</text>
+    <text x="516" y="642" font-size="10.5" fill="#555b66">DeskMate can't show its icon above this app, so it won't force the overlay.</text>
+    <text x="516" y="659" font-size="10.5" fill="#555b66">Your session is still active. Check DeskMate or the system tray for status.</text>
+    <path d="M1034 608l12 12m0-12-12 12" stroke="#555b66" stroke-width="1.7" stroke-linecap="round"/>
+    <text x="1038" y="676" font-size="9.5" text-anchor="end" fill="#777c86">Dismiss</text>
+  </g>
+
+  <!-- Selected/running DeskMate taskbar state. -->
+  <rect x="0" y="856" width="1600" height="44" fill="#f2f4f8" fill-opacity=".97"/>
+  <line x1="0" y1="856" x2="1600" y2="856" stroke="#fff" stroke-opacity=".8"/>
+  <rect x="774" y="861" width="44" height="34" rx="9" fill="#e2e7ef"/>
+  <image x="781" y="865" width="30" height="26" preserveAspectRatio="xMidYMid meet" href="../new-deskmate-app-taskbar-icon-svg.svg" xlink:href="../new-deskmate-app-taskbar-icon-svg.svg"/>
+  <rect x="786" y="894" width="20" height="3" rx="1.5" fill="#3478d4"/>
+</svg>

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+  <title id="title">DeskMate session recovery states</title>
+  <desc id="desc">Four mock states: permission unavailable, connection failure before sharing starts, provider disconnect during an active session, and a lost capture source. Every recovery requires a user action.</desc>
+  <defs>
+    <style type="text/css">@font-face{font-family:Inter;src:url("../Font/inter/Inter-VariableFont_opsz,wght.ttf") format("truetype");font-style:normal;font-weight:100 900;}</style>
+    <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#f7f8fb"/><stop offset="1" stop-color="#edf1f7"/></linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#27313d" flood-opacity=".08"/></filter>
+  </defs>
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <g font-family="Inter,'Segoe UI',sans-serif">
+    <text x="80" y="68" font-size="28" font-weight="650" fill="#17181b">Session recovery states</text>
+    <text x="80" y="100" font-size="14" fill="#666b75">Stop media safely · explain what happened · wait for the user before retrying or resuming</text>
+
+    <!-- Permission state: before provider connection or capture. -->
+    <g filter="url(#shadow)"><rect x="65" y="140" width="710" height="300" rx="22" fill="#fff" stroke="#e2e5ec"/></g>
+    <circle cx="112" cy="188" r="25" fill="#f1f2f6"/>
+    <g transform="translate(100 176)" fill="none" stroke="#30343b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/>
+      <path d="M12 8v4m0 4h.01"/>
+    </g>
+    <text x="154" y="185" font-size="17" font-weight="650" fill="#17181b">Source or permission unavailable</text>
+    <text x="154" y="209" font-size="12" fill="#656a75">No new capture or content sent</text>
+    <path d="M95 228h650" stroke="#e8eaf0"/>
+    <text x="95" y="256" font-size="12.5" fill="#414650">Full Screen automatically targets Main; no monitor chooser is shown.</text>
+    <text x="95" y="273" font-size="12" fill="#666b75">If Main cannot be targeted or OS access is denied, no capture or content starts.</text>
+    <text x="95" y="294" font-size="12" fill="#666b75">Cancel returns Home/Idle for a new session or stays Interrupted during recovery.</text>
+    <text x="95" y="313" font-size="12" fill="#666b75">For denied microphone access, offer screen-only only if supported and confirmed.</text>
+    <rect x="95" y="355" width="154" height="42" rx="21" fill="#111214"/><text x="172" y="381" text-anchor="middle" font-size="12.5" font-weight="600" fill="#fff">Try Again</text>
+    <rect x="263" y="355" width="176" height="42" rx="21" fill="#fff" stroke="#cfd3dc"/><text x="351" y="381" text-anchor="middle" font-size="12.5" font-weight="550" fill="#252830">Cancel · Home</text>
+
+    <!-- Provider connection failure before the session becomes Active. -->
+    <g filter="url(#shadow)"><rect x="825" y="140" width="710" height="300" rx="22" fill="#fff" stroke="#e2e5ec"/></g>
+    <circle cx="872" cy="188" r="25" fill="#f1f2f6"/>
+    <g transform="translate(860 176)" fill="none" stroke="#30343b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m9.5 14.5-1.2 1.2a3.5 3.5 0 0 1-5-5l2.5-2.5a3.5 3.5 0 0 1 4.9 0"/>
+      <path d="m14.5 9.5 1.2-1.2a3.5 3.5 0 0 1 5 5l-2.5 2.5a3.5 3.5 0 0 1-4.9 0"/>
+      <path d="m4 4 16 16"/>
+    </g>
+    <text x="914" y="185" font-size="17" font-weight="650" fill="#17181b">Could not connect</text>
+    <text x="914" y="209" font-size="12" fill="#656a75">The session did not become active</text>
+    <path d="M855 228h650" stroke="#e8eaf0"/>
+    <text x="855" y="256" font-size="12.5" fill="#414650">DeskMate closes the partial connection and releases the selected capture item.</text>
+    <text x="855" y="280" font-size="12" fill="#666b75">No screen/audio content was sent, no timer started, and no session is added to History.</text>
+    <text x="855" y="299" font-size="12" fill="#666b75">Show a safe error code; retry only after the user chooses Retry.</text>
+    <rect x="855" y="355" width="154" height="42" rx="21" fill="#111214"/><text x="932" y="381" text-anchor="middle" font-size="12.5" font-weight="600" fill="#fff">Retry</text>
+    <rect x="1023" y="355" width="176" height="42" rx="21" fill="#fff" stroke="#cfd3dc"/><text x="1111" y="381" text-anchor="middle" font-size="12.5" font-weight="550" fill="#252830">Cancel · Home</text>
+
+    <!-- Provider disconnect after Active; the logical session remains Interrupted. -->
+    <g filter="url(#shadow)"><rect x="65" y="475" width="710" height="300" rx="22" fill="#fff" stroke="#e2e5ec"/></g>
+    <circle cx="112" cy="523" r="25" fill="#f1f2f6"/>
+    <g transform="translate(100 511)" fill="none" stroke="#30343b" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <path d="M8 5v14"/><path d="M16 5v14"/>
+    </g>
+    <text x="154" y="520" font-size="17" font-weight="650" fill="#17181b">Connection interrupted</text>
+    <text x="154" y="544" font-size="12" fill="#656a75">Logical session retained · media stopped</text>
+    <path d="M95 563h650" stroke="#e8eaf0"/>
+    <text x="95" y="591" font-size="12" fill="#666b75">Stop capture/audio, clear queued frames, close the provider transport, and pause active time.</text>
+    <text x="95" y="613" font-size="12" fill="#666b75">Hide the overlay; never reconnect automatically.</text>
+    <text x="95" y="635" font-size="12" fill="#666b75">Retry &amp; Resume requires user action; send new content only when provider and capture are ready.</text>
+    <text x="95" y="657" font-size="12" fill="#666b75">Cancel or failed retry returns here; History stays open and the timer remains paused.</text>
+    <rect x="95" y="690" width="198" height="42" rx="21" fill="#111214"/><text x="194" y="716" text-anchor="middle" font-size="12.5" font-weight="600" fill="#fff">Retry &amp; Resume</text>
+    <rect x="307" y="690" width="154" height="42" rx="21" fill="#fff" stroke="#cfd3dc"/><text x="384" y="716" text-anchor="middle" font-size="12.5" font-weight="550" fill="#252830">Stop Session</text>
+
+    <!-- A selected window closes or the OS capture stream ends. -->
+    <g filter="url(#shadow)"><rect x="825" y="475" width="710" height="300" rx="22" fill="#fff" stroke="#e2e5ec"/></g>
+    <circle cx="872" cy="523" r="25" fill="#f1f2f6"/>
+    <g transform="translate(860 511)" fill="none" stroke="#30343b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="13" rx="2"/>
+      <path d="m9 7 6 6m0-6-6 6M8 21h8m-4-5v5"/>
+    </g>
+    <text x="914" y="520" font-size="17" font-weight="650" fill="#17181b">Capture source lost</text>
+    <text x="914" y="544" font-size="12" fill="#656a75">Selected window closed or capture ended</text>
+    <path d="M855 563h650" stroke="#e8eaf0"/>
+    <text x="855" y="591" font-size="12" fill="#666b75">Stop media, pause active time, and hide the overlay immediately.</text>
+    <text x="855" y="613" font-size="12" fill="#666b75">Keep the session Interrupted; never switch sources automatically.</text>
+    <text x="855" y="635" font-size="12" fill="#666b75">Choose a new window or retry Main capture; confirm source or modality changes.</text>
+    <text x="855" y="657" font-size="12" fill="#666b75">Cancelled source/access returns here; no content is sent automatically.</text>
+    <rect x="855" y="690" width="198" height="42" rx="21" fill="#111214"/><text x="954" y="716" text-anchor="middle" font-size="12.5" font-weight="600" fill="#fff">Choose Source</text>
+    <rect x="1067" y="690" width="154" height="42" rx="21" fill="#fff" stroke="#cfd3dc"/><text x="1144" y="716" text-anchor="middle" font-size="12.5" font-weight="550" fill="#252830">Stop Session</text>
+  </g>
+</svg>

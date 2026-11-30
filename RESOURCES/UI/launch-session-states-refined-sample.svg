@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="620" viewBox="0 0 1600 620">
+  <defs><style type="text/css">@font-face{font-family:Inter;src:url("../Font/inter/Inter-VariableFont_opsz,wght.ttf") format("truetype");font-style:normal;font-weight:100 900;}</style>
+    <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#f7f8fb"/><stop offset="1" stop-color="#edf1f7"/></linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#27313d" flood-opacity=".08"/></filter>
+  </defs>
+  <rect width="1600" height="620" fill="url(#bg)"/>
+  <text x="80" y="72" font-family="Inter,'Segoe UI',sans-serif" font-size="28" font-weight="650" fill="#17181b">Home session action</text>
+  <text x="80" y="105" font-family="Inter,'Segoe UI',sans-serif" font-size="15" fill="#666b75">UI state reference · mock only · same black capsule shape and color in every state</text>
+
+  <g font-family="Inter,'Segoe UI',sans-serif">
+    <g filter="url(#shadow)"><rect x="65" y="145" width="460" height="390" rx="22" fill="#fff" stroke="#e2e5ec"/></g>
+    <text x="95" y="190" font-size="17" font-weight="600" fill="#30333b">1 · Idle</text>
+    <rect x="95" y="235" width="400" height="66" rx="33" fill="#111214"/>
+    <path d="M132 258l17 9-17 9z" fill="#fff"/>
+    <text x="295" y="276" text-anchor="middle" font-size="19" font-weight="600" fill="#fff">Start Session</text>
+    <text x="95" y="350" font-size="14" fill="#555963">Ready for the user to start a session.</text>
+    <text x="95" y="379" font-size="13" fill="#777c86">No connection, timer, or capture is active.</text>
+    <text x="95" y="463" font-size="12" fill="#9296a0">Default Home view</text>
+
+    <g filter="url(#shadow)"><rect x="570" y="145" width="460" height="390" rx="22" fill="#fff" stroke="#e2e5ec"/></g>
+    <text x="600" y="190" font-size="17" font-weight="600" fill="#30333b">2 · Connecting</text>
+    <rect x="600" y="235" width="400" height="66" rx="33" fill="#111214"/>
+    <circle cx="640" cy="268" r="9" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3"/>
+    <path d="M640 259a9 9 0 0 1 9 9" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+    <text x="800" y="269" text-anchor="middle" font-size="19" font-weight="600" fill="#fff">Connecting…</text>
+    <rect x="628" y="285" width="344" height="3" rx="1.5" fill="#77787a" opacity=".7"/>
+    <rect x="628" y="285" width="116" height="3" rx="1.5" fill="#fff"/>
+    <text x="600" y="350" font-size="14" fill="#555963">Show progress and a separate Cancel action.</text>
+    <text x="600" y="379" font-size="13" fill="#777c86">No percentage or guessed completion time.</text>
+    <rect x="600" y="411" width="108" height="34" rx="17" fill="#fff" stroke="#cfd3dc"/><text x="654" y="433" text-anchor="middle" font-size="12" font-weight="550" fill="#252830">Cancel</text>
+    <text x="600" y="483" font-size="12" fill="#9296a0">Cancel or Ctrl + Alt + G returns to Idle.</text>
+
+    <g filter="url(#shadow)"><rect x="1075" y="145" width="460" height="390" rx="22" fill="#fff" stroke="#e2e5ec"/></g>
+    <text x="1105" y="190" font-size="17" font-weight="600" fill="#30333b">3 · Session active</text>
+    <rect x="1105" y="235" width="400" height="66" rx="33" fill="#111214"/>
+    <rect x="1138" y="260" width="16" height="16" rx="2" fill="#fff"/>
+    <text x="1290" y="276" text-anchor="middle" font-size="18" font-weight="600" fill="#fff">Stop Session</text>
+    <text x="1480" y="276" text-anchor="end" font-size="13" font-variant-numeric="tabular-nums" fill="#fff">00:00:12</text>
+    <text x="1105" y="350" font-size="14" fill="#555963">Timer starts when connection and capture are ready.</text>
+    <text x="1105" y="379" font-size="13" fill="#777c86">Hide to tray or Minimize keeps sharing active.</text>
+    <text x="1105" y="463" font-size="12" fill="#9296a0">Stop Session or Ctrl + Alt + G ends sharing.</text>
+    <text x="1105" y="489" font-size="12" fill="#9296a0">Scroll Home to view Session guidance.</text>
+  </g>
+</svg>
+

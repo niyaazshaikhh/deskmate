@@ -1,0 +1,28 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <NuGetLockFilePath>packages.$(Configuration).lock.json</NuGetLockFilePath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent2" />
+    <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Condition="'$(Configuration)' == 'Debug'" />
+    <ProjectReference Include="..\DeskMate.Application\DeskMate.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="..\..\RESOURCES\new-deskmate-app-icon-black-svg.svg" Link="Assets\Brand\DeskMateIconBlack.svg" />
+    <AvaloniaResource Include="..\..\RESOURCES\new-deskmate-app-icon-white-svg.svg" Link="Assets\Brand\DeskMateIconWhite.svg" />
+    <AvaloniaResource Include="..\..\RESOURCES\new-deskmate-app-taskbar-icon-svg.svg" Link="Assets\Brand\DeskMateTaskbarMark.svg" />
+    <AvaloniaResource Include="..\..\RESOURCES\Font\inter\Inter_18pt-Regular.ttf" Link="Assets\Fonts\Inter_18pt-Regular.ttf" />
+    <AvaloniaResource Include="..\..\RESOURCES\Font\inter\Inter_18pt-Medium.ttf" Link="Assets\Fonts\Inter_18pt-Medium.ttf" />
+    <AvaloniaResource Include="..\..\RESOURCES\Font\inter\Inter_18pt-SemiBold.ttf" Link="Assets\Fonts\Inter_18pt-SemiBold.ttf" />
+    <AvaloniaResource Include="..\..\RESOURCES\Font\inter\Inter_18pt-Bold.ttf" Link="Assets\Fonts\Inter_18pt-Bold.ttf" />
+    <None Include="..\..\RESOURCES\Font\inter\OFL.txt" Link="Assets\Fonts\OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\RESOURCES\Font\inter\README.txt" Link="Assets\Fonts\README.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Assets\Icons\LUCIDE-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs>
+    <style type="text/css">@font-face{font-family:Inter;src:url("../Font/inter/Inter-VariableFont_opsz,wght.ttf") format("truetype");font-style:normal;font-weight:100 900;}</style>
+    <linearGradient id="desk" x2="0" y2="1"><stop stop-color="#dce9f6"/><stop offset="1" stop-color="#a9c5e3"/></linearGradient>
+    <linearGradient id="surface" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f8f8fa"/></linearGradient>
+    <filter id="shadow" x="-12%" y="-12%" width="124%" height="130%"><feDropShadow dx="0" dy="12" stdDeviation="15" flood-color="#20242b" flood-opacity=".2"/></filter>
+    <symbol id="deskmate-taskbar" viewBox="0 0 1000 1000"><svg x="0" y="0" width="1000" height="1000" viewBox="2382 1132 6236 6236" preserveAspectRatio="xMidYMid meet"><path fill="#000000" d="M3586.44 7367.31l3827.11 0c662.13,0 1203.78,-701.03 1203.78,-1557.75l0 -3119.13c0,-856.72 -541.65,-1557.75 -1203.78,-1557.75l-3827.11 0c-662.13,0 -1203.78,701.03 -1203.78,1557.75l0 3119.13c0,856.72 541.65,1557.75 1203.78,1557.75z"/><path fill="#ffffff" d="M7129.72 3620.56c-76.39,9.54 -345.83,102.35 -441.35,133.41 -118.84,38.6 -333.49,91.54 -417.6,154.93 -98.49,74.28 -184.53,237.98 -110.83,407.78 54.1,124.81 181.37,226.11 370.81,182.13 154.93,-35.97 305.42,-75.74 461.11,-110.95 156.57,-35.5 329.05,-52.76 426.96,-145.57 46.5,-44.28 87.2,-96.27 105.16,-181.07 19.01,-90.19 2.81,-166.69 -33.57,-238.28 -56.32,-110.95 -181.37,-224.59 -360.57,-202.48l0 0 -0.18 0.17 0.06 -0.06z"/><path fill="#ffffff" d="M3796.65 3621.61c-342.74,42.93 -444.91,479.71 -173.35,661.67 93.17,62.41 510.59,140.95 675.94,182.13 77.38,19.3 160.72,49.19 243.36,49.59 351.92,2.11 441.64,-484.45 135.17,-637.04 -99.66,-49.6 -489.65,-165.05 -644,-214.36 -83.17,-26.61 -137.56,-54.51 -237.11,-42.05l0 0 0 0 0 0.06z"/></svg></symbol>
+  </defs>
+  <rect width="1600" height="900" fill="url(#desk)"/>
+  <rect x="320" y="180" width="960" height="540" rx="18" fill="url(#surface)"/>
+  <defs><clipPath id="common-app-header-clip"><path d="M338 180H1262A18 18 0 0 1 1280 198V236H320V198A18 18 0 0 1 338 180Z"/></clipPath></defs>
+  <rect x="320" y="180" width="960" height="56" fill="url(#surface)" clip-path="url(#common-app-header-clip)"/>
+  <g id="common-app-header" font-family="Inter, 'Segoe UI', sans-serif" fill="#191a1e">
+    <text x="348" y="218" font-size="19" font-weight="650">DeskMate</text>
+    <g role="navigation" aria-label="Primary navigation">
+      <g role="link" aria-label="Home"><text x="654" y="215" text-anchor="middle" font-size="13" font-weight="400" fill="#616570">Home</text></g>
+      <g role="link" aria-label="Model"><text x="734" y="215" text-anchor="middle" font-size="13" font-weight="400" fill="#616570">Model</text></g>
+      <g role="link" aria-label="Capture"><text x="814" y="215" text-anchor="middle" font-size="13" font-weight="400" fill="#616570">Capture</text></g>
+      <g role="link" aria-label="History"><text x="894" y="215" text-anchor="middle" font-size="13" font-weight="400" fill="#616570">History</text></g>
+      <g role="link" aria-current="page" aria-label="Settings"><rect x="937" y="192" width="74" height="36" rx="18" fill="#eff0f3"/><text x="974" y="215" text-anchor="middle" font-size="13" font-weight="600" fill="#191a1e">Settings</text></g>
+      <g role="link" aria-label="About"><text x="1054" y="215" text-anchor="middle" font-size="13" font-weight="400" fill="#616570">About</text></g>
+    </g>
+    <path d="M1190 207h14" stroke="#363941" stroke-width="2"/>
+    <path d="M1232 201l12 12m0-12l-12 12" stroke="#363941" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <path d="M344 236H1256" stroke="#e7e8ec"/>
+  <g font-family="Inter, 'Segoe UI', sans-serif" opacity=".45" fill="#555963">
+    <text x="356" y="281" font-size="28" font-weight="650">Settings</text><text x="356" y="305" font-size="14">A few clear preferences for how DeskMate works.</text>
+    <rect x="356" y="333" width="888" height="105" rx="16" fill="#fff" stroke="#dfe1e7"/><text x="411" y="365" font-size="17">General</text>
+    <rect x="356" y="458" width="432" height="104" rx="16" fill="#fff" stroke="#dfe1e7"/><text x="411" y="486" font-size="16">Model</text>
+    <rect x="812" y="458" width="432" height="104" rx="16" fill="#fff" stroke="#dfe1e7"/><text x="869" y="486" font-size="16">Capture</text>
+  </g>
+  <rect x="320" y="180" width="960" height="540" rx="18" fill="#111827" opacity=".27"/>
+
+  <!-- Compact modal opened by Settings → Setup for API. -->
+  <rect x="500" y="250" width="600" height="400" rx="20" fill="url(#surface)" stroke="#dfe2e9" stroke-width="1.2" filter="url(#shadow)"/>
+  <g font-family="Inter, 'Segoe UI', sans-serif">
+    <g transform="translate(535 265)" fill="none" stroke="#343841" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.5 12.5L21 21m-5-5l-3 3m1-6l-3 3"/>
+    </g>
+    <text x="568" y="284" font-size="20" font-weight="650" fill="#17181b">Set up API</text>
+    <text x="568" y="308" font-size="13" fill="#666b75">Add or replace a provider key for DeskMate.</text>
+    <g role="button" aria-label="Close API setup dialog">
+      <rect x="1033" y="259" width="32" height="32" rx="8" fill="transparent"/>
+      <path d="M1051 268l14 14m0-14l-14 14" stroke="#555963" stroke-width="2" stroke-linecap="round"/>
+    </g>
+
+    <text x="535" y="340" font-size="12.5" font-weight="600" fill="#30333b">Provider</text>
+    <g role="combobox" aria-label="Select a supported provider from reviewed DeskMate plug-ins">
+      <rect x="535" y="350" width="530" height="34" rx="11" fill="#fff" stroke="#cfd3dc" stroke-width="1.3"/>
+      <text x="555" y="372" font-size="13" fill="#30333b">Example Provider A</text>
+      <path d="M1037 363l6 6 6-6" fill="none" stroke="#555963" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <text x="535" y="406" font-size="12.5" font-weight="600" fill="#30333b">API key</text>
+    <g role="textbox" aria-label="API key; entered value is masked and has no reveal control">
+      <rect x="535" y="416" width="530" height="46" rx="13" fill="#fff" stroke="#cfd3dc" stroke-width="1.3"/>
+      <circle cx="565" cy="437" r="6" fill="none" stroke="#646a75" stroke-width="1.8"/>
+      <path d="M570 442l9 9m-4-4l-3 3m1-6l-3 3" fill="none" stroke="#646a75" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="595" y="447" font-size="15" letter-spacing="2.5" fill="#30333b">••••••••••••••••</text>
+    </g>
+    <text x="535" y="482" font-size="11.5" fill="#717681">The key stays masked. DeskMate validates it before storing it; malformed input is rejected.</text>
+
+    <rect x="535" y="495" width="530" height="62" rx="13" fill="#f2f3f7" stroke="#e5e7ed"/>
+    <path d="M562 508l11 4v11c0 8-5 13-11 16-6-3-11-8-11-16v-11z" fill="none" stroke="#41454e" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M557 524l4 4 7-8" fill="none" stroke="#41454e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="588" y="519" font-size="11.5" font-weight="600" fill="#292c33">Secure credential storage</text>
+    <text x="588" y="536" font-size="10.5" fill="#666b75">DeskMate stores this key in your operating system’s secure credential store.</text>
+    <text x="588" y="551" font-size="10.5" fill="#666b75">It is not written to app settings or logs.</text>
+    <text x="535" y="578" font-size="10.5" fill="#717681">The selected provider receives the key for validation; any possible charge is shown first.</text>
+
+    <g role="button" tabindex="0" aria-label="Cancel API key setup">
+      <rect x="777" y="589" width="122" height="38" rx="19" fill="#fff" stroke="#d7dbe4" stroke-width="1.2"/>
+      <text x="838" y="613" text-anchor="middle" font-size="12.5" font-weight="560" fill="#30343c">Cancel</text>
+    </g>
+    <g role="button" tabindex="0" aria-label="Validate API key then save it securely">
+      <rect x="915" y="589" width="150" height="38" rx="19" fill="#17181b"/>
+      <text x="990" y="613" text-anchor="middle" font-size="12.5" font-weight="600" fill="#fff">Save API Key</text>
+    </g>
+  </g>
+  <rect x="0" y="850" width="1600" height="50" fill="#f1f3f7" opacity=".98"/>
+  <rect x="777" y="854" width="46" height="41" rx="8" fill="#e0e4ec"/><rect x="785" y="860" width="30" height="28" rx="6" fill="#292c32"/>
+  <use xlink:href="#deskmate-taskbar" href="#deskmate-taskbar" x="786" y="859" width="28" height="28"/><rect x="791" y="894" width="18" height="3" rx="1.5" fill="#3478d4"/>
+</svg>

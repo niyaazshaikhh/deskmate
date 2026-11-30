@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="DeskMate.App.Views.HistoryView">
+    <StackPanel Spacing="14">
+        <StackPanel Spacing="5">
+            <TextBlock Text="History" FontSize="{DynamicResource FontSizePageTitle}" FontWeight="SemiBold" />
+            <TextBlock Text="Review sessions from the last 90 days."
+                       FontSize="{DynamicResource FontSizeBody}"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+
+        <Border Classes="history-toggle-container">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
+                <TextBlock Text="Mock-only view:" FontSize="13" FontWeight="Medium" VerticalAlignment="Center" />
+                <Button x:Name="EmptyViewButton" Classes="history-view-toggle active" Content="Empty state" Click="OnEmptyViewClick" AutomationProperties.Name="Show empty History mock state" />
+                <Button x:Name="PopulatedViewButton" Classes="history-view-toggle" Content="Populated state" Click="OnPopulatedViewClick" AutomationProperties.Name="Show populated History mock state" />
+            </StackPanel>
+        </Border>
+
+        <ContentControl x:Name="HistoryStateContent" />
+        <TextBlock Text="Automatic 90-day retention · operational events only · no transcripts or captured media"
+                   FontSize="{DynamicResource FontSizeMetadata}"
+                   Foreground="{DynamicResource TertiaryTextBrush}"
+                   TextWrapping="Wrap" />
+    </StackPanel>
+
+    <UserControl.Styles>
+        <Style Selector="Border.history-toggle-container">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="8" />
+        </Style>
+        <Style Selector="Button.history-view-toggle">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Padding" Value="12,7" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.12" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.history-view-toggle:pointerover">
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+        </Style>
+        <Style Selector="Button.history-view-toggle:focus">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Button.history-view-toggle.active">
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Border.history-empty-panel">
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="MinHeight" Value="260" />
+            <Setter Property="Padding" Value="24" />
+        </Style>
+        <Style Selector="Button.history-session-row">
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="12" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.12" />
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.history-session-row:pointerover">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        </Style>
+        <Style Selector="Button.history-session-row:focus">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Button.history-session-row.selected">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>

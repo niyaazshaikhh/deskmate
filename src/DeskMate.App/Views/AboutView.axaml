@@ -1,0 +1,222 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="DeskMate.App.Views.AboutView">
+    <StackPanel Spacing="16">
+        <TextBlock Text="About" FontSize="{DynamicResource FontSizePageTitle}" FontWeight="SemiBold" />
+
+        <Border Classes="content-card" Padding="24">
+            <StackPanel HorizontalAlignment="Center" Spacing="12">
+                <!-- Exact paths from the supplied DeskMate mark; no runtime SVG loader required. -->
+                <Viewbox Width="110" Height="85" Stretch="Uniform" AutomationProperties.Name="DeskMate mark">
+                    <Canvas Width="11000" Height="8500">
+                        <Path Fill="#000000" Data="M3790.1 2523.19l3419.8 0c909.66 0 1653.92,744.26 1653.92,1653.92l0 145.77c0,909.66 -744.26,1653.92 -1653.92,1653.92l-3419.8 0c-909.66,0 -1653.92,-744.26 -1653.92,-1653.92l0 -145.77c0,-909.66 744.26,-1653.92 1653.92,-1653.92z" />
+                        <Path Fill="#FFFFFF" Data="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49z" />
+                        <Path Fill="#FFFFFF" Data="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39z" />
+                    </Canvas>
+                </Viewbox>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="14">
+                    <TextBlock Text="DeskMate" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Border Background="{DynamicResource MutedSurfaceBrush}" CornerRadius="999" Padding="10,5" VerticalAlignment="Center">
+                        <TextBlock x:Name="VersionBadge" Text="v0.1.0" FontSize="13" FontWeight="SemiBold" />
+                    </Border>
+                </StackPanel>
+                <TextBlock Text="Your AI workspace for quick actions, screen capture, and guided tasks."
+                           FontSize="15"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           TextAlignment="Center"
+                           HorizontalAlignment="Center"
+                           MaxWidth="600"
+                           TextWrapping="Wrap" />
+                <TextBlock Text="Version shown is derived from the app assembly build metadata."
+                           FontSize="12"
+                           Foreground="{DynamicResource TertiaryTextBrush}"
+                           TextAlignment="Center"
+                           HorizontalAlignment="Center"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <Border Classes="content-card">
+            <StackPanel Spacing="12">
+                <StackPanel Spacing="3">
+                    <TextBlock Text="Developer links" FontSize="19" FontWeight="SemiBold" />
+                    <TextBlock Text="Follow the developer and visit the DeskMate website."
+                               FontSize="13"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="Placeholder destinations: https://example.com/"
+                               FontSize="12"
+                               Foreground="{DynamicResource TertiaryTextBrush}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+                <WrapPanel Orientation="Horizontal" ItemWidth="164" ItemHeight="66">
+                    <Button Classes="about-link-chip" AutomationProperties.Name="GitHub placeholder, https://example.com/" ToolTip.Tip="Placeholder: https://example.com/" Click="OnPlaceholderLinkClick">
+                        <StackPanel Orientation="Horizontal" Spacing="9">
+                            <Path Classes="github-icon" Data="{StaticResource IconAboutGithub}" />
+                            <StackPanel Spacing="1" VerticalAlignment="Center">
+                                <TextBlock Text="GitHub" FontSize="13" FontWeight="SemiBold" />
+                                <TextBlock Text="https://example.com/" FontSize="9" Foreground="{DynamicResource TertiaryTextBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="about-link-chip" AutomationProperties.Name="LinkedIn placeholder, https://example.com/" ToolTip.Tip="Placeholder: https://example.com/" Click="OnPlaceholderLinkClick">
+                        <StackPanel Orientation="Horizontal" Spacing="9">
+                            <Border Classes="linkedin-icon"><TextBlock Text="in" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" HorizontalAlignment="Center" /></Border>
+                            <StackPanel Spacing="1" VerticalAlignment="Center">
+                                <TextBlock Text="LinkedIn" FontSize="13" FontWeight="SemiBold" />
+                                <TextBlock Text="https://example.com/" FontSize="9" Foreground="{DynamicResource TertiaryTextBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="about-link-chip" AutomationProperties.Name="X placeholder, https://example.com/" ToolTip.Tip="Placeholder: https://example.com/" Click="OnPlaceholderLinkClick">
+                        <StackPanel Orientation="Horizontal" Spacing="9">
+                            <Path Classes="x-icon" Data="{StaticResource IconAboutX}" />
+                            <StackPanel Spacing="1" VerticalAlignment="Center">
+                                <TextBlock Text="X" FontSize="13" FontWeight="SemiBold" />
+                                <TextBlock Text="https://example.com/" FontSize="9" Foreground="{DynamicResource TertiaryTextBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="about-link-chip" AutomationProperties.Name="YouTube placeholder, https://example.com/" ToolTip.Tip="Placeholder: https://example.com/" Click="OnPlaceholderLinkClick">
+                        <StackPanel Orientation="Horizontal" Spacing="9">
+                            <Viewbox Width="22" Height="18" Stretch="Uniform">
+                                <Canvas Width="24" Height="18">
+                                    <Path Fill="#E62117" Data="M23.5 4.6a3 3 0 0 0-2.1-2.1C19.5 2 12 2 12 2s-7.5 0-9.4.5A3 3 0 0 0 .5 4.6C0 6.5 0 9 0 9s0 2.5.5 4.4a3 3 0 0 0 2.1 2.1C4.5 16 12 16 12 16s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1C24 11.5 24 9 24 9s0-2.5-.5-4.4Z" />
+                                    <Path Fill="#FFFFFF" Data="M9.5 12.5 15.8 9 9.5 5.5Z" />
+                                </Canvas>
+                            </Viewbox>
+                            <StackPanel Spacing="1" VerticalAlignment="Center">
+                                <TextBlock Text="YouTube" FontSize="13" FontWeight="SemiBold" />
+                                <TextBlock Text="https://example.com/" FontSize="9" Foreground="{DynamicResource TertiaryTextBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="about-link-chip" AutomationProperties.Name="Website placeholder, https://example.com/" ToolTip.Tip="Placeholder: https://example.com/" Click="OnPlaceholderLinkClick">
+                        <StackPanel Orientation="Horizontal" Spacing="9">
+                            <Path Classes="website-icon" Data="{StaticResource IconAboutWebsite}" />
+                            <StackPanel Spacing="1" VerticalAlignment="Center">
+                                <TextBlock Text="Website" FontSize="13" FontWeight="SemiBold" />
+                                <TextBlock Text="https://example.com/" FontSize="9" Foreground="{DynamicResource TertiaryTextBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Button>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+            <Border Grid.Column="0" Classes="content-card">
+                <StackPanel Spacing="10">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Path Classes="about-action-icon" Data="{StaticResource IconCoffee}" />
+                        <TextBlock Text="Support development" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="Enjoying DeskMate? Buy the developer a coffee to support continued updates."
+                               FontSize="13"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               TextWrapping="Wrap" />
+                    <Button Classes="phase-secondary about-action" HorizontalAlignment="Left" Click="OnPlaceholderLinkClick">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Path Classes="about-action-icon" Data="{StaticResource IconCoffee}" />
+                            <TextBlock Text="Buy me a coffee" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="1" Classes="content-card">
+                <StackPanel Spacing="10">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Path Classes="about-action-icon" Data="{StaticResource IconRefresh}" />
+                        <TextBlock Text="Check for updates" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="Updates are checked and installed manually. No background download occurs."
+                               FontSize="13"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               TextWrapping="Wrap" />
+                    <Button x:Name="UpdateButton" Classes="phase-primary about-action" HorizontalAlignment="Left" Content="Check now" Click="OnCheckUpdatesClick" />
+                    <TextBlock x:Name="UpdateFeedback" IsVisible="False" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </StackPanel>
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <Geometry x:Key="IconAboutGithub">M12 3a9 9 0 0 0-2.85 17.54c.45.08.62-.2.62-.43v-1.52c-2.52.55-3.05-1.07-3.05-1.07-.41-1.05-1-1.33-1-1.33-.82-.56.06-.55.06-.55.91.07 1.39.94 1.39.94.8 1.38 2.1.98 2.61.75.08-.58.31-.98.57-1.21-2.01-.23-4.12-1-4.12-4.46 0-.98.35-1.78.94-2.41-.09-.23-.41-1.15.09-2.39 0 0 .76-.24 2.48.92a8.6 8.6 0 0 1 4.52 0c1.72-1.16 2.48-.92 2.48-.92.5 1.24.18 2.16.09 2.39.59.63.94 1.43.94 2.41 0 3.47-2.11 4.23-4.13 4.45.32.28.61.83.61 1.67v2.48c0 .24.16.52.62.43A9 9 0 0 0 12 3z</Geometry>
+            <Geometry x:Key="IconAboutX">M4 4l16 16M20 4 4 20</Geometry>
+            <Geometry x:Key="IconAboutWebsite">M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20</Geometry>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="Button.about-link-chip">
+            <Setter Property="Width" Value="164" />
+            <Setter Property="Height" Value="58" />
+            <Setter Property="Margin" Value="0,0,8,8" />
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="9,7" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.12" />
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.about-link-chip:pointerover">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        </Style>
+        <Style Selector="Button.about-link-chip:focus">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Button.about-action">
+            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="Padding" Value="12,8" />
+        </Style>
+        <Style Selector="Border.linkedin-icon">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Background" Value="#0A66C2" />
+        </Style>
+        <Style Selector="Path.github-icon">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="Fill" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="Stretch" Value="Uniform" />
+        </Style>
+        <Style Selector="Path.x-icon">
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="Fill" Value="Transparent" />
+            <Setter Property="Stroke" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="StrokeThickness" Value="2" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+        </Style>
+        <Style Selector="Path.website-icon">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="Fill" Value="Transparent" />
+            <Setter Property="Stroke" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="StrokeThickness" Value="2" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+        </Style>
+        <Style Selector="Path.about-action-icon">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Fill" Value="Transparent" />
+            <Setter Property="Stroke" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="StrokeThickness" Value="2" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>

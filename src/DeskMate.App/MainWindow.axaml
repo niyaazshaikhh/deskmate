@@ -1,0 +1,147 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        d:DesignWidth="960"
+        d:DesignHeight="540"
+        x:Class="DeskMate.App.MainWindow"
+        Title="DeskMate"
+        Width="960"
+        Height="540"
+        MinWidth="768"
+        MinHeight="432"
+        CanResize="True"
+        CanMaximize="False"
+        WindowDecorations="None"
+        Background="Transparent"
+        Opened="OnWindowOpened"
+        SizeChanged="OnWindowSizeChanged">
+    <Border CornerRadius="18"
+            BorderThickness="1"
+            BorderBrush="{DynamicResource BorderBrush}"
+            Background="{DynamicResource WindowSurfaceBrush}"
+            ClipToBounds="True">
+        <Grid RowDefinitions="56,*">
+            <Grid x:Name="Header"
+                  Grid.Row="0"
+                  ColumnDefinitions="Auto,*,Auto"
+                  PointerPressed="OnHeaderPointerPressed">
+                <TextBlock Grid.Column="0"
+                           Text="DeskMate"
+                           Margin="27,0,0,0"
+                           FontSize="17"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+
+                <StackPanel x:Name="NavigationTabs"
+                            Grid.Column="1"
+                            Orientation="Horizontal"
+                            Spacing="6"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Margin="0,4,0,0">
+                    <Button x:Name="HomeTab" Classes="nav-tab active" Content="Home" Tag="Home" TabIndex="0" Click="OnNavigationTabClick" />
+                    <Button x:Name="ModelTab" Classes="nav-tab" Content="Model" Tag="Model" TabIndex="1" Click="OnNavigationTabClick" />
+                    <Button x:Name="CaptureTab" Classes="nav-tab" Content="Capture" Tag="Capture" TabIndex="2" Click="OnNavigationTabClick" />
+                    <Button x:Name="HistoryTab" Classes="nav-tab" Content="History" Tag="History" TabIndex="3" Click="OnNavigationTabClick" />
+                    <Button x:Name="SettingsTab" Classes="nav-tab" Content="Settings" Tag="Settings" TabIndex="4" Click="OnNavigationTabClick" />
+                    <Button x:Name="AboutTab" Classes="nav-tab" Content="About" Tag="About" TabIndex="5" Click="OnNavigationTabClick" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Margin="0,4,16,0">
+                    <Button Classes="window-control"
+                            ToolTip.Tip="Minimize"
+                            AutomationProperties.Name="Minimize window"
+                            TabIndex="6"
+                            Click="OnMinimizeClick">
+                        <Path Classes="shell-icon" Data="{StaticResource IconMinimize}" />
+                    </Button>
+                    <Button Classes="window-control close-control"
+                            ToolTip.Tip="Close"
+                            AutomationProperties.Name="Close window"
+                            TabIndex="7"
+                            Click="OnCloseClick">
+                        <Path Classes="shell-icon" Data="{StaticResource IconClose}" />
+                    </Button>
+                </StackPanel>
+                <Border Grid.ColumnSpan="3"
+                        Height="1"
+                        Margin="23,0"
+                        VerticalAlignment="Bottom"
+                        Background="{DynamicResource BorderBrush}"
+                        IsHitTestVisible="False" />
+            </Grid>
+
+            <ScrollViewer Grid.Row="1"
+                          HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="36,20,36,24" Spacing="20">
+                    <ContentControl x:Name="PageContent" />
+                    <TextBlock x:Name="VersionText"
+                               HorizontalAlignment="Right"
+                               FontSize="{DynamicResource FontSizeMetadata}"
+                               Foreground="{DynamicResource TertiaryTextBrush}" />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Border>
+
+    <Window.Styles>
+        <Style Selector="TextBlock.shell-secondary-copy">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.nav-tab">
+            <Setter Property="Width" Value="74" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="18" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Regular" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.nav-tab.active">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.nav-tab:focus">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Button.window-control">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.window-control:pointerover">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        </Style>
+        <Style Selector="Button.window-control:focus">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Button.close-control:pointerover">
+            <Setter Property="Background" Value="#C0392B" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+        <Style Selector="Button.close-control:pointerover Path.shell-icon">
+            <Setter Property="Stroke" Value="#FFFFFF" />
+        </Style>
+    </Window.Styles>
+</Window>

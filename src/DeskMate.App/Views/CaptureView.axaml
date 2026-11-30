@@ -1,0 +1,109 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="DeskMate.App.Views.CaptureView">
+    <StackPanel Spacing="18">
+        <StackPanel Spacing="5">
+            <TextBlock Text="Capture" FontSize="{DynamicResource FontSizePageTitle}" FontWeight="SemiBold" />
+            <TextBlock Text="Choose how DeskMate will share your screen."
+                       FontSize="{DynamicResource FontSizeBody}"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel Spacing="5">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Capture modes" FontSize="{DynamicResource FontSizeSectionTitle}" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="1" Text="Capture is off" FontSize="{DynamicResource FontSizeHelper}" Foreground="{DynamicResource TertiaryTextBrush}" VerticalAlignment="Center" />
+            </Grid>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="16" Margin="0,8,0,0">
+                <Button x:Name="WindowCard" Grid.Column="0" Classes="source-card selected" Click="OnWindowSourceClick" AutomationProperties.Name="Set Capture a Window as the default source">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Path Classes="source-icon" Data="{StaticResource IconWindow}" />
+                            <Border x:Name="WindowDefaultBadge" Grid.Column="1" Classes="default-badge" IsVisible="True">
+                                <TextBlock Text="Default" FontSize="12" FontWeight="SemiBold" />
+                            </Border>
+                        </Grid>
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="Capture a Window" FontSize="18" FontWeight="SemiBold" />
+                            <TextBlock Text="Share one currently open application window." FontSize="14" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                            <TextBlock Text="At session start, choose one open window in the OS picker." FontSize="13" Foreground="{DynamicResource TertiaryTextBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <TextBlock x:Name="WindowSelectLabel" Text="Default" FontSize="13" FontWeight="Medium" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="FullScreenCard" Grid.Column="1" Classes="source-card" Click="OnFullScreenSourceClick" AutomationProperties.Name="Set Capture full Screen as the default source">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Path Classes="source-icon" Data="{StaticResource IconMonitor}" />
+                            <Border x:Name="FullScreenDefaultBadge" Grid.Column="1" Classes="default-badge" IsVisible="False">
+                                <TextBlock Text="Default" FontSize="12" FontWeight="SemiBold" />
+                            </Border>
+                        </Grid>
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="Capture full Screen" FontSize="18" FontWeight="SemiBold" />
+                            <TextBlock Text="Share the Windows Main monitor (primary display)." FontSize="14" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                            <TextBlock Text="Main is targeted automatically; no monitor chooser or secondary-display fallback." FontSize="13" Foreground="{DynamicResource TertiaryTextBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <TextBlock x:Name="FullScreenSelectLabel" Text="Set as default" FontSize="13" FontWeight="Medium" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </StackPanel>
+
+        <Border Background="{DynamicResource MutedSurfaceBrush}" CornerRadius="12" Padding="14,12">
+            <TextBlock Text="The Default badge matches Settings; choosing a mode here updates that setting too. Selecting a source does not start a session or sharing."
+                       FontSize="13"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       TextWrapping="Wrap" />
+        </Border>
+    </StackPanel>
+
+    <UserControl.Styles>
+        <Style Selector="Button.source-card">
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Padding" Value="20" />
+            <Setter Property="MinHeight" Value="250" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.12" />
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.source-card:pointerover">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        </Style>
+        <Style Selector="Button.source-card:pressed">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        </Style>
+        <Style Selector="Button.source-card:focus">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Button.source-card.selected">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Border.default-badge">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Padding" Value="9,4" />
+        </Style>
+        <Style Selector="Path.source-icon">
+            <Setter Property="Width" Value="26" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Fill" Value="Transparent" />
+            <Setter Property="Stroke" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="StrokeThickness" Value="2" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>
