@@ -1,0 +1,105 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="DeskMate.App.Views.Installer.InstallerWindow"
+        Title="DeskMate Setup"
+        Width="820"
+        Height="650"
+        MinWidth="760"
+        MinHeight="560"
+        CanResize="True"
+        CanMaximize="False"
+        WindowDecorations="None"
+        WindowStartupLocation="CenterOwner"
+        Background="Transparent">
+    <Border Background="{DynamicResource WindowSurfaceBrush}"
+            BorderBrush="{DynamicResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="18"
+            ClipToBounds="True">
+        <Grid RowDefinitions="48,78,*,72">
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Background="{DynamicResource CardSurfaceBrush}">
+                <StackPanel Orientation="Horizontal" Spacing="10" Margin="20,0,0,0" VerticalAlignment="Center">
+                    <Viewbox Width="32" Height="25" Stretch="Uniform">
+                        <Canvas Width="11000" Height="8500">
+                            <Path Fill="#000000" Data="M3790.1 2523.19l3419.8 0c909.66 0 1653.92,744.26 1653.92,1653.92l0 145.77c0,909.66 -744.26,1653.92 -1653.92,1653.92l-3419.8 0c-909.66,0 -1653.92,-744.26 -1653.92,-1653.92l0 -145.77c0,-909.66 744.26,-1653.92 1653.92,-1653.92z" />
+                            <Path Fill="#FFFFFF" Data="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49z" />
+                            <Path Fill="#FFFFFF" Data="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39z" />
+                        </Canvas>
+                    </Viewbox>
+                    <TextBlock Text="DeskMate Setup" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Border Classes="mock-preview-badge"><TextBlock Text="MOCK PREVIEW" FontSize="10" FontWeight="SemiBold" /></Border>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <Button Classes="installer-window-control" ToolTip.Tip="Minimize" AutomationProperties.Name="Minimize installer preview" Click="OnMinimizeClick">
+                        <Path Classes="installer-window-icon" Data="{StaticResource IconMinimize}" />
+                    </Button>
+                    <Button Classes="installer-window-control" ToolTip.Tip="Close" AutomationProperties.Name="Close installer preview" Click="OnCloseClick">
+                        <Path Classes="installer-window-icon" Data="{StaticResource IconClose}" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <Grid x:Name="StepIndicator" Grid.Row="1" ColumnDefinitions="*,*,*,*,*,*" Margin="18,10" />
+
+            <ContentControl x:Name="StepContent" Grid.Row="2" Margin="24,12" />
+
+            <Border Grid.Row="3" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="20,12">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button x:Name="BackButton" Classes="phase-secondary installer-footer-button" Content="← Back" IsVisible="False" Click="OnBackClick" />
+                        <Button x:Name="DeclineButton" Classes="phase-secondary installer-footer-button" Content="Decline" IsVisible="False" Click="OnDeclineClick" />
+                    </StackPanel>
+                    <Button x:Name="PrimaryButton" Grid.Column="1" Classes="phase-primary installer-footer-button" Content="Continue" Click="OnPrimaryClick" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+
+    <Window.Styles>
+        <Style Selector="Border.mock-preview-badge">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Padding" Value="8,4" />
+        </Style>
+        <Style Selector="Button.installer-window-control">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+        <Style Selector="Button.installer-window-control:pointerover">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        </Style>
+        <Style Selector="Button.installer-window-control:focus">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Path.installer-window-icon">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="Fill" Value="Transparent" />
+            <Setter Property="Stroke" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="StrokeThickness" Value="2" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+        </Style>
+        <Style Selector="Button.installer-footer-button">
+            <Setter Property="MinWidth" Value="112" />
+            <Setter Property="MinHeight" Value="40" />
+        </Style>
+        <Style Selector="Border.installer-step">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="7,8" />
+        </Style>
+        <Style Selector="Border.installer-step.current">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        </Style>
+        <Style Selector="Border.installer-step.done">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        </Style>
+    </Window.Styles>
+</Window>

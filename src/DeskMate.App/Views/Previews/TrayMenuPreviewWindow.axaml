@@ -1,0 +1,90 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="DeskMate.App.Views.Previews.TrayMenuPreviewWindow"
+        Title="Tray menu preview — mock only"
+        Width="360"
+        SizeToContent="Height"
+        MinHeight="360"
+        CanResize="False"
+        CanMaximize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="Transparent">
+    <Border Background="{DynamicResource WindowSurfaceBrush}"
+            BorderBrush="{DynamicResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="18"
+            Padding="20">
+        <StackPanel Spacing="14">
+            <StackPanel Spacing="4">
+                <TextBlock Text="Tray menu preview" FontSize="20" FontWeight="SemiBold" />
+                <TextBlock Text="Mock only · no tray icon or action is connected."
+                           FontSize="12"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+            <Border Classes="content-card tray-preview-card">
+                <StackPanel Spacing="5">
+                    <Button Classes="tray-preview-action" Click="OnPreviewActionClick" AutomationProperties.Name="Preview Open DeskMate action">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Path Classes="tray-preview-icon" Data="{StaticResource IconWindow}" />
+                            <TextBlock Text="Open DeskMate" FontSize="14" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="tray-preview-action" Click="OnPreviewActionClick" AutomationProperties.Name="Preview Settings action">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Path Classes="tray-preview-icon" Data="{StaticResource IconSettings}" />
+                            <TextBlock Text="Settings" FontSize="14" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="tray-preview-action" Click="OnPreviewActionClick" AutomationProperties.Name="Preview Exit DeskMate action">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Path Classes="tray-preview-icon" Data="{StaticResource IconTrayExit}" />
+                            <TextBlock Text="Exit DeskMate" FontSize="14" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
+            <TextBlock x:Name="PreviewFeedback" Text="Select an item to review its label; no action will run."
+                       FontSize="12"
+                       Foreground="{DynamicResource TertiaryTextBrush}"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+    </Border>
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <Geometry x:Key="IconTrayExit">M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6</Geometry>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Window.Styles>
+        <Style Selector="Border.tray-preview-card">
+            <Setter Property="Padding" Value="8" />
+        </Style>
+        <Style Selector="Button.tray-preview-action">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Button.tray-preview-action:pointerover">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        </Style>
+        <Style Selector="Button.tray-preview-action:focus">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Path.tray-preview-icon">
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="Fill" Value="Transparent" />
+            <Setter Property="Stroke" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="StrokeThickness" Value="2" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+        </Style>
+    </Window.Styles>
+</Window>

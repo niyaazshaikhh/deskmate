@@ -4,7 +4,7 @@
 
 Keep this file limited to open actions, aligned with the active phase in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md) and phase plan in [`ROADMAP.md`](ROADMAP.md). Completed work belongs in the guide's progress log and, when notable, in [`CHANGELOG.md`](CHANGELOG.md). Do not treat a planning task as implemented functionality.
 
-> **Baseline:** `v0.1.0` · Phase 1 — UI foundation (Awaiting user review) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
+> **Baseline:** `v0.1.0` · Phase 2 — Static screens (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
 
 ## Phase 1 — UI foundation
 
@@ -13,12 +13,10 @@ Keep this file limited to open actions, aligned with the active phase in [`DEVEL
 
 ## Phase gates and later work
 
-- [ ] Before Phase 2: review screen/navigation map, guided-only interaction copy, and deterministic mock-data spec; do not add an assistant mode selector.
 - [ ] Before Phase 3 UI lock: review the active-session overlay at 100%, 125%, and 150% scaling; confirm drag bounds, caption-control usability, opacity range/keyboard accessibility, and accessible status alternative.
 - [ ] Before enabling the overlay: verify behavior over apps that permit overlays and representative apps/surfaces that suppress them; prove DeskMate never bypasses host protections, confirm the in-app unavailable notice/tray fallback, and validate temporary/live opacity previews.
-- [ ] Before Phase 4: select installer tooling and obtain legal review/approval for the draft in `TERMS.md`, including local-data statements and intended release jurisdictions. Implement the scrollable T&C step; I Accept confirms the current Terms revision and 18+, while Decline exits before installation, provider key validation, and permission requests. Add optional key entry with **Skip & Continue**, plus the shared Settings → **Setup for API** dialog. Clear providers individually before enabling their key-validation requests; without an approved provider, skip and launch Home remain available but credentials/sessions cannot be enabled. Finish launches DeskMate to Home. Do not add a separate post-install guide or a Help tab. Replace legal/About placeholders before public release.
+- [ ] Before Phase 4 functional installer wiring: select installer tooling and obtain legal review/approval for the draft in `TERMS.md`, including local-data statements and intended release jurisdictions. The Phase 2 six-step installer is a UI mock only. Before real installation side effects, clear providers individually for key validation/storage and review the acceptance/permission boundary; no provider is currently approved. Replace legal/About placeholders before public release.
 - [ ] Before Phase 5: agree on data/settings schema, threat model, log allowlist/retention, and platform adapter contracts. Clear session-capable providers separately; implement one provider/session subsystem at a time after UI-lock approval, reusing the Phase 4 credential boundary.
-- [ ] Add domain/application unit tests when those behaviors are implemented; no such business logic exists in the current UI foundation.
 - [ ] Before enabling capture with the overlay: verify its omission from actual Windows Graphics Capture frames for both selected-window and full-screen sharing across supported OS versions and architectures. `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` is only a candidate aid, not a security guarantee; document a safe failure/disclosure path if verification fails.
 - [ ] At every phase boundary: report goal, changed files, visible outcome, blockers, portability updates, and next authorized phase in `DEVELOPMENT_GUIDE.md`.
 - [ ] Before Linux implementation: complete the Ubuntu Wayland/X11 matrix, `.deb` toolchain/delivery, GNOME 46 shortcut approach, and screen-capture path in `ARCHITECTURE.md`.

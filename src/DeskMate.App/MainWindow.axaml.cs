@@ -5,6 +5,9 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using DeskMate.Application;
 using DeskMate.App.Views;
+using DeskMate.App.Views.Installer;
+using DeskMate.App.Views.Previews;
+using System.Diagnostics;
 
 namespace DeskMate.App;
 
@@ -19,6 +22,11 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+
+#if DEBUG
+        AddHandler(KeyDownEvent, OnMockPreviewKeyDown, RoutingStrategies.Tunnel);
+        Debug.WriteLine("DeskMate mock previews: Ctrl+Shift+F12 opens Installer; Ctrl+Shift+F11 opens Tray Menu preview.");
+#endif
 
         _homeView = new HomeView();
         _homeView.SetNavigationHandler(NavigateTo);
@@ -90,6 +98,33 @@ public partial class MainWindow : Window
         selectedTab.Classes.Add("active");
         NavigateTo(tabName);
     }
+
+#if DEBUG
+    private async void OnMockPreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyModifiers != (KeyModifiers.Control | KeyModifiers.Shift))
+        {
+            return;
+        }
+
+        if (e.Key == Key.F12)
+        {
+            e.Handled = true;
+            var preview = new InstallerWindow(_mockState.Providers);
+            var result = await preview.ShowDialog<InstallerWizardResult?>(this);
+            if (result == InstallerWizardResult.Finished)
+            {
+                NavigateTo("Home");
+                HomeTab.Focus();
+            }
+        }
+        else if (e.Key == Key.F11)
+        {
+            e.Handled = true;
+            new TrayMenuPreviewWindow().Show(this);
+        }
+    }
+#endif
 
     private void NavigateTo(string tabName)
     {
