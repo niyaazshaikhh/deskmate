@@ -17,6 +17,8 @@
     <Geometry x:Key="IconAlertCircle">M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 8v4M12 16h.01</Geometry>
     <Geometry x:Key="IconLinkOff">M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71M3 3l18 18</Geometry>
     <Geometry x:Key="IconPauseCircle">M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM10 9v6M14 9v6</Geometry>
+    <Geometry x:Key="IconStopCircle">M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM9 9h6v6H9z</Geometry>
+    <Geometry x:Key="IconTrayExit">M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6</Geometry>
     <Geometry x:Key="IconMonitorX">M3 4h18v13H3zM8 21h8M12 17v4M10 8l4 4M14 8l-4 4</Geometry>
     <Geometry x:Key="IconExternalLink">M14 3h7v7M21 3l-9 9M11 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6</Geometry>
     <Geometry x:Key="IconRefresh">M20 7v5h-5M20 12a8 8 0 0 0-14.9-3M4 17v-5h5M4 12a8 8 0 0 0 14.9 3</Geometry>

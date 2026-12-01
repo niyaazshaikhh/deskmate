@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -64,19 +65,25 @@ public partial class SessionOverlayWindow : Window
     private readonly Window? _referenceWindow;
     private readonly MockUiStateStore? _stateStore;
     private readonly IClassicDesktopStyleApplicationLifetime? _desktopLifetime;
+    private readonly DesktopShellActionHandler? _shellActions;
     private OverlayAppearanceState _currentAppearance;
     private bool _dragging;
 
     public bool IsTemporaryPreview { get; }
 
+    public bool IsContextMenuOpen => OverlayContextMenu.IsOpen;
+
     public static event Action<double>? SessionOpacityChanged;
     public static event Action<OverlayAppearanceState>? SessionAppearanceChanged;
     public event EventHandler? DragStarted;
     public event EventHandler? DragCompleted;
+    public event EventHandler? ContextMenuOpened;
+    public event EventHandler? ContextMenuClosed;
 
     public static bool HasActiveSessionOverlay =>
-        Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop &&
-        desktop.Windows.OfType<SessionOverlayWindow>().Any(window => !window.IsTemporaryPreview && window.IsVisible);
+        OpenOverlays.Any(window => !window.IsTemporaryPreview && window.IsVisible) ||
+        (Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop &&
+         desktop.Windows.OfType<SessionOverlayWindow>().Any(window => !window.IsTemporaryPreview && window.IsVisible));
 
     public SessionOverlayWindow() : this(null)
     {
@@ -85,11 +92,16 @@ public partial class SessionOverlayWindow : Window
     public SessionOverlayWindow(
         Window? owner,
         bool isTemporaryPreview = false,
-        MockUiStateStore? stateStore = null)
+        MockUiStateStore? stateStore = null,
+        DesktopShellActionHandler? shellActions = null)
     {
         _referenceWindow = owner;
         _stateStore = stateStore ?? (owner as MainWindow)?.SharedStateStore;
         _desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
+        _shellActions = shellActions
+            ?? (owner as MainWindow)?.ShellActions
+            ?? (Avalonia.Application.Current as App)?.ShellActions
+            ?? (_desktopLifetime?.MainWindow as MainWindow)?.ShellActions;
         IsTemporaryPreview = isTemporaryPreview;
         InitializeComponent();
         OverlayTile.IsHitTestVisible = true;
@@ -97,7 +109,13 @@ public partial class SessionOverlayWindow : Window
         {
             AutomationProperties.SetName(
                 OverlayTile,
-                "DeskMate session overlay preview. Drag to reposition while customizing appearance.");
+                "DeskMate session overlay preview. Drag to reposition or right-click for window actions.");
+        }
+
+        UpdateContextMenuState();
+        if (_shellActions is not null)
+        {
+            _shellActions.SessionStateChanged += OnShellSessionStateChanged;
         }
 
         var initialAppearance = _stateStore is not null
@@ -320,7 +338,11 @@ public partial class SessionOverlayWindow : Window
 
     private void OnOverlayPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_dragging || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        var point = e.GetCurrentPoint(this);
+        if (!OverlayPointerPolicy.ShouldBeginDrag(
+                point.Properties.PointerUpdateKind,
+                point.Properties.IsLeftButtonPressed,
+                _dragging))
         {
             return;
         }
@@ -334,6 +356,66 @@ public partial class SessionOverlayWindow : Window
         {
             Dispatcher.UIThread.Post(CompleteDrag, DispatcherPriority.Input);
         }
+    }
+
+    private void OnOverlayContextMenuOpening(object? sender, CancelEventArgs e)
+    {
+        UpdateContextMenuState();
+    }
+
+    private void OnOverlayContextMenuOpened(object? sender, RoutedEventArgs e)
+    {
+        UpdateContextMenuState();
+        ContextMenuOpened?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnOverlayContextMenuClosed(object? sender, RoutedEventArgs e)
+    {
+        ContextMenuClosed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnOpenDeskMateMenuItemClick(object? sender, RoutedEventArgs e)
+    {
+        OverlayContextMenu.Close();
+        _shellActions?.OpenMainWindow();
+    }
+
+    private void OnStopSessionMenuItemClick(object? sender, RoutedEventArgs e)
+    {
+        OverlayContextMenu.Close();
+        _shellActions?.StopSession(IsTemporaryPreview);
+        UpdateContextMenuState();
+    }
+
+    private void OnCloseDeskMateMenuItemClick(object? sender, RoutedEventArgs e)
+    {
+        OverlayContextMenu.Close();
+        _shellActions?.CloseApplicationCompletely();
+    }
+
+    private void OnShellSessionStateChanged(object? sender, EventArgs e)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            UpdateContextMenuState();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(UpdateContextMenuState);
+        }
+    }
+
+    public void UpdateContextMenuState()
+    {
+        var canStop = !IsTemporaryPreview && (_shellActions?.CanStopForOverlay(IsTemporaryPreview) ?? false);
+        StopSessionMenuItem.IsEnabled = canStop;
+        AutomationProperties.SetName(
+            StopSessionMenuItem,
+            canStop
+                ? "Stop Session"
+                : IsTemporaryPreview
+                    ? "Stop Session, unavailable during preview"
+                    : "Stop Session, unavailable");
     }
 
     private void OnWindowPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -524,6 +606,12 @@ public partial class SessionOverlayWindow : Window
             _desktopLifetime.ShutdownRequested -= OnApplicationShutdownRequested;
         }
 
+        if (_shellActions is not null)
+        {
+            _shellActions.SessionStateChanged -= OnShellSessionStateChanged;
+        }
+
+        OverlayContextMenu.Close();
         Opened -= OnOverlayOpened;
         Closed -= OnOverlayClosed;
         SessionAppearanceChanged -= OnSessionAppearanceChanged;

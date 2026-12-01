@@ -19,6 +19,7 @@ public partial class SessionIconSettingsDialog : Window
     private bool _initializing;
     private bool _adjustingControl;
     private bool _draggingPreview;
+    private bool _contextMenuOpen;
 
     public bool HasChanges { get; private set; }
 
@@ -150,7 +151,10 @@ public partial class SessionIconSettingsDialog : Window
         }
 
         _adjustingControl = false;
-        if (!SessionOverlayWindow.HasActiveSessionOverlay && !_draggingPreview && _previewOverlay is { IsVisible: true })
+        if (!SessionOverlayWindow.HasActiveSessionOverlay &&
+            !_draggingPreview &&
+            !_contextMenuOpen &&
+            _previewOverlay is { IsVisible: true })
         {
             _previewTimer.Stop();
             _previewTimer.Start();
@@ -294,9 +298,15 @@ public partial class SessionIconSettingsDialog : Window
             return;
         }
 
-        _previewOverlay = new SessionOverlayWindow(_ownerWindow, isTemporaryPreview: true, stateStore: _state);
+        _previewOverlay = new SessionOverlayWindow(
+            _ownerWindow,
+            isTemporaryPreview: true,
+            stateStore: _state,
+            shellActions: (_ownerWindow as MainWindow)?.ShellActions);
         _previewOverlay.DragStarted += OnPreviewOverlayDragStarted;
         _previewOverlay.DragCompleted += OnPreviewOverlayDragCompleted;
+        _previewOverlay.ContextMenuOpened += OnPreviewContextMenuOpened;
+        _previewOverlay.ContextMenuClosed += OnPreviewContextMenuClosed;
         _previewOverlay.Closed += OnPreviewOverlayClosed;
         _previewOverlay.Show();
     }
@@ -305,6 +315,7 @@ public partial class SessionIconSettingsDialog : Window
     {
         _adjustingControl = false;
         _draggingPreview = false;
+        _contextMenuOpen = false;
         ClosePreviewWindowOnly();
     }
 
@@ -312,10 +323,13 @@ public partial class SessionIconSettingsDialog : Window
     {
         _previewTimer.Stop();
         _draggingPreview = false;
+        _contextMenuOpen = false;
         if (_previewOverlay is not null)
         {
             _previewOverlay.DragStarted -= OnPreviewOverlayDragStarted;
             _previewOverlay.DragCompleted -= OnPreviewOverlayDragCompleted;
+            _previewOverlay.ContextMenuOpened -= OnPreviewContextMenuOpened;
+            _previewOverlay.ContextMenuClosed -= OnPreviewContextMenuClosed;
             _previewOverlay.Closed -= OnPreviewOverlayClosed;
             _previewOverlay.Close();
             _previewOverlay = null;
@@ -331,7 +345,28 @@ public partial class SessionIconSettingsDialog : Window
     private void OnPreviewOverlayDragCompleted(object? sender, EventArgs e)
     {
         _draggingPreview = false;
-        if (!SessionOverlayWindow.HasActiveSessionOverlay && !_adjustingControl && _previewOverlay is { IsVisible: true })
+        RestartPreviewAutoHideIfIdle();
+    }
+
+    private void OnPreviewContextMenuOpened(object? sender, EventArgs e)
+    {
+        _contextMenuOpen = true;
+        _previewTimer.Stop();
+    }
+
+    private void OnPreviewContextMenuClosed(object? sender, EventArgs e)
+    {
+        _contextMenuOpen = false;
+        RestartPreviewAutoHideIfIdle();
+    }
+
+    private void RestartPreviewAutoHideIfIdle()
+    {
+        if (!SessionOverlayWindow.HasActiveSessionOverlay &&
+            !_adjustingControl &&
+            !_draggingPreview &&
+            !_contextMenuOpen &&
+            _previewOverlay is { IsVisible: true })
         {
             _previewTimer.Stop();
             _previewTimer.Start();
@@ -344,17 +379,20 @@ public partial class SessionIconSettingsDialog : Window
         {
             closedWindow.DragStarted -= OnPreviewOverlayDragStarted;
             closedWindow.DragCompleted -= OnPreviewOverlayDragCompleted;
+            closedWindow.ContextMenuOpened -= OnPreviewContextMenuOpened;
+            closedWindow.ContextMenuClosed -= OnPreviewContextMenuClosed;
             closedWindow.Closed -= OnPreviewOverlayClosed;
         }
 
         _draggingPreview = false;
+        _contextMenuOpen = false;
         _previewOverlay = null;
     }
 
     private void OnPreviewTimeout(object? sender, EventArgs e)
     {
         _previewTimer.Stop();
-        if (!_adjustingControl && !_draggingPreview)
+        if (!_adjustingControl && !_draggingPreview && !_contextMenuOpen)
         {
             ClosePreviewWindowOnly();
         }

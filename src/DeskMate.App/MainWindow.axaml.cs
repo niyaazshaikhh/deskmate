@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Automation;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -26,12 +27,16 @@ public partial class MainWindow : Window
     private readonly AboutView _aboutView;
     private readonly NavigationHistory _navigationHistory = new();
     private readonly SingleModalGate _modalGate = new();
+    private readonly DesktopShellActionHandler _shellActions;
     private CancellationTokenSource? _toastCts;
     private ResponsiveState _responsiveState;
     private bool _exitConfirmed;
+    private bool _forceApplicationShutdown;
     private bool _isExitConfirmationInProgress;
+    private bool _isWindowClosed;
 
     internal MockUiStateStore SharedStateStore => _mockState;
+    public DesktopShellActionHandler ShellActions => _shellActions;
 
     public bool IsModalOpen => _modalGate.IsOpen || ModalDimOverlay.IsVisible;
 
@@ -56,6 +61,12 @@ public partial class MainWindow : Window
         _homeView = new HomeView();
         _homeView.Initialize(_mockState, this);
         _homeView.SetNavigationHandler(tab => NavigateTo(tab));
+        _shellActions = new DesktopShellActionHandler(new MainWindowShellHost(this));
+        _homeView.SessionStateChanged += OnHomeSessionStateChanged;
+        if (Avalonia.Application.Current is App deskMateApp)
+        {
+            deskMateApp.ShellActions = _shellActions;
+        }
         _historyView = new HistoryView();
         _historyView.Initialize(_mockState);
         _aboutView = new AboutView();
@@ -496,6 +507,9 @@ public partial class MainWindow : Window
         WindowState = WindowState.Minimized;
     }
 
+    private void OnHomeSessionStateChanged(object? sender, EventArgs e) =>
+        _shellActions.NotifySessionStateChanged();
+
     private void OnCloseClick(object? sender, RoutedEventArgs e)
     {
         Close();
@@ -503,16 +517,30 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {
-        if (!_exitConfirmed &&
-            ExitGuardPolicy.ShouldConfirmClose(_mockState.Settings.CloseBehavior, _homeView.CurrentSessionState))
-        {
-            e.Cancel = true;
-            if (!_isExitConfirmationInProgress && !IsModalOpen)
-            {
-                PromptConfirmExitOnActiveSession();
-            }
+        var isAppOrOsShutdown = e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown;
+        var hasRestoreSurface = _shellActions.HasLiveSystemTray || Views.Overlay.SessionOverlayWindow.HasActiveSessionOverlay;
+        var disposition = ExitGuardPolicy.ResolveCloseDisposition(
+            _mockState.Settings.CloseBehavior,
+            _homeView.CurrentSessionState,
+            isForceShutdown: _exitConfirmed || _forceApplicationShutdown,
+            isApplicationOrOsShutdown: isAppOrOsShutdown,
+            hasRestoreSurface: hasRestoreSurface);
 
-            return;
+        switch (disposition)
+        {
+            case MainWindowCloseDisposition.PromptConfirmSessionExit:
+                e.Cancel = true;
+                if (!_isExitConfirmationInProgress && !IsModalOpen)
+                {
+                    PromptConfirmExitOnActiveSession();
+                }
+
+                return;
+
+            case MainWindowCloseDisposition.HideToBackground:
+                e.Cancel = true;
+                Hide();
+                return;
         }
 
         if (PageContent.Content is SettingsView currentSettingsView)
@@ -525,8 +553,119 @@ public partial class MainWindow : Window
         {
             CancelPendingToast();
             _homeView.DisposeSessionOnWindowClose();
+            _shellActions.RunRegisteredCleanupHooksOnce();
             _mockState.SettingsChanged -= OnSharedSettingsChanged;
             Views.Overlay.SessionOverlayWindow.CloseAllOpenOverlays();
+        }
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _isWindowClosed = true;
+        _homeView.SessionStateChanged -= OnHomeSessionStateChanged;
+        if (Avalonia.Application.Current is App deskMateApp &&
+            ReferenceEquals(deskMateApp.ShellActions, _shellActions))
+        {
+            deskMateApp.ShellActions = null;
+        }
+
+        base.OnClosed(e);
+    }
+
+    private void RestoreAndActivateMainWindow()
+    {
+        if (_isWindowClosed)
+        {
+            return;
+        }
+
+        if (!IsVisible)
+        {
+            Show();
+        }
+
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        EnsureWithinCurrentWorkArea();
+        Activate();
+        var activeOwnedDialog = OwnedWindows.LastOrDefault(owned => owned.IsVisible);
+        activeOwnedDialog?.Activate();
+    }
+
+    private void EnsureVisibleWhenTrayUnavailable()
+    {
+        if (!_isWindowClosed && !IsVisible)
+        {
+            RestoreAndActivateMainWindow();
+        }
+    }
+
+    private sealed class MainWindowShellHost(MainWindow owner) : IDesktopShellHost
+    {
+        public DeskMate.Domain.Session.SessionState CurrentSessionState => owner._homeView.CurrentSessionState;
+
+        public bool HasLiveSystemTray => false;
+
+        public void ShowRestoreAndActivateMainWindow() => owner.RestoreAndActivateMainWindow();
+
+        public void EnsureMainWindowVisibleIfNoTray() => owner.EnsureVisibleWhenTrayUnavailable();
+
+        public bool StopActiveOrConnectingSession() => owner._homeView.StopSessionFromShell();
+
+        public void FinalizeSessionForShutdown()
+        {
+            if (owner.PageContent.Content is SettingsView currentSettingsView)
+            {
+                currentSettingsView.CloseTemporaryOpacityPreview();
+            }
+
+            owner._homeView.ForceEndSessionOnExit();
+        }
+
+        public void CloseAllWindowsAndShutdown()
+        {
+            owner._forceApplicationShutdown = true;
+            owner._exitConfirmed = true;
+            Views.Overlay.SessionOverlayWindow.CloseAllOpenOverlays();
+
+            if (Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            {
+                foreach (var window in desktop.Windows.ToArray())
+                {
+                    if (!ReferenceEquals(window, owner))
+                    {
+                        try
+                        {
+                            window.Close();
+                        }
+                        catch
+                        {
+                            // Ignore windows already closing or torn down.
+                        }
+                    }
+                }
+
+                if (!owner._isWindowClosed)
+                {
+                    try
+                    {
+                        owner.Close();
+                    }
+                    catch
+                    {
+                        // Ignore if MainWindow is already closing or closed.
+                    }
+                }
+
+                desktop.Shutdown(0);
+            }
+            else if (!owner._isWindowClosed)
+            {
+                owner.Close();
+            }
         }
     }
 
@@ -543,9 +682,7 @@ public partial class MainWindow : Window
             var confirmed = await ShowModalBoolDialogAsync(_ => new ConfirmCloseSessionDialog(), CloseCaptionButton);
             if (confirmed)
             {
-                _exitConfirmed = true;
-                _homeView.ForceEndSessionOnExit();
-                Close();
+                _shellActions.CloseApplicationCompletely();
             }
         }
         finally

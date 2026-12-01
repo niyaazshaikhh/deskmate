@@ -870,6 +870,127 @@
         <Setter Property="MaxWidth" Value="300" />
     </Style>
 
+    <!-- Themed ContextMenu, MenuItem, and Separator for overlay / tray menus -->
+    <Style Selector="ContextMenu.overlay-menu">
+        <Setter Property="Background" Value="{DynamicResource PopupBackground}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PopupBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Padding" Value="5" />
+        <Setter Property="MinWidth" Value="196" />
+        <Setter Property="MaxWidth" Value="280" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="PopupBorder"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}"
+                        BoxShadow="0 8 24 0 #2E000000">
+                    <ItemsPresenter x:Name="PART_ItemsPresenter"
+                                    ItemsPanel="{TemplateBinding ItemsPanel}"
+                                    KeyboardNavigation.TabNavigation="Continue" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
+    <Style Selector="MenuItem.overlay-menu-item">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="10,8" />
+        <Setter Property="Margin" Value="0,1" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="PART_LayoutRoot"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter x:Name="PART_HeaderPresenter"
+                                      Content="{TemplateBinding Header}"
+                                      ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                      Foreground="{TemplateBinding Foreground}"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="MenuItem.overlay-menu-item.primary">
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="controls|LucideIcon.overlay-menu-icon">
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="MenuItem.overlay-menu-item:pointerover">
+        <Setter Property="Background" Value="{DynamicResource HoverCardSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="MenuItem.overlay-menu-item:selected">
+        <Setter Property="Background" Value="{DynamicResource HoverCardSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="MenuItem.overlay-menu-item:pressed">
+        <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="MenuItem.overlay-menu-item:pointerover controls|LucideIcon.overlay-menu-icon, MenuItem.overlay-menu-item:selected controls|LucideIcon.overlay-menu-icon, MenuItem.overlay-menu-item:pressed controls|LucideIcon.overlay-menu-icon">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="MenuItem.overlay-menu-item:focus-visible">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="BorderThickness" Value="1.5" />
+    </Style>
+    <Style Selector="MenuItem.overlay-menu-item:disabled">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
+        <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+    <Style Selector="MenuItem.overlay-menu-item:disabled controls|LucideIcon.overlay-menu-icon">
+        <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
+    </Style>
+    <Style Selector="MenuItem.overlay-menu-item.danger:pointerover, MenuItem.overlay-menu-item.danger:selected">
+        <Setter Property="Background" Value="{DynamicResource DangerHoverSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource DangerHoverTextBrush}" />
+    </Style>
+    <Style Selector="MenuItem.overlay-menu-item.danger:pressed">
+        <Setter Property="Background" Value="{DynamicResource DangerPressedSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource DangerHoverTextBrush}" />
+    </Style>
+    <Style Selector="MenuItem.overlay-menu-item.danger:pointerover controls|LucideIcon.overlay-menu-icon, MenuItem.overlay-menu-item.danger:selected controls|LucideIcon.overlay-menu-icon, MenuItem.overlay-menu-item.danger:pressed controls|LucideIcon.overlay-menu-icon">
+        <Setter Property="Foreground" Value="{DynamicResource DangerHoverTextBrush}" />
+    </Style>
+
+    <Style Selector="Separator.overlay-menu-separator">
+        <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Margin" Value="6,4" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Height="{TemplateBinding Height}"
+                        Background="{TemplateBinding Background}"
+                        Margin="{TemplateBinding Margin}" />
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
     <!-- Sleek auto-hiding ScrollBar styling for all ScrollViewer hosts -->
     <Style Selector="ScrollViewer">
         <Setter Property="AllowAutoHide" Value="True" />

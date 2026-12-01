@@ -87,12 +87,46 @@ public static class WindowShortcutRouter
     }
 }
 
-/// <summary>Determines when closing the main window requires active-session exit confirmation.</summary>
+/// <summary>Result of evaluating a main-window close request.</summary>
+public enum MainWindowCloseDisposition
+{
+    CloseNormally = 0,
+    PromptConfirmSessionExit = 1,
+    HideToBackground = 2,
+    ForceShutdownImmediately = 3
+}
+
+/// <summary>Determines when closing the main window hides to background, requires confirmation, or shuts down.</summary>
 public static class ExitGuardPolicy
 {
     public static bool ShouldConfirmClose(CloseBehavior closeBehavior, SessionState sessionState) =>
         closeBehavior == CloseBehavior.CloseApplication &&
         sessionState is SessionState.Active or SessionState.Connecting;
+
+    public static MainWindowCloseDisposition ResolveCloseDisposition(
+        CloseBehavior closeBehavior,
+        SessionState sessionState,
+        bool isForceShutdown,
+        bool isApplicationOrOsShutdown,
+        bool hasRestoreSurface)
+    {
+        if (isForceShutdown || isApplicationOrOsShutdown)
+        {
+            return MainWindowCloseDisposition.ForceShutdownImmediately;
+        }
+
+        if (ShouldConfirmClose(closeBehavior, sessionState))
+        {
+            return MainWindowCloseDisposition.PromptConfirmSessionExit;
+        }
+
+        if (closeBehavior == CloseBehavior.HideToTray && hasRestoreSurface)
+        {
+            return MainWindowCloseDisposition.HideToBackground;
+        }
+
+        return MainWindowCloseDisposition.CloseNormally;
+    }
 }
 
 /// <summary>Re-entrancy gate ensuring only one modal dialog owns focus and backdrop state at a time.</summary>

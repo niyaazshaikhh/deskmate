@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:DeskMate.App.Controls"
         x:Class="DeskMate.App.Views.Overlay.SessionOverlayWindow"
         Width="56"
         Height="56"
@@ -26,7 +27,50 @@
             CornerRadius="15"
             Cursor="SizeAll"
             PointerPressed="OnOverlayPointerPressed"
-            AutomationProperties.Name="DeskMate session active indicator. Drag to reposition.">
+            AutomationProperties.Name="DeskMate session active indicator. Drag to reposition or right-click for session actions.">
+        <Border.ContextMenu>
+            <ContextMenu x:Name="OverlayContextMenu"
+                         Classes="overlay-menu"
+                         Opening="OnOverlayContextMenuOpening"
+                         Opened="OnOverlayContextMenuOpened"
+                         Closed="OnOverlayContextMenuClosed"
+                         UseLayoutRounding="True">
+                <MenuItem x:Name="OpenDeskMateMenuItem"
+                          Classes="overlay-menu-item primary"
+                          Click="OnOpenDeskMateMenuItemClick"
+                          AutomationProperties.Name="Open DeskMate">
+                    <MenuItem.Header>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <controls:LucideIcon Classes="overlay-menu-icon" IconData="{StaticResource IconWindow}" />
+                            <TextBlock Text="Open DeskMate" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </MenuItem.Header>
+                </MenuItem>
+                <MenuItem x:Name="StopSessionMenuItem"
+                          Classes="overlay-menu-item"
+                          Click="OnStopSessionMenuItemClick"
+                          AutomationProperties.Name="Stop Session">
+                    <MenuItem.Header>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <controls:LucideIcon Classes="overlay-menu-icon" IconData="{StaticResource IconStopCircle}" />
+                            <TextBlock Text="Stop Session" FontSize="13" FontWeight="Medium" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </MenuItem.Header>
+                </MenuItem>
+                <Separator Classes="overlay-menu-separator" />
+                <MenuItem x:Name="CloseDeskMateMenuItem"
+                          Classes="overlay-menu-item danger"
+                          Click="OnCloseDeskMateMenuItemClick"
+                          AutomationProperties.Name="Close DeskMate">
+                    <MenuItem.Header>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <controls:LucideIcon Classes="overlay-menu-icon" IconData="{StaticResource IconTrayExit}" />
+                            <TextBlock Text="Close DeskMate" FontSize="13" FontWeight="Medium" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </MenuItem.Header>
+                </MenuItem>
+            </ContextMenu>
+        </Border.ContextMenu>
         <Grid IsHitTestVisible="False">
             <!-- Exact three path geometries and 11000×8500 viewBox from DeskMateIconBlack.svg / DeskMateIconWhite.svg. -->
             <Viewbox x:Name="MarkViewbox" Width="48" Height="37.09" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,1.75" IsHitTestVisible="False">

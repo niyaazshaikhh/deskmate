@@ -6,6 +6,8 @@ namespace DeskMate.App;
 
 public partial class App : Avalonia.Application
 {
+    internal DesktopShellActionHandler? ShellActions { get; set; }
+
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);

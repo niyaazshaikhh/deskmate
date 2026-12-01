@@ -30,6 +30,9 @@
             <SolidColorBrush x:Key="WarningBrush" Color="#A65A00" />
             <SolidColorBrush x:Key="WarningOnBrush" Color="#F8F9FB" />
             <SolidColorBrush x:Key="ErrorBrush" Color="#C0392B" />
+            <SolidColorBrush x:Key="DangerHoverSurfaceBrush" Color="#FBECEB" />
+            <SolidColorBrush x:Key="DangerPressedSurfaceBrush" Color="#F5D8D6" />
+            <SolidColorBrush x:Key="DangerHoverTextBrush" Color="#C0392B" />
 
             <!-- Fluent2 Button, ToggleButton, ComboBox, and ComboBoxItem overrides (Light) -->
             <SolidColorBrush x:Key="ButtonBackground" Color="#FAFBFD" />
@@ -114,6 +117,20 @@
             <SolidColorBrush x:Key="ComboBoxItemForegroundDisabled" Color="#666D7A" />
             <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedDisabled" Color="#666D7A" />
             <SolidColorBrush x:Key="ComboBoxItemPillFill" Color="#232730" />
+
+            <!-- Fluent2 ContextMenu / MenuFlyout / Separator overrides -->
+            <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#FAFBFD" />
+            <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#D7DDE7" />
+            <SolidColorBrush x:Key="MenuFlyoutItemBackground" Color="#00FAFBFD" />
+            <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#F5F7FA" />
+            <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#F0F3F8" />
+            <SolidColorBrush x:Key="MenuFlyoutItemBackgroundDisabled" Color="#00FAFBFD" />
+            <SolidColorBrush x:Key="MenuFlyoutItemForeground" Color="#1F232A" />
+            <SolidColorBrush x:Key="MenuFlyoutItemForegroundPointerOver" Color="#1F232A" />
+            <SolidColorBrush x:Key="MenuFlyoutItemForegroundPressed" Color="#1F232A" />
+            <SolidColorBrush x:Key="MenuFlyoutItemForegroundDisabled" Color="#666D7A" />
+            <SolidColorBrush x:Key="SeparatorBackground" Color="#D7DDE7" />
+            <SolidColorBrush x:Key="SeparatorFill" Color="#D7DDE7" />
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="Light">
@@ -144,6 +161,9 @@
             <SolidColorBrush x:Key="WarningBrush" Color="#A65A00" />
             <SolidColorBrush x:Key="WarningOnBrush" Color="#F8F9FB" />
             <SolidColorBrush x:Key="ErrorBrush" Color="#C0392B" />
+            <SolidColorBrush x:Key="DangerHoverSurfaceBrush" Color="#FBECEB" />
+            <SolidColorBrush x:Key="DangerPressedSurfaceBrush" Color="#F5D8D6" />
+            <SolidColorBrush x:Key="DangerHoverTextBrush" Color="#C0392B" />
 
             <!-- Fluent2 Button, ToggleButton, ComboBox, and ComboBoxItem overrides (Light) -->
             <SolidColorBrush x:Key="ButtonBackground" Color="#FAFBFD" />
@@ -228,6 +248,20 @@
             <SolidColorBrush x:Key="ComboBoxItemForegroundDisabled" Color="#666D7A" />
             <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedDisabled" Color="#666D7A" />
             <SolidColorBrush x:Key="ComboBoxItemPillFill" Color="#232730" />
+
+            <!-- Fluent2 ContextMenu / MenuFlyout / Separator overrides (Light) -->
+            <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#FAFBFD" />
+            <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#D7DDE7" />
+            <SolidColorBrush x:Key="MenuFlyoutItemBackground" Color="#00FAFBFD" />
+            <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#F5F7FA" />
+            <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#F0F3F8" />
+            <SolidColorBrush x:Key="MenuFlyoutItemBackgroundDisabled" Color="#00FAFBFD" />
+            <SolidColorBrush x:Key="MenuFlyoutItemForeground" Color="#1F232A" />
+            <SolidColorBrush x:Key="MenuFlyoutItemForegroundPointerOver" Color="#1F232A" />
+            <SolidColorBrush x:Key="MenuFlyoutItemForegroundPressed" Color="#1F232A" />
+            <SolidColorBrush x:Key="MenuFlyoutItemForegroundDisabled" Color="#666D7A" />
+            <SolidColorBrush x:Key="SeparatorBackground" Color="#D7DDE7" />
+            <SolidColorBrush x:Key="SeparatorFill" Color="#D7DDE7" />
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="Dark">
@@ -255,6 +289,9 @@
             <SolidColorBrush x:Key="WarningBrush" Color="#F0B45A" />
             <SolidColorBrush x:Key="WarningOnBrush" Color="#17191E" />
             <SolidColorBrush x:Key="ErrorBrush" Color="#F07870" />
+            <SolidColorBrush x:Key="DangerHoverSurfaceBrush" Color="#382226" />
+            <SolidColorBrush x:Key="DangerPressedSurfaceBrush" Color="#45292E" />
+            <SolidColorBrush x:Key="DangerHoverTextBrush" Color="#F07870" />
 
             <!-- Fluent2 Button, ToggleButton, ComboBox, and ComboBoxItem overrides (Dark) -->
             <SolidColorBrush x:Key="ButtonBackground" Color="#202329" />
@@ -339,6 +376,20 @@
             <SolidColorBrush x:Key="ComboBoxItemForegroundDisabled" Color="#9299A5" />
             <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedDisabled" Color="#9299A5" />
             <SolidColorBrush x:Key="ComboBoxItemPillFill" Color="#E2E6EE" />
+
+            <!-- Fluent2 ContextMenu / MenuFlyout / Separator overrides (Dark) -->
+            <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#202329" />
+            <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#3B414C" />
+            <SolidColorBrush x:Key="MenuFlyoutItemBackground" Color="#00202329" />
+            <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#242932" />
+            <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#262C36" />
+            <SolidColorBrush x:Key="MenuFlyoutItemBackgroundDisabled" Color="#00202329" />
+            <SolidColorBrush x:Key="MenuFlyoutItemForeground" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="MenuFlyoutItemForegroundPointerOver" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="MenuFlyoutItemForegroundPressed" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="MenuFlyoutItemForegroundDisabled" Color="#9299A5" />
+            <SolidColorBrush x:Key="SeparatorBackground" Color="#3B414C" />
+            <SolidColorBrush x:Key="SeparatorFill" Color="#3B414C" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 

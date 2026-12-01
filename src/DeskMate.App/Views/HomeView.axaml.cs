@@ -35,6 +35,10 @@ public partial class HomeView : UserControl
 
     public SessionState CurrentSessionState => _session.State;
 
+    public bool CanStopCurrentSession => ShellSessionPolicy.CanStopSession(_session.State);
+
+    public event EventHandler? SessionStateChanged;
+
     public HomeView()
     {
         InitializeComponent();
@@ -342,22 +346,41 @@ public partial class HomeView : UserControl
 
     public void TriggerSessionShortcut()
     {
+        if (_session.State == SessionState.Idle)
+        {
+            BeginSessionPreflight();
+            return;
+        }
+
+        StopSessionFromShell();
+    }
+
+    /// <summary>
+    /// Shared Stop Session execution entry point used by Home's Stop Session button,
+    /// the global shortcut, the overlay ContextMenu, and the future tray action.
+    /// </summary>
+    public bool StopSessionFromShell()
+    {
+        if (!CanStopCurrentSession)
+        {
+            return false;
+        }
+
         switch (_session.State)
         {
-            case SessionState.Idle:
-                BeginSessionPreflight();
-                break;
             case SessionState.Connecting:
                 CancelConnecting();
-                break;
+                return true;
             case SessionState.Active:
             case SessionState.Interrupted:
                 BeginStopSession();
-                break;
+                return true;
+            default:
+                return false;
         }
     }
 
-    private void OnCancelConnectionClick(object? sender, RoutedEventArgs e) => CancelConnecting();
+    private void OnCancelConnectionClick(object? sender, RoutedEventArgs e) => StopSessionFromShell();
 
     private void CancelConnecting()
     {
@@ -374,7 +397,7 @@ public partial class HomeView : UserControl
         }
     }
 
-    private void OnStopSessionClick(object? sender, RoutedEventArgs e) => BeginStopSession();
+    private void OnStopSessionClick(object? sender, RoutedEventArgs e) => StopSessionFromShell();
 
     private void BeginStopSession()
     {
@@ -392,7 +415,11 @@ public partial class HomeView : UserControl
         {
             _session.CompleteStopping();
             RenderSessionState();
-            StartSessionButton.Focus();
+            _ownerWindow?.ShellActions.EnsureMainWindowVisibleIfNoTray();
+            if (_ownerWindow is null || _ownerWindow.IsVisible)
+            {
+                StartSessionButton.Focus();
+            }
         }
     }
 
@@ -812,6 +839,7 @@ public partial class HomeView : UserControl
         StateSwitcherStatus.Text = stateMessage is null
             ? $"Coordinator state: {state}."
             : $"{stateMessage} · Coordinator state: {state}.";
+        SessionStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void UpdateFlowPanelsHostVisibility() =>
@@ -837,9 +865,15 @@ public partial class HomeView : UserControl
             return;
         }
 
-        if (TopLevel.GetTopLevel(this) is Window owner)
+        var owner = _ownerWindow ?? TopLevel.GetTopLevel(this) as Window;
+        if (owner is not null)
         {
-            _sessionOverlay = new SessionOverlayWindow(owner);
+            var shellActions = (_ownerWindow ?? owner as MainWindow)?.ShellActions;
+            _sessionOverlay = new SessionOverlayWindow(
+                owner,
+                isTemporaryPreview: false,
+                stateStore: _sharedState,
+                shellActions: shellActions);
             _sessionOverlay.Show();
         }
     }

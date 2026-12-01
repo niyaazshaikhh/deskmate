@@ -94,6 +94,34 @@ public sealed class DesktopUxEssentialsTests
         Assert.Equal(expectedConfirm, shouldConfirm);
     }
 
+    [Theory]
+    [InlineData(CloseBehavior.HideToTray, SessionState.Active, false, false, true, MainWindowCloseDisposition.HideToBackground)]
+    [InlineData(CloseBehavior.HideToTray, SessionState.Idle, false, false, false, MainWindowCloseDisposition.CloseNormally)]
+    [InlineData(CloseBehavior.HideToTray, SessionState.Idle, false, false, true, MainWindowCloseDisposition.HideToBackground)]
+    [InlineData(CloseBehavior.CloseApplication, SessionState.Active, false, false, true, MainWindowCloseDisposition.PromptConfirmSessionExit)]
+    [InlineData(CloseBehavior.CloseApplication, SessionState.Connecting, false, false, false, MainWindowCloseDisposition.PromptConfirmSessionExit)]
+    [InlineData(CloseBehavior.CloseApplication, SessionState.Idle, false, false, true, MainWindowCloseDisposition.CloseNormally)]
+    [InlineData(CloseBehavior.HideToTray, SessionState.Active, true, false, true, MainWindowCloseDisposition.ForceShutdownImmediately)]
+    [InlineData(CloseBehavior.CloseApplication, SessionState.Active, true, false, true, MainWindowCloseDisposition.ForceShutdownImmediately)]
+    [InlineData(CloseBehavior.HideToTray, SessionState.Active, false, true, true, MainWindowCloseDisposition.ForceShutdownImmediately)]
+    public void ExitGuardPolicy_ResolveCloseDisposition_CoversHideConfirmAndForceShutdown(
+        CloseBehavior closeBehavior,
+        SessionState sessionState,
+        bool isForceShutdown,
+        bool isApplicationOrOsShutdown,
+        bool hasRestoreSurface,
+        MainWindowCloseDisposition expected)
+    {
+        var actual = ExitGuardPolicy.ResolveCloseDisposition(
+            closeBehavior,
+            sessionState,
+            isForceShutdown,
+            isApplicationOrOsShutdown,
+            hasRestoreSurface);
+
+        Assert.Equal(expected, actual);
+    }
+
     [Fact]
     public void SingleModalGate_BlocksReEntrancyUntilExit()
     {
