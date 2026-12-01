@@ -1,5 +1,6 @@
 using DeskMate.Domain;
 using DeskMate.Domain.Session;
+using System.Collections.Concurrent;
 
 namespace DeskMate.Application.Session;
 
@@ -19,9 +20,10 @@ public sealed record ProviderDisclosureContext(
     bool MicrophoneEnabled,
     string TierStatus,
     string TermsUrl,
+    long CredentialRevision,
     string PolicyContextVersion)
 {
-    public string AcknowledgementKey => $"{ProviderId}|{ModelId}|{PolicyContextVersion}";
+    public string AcknowledgementKey => $"{ProviderId}|{ModelId}|{PolicyContextVersion}|{CredentialRevision}";
 
     public string SourceLabel => Source switch
     {
@@ -41,6 +43,7 @@ public sealed record ProviderDisclosureContext(
 public sealed class MockSessionCoordinator
 {
     private const string MockPolicyContextVersion = "mock-policy-v1";
+    private static readonly ConcurrentDictionary<string, long> ProviderCredentialRevisions = new(StringComparer.Ordinal);
     private readonly ActiveTimeTracker _activeTime = new();
     private readonly HashSet<string> _acknowledgedContexts = new(StringComparer.Ordinal);
     private bool _recoveryFlow;
@@ -59,6 +62,15 @@ public sealed class MockSessionCoordinator
         SessionState.Disclosure or SessionState.Connecting or SessionState.Stopping);
     public bool ActiveTimeIsRunning => _activeTime.IsRunning;
     public TimeSpan ActiveElapsed(DateTimeOffset nowUtc) => _activeTime.ElapsedAt(nowUtc);
+
+    /// <summary>Invalidates prior disclosure receipts after a provider mock key is successfully saved.</summary>
+    public static void NotifyProviderCredentialSaved(string? providerId)
+    {
+        if (!string.IsNullOrWhiteSpace(providerId))
+        {
+            ProviderCredentialRevisions.AddOrUpdate(providerId, 1, static (_, revision) => revision + 1);
+        }
+    }
 
     public SessionPreflightOutcome BeginPreflight(
         string? modelId,
@@ -425,6 +437,7 @@ public sealed class MockSessionCoordinator
             microphoneEnabled,
             "Unverified",
             "https://example.com/",
+            ProviderCredentialRevisions.GetValueOrDefault(provider.Id),
             MockPolicyContextVersion);
     }
 

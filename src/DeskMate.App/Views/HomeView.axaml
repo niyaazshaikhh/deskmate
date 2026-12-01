@@ -15,17 +15,30 @@
             <TextBlock Text="Welcome to DeskMate" Margin="0,14,0,0" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" />
             <TextBlock Text="Your AI workspace for quick actions and guided tasks." Margin="0,4,0,0" FontSize="15" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" />
             <TextBlock Text="Start a live session for real-time, guided assistance." Margin="0,3,0,0" FontSize="13" Foreground="{DynamicResource TertiaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" />
-            <Button x:Name="StartSessionButton" Classes="phase-primary home-start" Width="276" Height="52" CornerRadius="26" Padding="0" Margin="0,17,0,0" AutomationProperties.Name="Start Session (mock only; not connected)" ToolTip.Tip="Session start is a visual mock; no provider or capture is connected." Click="OnStartSessionClick">
+            <Button x:Name="StartSessionButton" Classes="phase-primary home-start" Width="276" Height="52" CornerRadius="26" Padding="0" Margin="0,17,0,0" AutomationProperties.Name="Start Session (mock only; not connected)" ToolTip.Tip="Session start is a visual mock; no provider or capture is connected." Click="OnSessionCapsuleClick">
                 <Grid Width="276" Height="52">
-                    <Viewbox Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="28,0,0,0" Stretch="Uniform">
-                        <Canvas Width="24" Height="24">
-                            <Path Width="24" Height="24" Stretch="None" Fill="{DynamicResource PrimaryActionTextBrush}" Data="{StaticResource IconPlay}" />
-                        </Canvas>
-                    </Viewbox>
-                    <TextBlock Text="Start Session" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryActionTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Grid x:Name="IdleSessionContent" IsVisible="True">
+                        <Viewbox Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="28,0,0,0" Stretch="Uniform">
+                            <Canvas Width="24" Height="24">
+                                <Path Width="24" Height="24" Stretch="None" Fill="{DynamicResource PrimaryActionTextBrush}" Data="{StaticResource IconPlay}" />
+                            </Canvas>
+                        </Viewbox>
+                        <TextBlock Text="Start Session" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryActionTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <StackPanel x:Name="ConnectingSessionContent" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" IsVisible="False">
+                        <ProgressBar x:Name="ConnectingProgress" Width="36" Height="4" IsIndeterminate="True" Foreground="{DynamicResource PrimaryActionTextBrush}" Background="{DynamicResource SecondaryTextBrush}" />
+                        <TextBlock x:Name="SessionCapsuleStatus" Text="Connecting…" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryActionTextBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <Grid x:Name="ActiveSessionContent" ColumnDefinitions="40,*,48" Margin="16,0" IsVisible="False">
+                        <Border Width="12" Height="12" CornerRadius="2" Background="{DynamicResource PrimaryActionTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="Stop Session" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryActionTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <TextBlock x:Name="ActiveTimerText" Grid.Column="2" Text="00:00" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryActionTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
                 </Grid>
             </Button>
-            <TextBlock Text="No screen or microphone capture is active." Margin="0,10,0,0" FontSize="13" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" HorizontalAlignment="Center" />
+            <TextBlock x:Name="IdleCaptureDisclaimer" Text="No screen or microphone capture is active." Margin="0,10,0,0" FontSize="13" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" HorizontalAlignment="Center" />
+            <Button x:Name="CancelConnectionButton" Classes="phase-secondary session-action" Content="Cancel" Height="32" CornerRadius="16" Padding="12,4" FontSize="12" HorizontalAlignment="Center" Margin="0,10,0,0" IsVisible="False" Click="OnCancelConnectionClick" AutomationProperties.Name="Cancel connecting session attempt" />
+            <TextBlock x:Name="ActiveStateDetails" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" HorizontalAlignment="Center" IsVisible="False" />
             <TextBlock x:Name="StartSessionFeedback"
                        IsVisible="False"
                        FontSize="{DynamicResource FontSizeMetadata}"
@@ -68,27 +81,6 @@
             </StackPanel>
         </Border>
 
-        <Grid x:Name="ConnectingPanel" ColumnDefinitions="*,Auto" IsVisible="False">
-            <Border Classes="connecting-capsule">
-                <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
-                    <TextBlock Text="Connecting…" Foreground="#FFFFFF" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <ProgressBar Width="60" Height="4" IsIndeterminate="True" Foreground="#FFFFFF" Background="#70747B" />
-                </StackPanel>
-            </Border>
-            <Button x:Name="CancelConnectionButton" Grid.Column="1" Classes="phase-secondary session-action" Content="Cancel" Margin="8,0,0,0" Click="OnCancelConnectionClick" />
-        </Grid>
-
-        <Grid x:Name="ActiveSessionPanel" ColumnDefinitions="*,Auto" IsVisible="False">
-            <StackPanel Spacing="5">
-                <TextBlock Text="MOCK ACTIVE · no provider or capture is connected" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
-                <TextBlock x:Name="ActiveStateDetails" Text="Session preview" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
-            </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                <TextBlock x:Name="ActiveTimerText" Text="00:00" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
-                <Button Classes="phase-primary session-action" Content="Stop Session" Click="OnStopSessionClick" />
-            </StackPanel>
-        </Grid>
-
         <Border x:Name="OverlayUnavailableNotice" Classes="overlay-unavailable-notice" IsVisible="False" AutomationProperties.Name="Overlay unavailable in this app. Your mock session remains active; check DeskMate or the system tray for status.">
             <Grid ColumnDefinitions="24,*" ColumnSpacing="10">
                 <Path Classes="overlay-unavailable-icon" Data="M4 4l16 16M8 5h10a2 2 0 0 1 2 2v7M6 7v10a2 2 0 0 0 2 2h7M10 12l4 4m0-4-4 4" VerticalAlignment="Top" />
@@ -98,10 +90,6 @@
                                FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
                 </StackPanel>
             </Grid>
-        </Border>
-
-        <Border x:Name="StoppingPanel" Classes="session-flow-panel" IsVisible="False">
-            <TextBlock Text="Stopping mock session…" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
         </Border>
 
         <ContentControl x:Name="RecoveryCardHost" />

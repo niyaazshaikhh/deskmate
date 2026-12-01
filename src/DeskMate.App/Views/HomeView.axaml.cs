@@ -10,6 +10,7 @@ using Avalonia.Threading;
 using DeskMate.App;
 using DeskMate.App.Views.Dialogs;
 using DeskMate.App.Views.Overlay;
+using DeskMate.Application;
 using DeskMate.Application.Session;
 using DeskMate.Domain;
 using DeskMate.Domain.Session;
@@ -22,6 +23,7 @@ public partial class HomeView : UserControl
     private static readonly Geometry ShieldAlertGeometry = Geometry.Parse("M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11ZM12 8v4M12 16h.01");
     private Action<string> _navigate = static _ => { };
     private readonly MockSessionCoordinator _session = new();
+    private MockUiStateStore _sharedState = new();
     private readonly DispatcherTimer _connectionTimer = new() { Interval = TimeSpan.FromMilliseconds(900) };
     private readonly DispatcherTimer _activeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer _stopTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -46,6 +48,8 @@ public partial class HomeView : UserControl
     }
 
     public void SetNavigationHandler(Action<string> navigate) => _navigate = navigate;
+
+    public void Initialize(MockUiStateStore sharedState) => _sharedState = sharedState;
 
     private void OnQuickStartClick(object? sender, RoutedEventArgs e) => _navigate("Model");
 
@@ -92,17 +96,30 @@ public partial class HomeView : UserControl
     private bool MockCredentialAvailable => MockCredentialToggle.IsChecked == true || MockCredentialAvailability.IsConfigured(SelectedMockProviderId);
     private bool MockMicrophoneEnabled => MockMicrophoneToggle.IsChecked == true;
 
-    private void OnStartSessionClick(object? sender, RoutedEventArgs e) => BeginSessionPreflight();
+    private void OnSessionCapsuleClick(object? sender, RoutedEventArgs e)
+    {
+        switch (_session.State)
+        {
+            case SessionState.Idle:
+                BeginSessionPreflight();
+                break;
+            case SessionState.Active:
+                BeginStopSession();
+                break;
+        }
+    }
 
     private async void BeginSessionPreflight(bool forceMissingCredential = false)
     {
         _stateSwitcherMessage = null;
         _connectionTimer.Stop();
         _stopTimer.Stop();
+        var captureSource = _sharedState.Settings.CaptureSource;
+        _selectedSource = captureSource;
         var outcome = _session.BeginPreflight(
             SelectedMockModelId,
             !forceMissingCredential && MockCredentialAvailable,
-            MockSource,
+            captureSource,
             MockMicrophoneEnabled,
             DateTimeOffset.UtcNow);
 
@@ -118,11 +135,13 @@ public partial class HomeView : UserControl
                 break;
         }
 
-        RenderSessionState();
         if (_session.State == SessionState.SelectingSource)
         {
-            WindowSourceButton.Focus();
+            await ContinueFromSourceSelectionAsync(captureSource, MockMicrophoneEnabled);
+            return;
         }
+
+        RenderSessionState();
     }
 
     private void OnWindowSourceClick(object? sender, RoutedEventArgs e)
@@ -155,11 +174,13 @@ public partial class HomeView : UserControl
         };
     }
 
-    private void OnContinueSourceClick(object? sender, RoutedEventArgs e) => ContinueFromSourceSelection();
+    private async void OnContinueSourceClick(object? sender, RoutedEventArgs e) =>
+        await ContinueFromSourceSelectionAsync(_selectedSource, MockMicrophoneEnabled);
 
-    private async void ContinueFromSourceSelection()
+    private async Task ContinueFromSourceSelectionAsync(CaptureSource source, bool microphoneEnabled)
     {
-        var needsFullDisclosure = _session.ChooseSource(_selectedSource, MockMicrophoneEnabled);
+        _selectedSource = source;
+        var needsFullDisclosure = _session.ChooseSource(source, microphoneEnabled);
         RenderSessionState();
 
         if (needsFullDisclosure && _session.CurrentDisclosure is { } context)
@@ -625,13 +646,19 @@ public partial class HomeView : UserControl
     {
         var state = _session.State;
         SynchronizeOverlay(state == SessionState.Active);
-        StartSessionButton.IsVisible = state == SessionState.Idle;
-        SourceSelectionPanel.IsVisible = state is SessionState.SelectingSource or SessionState.ReselectingSource;
-        ConnectingPanel.IsVisible = state == SessionState.Connecting;
-        ActiveSessionPanel.IsVisible = state == SessionState.Active;
+        StartSessionButton.IsVisible = state is SessionState.Idle or SessionState.SelectingSource or SessionState.Disclosure or
+            SessionState.Connecting or SessionState.Active or SessionState.Stopping;
+        IdleSessionContent.IsVisible = state is SessionState.Idle or SessionState.SelectingSource or SessionState.Disclosure;
+        ConnectingSessionContent.IsVisible = state is SessionState.Connecting or SessionState.Stopping;
+        ConnectingProgress.IsVisible = state == SessionState.Connecting;
+        SessionCapsuleStatus.Text = state == SessionState.Stopping ? "Stopping…" : "Connecting…";
+        ActiveSessionContent.IsVisible = state == SessionState.Active;
+        IdleCaptureDisclaimer.IsVisible = state == SessionState.Idle;
+        CancelConnectionButton.IsVisible = state == SessionState.Connecting;
+        ActiveStateDetails.IsVisible = state == SessionState.Active;
+        SourceSelectionPanel.IsVisible = state == SessionState.ReselectingSource;
         SessionGuidancePanel.IsVisible = state == SessionState.Active;
         InlineDisclosurePanel.IsVisible = state == SessionState.Disclosure && !_session.RequiresFullDisclosure;
-        StoppingPanel.IsVisible = state == SessionState.Stopping;
         RecoveryCardHost.Content = _session.Failure is null ? null : BuildRecoveryCard();
         RecoveryCardHost.IsVisible = _session.Failure is not null;
         ActiveTimerText.Text = FormatElapsed(_session.ActiveElapsed(DateTimeOffset.UtcNow));
@@ -639,6 +666,13 @@ public partial class HomeView : UserControl
         {
             ActiveStateDetails.Text = $"{activeContext.ProviderName} · {activeContext.ModelName} · {activeContext.SourceLabel} · Microphone {(activeContext.MicrophoneEnabled ? "On" : "Off")}";
         }
+        Avalonia.Automation.AutomationProperties.SetName(StartSessionButton, state switch
+        {
+            SessionState.Active => $"Stop Session, active for {FormatElapsed(_session.ActiveElapsed(DateTimeOffset.UtcNow))}",
+            SessionState.Connecting => "Connecting to a mock session",
+            SessionState.Stopping => "Stopping mock session",
+            _ => "Start Session (mock only; not connected)"
+        });
         if (_session.CurrentDisclosure is { } context && InlineDisclosurePanel.IsVisible)
         {
             InlineDisclosureSummaryText.Text = context.Summary;

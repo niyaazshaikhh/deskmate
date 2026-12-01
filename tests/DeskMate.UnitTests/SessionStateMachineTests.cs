@@ -128,6 +128,34 @@ public sealed class SessionStateMachineTests
     }
 
     [Fact]
+    public void SavingProviderMockApiKey_InvalidatesOnlyThatProvidersDisclosureAcknowledgement()
+    {
+        var coordinator = CreateAtSourceSelection();
+
+        Assert.True(coordinator.ChooseSource(CaptureSource.Window, microphoneEnabled: false));
+        coordinator.ConfirmDisclosure();
+        coordinator.CompleteMockConnection(StartUtc.AddSeconds(1));
+        coordinator.BeginStopping(StartUtc.AddSeconds(2));
+        coordinator.CompleteStopping();
+
+        _ = coordinator.BeginPreflight("example-b-guided", true, CaptureSource.Window, false, StartUtc.AddSeconds(3));
+        Assert.True(coordinator.ChooseSource(CaptureSource.Window, microphoneEnabled: false));
+        coordinator.ConfirmDisclosure();
+        coordinator.CompleteMockConnection(StartUtc.AddSeconds(4));
+        coordinator.BeginStopping(StartUtc.AddSeconds(5));
+        coordinator.CompleteStopping();
+
+        MockSessionCoordinator.NotifyProviderCredentialSaved("example-provider-a");
+
+        _ = coordinator.BeginPreflight("example-a-guided", true, CaptureSource.Window, false, StartUtc.AddSeconds(6));
+        Assert.True(coordinator.ChooseSource(CaptureSource.Window, microphoneEnabled: false));
+        coordinator.CancelDisclosure();
+
+        _ = coordinator.BeginPreflight("example-b-guided", true, CaptureSource.Window, false, StartUtc.AddSeconds(7));
+        Assert.False(coordinator.ChooseSource(CaptureSource.Window, microphoneEnabled: false));
+    }
+
+    [Fact]
     public void ConnectionFailureBeforeActive_ReturnsToIdleWithoutStartingTimer()
     {
         var coordinator = CreateAtSourceSelection();

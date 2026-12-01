@@ -36,6 +36,7 @@ public partial class MainWindow : Window
 #endif
 
         _homeView = new HomeView();
+        _homeView.Initialize(_mockState);
         _homeView.SetNavigationHandler(NavigateTo);
         _historyView = new HistoryView();
         _historyView.Initialize(_mockState);
