@@ -1,7 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:DeskMate.App.Controls"
-             x:Class="DeskMate.App.Views.AboutView">
+             x:Class="DeskMate.App.Views.AboutView"
+             VerticalAlignment="Top">
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.ThemeDictionaries>
@@ -21,7 +22,7 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <StackPanel Spacing="16">
+    <StackPanel Spacing="18">
         <TextBlock Text="About DeskMate"
                    FontSize="{DynamicResource FontSizePageTitleCompact}"
                    FontWeight="Bold" />

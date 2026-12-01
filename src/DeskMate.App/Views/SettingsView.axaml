@@ -2,7 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:DeskMate.App.Controls"
              xmlns:views="clr-namespace:DeskMate.App.Views"
-             x:Class="DeskMate.App.Views.SettingsView">
+             x:Class="DeskMate.App.Views.SettingsView"
+             VerticalAlignment="Top">
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.ThemeDictionaries>
@@ -22,17 +23,18 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <StackPanel Spacing="14">
-        <StackPanel Spacing="2">
+    <StackPanel Spacing="18">
+        <StackPanel Spacing="4">
             <TextBlock Text="Settings"
                        FontSize="{DynamicResource FontSizePageTitleCompact}"
-                       FontWeight="SemiBold" />
+                       FontWeight="Bold" />
             <TextBlock Text="A few clear preferences for how DeskMate works."
                        FontSize="14"
                        Foreground="{DynamicResource SecondaryTextBrush}"
                        TextWrapping="Wrap" />
         </StackPanel>
 
+        <StackPanel Spacing="14">
         <!-- Full-width General preference -->
         <Border Classes="content-card settings-card">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
@@ -511,6 +513,7 @@
                 </Grid>
             </Border>
         </Grid>
+        </StackPanel>
     </StackPanel>
 
     <UserControl.Styles>

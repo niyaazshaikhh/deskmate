@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:DeskMate.App.Controls"
+        xmlns:views="clr-namespace:DeskMate.App.Views"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
@@ -87,8 +88,9 @@
                           VerticalScrollBarVisibility="Auto">
                 <Grid MinHeight="{Binding Viewport.Height, ElementName=PageScrollViewer}">
                     <ContentControl x:Name="PageContent"
-                                    Margin="36,20,36,20"
-                                    VerticalAlignment="Center" />
+                                    Margin="{DynamicResource PageContentPadding}"
+                                    VerticalAlignment="Stretch"
+                                    VerticalContentAlignment="Stretch" />
                 </Grid>
             </ScrollViewer>
         </Grid>
@@ -113,6 +115,9 @@
     </Grid>
 
     <Window.Styles>
+        <Style Selector="ContentControl#PageContent views|HomeView">
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
         <Style Selector="TextBlock.shell-secondary-copy">
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
         </Style>

@@ -3,7 +3,7 @@
              xmlns:controls="clr-namespace:DeskMate.App.Controls"
              x:Class="DeskMate.App.Views.CaptureView"
              VerticalAlignment="Top">
-    <StackPanel Spacing="14">
+    <StackPanel Spacing="18">
         <StackPanel Spacing="4">
             <TextBlock Text="Capture"
                        FontSize="{DynamicResource FontSizePageTitleCompact}"
@@ -14,7 +14,8 @@
                        TextWrapping="Wrap" />
         </StackPanel>
 
-        <StackPanel Spacing="10">
+        <StackPanel Spacing="12">
+        <StackPanel Spacing="8">
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Grid.Column="0"
                            Text="Capture modes"
@@ -199,6 +200,7 @@
                 </StackPanel>
             </Grid>
         </Border>
+        </StackPanel>
     </StackPanel>
 
     <UserControl.Styles>

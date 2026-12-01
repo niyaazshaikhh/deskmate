@@ -1,28 +1,31 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="DeskMate.App.Views.ModelView">
-    <StackPanel Spacing="16">
-        <StackPanel Spacing="5">
-            <TextBlock Text="Model" FontSize="{DynamicResource FontSizePageTitle}" FontWeight="SemiBold" />
-            <TextBlock Text="Choose the default model used for new sessions."
-                       FontSize="{DynamicResource FontSizeBody}"
-                       Foreground="{DynamicResource SecondaryTextBrush}"
-                       TextWrapping="Wrap" />
-        </StackPanel>
+             x:Class="DeskMate.App.Views.ModelView"
+             VerticalAlignment="Top">
+    <StackPanel Spacing="18">
         <StackPanel Spacing="4">
-            <TextBlock Text="Available models" FontSize="{DynamicResource FontSizeSectionTitle}" FontWeight="SemiBold" />
-            <TextBlock Text="Fictional examples from two provider plug-ins. No provider connection is active."
-                       FontSize="{DynamicResource FontSizeHelper}"
+            <TextBlock Text="Model" FontSize="{DynamicResource FontSizePageTitleCompact}" FontWeight="Bold" />
+            <TextBlock Text="Choose the default model used for new sessions."
+                       FontSize="14"
                        Foreground="{DynamicResource SecondaryTextBrush}"
                        TextWrapping="Wrap" />
         </StackPanel>
-        <StackPanel x:Name="ModelCards" Spacing="12" />
-        <Border Background="{DynamicResource MutedSurfaceBrush}" CornerRadius="12" Padding="14,12">
-            <TextBlock Text="Model and Settings share one default. Selecting a model here does not connect to a provider."
-                       FontSize="{DynamicResource FontSizeHelper}"
-                       Foreground="{DynamicResource SecondaryTextBrush}"
-                       TextWrapping="Wrap" />
-        </Border>
+        <StackPanel Spacing="16">
+            <StackPanel Spacing="4">
+                <TextBlock Text="Available models" FontSize="{DynamicResource FontSizeSectionTitle}" FontWeight="SemiBold" />
+                <TextBlock Text="Fictional examples from two provider plug-ins. No provider connection is active."
+                           FontSize="{DynamicResource FontSizeHelper}"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel x:Name="ModelCards" Spacing="12" />
+            <Border Background="{DynamicResource MutedSurfaceBrush}" CornerRadius="12" Padding="14,12">
+                <TextBlock Text="Model and Settings share one default. Selecting a model here does not connect to a provider."
+                           FontSize="{DynamicResource FontSizeHelper}"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           TextWrapping="Wrap" />
+            </Border>
+        </StackPanel>
     </StackPanel>
 
     <UserControl.Styles>
