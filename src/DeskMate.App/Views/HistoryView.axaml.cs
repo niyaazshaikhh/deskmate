@@ -1,13 +1,12 @@
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Automation;
-using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Interactivity;
 using DeskMate.Application;
 using DeskMate.Domain;
-using Path = Avalonia.Controls.Shapes.Path;
+using DeskMate.App.Controls;
 
 namespace DeskMate.App.Views;
 
@@ -324,23 +323,17 @@ public partial class HistoryView : UserControl
         }
     }
 
-    private static Path CreateIcon(string resourceKey, string brushKey, double size)
+    private static LucideIcon CreateIcon(string resourceKey, string brushKey, double size)
     {
-        var icon = new Path
+        return new LucideIcon
         {
-            Data = Avalonia.Application.Current?.FindResource(resourceKey) as Geometry,
+            IconData = Avalonia.Application.Current?.FindResource(resourceKey) as Geometry,
             Width = size,
             Height = size,
-            Stretch = Stretch.Uniform,
-            Fill = Brushes.Transparent,
-            Stroke = Brush(brushKey),
-            StrokeThickness = 2,
-            StrokeLineCap = PenLineCap.Round,
-            StrokeJoin = PenLineJoin.Round,
+            Foreground = Brush(brushKey),
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center
         };
-        return icon;
     }
 
     private static IBrush Brush(string key) =>

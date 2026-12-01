@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:DeskMate.App.Controls"
              x:Class="DeskMate.App.Views.CaptureView">
     <StackPanel Spacing="18">
         <StackPanel Spacing="5">
@@ -15,37 +16,41 @@
                 <TextBlock Text="Capture modes" FontSize="{DynamicResource FontSizeSectionTitle}" FontWeight="SemiBold" />
                 <TextBlock Grid.Column="1" Text="Capture is off" FontSize="{DynamicResource FontSizeHelper}" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" VerticalAlignment="Center" />
             </Grid>
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="16" Margin="0,8,0,0">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="20" Margin="0,8,0,0">
                 <Button x:Name="WindowCard" Grid.Column="0" Classes="source-card selected" Click="OnWindowSourceClick" AutomationProperties.Name="Set Capture a Window as the default source">
-                    <StackPanel Spacing="12">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <Path Classes="source-icon" Data="{StaticResource IconWindow}" />
-                            <Border x:Name="WindowDefaultBadge" Grid.Column="1" Classes="default-badge" IsVisible="True">
-                                <TextBlock Text="Default" FontSize="12" FontWeight="SemiBold" />
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="52,*,Auto" ColumnSpacing="12">
+                            <Border Classes="source-icon-tile">
+                                <controls:LucideIcon Classes="source-icon" IconData="{StaticResource IconWindow}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                <TextBlock Text="Capture a Window" FontSize="17" FontWeight="SemiBold" />
+                                <TextBlock Text="Share one currently open application window." FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Border x:Name="WindowDefaultBadge" Grid.Column="2" Classes="default-badge" IsVisible="True">
+                                <TextBlock Text="Default" FontSize="11" FontWeight="SemiBold" />
                             </Border>
                         </Grid>
-                        <StackPanel Spacing="5">
-                            <TextBlock Text="Capture a Window" FontSize="18" FontWeight="SemiBold" />
-                            <TextBlock Text="Share one currently open application window." FontSize="14" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
-                            <TextBlock Text="At session start, choose one open window in the OS picker." FontSize="13" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <TextBlock x:Name="WindowSelectLabel" Text="Default" FontSize="13" FontWeight="Medium" />
+                        <TextBlock Text="At session start, choose from open app windows." FontSize="12" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" TextWrapping="Wrap" />
+                        <Border Classes="source-action"><TextBlock x:Name="WindowSelectLabel" Text="Default" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryActionTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
                     </StackPanel>
                 </Button>
                 <Button x:Name="FullScreenCard" Grid.Column="1" Classes="source-card" Click="OnFullScreenSourceClick" AutomationProperties.Name="Set Capture full Screen as the default source">
-                    <StackPanel Spacing="12">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <Path Classes="source-icon" Data="{StaticResource IconMonitor}" />
-                            <Border x:Name="FullScreenDefaultBadge" Grid.Column="1" Classes="default-badge" IsVisible="False">
-                                <TextBlock Text="Default" FontSize="12" FontWeight="SemiBold" />
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="52,*,Auto" ColumnSpacing="12">
+                            <Border Classes="source-icon-tile">
+                                <controls:LucideIcon Classes="source-icon" IconData="{StaticResource IconMonitor}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                <TextBlock Text="Capture full Screen" FontSize="17" FontWeight="SemiBold" />
+                                <TextBlock Text="Share the Windows Main monitor (primary display)." FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Border x:Name="FullScreenDefaultBadge" Grid.Column="2" Classes="default-badge" IsVisible="False">
+                                <TextBlock Text="Default" FontSize="11" FontWeight="SemiBold" />
                             </Border>
                         </Grid>
-                        <StackPanel Spacing="5">
-                            <TextBlock Text="Capture full Screen" FontSize="18" FontWeight="SemiBold" />
-                            <TextBlock Text="Share the Windows Main monitor (primary display)." FontSize="14" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
-                            <TextBlock Text="Main is targeted automatically; no monitor chooser or secondary-display fallback." FontSize="13" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <TextBlock x:Name="FullScreenSelectLabel" Text="Set as default" FontSize="13" FontWeight="Medium" />
+                        <TextBlock Text="Main is targeted automatically; no monitor chooser." FontSize="12" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" TextWrapping="Wrap" />
+                        <Border Classes="source-action"><TextBlock x:Name="FullScreenSelectLabel" Text="Set as default" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryActionTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
                     </StackPanel>
                 </Button>
             </Grid>
@@ -66,8 +71,8 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="16" />
-            <Setter Property="Padding" Value="20" />
-            <Setter Property="MinHeight" Value="250" />
+            <Setter Property="Padding" Value="24" />
+            <Setter Property="MinHeight" Value="226" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Stretch" />
         </Style>
@@ -87,17 +92,23 @@
         </Style>
         <Style Selector="Border.default-badge">
             <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
-            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="CornerRadius" Value="10" />
             <Setter Property="Padding" Value="9,4" />
         </Style>
-        <Style Selector="Path.source-icon">
+        <Style Selector="Border.source-icon-tile">
+            <Setter Property="Width" Value="52" />
+            <Setter Property="Height" Value="52" />
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="CornerRadius" Value="13" />
+        </Style>
+        <Style Selector="Border.source-action">
+            <Setter Property="Height" Value="42" />
+            <Setter Property="Background" Value="{DynamicResource PrimaryActionBrush}" />
+            <Setter Property="CornerRadius" Value="21" />
+        </Style>
+        <Style Selector="controls|LucideIcon.source-icon">
             <Setter Property="Width" Value="26" />
             <Setter Property="Height" Value="26" />
-            <Setter Property="Fill" Value="Transparent" />
-            <Setter Property="Stroke" Value="{DynamicResource SecondaryTextBrush}" />
-            <Setter Property="StrokeThickness" Value="2" />
-            <Setter Property="StrokeLineCap" Value="Round" />
-            <Setter Property="StrokeJoin" Value="Round" />
         </Style>
     </UserControl.Styles>
 </UserControl>

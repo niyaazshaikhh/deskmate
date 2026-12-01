@@ -35,15 +35,29 @@
         <Style Selector="TextBlock.model-thinking-info">
             <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
         </Style>
+        <Style Selector="Border.model-card">
+            <Setter Property="Padding" Value="20" />
+            <Setter Property="MinHeight" Value="112" />
+        </Style>
+        <Style Selector="Border.model-badge">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="8,3" />
+        </Style>
+        <Style Selector="TextBlock.model-badge-text">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+        </Style>
         <Style Selector="Button.model-action">
             <Setter Property="MinWidth" Value="128" />
-            <Setter Property="MinHeight" Value="38" />
-            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="Width" Value="132" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="CornerRadius" Value="18" />
+            <Setter Property="Padding" Value="10,6" />
         </Style>
         <Style Selector="Button.model-action.is-default">
-            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="Background" Value="{DynamicResource PrimaryActionBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionBrush}" />
         </Style>
         <Style Selector="Button.model-action:focus">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />

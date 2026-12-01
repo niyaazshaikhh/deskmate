@@ -36,45 +36,57 @@ public partial class ModelView : UserControl
             foreach (var model in provider.Models)
             {
                 var isDefault = StringComparer.Ordinal.Equals(settings.SelectedModelId, model.Id);
-                var details = new StackPanel { Spacing = 7, VerticalAlignment = VerticalAlignment.Center };
-                var modelName = new TextBlock
+                var heading = new Grid
                 {
-                    Text = model.DisplayName,
-                    FontSize = 19,
-                    FontWeight = Avalonia.Media.FontWeight.SemiBold,
-                    Classes = { "model-name" }
+                    ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+                    ColumnSpacing = 12,
+                    Children =
+                    {
+                        new TextBlock
+                        {
+                            Text = model.DisplayName,
+                            FontSize = 17,
+                            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+                            Classes = { "model-name" },
+                            VerticalAlignment = VerticalAlignment.Center
+                        },
+                        new TextBlock
+                        {
+                            Text = provider.DisplayName,
+                            FontSize = 12,
+                            Classes = { "model-provider" },
+                            VerticalAlignment = VerticalAlignment.Center,
+                            HorizontalAlignment = HorizontalAlignment.Right
+                        }
+                    }
                 };
-                details.Children.Add(modelName);
-
-                var providerName = new TextBlock
-                {
-                    Text = provider.DisplayName,
-                    FontSize = 13,
-                    Classes = { "model-provider" }
-                };
-                details.Children.Add(providerName);
+                Grid.SetColumn(heading.Children[1], 1);
 
                 var description = new TextBlock
                 {
                     Text = model.Description,
-                    FontSize = 15,
+                    FontSize = 13,
                     TextWrapping = TextWrapping.Wrap,
                     Classes = { "model-description" }
                 };
+                var details = new StackPanel { Spacing = 7, VerticalAlignment = VerticalAlignment.Center };
+                details.Children.Add(heading);
                 details.Children.Add(description);
+
+                var badges = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8 };
                 if (model.SupportsExtendedThinking)
                 {
                     var level = isDefault
                         ? settings.ExtendedThinkingLevel ?? model.DefaultExtendedThinkingLevel
                         : model.DefaultExtendedThinkingLevel;
-                    var thinkingInfo = new TextBlock
-                    {
-                        Text = $"Extended Thinking · Default level: {level}",
-                        FontSize = 13,
-                        Classes = { "model-thinking-info" }
-                    };
-                    details.Children.Add(thinkingInfo);
+                    badges.Children.Add(CreateBadge("Extended Thinking"));
+                    badges.Children.Add(CreateBadge($"Default level: {level}"));
                 }
+                else
+                {
+                    badges.Children.Add(CreateBadge("Fixed reasoning profile"));
+                }
+                details.Children.Add(badges);
 
                 var action = new Button
                 {
@@ -85,7 +97,7 @@ public partial class ModelView : UserControl
                 Avalonia.Automation.AutomationProperties.SetName(
                     action,
                     isDefault ? $"{model.DisplayName} is the current default model; activate to review its settings" : $"Set {model.DisplayName} as the default model");
-                action.Classes.Add("phase-secondary");
+                action.Classes.Add(isDefault ? "phase-primary" : "phase-secondary");
                 action.Classes.Add("model-action");
                 if (isDefault)
                 {
@@ -96,20 +108,32 @@ public partial class ModelView : UserControl
                 var cardContent = new Grid
                 {
                     ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-                    ColumnSpacing = 18,
+                    ColumnSpacing = 16,
                     Children = { details, action }
                 };
                 Grid.SetColumn(action, 1);
 
                 var card = new Border
                 {
-                    Classes = { "content-card" },
+                    Classes = { "content-card", "model-card" },
                     Child = cardContent
                 };
                 ModelCards.Children.Add(card);
             }
         }
     }
+
+    private static Border CreateBadge(string text) => new()
+    {
+        Classes = { "model-badge" },
+        Child = new TextBlock
+        {
+            Text = text,
+            FontSize = 11,
+            Classes = { "model-badge-text" },
+            VerticalAlignment = VerticalAlignment.Center
+        }
+    };
 
     private async void OnSelectModelClick(object? sender, RoutedEventArgs e)
     {
