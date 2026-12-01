@@ -651,6 +651,9 @@ public partial class HomeView : UserControl
         IdleSessionContent.IsVisible = state is SessionState.Idle or SessionState.SelectingSource or SessionState.Disclosure;
         ConnectingSessionContent.IsVisible = state is SessionState.Connecting or SessionState.Stopping;
         ConnectingProgress.IsVisible = state == SessionState.Connecting;
+        ConnectingProgress.IsIndeterminate = state == SessionState.Connecting;
+        SetClass(StartSessionButton, "connecting", state is SessionState.Connecting or SessionState.Stopping);
+        SetClass(ConnectingSpinner, "spinning", state is SessionState.Connecting or SessionState.Stopping);
         SessionCapsuleStatus.Text = state == SessionState.Stopping ? "Stopping…" : "Connecting…";
         ActiveSessionContent.IsVisible = state == SessionState.Active;
         IdleCaptureDisclaimer.IsVisible = state == SessionState.Idle;
@@ -714,12 +717,14 @@ public partial class HomeView : UserControl
         }
     }
 
-    private static void SetSelected(Button button, bool selected)
+    private static void SetSelected(Button button, bool selected) => SetClass(button, "selected", selected);
+
+    private static void SetClass(Control control, string className, bool active)
     {
-        button.Classes.Remove("selected");
-        if (selected)
+        control.Classes.Remove(className);
+        if (active)
         {
-            button.Classes.Add("selected");
+            control.Classes.Add(className);
         }
     }
 
@@ -731,8 +736,6 @@ public partial class HomeView : UserControl
     private static string FormatElapsed(TimeSpan elapsed)
     {
         var totalHours = (int)elapsed.TotalHours;
-        return totalHours > 0
-            ? $"{totalHours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00}"
-            : $"{elapsed.Minutes:00}:{elapsed.Seconds:00}";
+        return $"{totalHours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00}";
     }
 }
