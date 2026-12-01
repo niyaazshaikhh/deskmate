@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Primitives;
 using Avalonia.Automation;
 using Avalonia.Input;
@@ -19,12 +20,16 @@ public partial class SettingsView : UserControl
     private Window _owner = null!;
     private bool _initializing;
     private bool _recordingShortcut;
+    private bool _adjustingOpacity;
     private readonly DispatcherTimer _previewTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
 
     public SettingsView()
     {
         InitializeComponent();
         _previewTimer.Tick += OnPreviewTimeout;
+        OpacitySlider.AddHandler(PointerPressedEvent, OnOpacityPointerPressed, RoutingStrategies.Tunnel);
+        OpacitySlider.AddHandler(PointerReleasedEvent, OnOpacityPointerReleased, RoutingStrategies.Tunnel);
+        OpacitySlider.AddHandler(PointerCaptureLostEvent, OnOpacityPointerCaptureLost, RoutingStrategies.Tunnel);
     }
 
     public void Initialize(MockUiStateStore state, Window owner)
@@ -84,9 +89,11 @@ public partial class SettingsView : UserControl
             .FirstOrDefault(item => StringComparer.Ordinal.Equals(item.Tag as string, settings.CloseBehavior.ToString()));
         ShortcutReadout.Text = settings.Shortcut.ToString();
         ApplyThemeChoice(settings.Theme);
-        SessionOverlayWindow.SetSessionOpacity(settings.SessionIconOpacity.Value);
-        OpacitySlider.Value = settings.SessionIconOpacity.Value;
-        UpdateOpacityPreview(settings.SessionIconOpacity.Value);
+        var opacityPercent = settings.SessionIconOpacity.Value;
+        SessionOverlayWindow.SetSessionOpacity(opacityPercent);
+        OpacitySlider.Value = opacityPercent;
+        OpacityValueText.Text = $"{opacityPercent}%";
+        UpdateOpacityPreview(opacityPercent, previewActive: IsMockSessionActive());
     }
 
     private async void OnModelSelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -119,11 +126,13 @@ public partial class SettingsView : UserControl
             }
 
             _state.SetDefaultModelFromSettings(model.Id, level.Value);
+            AutomationProperties.SetName(DefaultModelSelector, $"Default model, {model.DisplayName} selected");
             DefaultModelSelector.Focus();
         }
         else
         {
             _state.SetDefaultModelFromSettings(model.Id);
+            AutomationProperties.SetName(DefaultModelSelector, $"Default model, {model.DisplayName} selected");
             DefaultModelSelector.Focus();
         }
 
@@ -287,34 +296,63 @@ public partial class SettingsView : UserControl
         var percent = Math.Clamp((int)Math.Round(e.NewValue), OpacityPercent.Minimum, OpacityPercent.Maximum);
         _state.SetSessionIconOpacity(percent);
         SessionOverlayWindow.SetSessionOpacity(percent);
-        UpdateOpacityPreview(percent);
-        ShowTemporaryPreview();
-    }
-
-    private void OnOpacityInteraction(object? sender, PointerPressedEventArgs e) => ShowTemporaryPreview();
-
-    private void OnOpacityKeyDown(object? sender, KeyEventArgs e) => ShowTemporaryPreview();
-
-    private void UpdateOpacityPreview(int percent)
-    {
         OpacityValueText.Text = $"{percent}%";
-        SessionIconPreview.Opacity = percent / 100d;
+        ShowTemporaryPreview(percent);
     }
 
-    private void ShowTemporaryPreview()
+    private void OnOpacityPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        PreviewPanel.IsVisible = true;
-        OpacityPlaceholderIcon.IsVisible = false;
+        _adjustingOpacity = true;
+        ShowTemporaryPreview(CurrentOpacityPercent(), keepOpenWhileDragging: true);
+    }
+
+    private void OnOpacityPointerReleased(object? sender, PointerReleasedEventArgs e) => EndPointerOpacityAdjustment();
+
+    private void OnOpacityPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e) => EndPointerOpacityAdjustment();
+
+    private void EndPointerOpacityAdjustment()
+    {
+        if (!_adjustingOpacity)
+        {
+            return;
+        }
+
+        _adjustingOpacity = false;
+        ShowTemporaryPreview(CurrentOpacityPercent());
+    }
+
+    private void OnOpacityKeyDown(object? sender, KeyEventArgs e) => ShowTemporaryPreview(CurrentOpacityPercent());
+
+    private int CurrentOpacityPercent() =>
+        Math.Clamp((int)Math.Round(OpacitySlider.Value), OpacityPercent.Minimum, OpacityPercent.Maximum);
+
+    private void UpdateOpacityPreview(int percent, bool previewActive)
+    {
+        SessionIconPreview.Opacity = previewActive ? percent / 100d : 1d;
+    }
+
+    private void ShowTemporaryPreview(int percent, bool keepOpenWhileDragging = false)
+    {
+        UpdateOpacityPreview(percent, previewActive: true);
         _previewTimer.Stop();
-        _previewTimer.Start();
+        if (!keepOpenWhileDragging && !_adjustingOpacity)
+        {
+            _previewTimer.Start();
+        }
     }
 
     private void OnPreviewTimeout(object? sender, EventArgs e)
     {
         _previewTimer.Stop();
-        PreviewPanel.IsVisible = false;
-        OpacityPlaceholderIcon.IsVisible = true;
+        if (!_adjustingOpacity)
+        {
+            UpdateOpacityPreview(CurrentOpacityPercent(), previewActive: IsMockSessionActive());
+        }
     }
+
+    private static bool IsMockSessionActive() =>
+        Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop &&
+        desktop.Windows.OfType<SessionOverlayWindow>().Any(window => window.IsVisible);
 }
 
 public sealed record SettingsModelOption(string Id, string Label);

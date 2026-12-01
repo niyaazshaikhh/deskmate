@@ -3,68 +3,166 @@
              xmlns:controls="clr-namespace:DeskMate.App.Controls"
              xmlns:views="clr-namespace:DeskMate.App.Views"
              x:Class="DeskMate.App.Views.SettingsView">
-    <StackPanel Spacing="10">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="DeskMateMarkOuterBrush" Color="#000000" />
+                    <SolidColorBrush x:Key="DeskMateMarkEyeBrush" Color="#FFFFFF" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="DeskMateMarkOuterBrush" Color="#000000" />
+                    <SolidColorBrush x:Key="DeskMateMarkEyeBrush" Color="#FFFFFF" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="DeskMateMarkOuterBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="DeskMateMarkEyeBrush" Color="#000000" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="14">
         <StackPanel Spacing="2">
-            <TextBlock Text="Settings" FontSize="{DynamicResource FontSizePageTitle}" FontWeight="SemiBold" />
+            <TextBlock Text="Settings"
+                       FontSize="{DynamicResource FontSizePageTitleCompact}"
+                       FontWeight="SemiBold" />
             <TextBlock Text="A few clear preferences for how DeskMate works."
                        FontSize="14"
                        Foreground="{DynamicResource SecondaryTextBrush}"
                        TextWrapping="Wrap" />
         </StackPanel>
 
-        <Border Classes="content-card general-card">
-            <Grid ColumnDefinitions="24,*,260" ColumnSpacing="12" VerticalAlignment="Center">
-                <controls:LucideIcon Grid.Column="0"
-                                     Width="22" Height="22"
-                                     IconData="{StaticResource IconGear}"
-                                     Foreground="{DynamicResource SecondaryTextBrush}"
-                                     VerticalAlignment="Top" />
-                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                    <TextBlock Text="General" FontSize="15" FontWeight="SemiBold" />
-                    <TextBlock Text="Close button behavior" FontSize="13" FontWeight="Medium" />
-                    <TextBlock Text="Hide keeps sessions running; Close ends sessions and exits DeskMate."
-                               FontSize="11"
-                               Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
+        <!-- Full-width General preference -->
+        <Border Classes="content-card settings-card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <Grid Grid.Column="0"
+                      ColumnDefinitions="20,*"
+                      RowDefinitions="Auto,Auto,Auto"
+                      ColumnSpacing="12"
+                      RowSpacing="3"
+                      VerticalAlignment="Center">
+                    <controls:LucideIcon Grid.Row="0" Grid.Column="0"
+                                         Width="20" Height="20"
+                                         IconData="{StaticResource IconGear}"
+                                         Foreground="{DynamicResource PrimaryTextBrush}"
+                                         VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="0" Grid.Column="1"
+                               Text="General"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="1" Grid.Column="1"
+                               Text="Close button behavior"
+                               FontSize="13"
+                               FontWeight="Medium"
+                               Margin="0,3,0,0" />
+                    <TextBlock Grid.Row="2" Grid.Column="1"
+                               Text="Hide keeps sessions running; Close ends sessions and exits DeskMate."
+                               FontSize="11.5"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
                                TextWrapping="Wrap" />
-                </StackPanel>
+                </Grid>
+
                 <ComboBox x:Name="CloseBehaviorSelector"
-                          Grid.Column="2"
+                          Grid.Column="1"
                           Classes="settings-select"
-                          Width="260"
+                          Width="264"
+                          Height="40"
+                          CornerRadius="12"
+                          Padding="14,0,12,0"
                           HorizontalAlignment="Right"
+                          HorizontalContentAlignment="Stretch"
+                          VerticalContentAlignment="Center"
+                          VerticalAlignment="Center"
                           AutomationProperties.Name="Close button behavior"
                           SelectionChanged="OnCloseBehaviorSelectionChanged">
-                    <ComboBoxItem Tag="HideToTray">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                            <TextBlock Text="Hide to tray" FontSize="13" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Text="Default" FontSize="11" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" VerticalAlignment="Center" />
+                    <ComboBoxItem Tag="HideToTray" HorizontalContentAlignment="Stretch">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="28" HorizontalAlignment="Stretch">
+                            <TextBlock Grid.Column="0"
+                                       Text="Hide to tray"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="Default"
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Center" />
                         </Grid>
                     </ComboBoxItem>
-                    <ComboBoxItem Content="Close the application" Tag="CloseApplication" />
+                    <ComboBoxItem Tag="CloseApplication" HorizontalContentAlignment="Stretch">
+                        <TextBlock Text="Close the application"
+                                   FontSize="12.5"
+                                   FontWeight="Medium"
+                                   HorizontalAlignment="Left"
+                                   VerticalAlignment="Center" />
+                    </ComboBoxItem>
                 </ComboBox>
             </Grid>
         </Border>
 
-        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="10">
+        <Grid ColumnDefinitions="*,*"
+              RowDefinitions="Auto,Auto,Auto"
+              ColumnSpacing="16"
+              RowSpacing="14">
+
+            <!-- Row 0, Col 0: Model -->
             <Border Grid.Row="0" Grid.Column="0" Classes="content-card settings-card">
-                <Grid ColumnDefinitions="24,*,210" ColumnSpacing="10" VerticalAlignment="Center">
-                    <controls:LucideIcon Grid.Column="0" Width="22" Height="22" IconData="{StaticResource IconSparkle}" Foreground="{DynamicResource SecondaryTextBrush}" />
-                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                        <TextBlock Text="Model" FontSize="15" FontWeight="SemiBold" />
-                        <TextBlock Text="Default for new sessions" FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
-                    </StackPanel>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <Grid Grid.Column="0"
+                          ColumnDefinitions="20,*"
+                          RowDefinitions="Auto,Auto"
+                          ColumnSpacing="12"
+                          RowSpacing="4"
+                          VerticalAlignment="Center">
+                        <controls:LucideIcon Grid.Row="0" Grid.Column="0"
+                                             Width="20" Height="20"
+                                             IconData="{StaticResource IconSparkle}"
+                                             Foreground="{DynamicResource PrimaryTextBrush}"
+                                             VerticalAlignment="Center" />
+                        <TextBlock Grid.Row="0" Grid.Column="1"
+                                   Text="Model"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Grid.Row="1" Grid.Column="1"
+                                   Text="Default for new sessions"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextWrapping="Wrap" />
+                    </Grid>
+
                     <ComboBox x:Name="DefaultModelSelector"
-                              Grid.Column="2"
+                              Grid.Column="1"
                               Classes="settings-select"
-                              Width="210"
+                              Width="216"
+                              Height="40"
+                              CornerRadius="12"
+                              Padding="14,0,12,0"
+                              HorizontalAlignment="Right"
+                              HorizontalContentAlignment="Stretch"
+                              VerticalContentAlignment="Center"
+                              VerticalAlignment="Center"
                               PlaceholderText="Select a model…"
                               AutomationProperties.Name="Default model, no model selected"
                               SelectionChanged="OnModelSelectionChanged">
                         <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="views:SettingsModelOption">
-                                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
-                                    <controls:LucideIcon Width="14" Height="14" IconData="{StaticResource IconSparkle}" Foreground="{DynamicResource AccessibleAccentTextBrush}" />
-                                    <TextBlock Text="{Binding Label}" FontSize="12" VerticalAlignment="Center" />
+                                <StackPanel Orientation="Horizontal"
+                                            Spacing="7"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Center">
+                                    <controls:LucideIcon Width="14" Height="14"
+                                                         IconData="{StaticResource IconSparkle}"
+                                                         Foreground="{DynamicResource AccessibleAccentTextBrush}"
+                                                         VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Label}"
+                                               FontSize="12"
+                                               FontWeight="Medium"
+                                               VerticalAlignment="Center" />
                                 </StackPanel>
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
@@ -72,71 +170,213 @@
                 </Grid>
             </Border>
 
+            <!-- Row 0, Col 1: Capture -->
             <Border Grid.Row="0" Grid.Column="1" Classes="content-card settings-card">
-                <Grid ColumnDefinitions="24,*,210" ColumnSpacing="10" VerticalAlignment="Center">
-                    <controls:LucideIcon Grid.Column="0" Width="22" Height="22" IconData="{StaticResource IconMonitor}" Foreground="{DynamicResource SecondaryTextBrush}" />
-                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                        <TextBlock Text="Capture" FontSize="15" FontWeight="SemiBold" />
-                        <TextBlock Text="Default capture mode" FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
-                    </StackPanel>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <Grid Grid.Column="0"
+                          ColumnDefinitions="20,*"
+                          RowDefinitions="Auto,Auto"
+                          ColumnSpacing="12"
+                          RowSpacing="4"
+                          VerticalAlignment="Center">
+                        <controls:LucideIcon Grid.Row="0" Grid.Column="0"
+                                             Width="20" Height="20"
+                                             IconData="{StaticResource IconMonitor}"
+                                             Foreground="{DynamicResource PrimaryTextBrush}"
+                                             VerticalAlignment="Center" />
+                        <TextBlock Grid.Row="0" Grid.Column="1"
+                                   Text="Capture"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Grid.Row="1" Grid.Column="1"
+                                   Text="Default capture mode"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextWrapping="Wrap" />
+                    </Grid>
+
                     <ComboBox x:Name="DefaultCaptureSelector"
-                              Grid.Column="2"
+                              Grid.Column="1"
                               Classes="settings-select"
-                              Width="210"
+                              Width="216"
+                              Height="40"
+                              CornerRadius="12"
+                              Padding="14,0,12,0"
+                              HorizontalAlignment="Right"
+                              HorizontalContentAlignment="Stretch"
+                              VerticalContentAlignment="Center"
+                              VerticalAlignment="Center"
                               AutomationProperties.Name="Default capture source"
                               SelectionChanged="OnCaptureSelectionChanged" />
                 </Grid>
             </Border>
 
-            <Border Grid.Row="1" Grid.Column="0" Classes="content-card settings-card shortcut-card">
-                <Grid ColumnDefinitions="24,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="3">
-                    <controls:LucideIcon Grid.Row="0" Grid.Column="0" Width="22" Height="22" IconData="{StaticResource IconKeyboard}" Foreground="{DynamicResource SecondaryTextBrush}" />
-                    <TextBlock Grid.Row="0" Grid.Column="1" Text="Keyboard shortcut" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <Grid x:Name="ShortcutCurrentPanel" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto" VerticalAlignment="Center">
-                        <Border Classes="shortcut-keycap" HorizontalAlignment="Left">
-                            <TextBlock x:Name="ShortcutReadout" Text="Ctrl + Alt + G" FontSize="12" FontWeight="Medium" />
+            <!-- Row 1, Col 0: Keyboard shortcut -->
+            <Border Grid.Row="1" Grid.Column="0" Classes="content-card settings-card">
+                <Grid ColumnDefinitions="20,*"
+                      RowDefinitions="Auto,Auto,Auto,Auto"
+                      ColumnSpacing="12"
+                      RowSpacing="8">
+                    <controls:LucideIcon Grid.Row="0" Grid.Column="0"
+                                         Width="20" Height="20"
+                                         IconData="{StaticResource IconKeyboard}"
+                                         Foreground="{DynamicResource PrimaryTextBrush}"
+                                         VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="0" Grid.Column="1"
+                               Text="Keyboard shortcut"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center" />
+
+                    <Grid x:Name="ShortcutCurrentPanel"
+                          Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                          ColumnDefinitions="*,Auto"
+                          VerticalAlignment="Center">
+                        <Border Grid.Column="0"
+                                Classes="shortcut-keycap"
+                                Width="180"
+                                Height="34"
+                                CornerRadius="9"
+                                Padding="0"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center">
+                            <TextBlock x:Name="ShortcutReadout"
+                                       Text="Ctrl + Alt + G"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
                         </Border>
-                        <Button x:Name="ShortcutEditButton" Grid.Column="1" Classes="phase-secondary compact-action" Content="Edit" Click="OnEditShortcutClick" AutomationProperties.Name="Edit session shortcut (mock only)" />
+                        <Button x:Name="ShortcutEditButton"
+                                Grid.Column="1"
+                                Classes="phase-secondary compact-action"
+                                Width="104"
+                                Height="34"
+                                CornerRadius="17"
+                                Padding="0"
+                                FontSize="12"
+                                FontWeight="SemiBold"
+                                HorizontalAlignment="Right"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                Content="Edit"
+                                Click="OnEditShortcutClick"
+                                AutomationProperties.Name="Edit session shortcut (mock only)" />
                     </Grid>
-                    <StackPanel x:Name="ShortcutRecordingPanel" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" IsVisible="False" Spacing="5">
+
+                    <StackPanel x:Name="ShortcutRecordingPanel"
+                                Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                                IsVisible="False"
+                                Spacing="5">
                         <TextBlock Text="Recording shortcut" FontSize="13" FontWeight="SemiBold" />
-                        <TextBlock Text="Ctrl + Alt are fixed. Press one additional letter or number key." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="Ctrl + Alt are fixed. Press one additional letter or number key."
+                                   FontSize="11"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextWrapping="Wrap" />
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <TextBox x:Name="ShortcutCaptureBox" Classes="form-input shortcut-recording-readout" Text="Ctrl + Alt + [key]" IsReadOnly="True" KeyDown="OnShortcutCaptureKeyDown" AutomationProperties.Name="Shortcut recording field. Press one letter or number key." />
-                            <Button Grid.Column="1" Classes="phase-secondary compact-action" Content="Cancel" Click="OnCancelShortcutRecordingClick" AutomationProperties.Name="Cancel shortcut recording" />
+                            <TextBox x:Name="ShortcutCaptureBox"
+                                     Classes="form-input shortcut-recording-readout"
+                                     Text="Ctrl + Alt + [key]"
+                                     IsReadOnly="True"
+                                     KeyDown="OnShortcutCaptureKeyDown"
+                                     AutomationProperties.Name="Shortcut recording field. Press one letter or number key." />
+                            <Button Grid.Column="1"
+                                    Classes="phase-secondary compact-action"
+                                    Width="88"
+                                    Height="34"
+                                    CornerRadius="17"
+                                    Padding="0"
+                                    Content="Cancel"
+                                    Click="OnCancelShortcutRecordingClick"
+                                    AutomationProperties.Name="Cancel shortcut recording" />
                         </Grid>
                     </StackPanel>
+
                     <TextBlock Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
                                Text="Ctrl + Alt + one key · applies immediately if available"
-                               FontSize="10"
+                               FontSize="10.5"
                                Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
                                TextWrapping="Wrap" />
-                    <TextBlock x:Name="ShortcutFeedback" Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" Classes="shortcut-feedback" FontSize="11" IsVisible="False" TextWrapping="Wrap" />
+                    <TextBlock x:Name="ShortcutFeedback"
+                               Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2"
+                               Classes="shortcut-feedback"
+                               FontSize="11"
+                               IsVisible="False"
+                               TextWrapping="Wrap" />
                 </Grid>
             </Border>
 
-            <Border Grid.Row="1" Grid.Column="1" Classes="content-card settings-card appearance-card">
-                <Grid ColumnDefinitions="24,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="5">
-                    <controls:LucideIcon Grid.Row="0" Grid.Column="0" Width="22" Height="22" IconData="{StaticResource IconPalette}" Foreground="{DynamicResource SecondaryTextBrush}" />
-                    <TextBlock Grid.Row="0" Grid.Column="1" Text="Appearance" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Classes="theme-segment-track">
-                        <Grid ColumnDefinitions="*,*,*">
-                            <Button x:Name="LightThemeButton" Grid.Column="0" Classes="theme-segment" Click="OnLightThemeClick" AutomationProperties.Name="Use Light theme">
-                                <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
+            <!-- Row 1, Col 1: Appearance -->
+            <Border Grid.Row="1" Grid.Column="1" Classes="content-card settings-card">
+                <Grid ColumnDefinitions="20,*"
+                      RowDefinitions="Auto,Auto"
+                      ColumnSpacing="12"
+                      RowSpacing="10">
+                    <controls:LucideIcon Grid.Row="0" Grid.Column="0"
+                                         Width="20" Height="20"
+                                         IconData="{StaticResource IconPalette}"
+                                         Foreground="{DynamicResource PrimaryTextBrush}"
+                                         VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="0" Grid.Column="1"
+                               Text="Appearance"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center" />
+
+                    <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                            Classes="theme-segment-track"
+                            Height="44"
+                            CornerRadius="22"
+                            Padding="4"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Center">
+                        <Grid ColumnDefinitions="*,*,*"
+                              HorizontalAlignment="Stretch"
+                              VerticalAlignment="Stretch">
+                            <Button x:Name="LightThemeButton"
+                                    Grid.Column="0"
+                                    Classes="theme-segment"
+                                    HorizontalAlignment="Stretch"
+                                    VerticalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    VerticalContentAlignment="Center"
+                                    CornerRadius="18"
+                                    Click="OnLightThemeClick"
+                                    AutomationProperties.Name="Use Light theme">
+                                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <controls:LucideIcon Width="15" Height="15" IconData="{StaticResource IconSun}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                                    <TextBlock Text="Light" FontSize="11" VerticalAlignment="Center" />
+                                    <TextBlock Text="Light" FontSize="12" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
-                            <Button x:Name="DarkThemeButton" Grid.Column="1" Classes="theme-segment" Click="OnDarkThemeClick" AutomationProperties.Name="Use Dark theme">
-                                <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
+                            <Button x:Name="DarkThemeButton"
+                                    Grid.Column="1"
+                                    Classes="theme-segment"
+                                    HorizontalAlignment="Stretch"
+                                    VerticalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    VerticalContentAlignment="Center"
+                                    CornerRadius="18"
+                                    Click="OnDarkThemeClick"
+                                    AutomationProperties.Name="Use Dark theme">
+                                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <controls:LucideIcon Width="15" Height="15" IconData="{StaticResource IconMoon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                                    <TextBlock Text="Dark" FontSize="11" VerticalAlignment="Center" />
+                                    <TextBlock Text="Dark" FontSize="12" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
-                            <Button x:Name="SystemThemeButton" Grid.Column="2" Classes="theme-segment selected" Click="OnSystemThemeClick" AutomationProperties.Name="Use System theme, selected">
-                                <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
+                            <Button x:Name="SystemThemeButton"
+                                    Grid.Column="2"
+                                    Classes="theme-segment selected"
+                                    HorizontalAlignment="Stretch"
+                                    VerticalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    VerticalContentAlignment="Center"
+                                    CornerRadius="18"
+                                    Click="OnSystemThemeClick"
+                                    AutomationProperties.Name="Use System theme, selected">
+                                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <controls:LucideIcon Width="15" Height="15" IconData="{StaticResource IconMonitor}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                                    <TextBlock Text="System" FontSize="11" VerticalAlignment="Center" />
+                                    <TextBlock Text="System" FontSize="12" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
                         </Grid>
@@ -144,37 +384,129 @@
                 </Grid>
             </Border>
 
-            <Border Grid.Row="2" Grid.Column="0" Classes="content-card settings-card api-key-card">
-                <Grid ColumnDefinitions="24,*,134" ColumnSpacing="10" VerticalAlignment="Center">
-                    <controls:LucideIcon Grid.Column="0" Width="22" Height="22" IconData="{StaticResource IconKey}" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Top" />
-                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                        <TextBlock Text="Provider API key" FontSize="15" FontWeight="SemiBold" />
-                        <TextBlock Text="Add or replace a key securely" FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
-                        <TextBlock x:Name="ApiKeyFeedback" FontSize="10.5" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" IsVisible="False" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <Button x:Name="SettingsApiSetupButton" Grid.Column="2" Classes="phase-primary compact-action" Width="134" Content="Setup for API" Click="OnSetupApiClick" AutomationProperties.Name="Open Setup for API dialog" />
+            <!-- Row 2, Col 0: Provider API key -->
+            <Border Grid.Row="2" Grid.Column="0" Classes="content-card settings-card">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <Grid Grid.Column="0"
+                          ColumnDefinitions="20,*"
+                          RowDefinitions="Auto,Auto,Auto"
+                          ColumnSpacing="12"
+                          RowSpacing="4"
+                          VerticalAlignment="Center">
+                        <controls:LucideIcon Grid.Row="0" Grid.Column="0"
+                                             Width="20" Height="20"
+                                             IconData="{StaticResource IconKey}"
+                                             Foreground="{DynamicResource PrimaryTextBrush}"
+                                             VerticalAlignment="Center" />
+                        <TextBlock Grid.Row="0" Grid.Column="1"
+                                   Text="Provider API key"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Grid.Row="1" Grid.Column="1"
+                                   Text="Add or replace a key securely"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextWrapping="Wrap" />
+                        <TextBlock x:Name="ApiKeyFeedback"
+                                   Grid.Row="2" Grid.Column="1"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
+                                   IsVisible="False"
+                                   TextWrapping="Wrap" />
+                    </Grid>
+
+                    <Button x:Name="SettingsApiSetupButton"
+                            Grid.Column="1"
+                            Classes="phase-primary compact-action"
+                            Width="134"
+                            Height="34"
+                            CornerRadius="17"
+                            Padding="14,0"
+                            FontSize="12"
+                            FontWeight="SemiBold"
+                            VerticalAlignment="Center"
+                            Content="Setup for API"
+                            Click="OnSetupApiClick"
+                            AutomationProperties.Name="Open Setup for API dialog" />
                 </Grid>
             </Border>
 
-            <Border Grid.Row="2" Grid.Column="1" Classes="content-card settings-card opacity-card">
-                <Grid ColumnDefinitions="24,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="2">
-                    <controls:LucideIcon x:Name="OpacityPlaceholderIcon" Grid.Row="0" Grid.Column="0" Grid.RowSpan="4" Width="22" Height="22" IconData="{StaticResource IconMonitor}" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Top" />
-                    <Border x:Name="PreviewPanel" Grid.Row="0" Grid.Column="0" Grid.RowSpan="4" Classes="opacity-preview" IsVisible="False">
-                        <Viewbox x:Name="SessionIconPreview" Width="40" Height="40" Stretch="Uniform" Opacity="1" AutomationProperties.Name="DeskMate session icon preview">
-                            <Canvas Width="11000" Height="8500">
-                                <Path Fill="#000000" Data="M3790.1 2523.19l3419.8 0c909.66 0 1653.92,744.26 1653.92,1653.92l0 145.77c0,909.66 -744.26,1653.92 -1653.92,1653.92l-3419.8 0c-909.66,0 -1653.92,-744.26 -1653.92,-1653.92l0 -145.77c0,-909.66 744.26,-1653.92 1653.92,-1653.92z" />
-                                <Path Fill="#FFFFFF" Data="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49z" />
-                                <Path Fill="#FFFFFF" Data="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39z" />
+            <!-- Row 2, Col 1: Session icon opacity -->
+            <Border Grid.Row="2" Grid.Column="1" Classes="content-card settings-card">
+                <Grid ColumnDefinitions="48,*" ColumnSpacing="14" VerticalAlignment="Center">
+                    <Border x:Name="PreviewPanel"
+                            Grid.Column="0"
+                            Width="48"
+                            Height="48"
+                            CornerRadius="12"
+                            Background="{DynamicResource MutedSurfaceBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1"
+                            VerticalAlignment="Center">
+                        <Viewbox x:Name="SessionIconPreview"
+                                 Width="34"
+                                 Height="26"
+                                 Stretch="Uniform"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center"
+                                 Opacity="1"
+                                 AutomationProperties.Name="DeskMate session icon preview">
+                            <Canvas Width="7200" Height="4000" ClipToBounds="True">
+                                <Path Width="11000" Height="8500" Canvas.Left="-2000" Canvas.Top="-2200" Stretch="None"
+                                      Fill="{DynamicResource DeskMateMarkOuterBrush}"
+                                      Data="M3790.1 2523.19l3419.8 0c909.66,0 1653.92,744.26 1653.92,1653.92l0 145.77c0,909.66 -744.26,1653.92 -1653.92,1653.92l-3419.8 0c-909.66,0 -1653.92,-744.26 -1653.92,-1653.92l0 -145.77c0,-909.66 744.26,-1653.92 1653.92,-1653.92z" />
+                                <Path Width="11000" Height="8500" Canvas.Left="-2000" Canvas.Top="-2200" Stretch="None"
+                                      Fill="{DynamicResource DeskMateMarkEyeBrush}"
+                                      Data="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49z" />
+                                <Path Width="11000" Height="8500" Canvas.Left="-2000" Canvas.Top="-2200" Stretch="None"
+                                      Fill="{DynamicResource DeskMateMarkEyeBrush}"
+                                      Data="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39z" />
                             </Canvas>
                         </Viewbox>
                     </Border>
-                    <TextBlock Grid.Row="0" Grid.Column="1" Text="Session icon opacity" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <TextBlock x:Name="OpacityValueText" Grid.Row="0" Grid.Column="2" Text="100%" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="Temporary preview if idle · live overlay if active" FontSize="10.5" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
-                    <Slider x:Name="OpacitySlider" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Classes="phase-slider" Minimum="10" Maximum="100" Value="100" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OnOpacityValueChanged" PointerPressed="OnOpacityInteraction" KeyDown="OnOpacityKeyDown" AutomationProperties.Name="Session icon opacity from 10 to 100 percent" />
-                    <Grid Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" ColumnDefinitions="*,*">
-                        <TextBlock Text="10% minimum" FontSize="9.5" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
-                        <TextBlock Grid.Column="1" Text="100% maximum" FontSize="9.5" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" HorizontalAlignment="Right" />
+
+                    <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="3">
+                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBlock Grid.Column="0"
+                                       Text="Session icon opacity"
+                                       FontSize="14.5"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center" />
+                            <TextBlock x:Name="OpacityValueText"
+                                       Grid.Column="1"
+                                       Text="100%"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock Grid.Row="1"
+                                   Text="Temporary preview if idle · live overlay if active"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextWrapping="Wrap" />
+                        <Slider x:Name="OpacitySlider"
+                                Grid.Row="2"
+                                Classes="phase-slider"
+                                Margin="0,4,0,0"
+                                Minimum="10"
+                                Maximum="100"
+                                Value="100"
+                                TickFrequency="1"
+                                IsSnapToTickEnabled="True"
+                                ValueChanged="OnOpacityValueChanged"
+                                KeyDown="OnOpacityKeyDown"
+                                AutomationProperties.Name="Session icon opacity from 10 to 100 percent" />
+                        <Grid Grid.Row="3" ColumnDefinitions="*,*">
+                            <TextBlock Text="10% minimum"
+                                       FontSize="10"
+                                       Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
+                            <TextBlock Grid.Column="1"
+                                       Text="100% maximum"
+                                       FontSize="10"
+                                       Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
+                                       HorizontalAlignment="Right" />
+                        </Grid>
                     </Grid>
                 </Grid>
             </Border>
@@ -182,27 +514,16 @@
     </StackPanel>
 
     <UserControl.Styles>
-        <Style Selector="Border.general-card">
-            <Setter Property="Padding" Value="16,12" />
-            <Setter Property="MinHeight" Value="80" />
-        </Style>
         <Style Selector="Border.settings-card">
-            <Setter Property="Padding" Value="12,9" />
-            <Setter Property="MinHeight" Value="88" />
-        </Style>
-        <Style Selector="Border.api-key-card">
-            <Setter Property="MinHeight" Value="94" />
-        </Style>
-        <Style Selector="Border.opacity-card">
-            <Setter Property="MinHeight" Value="94" />
+            <Setter Property="Padding" Value="20,16" />
+            <Setter Property="CornerRadius" Value="16" />
         </Style>
         <Style Selector="Border.shortcut-keycap">
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="CornerRadius" Value="9" />
         </Style>
         <Style Selector="TextBox.shortcut-recording-readout">
-            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="MinHeight" Value="34" />
             <Setter Property="TextAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
@@ -220,13 +541,9 @@
             <Setter Property="Height" Value="34" />
             <Setter Property="CornerRadius" Value="17" />
             <Setter Property="MinHeight" Value="34" />
-            <Setter Property="Padding" Value="12,6" />
-            <Setter Property="FontSize" Value="11.5" />
-        </Style>
-        <Style Selector="Border.opacity-preview">
-            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
-            <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="Padding" Value="3" />
+            <Setter Property="Padding" Value="14,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
     </UserControl.Styles>
 </UserControl>

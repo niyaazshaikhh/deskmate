@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:DeskMate.App.Controls">
     <!-- Immediate state changes keep UI feedback reduced-motion-safe; no control transition is required for status. -->
     <Style Selector="Control">
         <Setter Property="Transitions" Value="{x:Null}" />
@@ -10,7 +11,8 @@
         <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="999" />
+        <Setter Property="Height" Value="50" />
+        <Setter Property="CornerRadius" Value="25" />
         <Setter Property="Padding" Value="20,10" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -40,7 +42,7 @@
         <Setter Property="Background" Value="{DynamicResource PrimaryActionPressedBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
     </Style>
-    <Style Selector="Button.phase-primary:focus">
+    <Style Selector="Button.phase-primary:focus-visible">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         <Setter Property="BorderThickness" Value="2" />
     </Style>
@@ -59,7 +61,8 @@
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="999" />
+        <Setter Property="Height" Value="40" />
+        <Setter Property="CornerRadius" Value="10" />
         <Setter Property="Padding" Value="20,10" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -73,7 +76,7 @@
         <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
     </Style>
-    <Style Selector="Button.phase-secondary:focus">
+    <Style Selector="Button.phase-secondary:focus-visible">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         <Setter Property="BorderThickness" Value="2" />
     </Style>
@@ -136,7 +139,7 @@
     <Style Selector="ComboBox.form-select:pointerover">
         <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
     </Style>
-    <Style Selector="ComboBox.form-select:focus">
+    <Style Selector="ComboBox.form-select:focus-visible">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         <Setter Property="BorderThickness" Value="2" />
     </Style>
@@ -152,7 +155,7 @@
 
     <Style Selector="ComboBox.settings-select">
         <Setter Property="Height" Value="40" />
-        <Setter Property="Padding" Value="12,8" />
+        <Setter Property="Padding" Value="14,0,12,0" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
@@ -160,11 +163,12 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="12" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="ComboBox.settings-select:pointerover">
         <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
     </Style>
-    <Style Selector="ComboBox.settings-select:focus">
+    <Style Selector="ComboBox.settings-select:focus-visible">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         <Setter Property="BorderThickness" Value="2" />
     </Style>
@@ -178,13 +182,13 @@
     </Style>
 
     <Style Selector="ToggleButton.segment-pill">
-        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Height" Value="36" />
         <Setter Property="Padding" Value="12,8" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="999" />
+        <Setter Property="CornerRadius" Value="10" />
     </Style>
     <Style Selector="ToggleButton.segment-pill:pointerover">
         <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
@@ -192,7 +196,7 @@
     <Style Selector="ToggleButton.segment-pill:pressed">
         <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
     </Style>
-    <Style Selector="ToggleButton.segment-pill:focus">
+    <Style Selector="ToggleButton.segment-pill:focus-visible">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         <Setter Property="BorderThickness" Value="2" />
     </Style>
@@ -208,26 +212,53 @@
 
     <Style Selector="Border.theme-segment-track">
         <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
-        <Setter Property="CornerRadius" Value="18" />
-        <Setter Property="Padding" Value="2" />
+        <Setter Property="Height" Value="44" />
+        <Setter Property="CornerRadius" Value="22" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
     </Style>
     <Style Selector="Button.theme-segment">
-        <Setter Property="Height" Value="34" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="CornerRadius" Value="18" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="16" />
-        <Setter Property="Padding" Value="8,4" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="PART_Border"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter x:Name="PART_ContentPresenter"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
     </Style>
     <Style Selector="Button.theme-segment:pointerover">
         <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     </Style>
     <Style Selector="Button.theme-segment:pressed">
-        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     </Style>
-    <Style Selector="Button.theme-segment:focus">
+    <Style Selector="Button.theme-segment:focus-visible">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         <Setter Property="BorderThickness" Value="2" />
     </Style>
@@ -236,23 +267,106 @@
         <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    <Style Selector="Button.theme-segment.selected:pointerover">
+        <Setter Property="Background" Value="{DynamicResource PrimaryActionHoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
+    </Style>
+    <Style Selector="Button.theme-segment.selected:pressed">
+        <Setter Property="Background" Value="{DynamicResource PrimaryActionPressedBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
+    </Style>
     <Style Selector="Button.theme-segment:disabled">
         <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
     </Style>
 
     <Style Selector="Slider.phase-slider">
-        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="Height" Value="24" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryActionBrush}" />
         <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="PART_FocusBorder"
+                        CornerRadius="6"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        Background="Transparent">
+                    <Track x:Name="PART_Track"
+                           Minimum="{TemplateBinding Minimum}"
+                           Maximum="{TemplateBinding Maximum}"
+                           Value="{TemplateBinding Value, Mode=TwoWay}"
+                           IsDirectionReversed="{TemplateBinding IsDirectionReversed}"
+                           Orientation="{TemplateBinding Orientation}">
+                        <Track.DecreaseButton>
+                            <RepeatButton Name="PART_DecreaseButton"
+                                          Background="{TemplateBinding Foreground}"
+                                          HorizontalAlignment="Stretch"
+                                          VerticalAlignment="Center"
+                                          Focusable="False">
+                                <RepeatButton.Template>
+                                    <ControlTemplate>
+                                        <Border Background="Transparent" Height="20" VerticalAlignment="Center">
+                                            <Border Background="{TemplateBinding Background}"
+                                                    Height="3"
+                                                    CornerRadius="1.5"
+                                                    VerticalAlignment="Center" />
+                                        </Border>
+                                    </ControlTemplate>
+                                </RepeatButton.Template>
+                            </RepeatButton>
+                        </Track.DecreaseButton>
+                        <Track.IncreaseButton>
+                            <RepeatButton Name="PART_IncreaseButton"
+                                          Background="{TemplateBinding Background}"
+                                          HorizontalAlignment="Stretch"
+                                          VerticalAlignment="Center"
+                                          Focusable="False">
+                                <RepeatButton.Template>
+                                    <ControlTemplate>
+                                        <Border Background="Transparent" Height="20" VerticalAlignment="Center">
+                                            <Border Background="{TemplateBinding Background}"
+                                                    Height="3"
+                                                    CornerRadius="1.5"
+                                                    VerticalAlignment="Center" />
+                                        </Border>
+                                    </ControlTemplate>
+                                </RepeatButton.Template>
+                            </RepeatButton>
+                        </Track.IncreaseButton>
+                        <Thumb x:Name="PART_Thumb"
+                               Width="16"
+                               Height="16"
+                               VerticalAlignment="Center">
+                            <Thumb.Template>
+                                <ControlTemplate>
+                                    <Border Width="16"
+                                            Height="16"
+                                            CornerRadius="8"
+                                            Background="{DynamicResource CardSurfaceBrush}"
+                                            BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Slider}}"
+                                            BorderThickness="2" />
+                                </ControlTemplate>
+                            </Thumb.Template>
+                        </Thumb>
+                    </Track>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
+    <Style Selector="controls|LucideIcon">
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
     </Style>
     <Style Selector="Slider.phase-slider:pointerover">
         <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource PrimaryActionBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryActionHoverBrush}" />
     </Style>
-    <Style Selector="Slider.phase-slider:focus">
+    <Style Selector="Slider.phase-slider:focus-visible">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         <Setter Property="BorderThickness" Value="2" />
     </Style>
@@ -261,14 +375,8 @@
         <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
     </Style>
 
-    <Style Selector="Path.shell-icon">
+    <Style Selector="controls|LucideIcon.shell-icon">
         <Setter Property="Width" Value="24" />
         <Setter Property="Height" Value="24" />
-        <Setter Property="Stretch" Value="Uniform" />
-        <Setter Property="Fill" Value="Transparent" />
-        <Setter Property="Stroke" Value="{DynamicResource SecondaryTextBrush}" />
-        <Setter Property="StrokeThickness" Value="2" />
-        <Setter Property="StrokeLineCap" Value="Round" />
-        <Setter Property="StrokeJoin" Value="Round" />
     </Style>
 </Styles>
