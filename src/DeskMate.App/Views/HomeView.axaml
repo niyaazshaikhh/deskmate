@@ -1,35 +1,31 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="DeskMate.App.Views.HomeView">
-    <StackPanel Spacing="20">
-        <StackPanel HorizontalAlignment="Center" Spacing="7">
-            <!-- Exact vector paths from the supplied black DeskMate app mark, kept package-free. -->
-            <Viewbox Width="110" Height="85" Stretch="Uniform" AutomationProperties.Name="DeskMate mark">
-                <Canvas Width="11000" Height="8500">
-                    <Path Fill="#000000" Data="M3790.1 2523.19l3419.8 0c909.66 0 1653.92,744.26 1653.92,1653.92l0 145.77c0,909.66 -744.26,1653.92 -1653.92,1653.92l-3419.8 0c-909.66,0 -1653.92,-744.26 -1653.92,-1653.92l0 -145.77c0,-909.66 744.26,-1653.92 1653.92,-1653.92z" />
-                    <Path Fill="#FFFFFF" Data="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49z" />
-                    <Path Fill="#FFFFFF" Data="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39z" />
+    <Grid>
+      <StackPanel x:Name="HomeContent" Spacing="40">
+        <StackPanel x:Name="HomeHero" HorizontalAlignment="Center" Spacing="0">
+            <!-- Crop the supplied black app mark to its reference viewBox. -->
+            <Viewbox Width="56" Height="42" Stretch="Uniform" AutomationProperties.Name="DeskMate mark">
+                <Canvas Width="7200" Height="4000" ClipToBounds="True">
+                    <Path Width="11000" Height="8500" Canvas.Left="-2000" Canvas.Top="-2200" Stretch="None" Fill="#000000" Data="M3790.1 2523.19l3419.8 0c909.66,0 1653.92,744.26 1653.92,1653.92l0 145.77c0,909.66 -744.26,1653.92 -1653.92,1653.92l-3419.8 0c-909.66,0 -1653.92,-744.26 -1653.92,-1653.92l0 -145.77c0,-909.66 744.26,-1653.92 1653.92,-1653.92z" />
+                    <Path Width="11000" Height="8500" Canvas.Left="-2000" Canvas.Top="-2200" Stretch="None" Fill="#FFFFFF" Data="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49z" />
+                    <Path Width="11000" Height="8500" Canvas.Left="-2000" Canvas.Top="-2200" Stretch="None" Fill="#FFFFFF" Data="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39z" />
                 </Canvas>
             </Viewbox>
-            <TextBlock Text="Welcome to DeskMate"
-                       FontSize="{DynamicResource FontSizeHero}"
-                       FontWeight="Bold"
-                       HorizontalAlignment="Center" />
-            <TextBlock Text="Your AI workspace for quick actions and guided tasks."
-                       FontSize="{DynamicResource FontSizeBody}"
-                       Foreground="{DynamicResource SecondaryTextBrush}"
-                       HorizontalAlignment="Center"
-                       TextAlignment="Center" />
-            <TextBlock Text="No screen or microphone capture is active."
-                       FontSize="{DynamicResource FontSizeMetadata}"
-                       Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
-                       HorizontalAlignment="Center" />
-            <Button x:Name="StartSessionButton"
-                    Classes="phase-primary home-start"
-                    Content="Start Session"
-                    AutomationProperties.Name="Start Session (mock only; not connected)"
-                    ToolTip.Tip="Session start is a visual mock; no provider or capture is connected."
-                    Click="OnStartSessionClick" />
+            <TextBlock Text="Welcome to DeskMate" Margin="0,14,0,0" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" />
+            <TextBlock Text="Your AI workspace for quick actions and guided tasks." Margin="0,4,0,0" FontSize="15" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" />
+            <TextBlock Text="Start a live session for real-time, guided assistance." Margin="0,3,0,0" FontSize="13" Foreground="{DynamicResource TertiaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" />
+            <Button x:Name="StartSessionButton" Classes="phase-primary home-start" Width="276" Height="52" CornerRadius="26" Padding="0" Margin="0,17,0,0" AutomationProperties.Name="Start Session (mock only; not connected)" ToolTip.Tip="Session start is a visual mock; no provider or capture is connected." Click="OnStartSessionClick">
+                <Grid Width="276" Height="52">
+                    <Viewbox Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="28,0,0,0" Stretch="Uniform">
+                        <Canvas Width="24" Height="24">
+                            <Path Width="24" Height="24" Stretch="None" Fill="#FFFFFF" Data="{StaticResource IconPlay}" />
+                        </Canvas>
+                    </Viewbox>
+                    <TextBlock Text="Start Session" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+            </Button>
+            <TextBlock Text="No screen or microphone capture is active." Margin="0,10,0,0" FontSize="13" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" HorizontalAlignment="Center" />
             <TextBlock x:Name="StartSessionFeedback"
                        IsVisible="False"
                        FontSize="{DynamicResource FontSizeMetadata}"
@@ -112,35 +108,37 @@
 
         <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16">
             <Button Grid.Column="0" Classes="support-card" AutomationProperties.Name="Quick Start: choose the default model" Click="OnQuickStartClick">
-                <StackPanel Spacing="10">
-                    <Path Classes="support-icon" Data="{StaticResource IconModel}" />
-                    <StackPanel Spacing="3">
-                        <TextBlock Text="Quick Start" FontSize="{DynamicResource FontSizeControl}" FontWeight="SemiBold" />
-                        <TextBlock Text="Choose the default model." FontSize="{DynamicResource FontSizeHelper}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                <Grid ColumnDefinitions="22,*,12" ColumnSpacing="12" VerticalAlignment="Center">
+                    <Path Grid.Column="0" Classes="support-icon" Data="{StaticResource IconSparkle}" VerticalAlignment="Top" />
+                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                        <TextBlock Text="Quick Start" FontSize="15" FontWeight="SemiBold" />
+                        <TextBlock Text="Choose the default model." FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
                     </StackPanel>
-                </StackPanel>
+                    <Path Grid.Column="2" Classes="support-chevron" Data="{StaticResource IconChevronRight}" VerticalAlignment="Center" />
+                </Grid>
             </Button>
             <Border Grid.Column="1" Classes="support-card-static">
-                <StackPanel Spacing="10">
-                    <Path Classes="support-icon" Data="{StaticResource IconKey}" />
-                    <StackPanel Spacing="3">
-                        <TextBlock Text="Keyboard shortcut" FontSize="{DynamicResource FontSizeControl}" FontWeight="SemiBold" />
-                        <TextBlock Text="Start a session from anywhere." FontSize="{DynamicResource FontSizeHelper}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                <Grid ColumnDefinitions="22,*" ColumnSpacing="12" VerticalAlignment="Center">
+                    <Path Grid.Column="0" Classes="support-icon" Data="{StaticResource IconKeyboard}" VerticalAlignment="Top" />
+                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                        <TextBlock Text="Keyboard shortcut" FontSize="15" FontWeight="SemiBold" />
+                        <TextBlock Text="Start a session from anywhere." FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
                         <Border Classes="shortcut-keycap" HorizontalAlignment="Left">
-                            <TextBlock Text="Ctrl + Alt + G" FontSize="{DynamicResource FontSizeMetadata}" FontWeight="Medium" />
+                            <TextBlock Text="Ctrl + Alt + G" FontSize="11.5" Foreground="{DynamicResource PrimaryTextBrush}" FontWeight="Medium" />
                         </Border>
                     </StackPanel>
-                </StackPanel>
+                </Grid>
             </Border>
             <Button Grid.Column="2" Classes="support-card" AutomationProperties.Name="Recent Activity: open History" Click="OnRecentActivityClick">
-                <StackPanel Spacing="10">
-                    <Path Classes="support-icon" Data="{StaticResource IconHistory}" />
-                    <StackPanel Spacing="3">
-                        <TextBlock Text="Recent Activity" FontSize="{DynamicResource FontSizeControl}" FontWeight="SemiBold" />
-                        <TextBlock Text="View sessions in History." FontSize="{DynamicResource FontSizeHelper}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
-                        <TextBlock Text="No sessions yet" FontSize="{DynamicResource FontSizeMetadata}" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
+                <Grid ColumnDefinitions="22,*,12" ColumnSpacing="12" VerticalAlignment="Center">
+                    <Path Grid.Column="0" Classes="support-icon" Data="{StaticResource IconHistoryRewind}" VerticalAlignment="Top" />
+                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                        <TextBlock Text="Recent Activity" FontSize="15" FontWeight="SemiBold" />
+                        <TextBlock Text="View sessions in History." FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="No sessions yet" FontSize="12" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
                     </StackPanel>
-                </StackPanel>
+                    <Path Grid.Column="2" Classes="support-chevron" Data="{StaticResource IconChevronRight}" VerticalAlignment="Center" />
+                </Grid>
             </Button>
         </Grid>
 
@@ -164,10 +162,14 @@
             </StackPanel>
         </Border>
 
-        <Border Classes="state-switcher-frame">
-            <StackPanel Spacing="8">
-                <Button Classes="state-switcher-heading" Content="Debug / mock-only session state switcher" Click="OnToggleStateSwitcherClick" AutomationProperties.Name="Expand the mock session state review panel" />
-                <StackPanel x:Name="StateSwitcherPanel" IsVisible="False" Spacing="9">
+      </StackPanel>
+
+      <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" ZIndex="10" Spacing="6">
+            <Button x:Name="StateSwitcherToggle" Classes="state-switcher-heading" Content="Mock states" Click="OnToggleStateSwitcherClick" AutomationProperties.Name="Open mock session state review panel" />
+            <Border x:Name="StateSwitcherPanel" Classes="state-switcher-frame" IsVisible="False">
+                <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Spacing="9">
+                        <TextBlock Text="Debug / mock-only session state switcher" FontSize="13" FontWeight="SemiBold" />
                     <TextBlock Text="Use these controls to preview each error and recovery state. They do not call providers or operating-system services."
                                FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
                     <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto">
@@ -191,11 +193,12 @@
                         <Button Classes="phase-secondary state-switcher-action" Content="Cancel recovery" Click="OnPreviewCancelRecoveryClick" />
                         <Button Classes="phase-secondary state-switcher-action" Content="Reset mock session" Click="OnResetMockSessionClick" />
                     </WrapPanel>
-                    <TextBlock x:Name="StateSwitcherStatus" FontSize="11" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" TextWrapping="Wrap" />
-                </StackPanel>
-            </StackPanel>
-        </Border>
-    </StackPanel>
+                        <TextBlock x:Name="StateSwitcherStatus" FontSize="11" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </StackPanel>
+    </Grid>
 
     <UserControl.Resources>
         <ResourceDictionary>
@@ -205,9 +208,7 @@
 
     <UserControl.Styles>
         <Style Selector="Button.home-start">
-            <Setter Property="MinWidth" Value="172" />
-            <Setter Property="MinHeight" Value="46" />
-            <Setter Property="Margin" Value="0,6,0,0" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
         </Style>
         <Style Selector="Button.support-card">
             <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
@@ -215,10 +216,10 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="16" />
-            <Setter Property="Padding" Value="16" />
-            <Setter Property="MinHeight" Value="148" />
-            <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="Padding" Value="14,12" />
+            <Setter Property="Height" Value="112" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
         <Style Selector="Button.support-card:pointerover">
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
@@ -235,8 +236,8 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="16" />
-            <Setter Property="Padding" Value="16" />
-            <Setter Property="MinHeight" Value="148" />
+            <Setter Property="Padding" Value="14,12" />
+            <Setter Property="Height" Value="112" />
         </Style>
         <Style Selector="Path.support-icon">
             <Setter Property="Width" Value="22" />
@@ -244,6 +245,16 @@
             <Setter Property="Fill" Value="Transparent" />
             <Setter Property="Stroke" Value="{DynamicResource SecondaryTextBrush}" />
             <Setter Property="StrokeThickness" Value="2" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+        </Style>
+        <Style Selector="Path.support-chevron">
+            <Setter Property="Width" Value="12" />
+            <Setter Property="Height" Value="12" />
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="Fill" Value="Transparent" />
+            <Setter Property="Stroke" Value="{DynamicResource TertiaryTextBrush}" />
+            <Setter Property="StrokeThickness" Value="1.7" />
             <Setter Property="StrokeLineCap" Value="Round" />
             <Setter Property="StrokeJoin" Value="Round" />
         </Style>
@@ -284,7 +295,7 @@
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="CornerRadius" Value="10" />
             <Setter Property="Padding" Value="12,8" />
         </Style>
         <Style Selector="Button.source-choice.selected">
@@ -298,7 +309,8 @@
         </Style>
         <Style Selector="Border.connecting-capsule">
             <Setter Property="Background" Value="#111214" />
-            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="CornerRadius" Value="20" />
             <Setter Property="Padding" Value="18,10" />
             <Setter Property="HorizontalAlignment" Value="Center" />
         </Style>
@@ -316,23 +328,27 @@
         </Style>
         <Style Selector="Border.mock-active-badge">
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
-            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="CornerRadius" Value="10" />
             <Setter Property="Padding" Value="9,5" />
             <Setter Property="VerticalAlignment" Value="Top" />
         </Style>
         <Style Selector="Border.state-switcher-frame">
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="12" />
             <Setter Property="Padding" Value="10" />
+            <Setter Property="Width" Value="350" />
         </Style>
         <Style Selector="Button.state-switcher-heading">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
         </Style>
         <Style Selector="Button.state-switcher-action">
             <Setter Property="MinHeight" Value="32" />

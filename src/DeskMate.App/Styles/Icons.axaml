@@ -1,7 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- Static Lucide v1.81.0 paths use a 24px canvas and a shared 2px rounded stroke. -->
-    <Geometry x:Key="IconMinimize">M5 12h14</Geometry>
+    <Geometry x:Key="IconMinimize">M5 12 H19</Geometry>
     <Geometry x:Key="IconClose">M18 6 6 18M6 6l12 12</Geometry>
     <Geometry x:Key="IconWindow">M3 5h18v14H3zM8 9h8M8 13h8M8 17h5</Geometry>
     <Geometry x:Key="IconMonitor">M3 4h18v13H3zM8 21h8M12 17v4</Geometry>
@@ -24,4 +24,9 @@
     <Geometry x:Key="IconModel">M12 3 20.5 7.5v9L12 21l-8.5-4.5v-9L12 3ZM12 12v9M3.5 7.5 12 12l8.5-4.5</Geometry>
     <Geometry x:Key="IconCapture">M3 4h18v13H3zM8 21h8M12 17v4</Geometry>
     <Geometry x:Key="IconAbout">M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 11v5M12 8h.01</Geometry>
+    <Geometry x:Key="IconSparkle">M12 0l3.2 8.8 8.8 3.2-8.8 3.2L12 24l-3.2-8.8L0 12l8.8-3.2z</Geometry>
+    <Geometry x:Key="IconKeyboard">M3 5h18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM5 9h.01M9 9h.01M13 9h.01M17 9h.01M5 13h.01M9 13h.01M13 13h.01M17 13h.01M8 16h8</Geometry>
+    <Geometry x:Key="IconHistoryRewind">M3 12a9 9 0 1 0 2.64-6.36L3 8M3 3v5h5M12 7v5l4 2</Geometry>
+    <Geometry x:Key="IconChevronRight">M9 18l6-6-6-6</Geometry>
+    <Geometry x:Key="IconPlay">M8 5l12 7-12 7z</Geometry>
 </ResourceDictionary>

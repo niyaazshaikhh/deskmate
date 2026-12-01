@@ -466,7 +466,14 @@ public partial class HomeView : UserControl
         };
     }
 
-    private void OnToggleStateSwitcherClick(object? sender, RoutedEventArgs e) => StateSwitcherPanel.IsVisible = !StateSwitcherPanel.IsVisible;
+    private void OnToggleStateSwitcherClick(object? sender, RoutedEventArgs e)
+    {
+        StateSwitcherPanel.IsVisible = !StateSwitcherPanel.IsVisible;
+        StateSwitcherToggle.Content = StateSwitcherPanel.IsVisible ? "Close mock states" : "Mock states";
+        Avalonia.Automation.AutomationProperties.SetName(
+            StateSwitcherToggle,
+            StateSwitcherPanel.IsVisible ? "Close mock session state review panel" : "Open mock session state review panel");
+    }
 
     private void OnMockOverlayUnavailableChanged(object? sender, RoutedEventArgs e) => SynchronizeOverlay(_session.State == SessionState.Active);
 
