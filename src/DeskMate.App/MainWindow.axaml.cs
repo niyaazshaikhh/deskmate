@@ -25,6 +25,8 @@ public partial class MainWindow : Window
     private readonly NavigationHistory _navigationHistory = new();
     private static readonly string[] PrimaryTabs = ["Home", "Model", "Capture", "History", "Settings", "About"];
 
+    internal MockUiStateStore SharedStateStore => _mockState;
+
     public MainWindow()
     {
         InitializeComponent();

@@ -24,6 +24,7 @@ public partial class SettingsView : UserControl
     private bool _recordingShortcut;
     private bool _captureHasFocus;
     private bool _adjustingOpacity;
+    private bool _draggingPreview;
     private InputElement? _tunnelKeyTarget;
     private SessionOverlayWindow? _previewOverlay;
     private readonly DispatcherTimer _previewTimer = new() { Interval = TimeSpan.FromMilliseconds(1200) };
@@ -467,7 +468,7 @@ public partial class SettingsView : UserControl
         }
 
         _adjustingOpacity = false;
-        if (!IsMockSessionActive())
+        if (!IsMockSessionActive() && !_draggingPreview)
         {
             _previewTimer.Stop();
             _previewTimer.Start();
@@ -508,6 +509,7 @@ public partial class SettingsView : UserControl
     public void CloseTemporaryOpacityPreview()
     {
         _adjustingOpacity = false;
+        _draggingPreview = false;
         ClosePreviewWindowOnly();
     }
 
@@ -517,7 +519,7 @@ public partial class SettingsView : UserControl
     {
         SessionOverlayWindow.SetSessionOpacity(percent);
         var hasActiveSessionOverlay = IsMockSessionActive();
-        switch (OpacityPreviewLogic.Evaluate(hasActiveSessionOverlay, startAdjustmentPreview, _adjustingOpacity))
+        switch (OpacityPreviewLogic.Evaluate(hasActiveSessionOverlay, startAdjustmentPreview, _adjustingOpacity, _draggingPreview))
         {
             case OpacityPreviewAction.UpdateActiveOverlayOnly:
                 ClosePreviewWindowOnly();
@@ -549,7 +551,9 @@ public partial class SettingsView : UserControl
             return;
         }
 
-        _previewOverlay = new SessionOverlayWindow(_owner, isTemporaryPreview: true);
+        _previewOverlay = new SessionOverlayWindow(_owner, isTemporaryPreview: true, stateStore: _state);
+        _previewOverlay.DragStarted += OnPreviewOverlayDragStarted;
+        _previewOverlay.DragCompleted += OnPreviewOverlayDragCompleted;
         _previewOverlay.Closed += OnPreviewOverlayClosed;
         _previewOverlay.Show(_owner);
     }
@@ -557,11 +561,30 @@ public partial class SettingsView : UserControl
     private void ClosePreviewWindowOnly()
     {
         _previewTimer.Stop();
+        _draggingPreview = false;
         if (_previewOverlay is not null)
         {
+            _previewOverlay.DragStarted -= OnPreviewOverlayDragStarted;
+            _previewOverlay.DragCompleted -= OnPreviewOverlayDragCompleted;
             _previewOverlay.Closed -= OnPreviewOverlayClosed;
             _previewOverlay.Close();
             _previewOverlay = null;
+        }
+    }
+
+    private void OnPreviewOverlayDragStarted(object? sender, EventArgs e)
+    {
+        _draggingPreview = true;
+        _previewTimer.Stop();
+    }
+
+    private void OnPreviewOverlayDragCompleted(object? sender, EventArgs e)
+    {
+        _draggingPreview = false;
+        if (!IsMockSessionActive() && !_adjustingOpacity && _previewOverlay is { IsVisible: true })
+        {
+            _previewTimer.Stop();
+            _previewTimer.Start();
         }
     }
 
@@ -569,16 +592,19 @@ public partial class SettingsView : UserControl
     {
         if (sender is SessionOverlayWindow closedWindow)
         {
+            closedWindow.DragStarted -= OnPreviewOverlayDragStarted;
+            closedWindow.DragCompleted -= OnPreviewOverlayDragCompleted;
             closedWindow.Closed -= OnPreviewOverlayClosed;
         }
 
+        _draggingPreview = false;
         _previewOverlay = null;
     }
 
     private void OnPreviewTimeout(object? sender, EventArgs e)
     {
         _previewTimer.Stop();
-        if (!_adjustingOpacity)
+        if (!_adjustingOpacity && !_draggingPreview)
         {
             ClosePreviewWindowOnly();
         }
@@ -612,11 +638,23 @@ public static class OpacityPreviewLogic
     public static OpacityPreviewAction Evaluate(
         bool hasActiveSessionOverlay,
         bool isAdjustingTrigger,
-        bool pointerPressed)
+        bool pointerPressed) =>
+        Evaluate(hasActiveSessionOverlay, isAdjustingTrigger, pointerPressed, draggingPreview: false);
+
+    public static OpacityPreviewAction Evaluate(
+        bool hasActiveSessionOverlay,
+        bool isAdjustingTrigger,
+        bool pointerPressed,
+        bool draggingPreview)
     {
         if (hasActiveSessionOverlay)
         {
             return OpacityPreviewAction.UpdateActiveOverlayOnly;
+        }
+
+        if (draggingPreview)
+        {
+            return OpacityPreviewAction.ShowTemporaryPreviewHoldOpen;
         }
 
         if (!isAdjustingTrigger)

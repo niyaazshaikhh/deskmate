@@ -17,6 +17,9 @@ public sealed record ConfiguredProviderCredential(
     public const string DefaultStatusLabel = "Configured · Stored in OS credential store";
 }
 
+/// <summary>Pixel coordinates remembered for the floating session overlay within a mock run.</summary>
+public readonly record struct OverlayPosition(int X, int Y);
+
 /// <summary>
 /// In-memory Phase 2/3 state shared by Home, Model, Capture, History, and Settings. It does not persist
 /// preferences, register shortcuts, store real credentials, connect to providers, or capture content.
@@ -27,6 +30,7 @@ public sealed class MockUiStateStore
     private readonly Dictionary<string, ConfiguredProviderCredential> _configuredCredentials = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _providerCredentialRevisions = new(StringComparer.Ordinal);
     private AppSettings _settings = AppSettings.Defaults;
+    private OverlayPosition? _sessionOverlayPosition;
 
     public AppSettings Settings
     {
@@ -35,6 +39,17 @@ public sealed class MockUiStateStore
             lock (_sync)
             {
                 return _settings;
+            }
+        }
+    }
+
+    public OverlayPosition? SessionOverlayPosition
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _sessionOverlayPosition;
             }
         }
     }
@@ -64,6 +79,28 @@ public sealed class MockUiStateStore
 
     public event Action<AppSettings>? SettingsChanged;
     public event Action? CredentialsChanged;
+    public event Action<OverlayPosition>? SessionOverlayPositionChanged;
+
+    /// <summary>
+    /// Stores the finalized floating overlay coordinates once after a move completes, returning
+    /// false when coordinates match so identical or in-flight updates do not churn listeners.
+    /// </summary>
+    public bool SetSessionOverlayPosition(int x, int y)
+    {
+        var next = new OverlayPosition(x, y);
+        lock (_sync)
+        {
+            if (_sessionOverlayPosition == next)
+            {
+                return false;
+            }
+
+            _sessionOverlayPosition = next;
+        }
+
+        SessionOverlayPositionChanged?.Invoke(next);
+        return true;
+    }
 
     public bool HasConfiguredCredential(string? providerId)
     {

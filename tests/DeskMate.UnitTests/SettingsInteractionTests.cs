@@ -313,4 +313,72 @@ public sealed class SettingsInteractionTests
         Assert.Equal(DeskMate.Application.ConfiguredProviderCredential.FixedMaskPlaceholder, replacedA.SavedCredential?.MaskedPlaceholder);
         Assert.Equal(1, store.GetProviderCredentialRevision("example-provider-b"));
     }
+
+    [Fact]
+    public void OverlayPlacement_ResolvesDefaultTopRightAndSurvivesHideAndShowWithClamping()
+    {
+        var store = new DeskMate.Application.MockUiStateStore();
+        var display = new OverlayDisplayBounds(
+            WorkAreaX: 0,
+            WorkAreaY: 0,
+            WorkAreaWidth: 1920,
+            WorkAreaHeight: 1032,
+            Scaling: 1.25);
+
+        var initial = SessionOverlayWindow.ResolveInitialPosition(store, display);
+        Assert.Equal(new PixelPoint(1810, 110), initial);
+        Assert.Null(store.SessionOverlayPosition);
+
+        var committed = SessionOverlayWindow.CommitDraggedPosition(
+            new PixelPoint(2100, 990),
+            display,
+            store);
+        Assert.Equal(new PixelPoint(1840, 952), committed);
+        Assert.Equal(new DeskMate.Application.OverlayPosition(1840, 952), store.SessionOverlayPosition);
+
+        var restored = SessionOverlayWindow.ResolveInitialPosition(store, display);
+        Assert.Equal(new PixelPoint(1840, 952), restored);
+    }
+
+    [Fact]
+    public void OverlayPlacement_MultiMonitorClampKeepsIconInsideTargetScreenWorkingArea()
+    {
+        var store = new DeskMate.Application.MockUiStateStore();
+        var secondaryDisplay = new OverlayDisplayBounds(
+            WorkAreaX: 1920,
+            WorkAreaY: 0,
+            WorkAreaWidth: 1600,
+            WorkAreaHeight: 860,
+            Scaling: 1d);
+
+        var clampedTopLeft = SessionOverlayWindow.ClampToDisplay(new PixelPoint(1900, -25), secondaryDisplay);
+        Assert.Equal(new PixelPoint(1920, 0), clampedTopLeft);
+
+        var committedBottomRight = SessionOverlayWindow.CommitDraggedPosition(
+            new PixelPoint(3510, 840),
+            secondaryDisplay,
+            store);
+        Assert.Equal(new PixelPoint(3456, 796), committedBottomRight);
+        Assert.Equal(new PixelPoint(3456, 796), SessionOverlayWindow.ResolveInitialPosition(store, secondaryDisplay));
+    }
+
+    [Fact]
+    public void OpacityPreview_HoldsOpenWhileDraggingPreviewEvenWhenSliderReleased()
+    {
+        Assert.Equal(
+            OpacityPreviewAction.ShowTemporaryPreviewHoldOpen,
+            OpacityPreviewLogic.Evaluate(
+                hasActiveSessionOverlay: false,
+                isAdjustingTrigger: false,
+                pointerPressed: false,
+                draggingPreview: true));
+
+        Assert.Equal(
+            OpacityPreviewAction.HideTemporaryPreview,
+            OpacityPreviewLogic.Evaluate(
+                hasActiveSessionOverlay: false,
+                isAdjustingTrigger: false,
+                pointerPressed: false,
+                draggingPreview: false));
+    }
 }

@@ -179,6 +179,31 @@ public sealed class MockUiStateStoreTests
         Assert.Throws<ArgumentException>(() => store.SaveMockProviderCredential("unreviewed-custom-endpoint"));
     }
 
+    [Fact]
+    public void SessionOverlayPosition_StartsUnsetAndDeduplicatesIdenticalUpdates()
+    {
+        var store = new MockUiStateStore();
+        var positionNotifications = 0;
+        var settingsNotifications = 0;
+        store.SessionOverlayPositionChanged += _ => positionNotifications++;
+        store.SettingsChanged += _ => settingsNotifications++;
+
+        Assert.Null(store.SessionOverlayPosition);
+
+        Assert.True(store.SetSessionOverlayPosition(312, 184));
+        Assert.Equal(new OverlayPosition(312, 184), store.SessionOverlayPosition);
+        Assert.Equal(1, positionNotifications);
+        Assert.Equal(0, settingsNotifications);
+
+        Assert.False(store.SetSessionOverlayPosition(312, 184));
+        Assert.Equal(1, positionNotifications);
+
+        Assert.True(store.SetSessionOverlayPosition(140, 96));
+        Assert.Equal(new OverlayPosition(140, 96), store.SessionOverlayPosition);
+        Assert.Equal(2, positionNotifications);
+        Assert.Equal(0, settingsNotifications);
+    }
+
     private static HistoryRecord MinimalRecord(string id, DateTimeOffset endedAtUtc) =>
         new(
             id,
