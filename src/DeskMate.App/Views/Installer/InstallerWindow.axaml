@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:DeskMate.App.Controls"
         x:Class="DeskMate.App.Views.Installer.InstallerWindow"
         Title="DeskMate Setup"
         Width="820"
@@ -33,10 +34,10 @@
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
                     <Button Classes="installer-window-control" ToolTip.Tip="Minimize" AutomationProperties.Name="Minimize installer preview" Click="OnMinimizeClick">
-                        <Path Classes="installer-window-icon" Data="{StaticResource IconMinimize}" />
+                        <controls:LucideIcon Classes="installer-window-icon" IconData="{StaticResource IconMinimize}" />
                     </Button>
                     <Button Classes="installer-window-control" ToolTip.Tip="Close" AutomationProperties.Name="Close installer preview" Click="OnCloseClick">
-                        <Path Classes="installer-window-icon" Data="{StaticResource IconClose}" />
+                        <controls:LucideIcon Classes="installer-window-icon" IconData="{StaticResource IconClose}" />
                     </Button>
                 </StackPanel>
             </Grid>
@@ -48,7 +49,12 @@
             <Border Grid.Row="3" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="20,12">
                 <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <Button x:Name="BackButton" Classes="phase-secondary installer-footer-button" Content="← Back" IsVisible="False" Click="OnBackClick" />
+                        <Button x:Name="BackButton" Classes="phase-secondary installer-footer-button" IsVisible="False" Click="OnBackClick">
+                            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                <controls:LucideIcon Classes="installer-back-icon" IconData="{StaticResource IconInstallerBack}" />
+                                <TextBlock Text="Back" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
                         <Button x:Name="DeclineButton" Classes="phase-secondary installer-footer-button" Content="Decline" IsVisible="False" Click="OnDeclineClick" />
                     </StackPanel>
                     <Button x:Name="PrimaryButton" Grid.Column="1" Classes="phase-primary installer-footer-button" Content="Continue" Click="OnPrimaryClick" />
@@ -57,10 +63,17 @@
         </Grid>
     </Border>
 
+    <Window.Resources>
+        <ResourceDictionary>
+            <Geometry x:Key="IconInstallerBack">M19 12H5M12 19l-7-7 7-7</Geometry>
+        </ResourceDictionary>
+    </Window.Resources>
+
     <Window.Styles>
         <Style Selector="Border.mock-preview-badge">
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
-            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="CornerRadius" Value="12" />
             <Setter Property="Padding" Value="8,4" />
         </Style>
         <Style Selector="Button.installer-window-control">
@@ -79,18 +92,20 @@
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
             <Setter Property="BorderThickness" Value="2" />
         </Style>
-        <Style Selector="Path.installer-window-icon">
-            <Setter Property="Width" Value="16" />
-            <Setter Property="Height" Value="16" />
-            <Setter Property="Fill" Value="Transparent" />
-            <Setter Property="Stroke" Value="{DynamicResource SecondaryTextBrush}" />
-            <Setter Property="StrokeThickness" Value="2" />
-            <Setter Property="StrokeLineCap" Value="Round" />
-            <Setter Property="StrokeJoin" Value="Round" />
+        <Style Selector="controls|LucideIcon.installer-window-icon">
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+        </Style>
+        <Style Selector="controls|LucideIcon.installer-back-icon">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         </Style>
         <Style Selector="Button.installer-footer-button">
             <Setter Property="MinWidth" Value="112" />
-            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="CornerRadius" Value="20" />
         </Style>
         <Style Selector="Border.installer-step">
             <Setter Property="Background" Value="Transparent" />

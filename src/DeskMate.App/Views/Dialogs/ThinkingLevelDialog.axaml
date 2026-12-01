@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:DeskMate.App.Controls"
         x:Class="DeskMate.App.Views.Dialogs.ThinkingLevelDialog"
         Title="Extended Thinking level"
         Width="420"
@@ -35,7 +36,7 @@
                             <TextBlock Text="Low" FontWeight="SemiBold" />
                             <TextBlock Text="Default · lower token use" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
                         </StackPanel>
-                        <Path Grid.Column="1" Classes="thinking-check" Data="{StaticResource IconCheck}" IsVisible="True" />
+                        <controls:LucideIcon Grid.Column="1" Classes="thinking-check" IconData="{StaticResource IconCheck}" IsVisible="True" />
                     </Grid>
                 </Button>
                 <Button x:Name="MediumOption" Classes="thinking-option" Click="OnMediumClick">
@@ -44,7 +45,7 @@
                             <TextBlock Text="Medium" FontWeight="SemiBold" />
                             <TextBlock Text="More reasoning · more token use" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
                         </StackPanel>
-                        <Path Classes="thinking-check" Data="{StaticResource IconCheck}" IsVisible="False" />
+                        <controls:LucideIcon Classes="thinking-check" IconData="{StaticResource IconCheck}" IsVisible="False" />
                     </Grid>
                 </Button>
                 <Button x:Name="HighOption" Classes="thinking-option" Click="OnHighClick">
@@ -53,14 +54,14 @@
                             <TextBlock Text="High" FontWeight="SemiBold" />
                             <TextBlock Text="Deepest reasoning · highest token use" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
                         </StackPanel>
-                        <Path Classes="thinking-check" Data="{StaticResource IconCheck}" IsVisible="False" />
+                        <controls:LucideIcon Classes="thinking-check" IconData="{StaticResource IconCheck}" IsVisible="False" />
                     </Grid>
                 </Button>
               </StackPanel>
 
               <Border Background="{DynamicResource MutedSurfaceBrush}" CornerRadius="12" Padding="12">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Path Classes="thinking-warning-icon" Data="{StaticResource IconAlertTriangle}" />
+                    <controls:LucideIcon Classes="thinking-warning-icon" IconData="{StaticResource IconAlertTriangle}" />
                     <TextBlock Text="Higher reasoning levels can consume more tokens."
                                FontSize="13"
                                Foreground="{DynamicResource WarningBrush}"
@@ -75,9 +76,9 @@
                        TextWrapping="Wrap" />
             </StackPanel>
           </ScrollViewer>
-          <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,2,0,0">
-                <Button Classes="phase-secondary" Content="Cancel" MinWidth="90" Click="OnCancelClick" />
-                <Button x:Name="ApplyButton" Classes="phase-primary" Content="Use Low" MinWidth="118" Click="OnApplyClick" />
+          <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="8" Margin="0,2,0,0">
+                <Button Classes="phase-secondary dialog-footer-button" Content="Cancel" MinWidth="90" Click="OnCancelClick" />
+                <Button x:Name="ApplyButton" Classes="phase-primary dialog-footer-button" Content="Use Low" MinWidth="118" Click="OnApplyClick" />
           </StackPanel>
         </Grid>
     </Border>
@@ -104,25 +105,20 @@
             <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
         </Style>
-        <Style Selector="Path.thinking-check">
-            <Setter Property="Width" Value="18" />
-            <Setter Property="Height" Value="18" />
-            <Setter Property="Margin" Value="12,0,0,0" />
-            <Setter Property="Fill" Value="Transparent" />
-            <Setter Property="Stroke" Value="{DynamicResource PrimaryTextBrush}" />
-            <Setter Property="StrokeThickness" Value="2" />
-            <Setter Property="StrokeLineCap" Value="Round" />
-            <Setter Property="StrokeJoin" Value="Round" />
-        </Style>
-        <Style Selector="Path.thinking-warning-icon">
+        <Style Selector="controls|LucideIcon.thinking-check">
             <Setter Property="Width" Value="20" />
             <Setter Property="Height" Value="20" />
-            <Setter Property="Fill" Value="Transparent" />
-            <Setter Property="Stroke" Value="{DynamicResource WarningBrush}" />
-            <Setter Property="StrokeThickness" Value="2" />
-            <Setter Property="StrokeLineCap" Value="Round" />
-            <Setter Property="StrokeJoin" Value="Round" />
+            <Setter Property="Margin" Value="12,0,0,0" />
+        </Style>
+        <Style Selector="controls|LucideIcon.thinking-warning-icon">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.dialog-footer-button">
+            <Setter Property="Height" Value="40" />
+            <Setter Property="CornerRadius" Value="20" />
         </Style>
     </Window.Styles>
 </Window>

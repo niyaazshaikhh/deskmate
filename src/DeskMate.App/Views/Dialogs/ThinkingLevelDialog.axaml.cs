@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using DeskMate.App;
+using DeskMate.App.Controls;
 using DeskMate.Domain;
 
 namespace DeskMate.App.Views.Dialogs;
@@ -73,7 +74,7 @@ public partial class ThinkingLevelDialog : Window
             option.Classes.Add("selected");
         }
 
-        if (option.Content is Grid grid && grid.Children.OfType<Avalonia.Controls.Shapes.Path>().LastOrDefault() is { } check)
+        if (option.Content is Grid grid && grid.Children.OfType<LucideIcon>().LastOrDefault() is { } check)
         {
             check.IsVisible = selected;
         }

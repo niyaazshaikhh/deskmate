@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:DeskMate.App.Controls"
         x:Class="DeskMate.App.Views.Dialogs.ApiKeySetupDialog"
         Title="Set up API"
         Width="480"
@@ -20,7 +21,7 @@
             Padding="22">
         <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
             <Grid Grid.Row="0" ColumnDefinitions="24,*,36" ColumnSpacing="10">
-                <Path Classes="api-title-icon" Data="{StaticResource IconKey}" VerticalAlignment="Top" />
+                <controls:LucideIcon Classes="api-title-icon" IconData="{StaticResource IconKey}" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" Spacing="4">
                     <TextBlock Text="Set up API" FontSize="21" FontWeight="SemiBold" />
                     <TextBlock Text="Add or replace a provider key for DeskMate."
@@ -28,8 +29,8 @@
                                Foreground="{DynamicResource SecondaryTextBrush}"
                                TextWrapping="Wrap" />
                 </StackPanel>
-                <Button x:Name="CloseButton" Grid.Column="2" Classes="api-close-button" ToolTip.Tip="Close setup" AutomationProperties.Name="Close API key setup dialog" Click="OnCloseClick">
-                    <Path Classes="api-close-icon" Data="{StaticResource IconClose}" />
+                <Button x:Name="CloseButton" Grid.Column="2" Classes="api-close-button" VerticalAlignment="Center" ToolTip.Tip="Close setup" AutomationProperties.Name="Close API key setup dialog" Click="OnCloseClick">
+                    <controls:LucideIcon Classes="api-close-icon" IconData="{StaticResource IconClose}" />
                 </Button>
             </Grid>
 
@@ -49,7 +50,7 @@
 
                     <Border Background="{DynamicResource MutedSurfaceBrush}" CornerRadius="12" Padding="12">
                         <Grid ColumnDefinitions="22,*" ColumnSpacing="9">
-                            <Path Classes="api-secure-icon" Data="{StaticResource IconShieldCheck}" VerticalAlignment="Top" />
+                            <controls:LucideIcon Classes="api-secure-icon" IconData="{StaticResource IconShieldCheck}" VerticalAlignment="Top" />
                             <StackPanel Grid.Column="1" Spacing="4">
                                 <TextBlock Text="Secure credential storage" FontSize="13" FontWeight="SemiBold" />
                                 <TextBlock Text="The intended storage location is your operating system’s secure credential store. Keys are not written to app settings or logs. This mock does not save keys."
@@ -94,30 +95,23 @@
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
             <Setter Property="BorderThickness" Value="2" />
         </Style>
-        <Style Selector="Path.api-title-icon, Path.api-secure-icon">
-            <Setter Property="Width" Value="22" />
-            <Setter Property="Height" Value="22" />
-            <Setter Property="Fill" Value="Transparent" />
-            <Setter Property="Stroke" Value="{DynamicResource SecondaryTextBrush}" />
-            <Setter Property="StrokeThickness" Value="2" />
-            <Setter Property="StrokeLineCap" Value="Round" />
-            <Setter Property="StrokeJoin" Value="Round" />
+        <Style Selector="controls|LucideIcon.api-title-icon, controls|LucideIcon.api-secure-icon">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
         </Style>
-        <Style Selector="Path.api-secure-icon">
-            <Setter Property="Stroke" Value="{DynamicResource SuccessBrush}" />
+        <Style Selector="controls|LucideIcon.api-secure-icon">
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
         </Style>
-        <Style Selector="Path.api-close-icon">
-            <Setter Property="Width" Value="18" />
-            <Setter Property="Height" Value="18" />
-            <Setter Property="Fill" Value="Transparent" />
-            <Setter Property="Stroke" Value="{DynamicResource SecondaryTextBrush}" />
-            <Setter Property="StrokeThickness" Value="2" />
-            <Setter Property="StrokeLineCap" Value="Round" />
-            <Setter Property="StrokeJoin" Value="Round" />
+        <Style Selector="controls|LucideIcon.api-close-icon">
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
         </Style>
         <Style Selector="Button.api-footer-button">
             <Setter Property="MinWidth" Value="98" />
-            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="CornerRadius" Value="20" />
         </Style>
         <Style Selector="TextBlock.api-validation-message">
             <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />

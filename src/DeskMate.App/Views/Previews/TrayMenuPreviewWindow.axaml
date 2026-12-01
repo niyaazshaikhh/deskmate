@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:DeskMate.App.Controls"
         x:Class="DeskMate.App.Views.Previews.TrayMenuPreviewWindow"
         Title="Tray menu preview — mock only"
         Width="360"
@@ -28,19 +29,19 @@
                 <StackPanel Spacing="5">
                     <Button x:Name="OpenDeskMatePreviewButton" Classes="tray-preview-action" Click="OnPreviewActionClick" AutomationProperties.Name="Preview Open DeskMate action">
                         <StackPanel Orientation="Horizontal" Spacing="12">
-                            <Path Classes="tray-preview-icon" Data="{StaticResource IconWindow}" />
+                            <controls:LucideIcon Classes="tray-preview-icon" IconData="{StaticResource IconWindow}" />
                             <TextBlock Text="Open DeskMate" FontSize="14" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                     <Button Classes="tray-preview-action" Click="OnPreviewActionClick" AutomationProperties.Name="Preview Settings action">
                         <StackPanel Orientation="Horizontal" Spacing="12">
-                            <Path Classes="tray-preview-icon" Data="{StaticResource IconSettings}" />
+                            <controls:LucideIcon Classes="tray-preview-icon" IconData="{StaticResource IconSettings}" />
                             <TextBlock Text="Settings" FontSize="14" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                     <Button Classes="tray-preview-action" Click="OnPreviewActionClick" AutomationProperties.Name="Preview Exit DeskMate action">
                         <StackPanel Orientation="Horizontal" Spacing="12">
-                            <Path Classes="tray-preview-icon" Data="{StaticResource IconTrayExit}" />
+                            <controls:LucideIcon Classes="tray-preview-icon" IconData="{StaticResource IconTrayExit}" />
                             <TextBlock Text="Exit DeskMate" FontSize="14" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
@@ -79,14 +80,10 @@
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
             <Setter Property="BorderThickness" Value="2" />
         </Style>
-        <Style Selector="Path.tray-preview-icon">
-            <Setter Property="Width" Value="20" />
-            <Setter Property="Height" Value="20" />
-            <Setter Property="Fill" Value="Transparent" />
-            <Setter Property="Stroke" Value="{DynamicResource SecondaryTextBrush}" />
-            <Setter Property="StrokeThickness" Value="2" />
-            <Setter Property="StrokeLineCap" Value="Round" />
-            <Setter Property="StrokeJoin" Value="Round" />
+        <Style Selector="controls|LucideIcon.tray-preview-icon">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
         </Style>
     </Window.Styles>
 </Window>
