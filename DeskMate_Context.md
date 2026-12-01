@@ -395,6 +395,8 @@ Every screen and interaction should help users answer: **Where am I? What can I 
 
 ## Keyboard, accessibility, and display
 - Support keyboard navigation through all essential screens and controls, with a visible focus indicator and logical tab order.
+- In the main window, support navigation history with mouse XButton1/XButton2 for Back/Forward, Alt + Left/Right and BrowserBack/BrowserForward, Ctrl + Tab / Ctrl + Shift + Tab to cycle Home → Model → Capture → History → Settings → About, and Ctrl + 1–6 to jump to those tabs. Suppress these keyboard shortcuts while a TextBox is focused or the Settings shortcut recorder is capturing; suppress mouse Back/Forward while a modal is open or shortcut recording is active.
+- The Home **Keyboard shortcut** card opens Settings, scrolls to the Keyboard shortcut card, and focuses its **Edit** button. This remains a local mock interaction; it does not register a global shortcut.
 - Ensure essential actions have discoverable shortcuts where appropriate, and show shortcuts beside their command in menus or help.
 - Do not communicate status by color alone; combine color with text, shape, or an icon and label.
 - Use readable text sizing, adequate contrast, scalable layouts, and practical click/touch targets.

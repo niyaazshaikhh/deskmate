@@ -22,6 +22,8 @@ public partial class MainWindow : Window
     private readonly HomeView _homeView;
     private readonly HistoryView _historyView;
     private readonly AboutView _aboutView;
+    private readonly NavigationHistory _navigationHistory = new();
+    private static readonly string[] PrimaryTabs = ["Home", "Model", "Capture", "History", "Settings", "About"];
 
     public MainWindow()
     {
@@ -29,6 +31,9 @@ public partial class MainWindow : Window
         DeskMateWindowIcon.Apply(this);
         KeyboardNavigation.SetTabNavigation(Header, KeyboardNavigationMode.Local);
         KeyboardNavigation.SetTabNavigation(PageContent, KeyboardNavigationMode.Local);
+        _navigationHistory.Navigate("Home");
+        AddHandler(KeyDownEvent, OnNavigationKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, OnNavigationPointerPressed, RoutingStrategies.Tunnel);
 
 #if DEBUG
         AddHandler(KeyDownEvent, OnMockPreviewKeyDown, RoutingStrategies.Tunnel);
@@ -37,7 +42,7 @@ public partial class MainWindow : Window
 
         _homeView = new HomeView();
         _homeView.Initialize(_mockState);
-        _homeView.SetNavigationHandler(NavigateTo);
+        _homeView.SetNavigationHandler(tab => NavigateTo(tab));
         _historyView = new HistoryView();
         _historyView.Initialize(_mockState);
         _aboutView = new AboutView();
@@ -136,8 +141,13 @@ public partial class MainWindow : Window
     }
 #endif
 
-    private void NavigateTo(string tabName)
+    private void NavigateTo(string tabName, bool recordHistory = true)
     {
+        if (recordHistory)
+        {
+            _navigationHistory.Navigate(tabName);
+        }
+
         foreach (var tab in NavigationTabs.Children.OfType<Button>())
         {
             tab.Classes.Remove("active");
@@ -160,6 +170,106 @@ public partial class MainWindow : Window
             _ => CreatePlaceholder(tabName)
         };
     }
+
+    private void OnNavigationKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || ModalDimOverlay.IsVisible || IsTextEntryFocused() || IsShortcutRecordingActive())
+        {
+            return;
+        }
+
+        var modifiers = e.KeyModifiers;
+        if ((e.Key == Key.Left && modifiers == KeyModifiers.Alt) ||
+            (e.Key == Key.BrowserBack && modifiers == KeyModifiers.None))
+        {
+            e.Handled = NavigateHistory(back: true);
+            return;
+        }
+
+        if ((e.Key == Key.Right && modifiers == KeyModifiers.Alt) ||
+            (e.Key == Key.BrowserForward && modifiers == KeyModifiers.None))
+        {
+            e.Handled = NavigateHistory(back: false);
+            return;
+        }
+
+        if (e.Key == Key.Tab && modifiers is KeyModifiers.Control or (KeyModifiers.Control | KeyModifiers.Shift))
+        {
+            CyclePrimaryTab(reverse: (modifiers & KeyModifiers.Shift) != 0);
+            e.Handled = true;
+            return;
+        }
+
+        if (modifiers == KeyModifiers.Control && TryGetTabFromNumberKey(e.Key, out var tab))
+        {
+            NavigateTo(tab);
+            e.Handled = true;
+        }
+    }
+
+    private void OnNavigationPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (ModalDimOverlay.IsVisible || IsShortcutRecordingActive() || IsShortcutRecordingFocused())
+        {
+            return;
+        }
+
+        var kind = e.GetCurrentPoint(this).Properties.PointerUpdateKind;
+        if (kind == PointerUpdateKind.XButton1Pressed)
+        {
+            e.Handled = NavigateHistory(back: true);
+        }
+        else if (kind == PointerUpdateKind.XButton2Pressed)
+        {
+            e.Handled = NavigateHistory(back: false);
+        }
+    }
+
+    private bool NavigateHistory(bool back)
+    {
+        var destination = back ? _navigationHistory.GoBack() : _navigationHistory.GoForward();
+        if (destination is null)
+        {
+            return false;
+        }
+
+        NavigateTo(destination, recordHistory: false);
+        return true;
+    }
+
+    private void CyclePrimaryTab(bool reverse)
+    {
+        var index = Array.IndexOf(PrimaryTabs, _navigationHistory.Current ?? "Home");
+        var next = (index + (reverse ? PrimaryTabs.Length - 1 : 1)) % PrimaryTabs.Length;
+        NavigateTo(PrimaryTabs[next]);
+    }
+
+    private static bool TryGetTabFromNumberKey(Key key, out string tab)
+    {
+        var index = key switch
+        {
+            Key.D1 or Key.NumPad1 => 0,
+            Key.D2 or Key.NumPad2 => 1,
+            Key.D3 or Key.NumPad3 => 2,
+            Key.D4 or Key.NumPad4 => 3,
+            Key.D5 or Key.NumPad5 => 4,
+            Key.D6 or Key.NumPad6 => 5,
+            _ => -1
+        };
+
+        tab = index >= 0 ? PrimaryTabs[index] : string.Empty;
+        return index >= 0;
+    }
+
+    private bool IsTextEntryFocused() => FocusedControl() is TextBox;
+
+    private bool IsShortcutRecordingFocused() => FocusedControl() is TextBox textBox &&
+        AutomationProperties.GetName(textBox)?.Contains("Shortcut recording field", StringComparison.OrdinalIgnoreCase) == true;
+
+    private bool IsShortcutRecordingActive() => PageContent.Content is SettingsView settingsView &&
+        settingsView.FindControl<StackPanel>("ShortcutRecordingPanel")?.IsVisible == true;
+
+    private Control? FocusedControl() => TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
 
     public void NavigateToSettingsShortcut()
     {

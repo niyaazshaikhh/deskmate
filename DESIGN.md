@@ -6,7 +6,7 @@
 
 This document records the proposed and evolving design system; it does not imply UI lock or runtime implementation. Product direction is defined in [Section 8 of `DeskMate_Context.md`](DeskMate_Context.md#8-ui-brand-direction); supplied screen notes are in [`RESOURCES/UI/deskmate_ui_context.md`](RESOURCES/UI/deskmate_ui_context.md).
 
-> **Baseline:** `v0.1.0` · Phase 1 — UI foundation (Awaiting user review) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
+> **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
 
 ## Current direction
 
@@ -122,6 +122,12 @@ The following map records the confirmed navigation structure and separates confi
 | Installer | Launched by running deskmate.exe; separate from app navigation | Welcome → T&C → Install location → API key → Permissions → Finish. The long-scrollable T&C step records 18+ and Terms acceptance with I Accept or exits with Decline before install/key/permission side effects. Finish launches DeskMate for first run. |
 | Active session | Started from Home or `Ctrl + Alt + G` | Window picker or automatic Main-monitor targeting + OS consent → first-use full provider popup or repeat-use non-modal summary → explicit confirmation → provider connect → capture start → Active/timer. Home shows a dedicated Session guidance response panel. Cancel, pre-active connection failure, provider disconnect, capture loss, Retry, and Choose Source have separate mocked states. Hide to tray/Minimize preserves the session; Stop Session/hotkey ends it, and app-exit actions stop and clean up. |
 | Windows notification area | Separate tray sample; window close hides to tray by default | Open DeskMate, Settings, Exit DeskMate. Exit terminates the process and any session; hiding preserves the process, shortcut, and active sharing. |
+
+### Primary navigation shortcuts
+
+- Selecting a different primary tab adds it to a browser-style navigation history. Consecutive selections of the same tab are deduplicated; Back/Forward changes the current page without adding history, while a new tab selection clears the forward branch.
+- The main window handles mouse XButton1 / XButton2 as Back / Forward across its content, plus **Alt + Left / Alt + Right**, **BrowserBack / BrowserForward**, **Ctrl + Tab / Ctrl + Shift + Tab**, and **Ctrl + 1–6** for the six tabs in Home → Model → Capture → History → Settings → About order. These mock navigation shortcuts are suppressed while a modal is open or a TextBox has keyboard focus; mouse navigation is suppressed during shortcut recording.
+- The Home **Keyboard shortcut** support card navigates to Settings and scrolls/focuses the **Edit** control in the Keyboard shortcut card. This is navigation to the app-focused mock recorder, not registration of a system-wide hotkey.
 
 ### Component inventory
 
