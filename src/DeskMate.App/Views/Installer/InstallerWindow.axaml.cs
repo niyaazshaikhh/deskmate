@@ -47,6 +47,8 @@ public partial class InstallerWindow : Window
     {
         _providers = providers;
         InitializeComponent();
+        DeskMateWindowIcon.Apply(this);
+        Closed += OnWindowClosed;
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
         BuildStepIndicator();
         ShowStep(0);
@@ -680,6 +682,14 @@ public partial class InstallerWindow : Window
 
     private void OnMinimizeClick(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
+    private void OnHeaderPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && e.Source is not Button)
+        {
+            BeginMoveDrag(e);
+        }
+    }
+
     private void OnCloseClick(object? sender, RoutedEventArgs e)
     {
         _termsAcceptedMock = false;
@@ -691,7 +701,20 @@ public partial class InstallerWindow : Window
     private void OnWindowOpened(object? sender, EventArgs e)
     {
         ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
+        if (Owner is MainWindow mainWindow)
+        {
+            mainWindow.SetModalDimOverlayVisible(true);
+        }
+
         FocusCurrentStepControl();
+    }
+
+    private void OnWindowClosed(object? sender, EventArgs e)
+    {
+        if (Owner is MainWindow mainWindow)
+        {
+            mainWindow.SetModalDimOverlayVisible(false);
+        }
     }
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)

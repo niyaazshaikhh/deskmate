@@ -2,9 +2,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="DeskMate.App.Views.Dialogs.ProviderDisclosureDialog"
         Title="Review provider data use"
-        Width="540"
-        Height="640"
-        MinHeight="380"
+        Width="564"
+        Height="664"
+        MinHeight="404"
         CanResize="False"
         CanMaximize="False"
         WindowDecorations="None"
@@ -12,13 +12,15 @@
         Background="Transparent"
         Opened="OnDialogOpened"
         KeyDown="OnDialogKeyDown">
-    <Border Background="{DynamicResource WindowSurfaceBrush}"
+    <Border Margin="12"
+            BoxShadow="0 10 30 0 #40000000"
+            Background="{DynamicResource WindowSurfaceBrush}"
             BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="1"
             CornerRadius="18"
             Padding="22">
         <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
-            <StackPanel Grid.Row="0" Spacing="4">
+            <StackPanel Grid.Row="0" Spacing="4" PointerPressed="OnHeaderPointerPressed">
                 <TextBlock Text="Review provider data use" FontSize="21" FontWeight="SemiBold" />
                 <TextBlock Text="First use of this model · shown again if provider policy or account details change."
                            FontSize="12"

@@ -16,6 +16,7 @@ public partial class ApiKeySetupDialog : Window
     public ApiKeySetupDialog()
     {
         InitializeComponent();
+        DeskMateWindowIcon.Apply(this);
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
         ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
     }
@@ -132,12 +133,29 @@ public partial class ApiKeySetupDialog : Window
     {
         CancelPendingValidation();
         ApiKeyInput.Clear();
+        if (Owner is MainWindow mainWindow)
+        {
+            mainWindow.SetModalDimOverlayVisible(false);
+        }
     }
 
     private void OnDialogOpened(object? sender, EventArgs e)
     {
         ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
+        if (Owner is MainWindow mainWindow)
+        {
+            mainWindow.SetModalDimOverlayVisible(true);
+        }
+
         ProviderSelector.Focus(NavigationMethod.Unspecified, KeyModifiers.None);
+    }
+
+    private void OnHeaderPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && e.Source is not Button)
+        {
+            BeginMoveDrag(e);
+        }
     }
 
     private void OnDialogKeyDown(object? sender, KeyEventArgs e)

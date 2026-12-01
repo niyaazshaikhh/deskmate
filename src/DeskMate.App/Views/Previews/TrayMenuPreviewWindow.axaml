@@ -3,22 +3,24 @@
         xmlns:controls="clr-namespace:DeskMate.App.Controls"
         x:Class="DeskMate.App.Views.Previews.TrayMenuPreviewWindow"
         Title="Tray menu preview — mock only"
-        Width="360"
+        Width="388"
         SizeToContent="Height"
-        MinHeight="360"
+        MinHeight="388"
         CanResize="False"
         CanMaximize="False"
         WindowStartupLocation="CenterOwner"
         Background="Transparent"
         Opened="OnWindowOpened"
         KeyDown="OnWindowKeyDown">
-    <Border Background="{DynamicResource WindowSurfaceBrush}"
+    <Border Margin="14"
+            BoxShadow="0 10 32 0 #40000000"
+            Background="{DynamicResource WindowSurfaceBrush}"
             BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="1"
             CornerRadius="18"
             Padding="20">
         <StackPanel Spacing="14">
-            <StackPanel Spacing="4">
+            <StackPanel Spacing="4" PointerPressed="OnHeaderPointerPressed">
                 <TextBlock Text="Tray menu preview" FontSize="20" FontWeight="SemiBold" />
                 <TextBlock Text="Mock only · no tray icon or action is connected."
                            FontSize="12"

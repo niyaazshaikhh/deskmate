@@ -12,8 +12,10 @@ public partial class ProviderDisclosureDialog : Window
     public ProviderDisclosureDialog()
     {
         InitializeComponent();
+        DeskMateWindowIcon.Apply(this);
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
         ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
+        Closed += OnDialogClosed;
     }
 
     public ProviderDisclosureDialog(ProviderDisclosureContext context) : this()
@@ -32,7 +34,28 @@ public partial class ProviderDisclosureDialog : Window
     private void OnDialogOpened(object? sender, EventArgs e)
     {
         ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
+        if (Owner is MainWindow mainWindow)
+        {
+            mainWindow.SetModalDimOverlayVisible(true);
+        }
+
         DisclosureContentScroll.Focus(NavigationMethod.Unspecified, KeyModifiers.None);
+    }
+
+    private void OnDialogClosed(object? sender, EventArgs e)
+    {
+        if (Owner is MainWindow mainWindow)
+        {
+            mainWindow.SetModalDimOverlayVisible(false);
+        }
+    }
+
+    private void OnHeaderPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && e.Source is not Button)
+        {
+            BeginMoveDrag(e);
+        }
     }
 
     private void OnDialogKeyDown(object? sender, KeyEventArgs e)

@@ -19,6 +19,8 @@ public partial class ThinkingLevelDialog : Window
     public ThinkingLevelDialog(ExtendedThinkingLevel initialLevel)
     {
         InitializeComponent();
+        DeskMateWindowIcon.Apply(this);
+        Closed += OnDialogClosed;
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
         ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
         SetSelection(initialLevel);
@@ -49,12 +51,33 @@ public partial class ThinkingLevelDialog : Window
     private void OnDialogOpened(object? sender, EventArgs e)
     {
         ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
+        if (Owner is MainWindow mainWindow)
+        {
+            mainWindow.SetModalDimOverlayVisible(true);
+        }
+
         (SelectedLevel switch
         {
             ExtendedThinkingLevel.Low => LowOption,
             ExtendedThinkingLevel.Medium => MediumOption,
             _ => HighOption
         }).Focus(NavigationMethod.Unspecified, KeyModifiers.None);
+    }
+
+    private void OnDialogClosed(object? sender, EventArgs e)
+    {
+        if (Owner is MainWindow mainWindow)
+        {
+            mainWindow.SetModalDimOverlayVisible(false);
+        }
+    }
+
+    private void OnHeaderPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && e.Source is not Button)
+        {
+            BeginMoveDrag(e);
+        }
     }
 
     private void OnDialogKeyDown(object? sender, KeyEventArgs e)

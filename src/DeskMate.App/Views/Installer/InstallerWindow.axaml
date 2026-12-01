@@ -3,10 +3,10 @@
         xmlns:controls="clr-namespace:DeskMate.App.Controls"
         x:Class="DeskMate.App.Views.Installer.InstallerWindow"
         Title="DeskMate Setup"
-        Width="820"
-        Height="650"
-        MinWidth="760"
-        MinHeight="560"
+        Width="848"
+        Height="678"
+        MinWidth="788"
+        MinHeight="588"
         CanResize="True"
         CanMaximize="False"
         WindowDecorations="None"
@@ -14,13 +14,15 @@
         Background="Transparent"
         Opened="OnWindowOpened"
         KeyDown="OnWindowKeyDown">
-    <Border Background="{DynamicResource WindowSurfaceBrush}"
+    <Border Margin="14"
+            BoxShadow="0 10 32 0 #40000000"
+            Background="{DynamicResource WindowSurfaceBrush}"
             BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="1"
             CornerRadius="18"
             ClipToBounds="True">
         <Grid RowDefinitions="48,78,*,72">
-            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Background="{DynamicResource CardSurfaceBrush}">
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Background="{DynamicResource CardSurfaceBrush}" PointerPressed="OnHeaderPointerPressed">
                 <StackPanel Orientation="Horizontal" Spacing="10" Margin="20,0,0,0" VerticalAlignment="Center">
                     <Viewbox Width="32" Height="25" Stretch="Uniform">
                         <Canvas Width="11000" Height="8500">

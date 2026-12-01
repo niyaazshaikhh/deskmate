@@ -4,6 +4,8 @@ using Avalonia.Automation;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using DeskMate.Application;
 using DeskMate.App.Views;
 using DeskMate.App.Views.Installer;
@@ -23,6 +25,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        DeskMateWindowIcon.Apply(this);
         KeyboardNavigation.SetTabNavigation(Header, KeyboardNavigationMode.Local);
         KeyboardNavigation.SetTabNavigation(PageContent, KeyboardNavigationMode.Local);
 
@@ -231,6 +234,34 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnResizeZonePointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || sender is not Border { Tag: string edgeName })
+        {
+            return;
+        }
+
+        var edge = edgeName switch
+        {
+            "North" => WindowEdge.North,
+            "South" => WindowEdge.South,
+            "East" => WindowEdge.East,
+            "West" => WindowEdge.West,
+            "NorthWest" => WindowEdge.NorthWest,
+            "NorthEast" => WindowEdge.NorthEast,
+            "SouthWest" => WindowEdge.SouthWest,
+            "SouthEast" => WindowEdge.SouthEast,
+            _ => (WindowEdge?)null
+        };
+        if (edge is { } resizeEdge)
+        {
+            e.Handled = true;
+            BeginResizeDrag(resizeEdge, e);
+        }
+    }
+
+    public void SetModalDimOverlayVisible(bool visible) => ModalDimOverlay.IsVisible = visible;
+
     private void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e)
     {
         if (_adjustingAspectRatio)
@@ -275,6 +306,20 @@ public partial class MainWindow : Window
     {
         var offset = Math.Min(54d, Math.Max(0d, (clientWidth - MinWidth) / 2d));
         NavigationTabs.RenderTransform = new TranslateTransform(offset, 0);
+    }
+}
+
+public static class DeskMateWindowIcon
+{
+    private static readonly Bitmap IconBitmap = LoadBitmap();
+    private static readonly WindowIcon SharedIcon = new(IconBitmap);
+
+    public static void Apply(Window window) => window.Icon = SharedIcon;
+
+    private static Bitmap LoadBitmap()
+    {
+        using var stream = AssetLoader.Open(new Uri("avares://DeskMate.App/Assets/Brand/DeskMateTaskbarIcon256.png"));
+        return new Bitmap(stream);
     }
 }
 

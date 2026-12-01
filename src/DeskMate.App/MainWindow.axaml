@@ -17,11 +17,13 @@
         Background="Transparent"
         Opened="OnWindowOpened"
         SizeChanged="OnWindowSizeChanged">
-    <Border CornerRadius="18"
-            BorderThickness="1"
-            BorderBrush="{DynamicResource BorderBrush}"
-            Background="{DynamicResource WindowSurfaceBrush}"
-            ClipToBounds="True">
+    <Grid>
+      <Border Margin="14" Background="Transparent" BoxShadow="0 10 32 0 #40000000">
+       <Border CornerRadius="18"
+               BorderThickness="1"
+               BorderBrush="{DynamicResource BorderBrush}"
+               Background="{DynamicResource WindowSurfaceBrush}"
+               ClipToBounds="True">
         <Grid RowDefinitions="56,*">
             <Grid x:Name="Header"
                   Grid.Row="0"
@@ -89,7 +91,25 @@
                 </StackPanel>
             </ScrollViewer>
         </Grid>
-    </Border>
+       </Border>
+      </Border>
+
+      <Border x:Name="ModalDimOverlay"
+              Margin="14"
+              CornerRadius="18"
+              Background="#52000000"
+              IsVisible="False"
+              IsHitTestVisible="False" />
+
+      <Border Tag="North" Height="6" Margin="14,0" VerticalAlignment="Top" Background="Transparent" Cursor="SizeNorthSouth" PointerPressed="OnResizeZonePointerPressed" />
+      <Border Tag="South" Height="6" Margin="14,0" VerticalAlignment="Bottom" Background="Transparent" Cursor="SizeNorthSouth" PointerPressed="OnResizeZonePointerPressed" />
+      <Border Tag="West" Width="6" Margin="0,14" HorizontalAlignment="Left" Background="Transparent" Cursor="SizeWestEast" PointerPressed="OnResizeZonePointerPressed" />
+      <Border Tag="East" Width="6" Margin="0,14" HorizontalAlignment="Right" Background="Transparent" Cursor="SizeWestEast" PointerPressed="OnResizeZonePointerPressed" />
+      <Border Tag="NorthWest" Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent" Cursor="SizeNorthWestSouthEast" PointerPressed="OnResizeZonePointerPressed" />
+      <Border Tag="NorthEast" Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Top" Background="Transparent" Cursor="SizeNorthEastSouthWest" PointerPressed="OnResizeZonePointerPressed" />
+      <Border Tag="SouthWest" Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Bottom" Background="Transparent" Cursor="SizeNorthEastSouthWest" PointerPressed="OnResizeZonePointerPressed" />
+      <Border Tag="SouthEast" Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="Transparent" Cursor="SizeNorthWestSouthEast" PointerPressed="OnResizeZonePointerPressed" />
+    </Grid>
 
     <Window.Styles>
         <Style Selector="TextBlock.shell-secondary-copy">

@@ -3,9 +3,9 @@
         xmlns:controls="clr-namespace:DeskMate.App.Controls"
         x:Class="DeskMate.App.Views.Dialogs.ThinkingLevelDialog"
         Title="Extended Thinking level"
-        Width="420"
-        Height="560"
-        MinHeight="360"
+        Width="444"
+        Height="584"
+        MinHeight="384"
         CanResize="False"
         CanMaximize="False"
         WindowDecorations="None"
@@ -13,7 +13,9 @@
         Background="Transparent"
         Opened="OnDialogOpened"
         KeyDown="OnDialogKeyDown">
-    <Border Background="{DynamicResource WindowSurfaceBrush}"
+    <Border Margin="12"
+            BoxShadow="0 10 30 0 #40000000"
+            Background="{DynamicResource WindowSurfaceBrush}"
             BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="1"
             CornerRadius="18"
@@ -21,7 +23,7 @@
         <Grid RowDefinitions="*,Auto" RowSpacing="12">
           <ScrollViewer x:Name="ThinkingDialogContentScroll" Grid.Row="0" Focusable="True" IsTabStop="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Extended Thinking options and usage notice">
             <StackPanel Spacing="14">
-              <StackPanel Spacing="5">
+              <StackPanel Spacing="5" PointerPressed="OnHeaderPointerPressed">
                 <TextBlock Text="Extended Thinking level" FontSize="21" FontWeight="SemiBold" />
                 <TextBlock Text="Choose the reasoning level for new sessions."
                            FontSize="14"

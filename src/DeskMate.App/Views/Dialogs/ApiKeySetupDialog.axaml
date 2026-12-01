@@ -3,9 +3,9 @@
         xmlns:controls="clr-namespace:DeskMate.App.Controls"
         x:Class="DeskMate.App.Views.Dialogs.ApiKeySetupDialog"
         Title="Set up API"
-        Width="480"
-        Height="600"
-        MinHeight="420"
+        Width="504"
+        Height="624"
+        MinHeight="444"
         CanResize="False"
         CanMaximize="False"
         WindowDecorations="None"
@@ -14,13 +14,15 @@
         Closed="OnDialogClosed"
         Opened="OnDialogOpened"
         KeyDown="OnDialogKeyDown">
-    <Border Background="{DynamicResource WindowSurfaceBrush}"
+    <Border Margin="12"
+            BoxShadow="0 10 30 0 #40000000"
+            Background="{DynamicResource WindowSurfaceBrush}"
             BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="1"
             CornerRadius="18"
             Padding="22">
         <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
-            <Grid Grid.Row="0" ColumnDefinitions="24,*,36" ColumnSpacing="10">
+            <Grid Grid.Row="0" ColumnDefinitions="24,*,36" ColumnSpacing="10" PointerPressed="OnHeaderPointerPressed">
                 <controls:LucideIcon Classes="api-title-icon" IconData="{StaticResource IconKey}" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" Spacing="4">
                     <TextBlock Text="Set up API" FontSize="21" FontWeight="SemiBold" />
