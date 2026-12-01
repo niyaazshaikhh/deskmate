@@ -185,13 +185,21 @@ public partial class ModelView : UserControl
             return;
         }
 
+        var mainWindow = _owner as MainWindow;
+        var previousModelId = _state.Settings.SelectedModelId;
+        var previousLevel = _state.Settings.ExtendedThinkingLevel;
+
         if (model.SupportsExtendedThinking)
         {
             var currentLevel = StringComparer.Ordinal.Equals(_state.Settings.SelectedModelId, model.Id)
                 ? _state.Settings.ExtendedThinkingLevel ?? model.DefaultExtendedThinkingLevel ?? ExtendedThinkingLevel.Low
                 : model.DefaultExtendedThinkingLevel ?? ExtendedThinkingLevel.Low;
-            var dialog = new ThinkingLevelDialog(currentLevel);
-            var chosenLevel = await dialog.ShowDialog<ExtendedThinkingLevel?>(_owner);
+            var chosenLevel = mainWindow is not null
+                ? await mainWindow.ShowModalDialogAsync<ExtendedThinkingLevel?>(
+                    _ => new ThinkingLevelDialog(currentLevel),
+                    suppressedResult: null,
+                    returnFocusTo: action)
+                : await new ThinkingLevelDialog(currentLevel).ShowDialog<ExtendedThinkingLevel?>(_owner);
             if (chosenLevel is null)
             {
                 action.Focus();
@@ -207,6 +215,11 @@ public partial class ModelView : UserControl
 
         RenderCatalog();
         FocusModelAction(model.Id);
+        if (!StringComparer.Ordinal.Equals(previousModelId, _state.Settings.SelectedModelId) ||
+            previousLevel != _state.Settings.ExtendedThinkingLevel)
+        {
+            mainWindow?.ShowToast("Default model updated");
+        }
     }
 
     private void FocusModelAction(string modelId)

@@ -153,9 +153,9 @@ Use protocols/interfaces at the boundaries. Shared workflow code should depend o
 
 1. The user launches `deskmate.exe`. The setup host checks the supported OS/architecture and opens the six-step installer flow: Welcome, T&C, Install location, API key, Permissions, Finish. The scrollable T&C step precedes app-file installation, provider-key validation, and OS permission requests. **I Accept** confirms the user's 18+ status and agreement to the current Terms revision; **Decline** exits setup with none of those side effects. Do not request or store date of birth.
 2. Finish closes setup and launches the installed DeskMate app for the first time. Normal app startup obtains a single-instance lock, loads non-secret preferences, creates the tray icon and configured hotkey, then opens Home. A later launch activates the existing process; it must not create another tray icon or register the same shortcut twice.
-3. Clicking the window's X follows the selected behavior: **Hide to tray** is the default and hides only the window while the process, global shortcut, and any active session keep running; **Close the application** stops/cancels the session and fully exits. The tray icon is available from the taskbar hidden-icons caret (`^`) and offers **Open DeskMate**, **Settings**, and **Exit DeskMate**. Tray Exit always stops/cancels work and quits regardless of the X preference. The Minimize control only minimizes to the taskbar and never stops sharing. Reopening from the tray restores the current session without starting another one.
+3. Clicking the window's X follows the selected behavior: **Hide to tray** is the default and hides only the window while the process, global shortcut, and any active session keep running; **Close the application** stops/cancels the session and fully exits—prompting via `ConfirmCloseSessionDialog` (`ExitGuardPolicy`) first if a session is currently `Active` or `Connecting` so active sharing is never closed accidentally. The tray icon is available from the taskbar hidden-icons caret (`^`) and offers **Open DeskMate**, **Settings**, and **Exit DeskMate**. Tray Exit always stops/cancels work and quits regardless of the X preference. The Minimize control only minimizes to the taskbar and never stops sharing. Reopening from the tray restores the current session without starting another one.
 4. A resident process is not a session. Startup and tray residency do not start microphone or screen access. Start-on-login is excluded from MVP scope.
-5. Exit stops any session, stops capture/audio, closes the provider socket, unregisters the global hotkey, flushes local metadata, and then terminates. On restart, never resume media capture automatically.
+5. Exit stops any session, cancels active timers and in-window toast tasks (`CancelPendingToast`), stops capture/audio, closes the provider socket and overlays, unregisters the global hotkey, flushes local metadata, and then terminates cleanly. On restart, never resume media capture automatically. Shell-level input ergonomics (`WindowShortcutRouter`, `LayeredEscapePolicy`, `SingleModalGate`, `WindowSizing.ClampPositionToWorkArea`) live cleanly in `src/DeskMate.App/DesktopUxPolicies.cs` and `MainWindow.axaml.cs`.
 
 ### First-run setup and API key
 
@@ -457,8 +457,9 @@ deskmate/
 ├── Directory.Packages.props            # centrally pins approved Avalonia packages
 ├── DeskMate.sln                        # Phase 1 UI-shell solution
 ├── src/
-│   ├── DeskMate.App/                    # Avalonia shell; Inter, brand SVGs, shared styles/icons
-│   │   ├── Styles/Controls.axaml        # reusable Phase 1 control state styles
+│   ├── DeskMate.App/                    # Avalonia shell; Inter, brand SVGs, shared styles/icons, UX policies & views
+│   │   ├── DesktopUxPolicies.cs         # Shortcut routing, layered Escape, exit guard, and single-modal gate
+│   │   ├── Styles/Controls.axaml        # Reusable control, cursor, ToolTip, and sleek ScrollBar styles
 │   │   ├── Styles/Icons.axaml           # static 24px shell Geometry resources
 │   │   └── Assets/Icons/LUCIDE-LICENSE.txt # Lucide ISC + Feather-derived MIT notices
 │   │   ├── packages.Debug.lock.json     # Debug graph; includes diagnostics tooling

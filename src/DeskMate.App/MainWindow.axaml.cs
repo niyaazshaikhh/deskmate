@@ -7,9 +7,11 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using DeskMate.Application;
 using DeskMate.Domain;
 using DeskMate.App.Views;
+using DeskMate.App.Views.Dialogs;
 using DeskMate.App.Views.Installer;
 using DeskMate.App.Views.Previews;
 using System.Diagnostics;
@@ -23,10 +25,15 @@ public partial class MainWindow : Window
     private readonly HistoryView _historyView;
     private readonly AboutView _aboutView;
     private readonly NavigationHistory _navigationHistory = new();
+    private readonly SingleModalGate _modalGate = new();
+    private CancellationTokenSource? _toastCts;
     private ResponsiveState _responsiveState;
-    private static readonly string[] PrimaryTabs = ["Home", "Model", "Capture", "History", "Settings", "About"];
+    private bool _exitConfirmed;
+    private bool _isExitConfirmationInProgress;
 
     internal MockUiStateStore SharedStateStore => _mockState;
+
+    public bool IsModalOpen => _modalGate.IsOpen || ModalDimOverlay.IsVisible;
 
     public MainWindow()
     {
@@ -37,6 +44,9 @@ public partial class MainWindow : Window
         _navigationHistory.Navigate("Home");
         AddHandler(KeyDownEvent, OnNavigationKeyDown, RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, OnNavigationPointerPressed, RoutingStrategies.Tunnel);
+        Activated += (_, _) => Classes.Set("window-inactive", false);
+        Deactivated += (_, _) => Classes.Set("window-inactive", true);
+        Opened += OnMainWindowOpened;
 
 #if DEBUG
         AddHandler(KeyDownEvent, OnMockPreviewKeyDown, RoutingStrategies.Tunnel);
@@ -44,7 +54,7 @@ public partial class MainWindow : Window
 #endif
 
         _homeView = new HomeView();
-        _homeView.Initialize(_mockState);
+        _homeView.Initialize(_mockState, this);
         _homeView.SetNavigationHandler(tab => NavigateTo(tab));
         _historyView = new HistoryView();
         _historyView.Initialize(_mockState);
@@ -60,18 +70,43 @@ public partial class MainWindow : Window
         UpdateResponsiveState(Width, Height);
 
         _mockState.SettingsChanged += OnSharedSettingsChanged;
-        SyncOverlayAppearance(_mockState.Settings);
+        ApplySettingsToShell(_mockState.Settings);
     }
 
     private void OnSharedSettingsChanged(AppSettings settings)
     {
         if (Dispatcher.UIThread.CheckAccess())
         {
-            SyncOverlayAppearance(settings);
+            ApplySettingsToShell(settings);
         }
         else
         {
-            Dispatcher.UIThread.Post(() => SyncOverlayAppearance(settings));
+            Dispatcher.UIThread.Post(() => ApplySettingsToShell(settings));
+        }
+    }
+
+    private void ApplySettingsToShell(AppSettings settings)
+    {
+        SyncOverlayAppearance(settings);
+        UpdateCloseButtonTooltip(settings.CloseBehavior);
+    }
+
+    private void UpdateCloseButtonTooltip(CloseBehavior behavior)
+    {
+        if (CloseCaptionButton is null)
+        {
+            return;
+        }
+
+        if (behavior == CloseBehavior.CloseApplication)
+        {
+            ToolTip.SetTip(CloseCaptionButton, "Close DeskMate");
+            AutomationProperties.SetName(CloseCaptionButton, "Close DeskMate");
+        }
+        else
+        {
+            ToolTip.SetTip(CloseCaptionButton, "Hide to tray");
+            AutomationProperties.SetName(CloseCaptionButton, "Hide DeskMate to system tray");
         }
     }
 
@@ -80,6 +115,41 @@ public partial class MainWindow : Window
             settings.SessionIconOpacity.Value,
             settings.SessionIconSize.Value,
             settings.SessionIconColor);
+
+    private void OnMainWindowOpened(object? sender, EventArgs e)
+    {
+        EnsureWithinCurrentWorkArea();
+        Classes.Set("window-inactive", !IsActive);
+    }
+
+    private void EnsureWithinCurrentWorkArea()
+    {
+        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        if (screen is null || screen.WorkingArea.Width <= 0 || screen.WorkingArea.Height <= 0)
+        {
+            return;
+        }
+
+        var scale = screen.Scaling > 0 ? screen.Scaling : 1d;
+        var workArea = screen.WorkingArea;
+        var logicalWidth = Bounds.Width > 0 ? Bounds.Width : Width;
+        var logicalHeight = Bounds.Height > 0 ? Bounds.Height : Height;
+        var clamped = WindowSizing.ClampPositionToWorkArea(
+            Position.X,
+            Position.Y,
+            logicalWidth,
+            logicalHeight,
+            workArea.X,
+            workArea.Y,
+            workArea.Width,
+            workArea.Height,
+            scale);
+
+        if (clamped != Position)
+        {
+            Position = clamped;
+        }
+    }
 
     private void ConfigureScreenBounds()
     {
@@ -122,7 +192,7 @@ public partial class MainWindow : Window
 
     private void OnNavigationTabClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button selectedTab || selectedTab.Tag is not string tabName)
+        if (IsModalOpen || sender is not Button selectedTab || selectedTab.Tag is not string tabName)
         {
             return;
         }
@@ -147,14 +217,14 @@ public partial class MainWindow : Window
         if (e.Key == Key.F12)
         {
             e.Handled = true;
-            var preview = new InstallerWindow(_mockState.Providers);
-            var result = await preview.ShowDialog<InstallerWizardResult?>(this);
+            var result = await RunModalAsync(
+                owner => new InstallerWindow(owner._mockState.Providers).ShowDialog<InstallerWizardResult?>(owner),
+                suppressedResult: (InstallerWizardResult?)null,
+                returnFocusTo: HomeTab);
             if (result == InstallerWizardResult.Finished)
             {
                 NavigateTo("Home");
             }
-
-            HomeTab.Focus();
         }
         else if (e.Key == Key.F11)
         {
@@ -204,14 +274,32 @@ public partial class MainWindow : Window
         PageContent.Content = nextView;
     }
 
+    private static readonly string[] OrderedNavigationTabs = ["Home", "Model", "Capture", "History", "Settings", "About"];
+
     private void OnNavigationKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Handled || ModalDimOverlay.IsVisible || IsTextEntryFocused() || IsShortcutRecordingActive())
+        if (e.Handled)
         {
             return;
         }
 
         var modifiers = e.KeyModifiers;
+        if (e.Key == Key.Escape && modifiers == KeyModifiers.None)
+        {
+            if (TryHandleLayeredEscape())
+            {
+                e.Handled = true;
+            }
+
+            return;
+        }
+
+        var isRecording = IsShortcutRecordingActive() || IsShortcutRecordingFocused();
+        if (WindowShortcutRouter.ShouldSuppressWindowShortcuts(IsModalOpen, isRecording, IsTextEntryFocused()))
+        {
+            return;
+        }
+
         if (modifiers == (KeyModifiers.Control | KeyModifiers.Alt) &&
             ShortcutRecordingLogic.TryGetShortcutCharacter(e.Key, out var shortcutKey) &&
             shortcutKey == _mockState.Settings.Shortcut.Key)
@@ -247,16 +335,49 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (modifiers == KeyModifiers.Control && TryGetTabFromNumberKey(e.Key, out var tab))
+        if (WindowShortcutRouter.TryResolveNavigationTab(e.Key, modifiers, out var tab))
         {
-            NavigateTo(tab);
+            if (!StringComparer.Ordinal.Equals(_navigationHistory.Current, tab))
+            {
+                NavigateTo(tab);
+            }
+
             e.Handled = true;
         }
     }
 
+    private bool TryHandleLayeredEscape()
+    {
+        var isRecording = IsShortcutRecordingActive() || IsShortcutRecordingFocused();
+        var openComboBox = FindOpenComboBox();
+        var hasHistoryInspector = PageContent.Content is HistoryView && _mockState.SelectedHistorySessionId is not null;
+        var layer = LayeredEscapePolicy.ResolveLayer(
+            hasOpenModal: IsModalOpen,
+            isShortcutRecording: isRecording,
+            hasOpenComboBox: openComboBox is not null,
+            hasOpenHistoryInspector: hasHistoryInspector);
+
+        switch (layer)
+        {
+            case EscapeLayerAction.CancelShortcutRecording when PageContent.Content is SettingsView settingsView:
+                return settingsView.CancelShortcutRecording();
+            case EscapeLayerAction.CloseComboBox when openComboBox is not null:
+                openComboBox.IsDropDownOpen = false;
+                openComboBox.Focus();
+                return true;
+            case EscapeLayerAction.CloseHistoryInspector when PageContent.Content is HistoryView historyView:
+                return historyView.CloseOpenInspector();
+            default:
+                return false;
+        }
+    }
+
+    private ComboBox? FindOpenComboBox() =>
+        this.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault(combo => combo.IsDropDownOpen);
+
     private void OnNavigationPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (ModalDimOverlay.IsVisible || IsShortcutRecordingActive() || IsShortcutRecordingFocused())
+        if (IsModalOpen || IsShortcutRecordingActive() || IsShortcutRecordingFocused())
         {
             return;
         }
@@ -286,26 +407,9 @@ public partial class MainWindow : Window
 
     private void CyclePrimaryTab(bool reverse)
     {
-        var index = Array.IndexOf(PrimaryTabs, _navigationHistory.Current ?? "Home");
-        var next = (index + (reverse ? PrimaryTabs.Length - 1 : 1)) % PrimaryTabs.Length;
-        NavigateTo(PrimaryTabs[next]);
-    }
-
-    private static bool TryGetTabFromNumberKey(Key key, out string tab)
-    {
-        var index = key switch
-        {
-            Key.D1 or Key.NumPad1 => 0,
-            Key.D2 or Key.NumPad2 => 1,
-            Key.D3 or Key.NumPad3 => 2,
-            Key.D4 or Key.NumPad4 => 3,
-            Key.D5 or Key.NumPad5 => 4,
-            Key.D6 or Key.NumPad6 => 5,
-            _ => -1
-        };
-
-        tab = index >= 0 ? PrimaryTabs[index] : string.Empty;
-        return index >= 0;
+        var index = Array.IndexOf(OrderedNavigationTabs, _navigationHistory.Current ?? "Home");
+        var next = (index + (reverse ? OrderedNavigationTabs.Length - 1 : 1)) % OrderedNavigationTabs.Length;
+        NavigateTo(OrderedNavigationTabs[next]);
     }
 
     private bool IsTextEntryFocused() => FocusedControl() is TextBox;
@@ -353,7 +457,7 @@ public partial class MainWindow : Window
     private Control CreateCaptureView()
     {
         var view = new CaptureView();
-        view.Initialize(_mockState);
+        view.Initialize(_mockState, this);
         return view;
     }
 
@@ -399,6 +503,18 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {
+        if (!_exitConfirmed &&
+            ExitGuardPolicy.ShouldConfirmClose(_mockState.Settings.CloseBehavior, _homeView.CurrentSessionState))
+        {
+            e.Cancel = true;
+            if (!_isExitConfirmationInProgress && !IsModalOpen)
+            {
+                PromptConfirmExitOnActiveSession();
+            }
+
+            return;
+        }
+
         if (PageContent.Content is SettingsView currentSettingsView)
         {
             currentSettingsView.CloseTemporaryOpacityPreview();
@@ -407,9 +523,152 @@ public partial class MainWindow : Window
         base.OnClosing(e);
         if (!e.Cancel)
         {
+            CancelPendingToast();
+            _homeView.DisposeSessionOnWindowClose();
             _mockState.SettingsChanged -= OnSharedSettingsChanged;
             Views.Overlay.SessionOverlayWindow.CloseAllOpenOverlays();
         }
+    }
+
+    private async void PromptConfirmExitOnActiveSession()
+    {
+        if (_isExitConfirmationInProgress)
+        {
+            return;
+        }
+
+        _isExitConfirmationInProgress = true;
+        try
+        {
+            var confirmed = await ShowModalBoolDialogAsync(_ => new ConfirmCloseSessionDialog(), CloseCaptionButton);
+            if (confirmed)
+            {
+                _exitConfirmed = true;
+                _homeView.ForceEndSessionOnExit();
+                Close();
+            }
+        }
+        finally
+        {
+            _isExitConfirmationInProgress = false;
+        }
+    }
+
+    public Task<bool> ShowModalBoolDialogAsync(Func<MainWindow, Window> dialogFactory, Control? returnFocusTo = null) =>
+        ShowModalDialogAsync<bool>(dialogFactory, suppressedResult: false, returnFocusTo);
+
+    public Task<TResult> ShowModalDialogAsync<TResult>(
+        Func<MainWindow, Window> dialogFactory,
+        TResult suppressedResult,
+        Control? returnFocusTo = null) =>
+        RunModalAsync(owner => dialogFactory(owner).ShowDialog<TResult>(owner), suppressedResult, returnFocusTo);
+
+    public Task<TDialog?> ShowModalWindowAsync<TDialog>(Func<MainWindow, TDialog> dialogFactory, Control? returnFocusTo = null)
+        where TDialog : Window =>
+        RunModalAsync(async owner =>
+        {
+            var dialog = dialogFactory(owner);
+            await dialog.ShowDialog(owner);
+            return dialog;
+        }, suppressedResult: (TDialog?)null, returnFocusTo);
+
+    private async Task<TResult> RunModalAsync<TResult>(
+        Func<MainWindow, Task<TResult>> showAsync,
+        TResult suppressedResult,
+        Control? returnFocusTo)
+    {
+        if (IsModalOpen || !_modalGate.TryEnter())
+        {
+            return suppressedResult;
+        }
+
+        var fallbackFocus = returnFocusTo ?? FocusedControl();
+        SetModalDimOverlayVisible(true);
+        try
+        {
+            return await showAsync(this);
+        }
+        finally
+        {
+            SetModalDimOverlayVisible(false);
+            _modalGate.Exit();
+            RestoreFocusAfterModal(fallbackFocus);
+        }
+    }
+
+    private void RestoreFocusAfterModal(Control? preferredControl)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (preferredControl is not null &&
+                TopLevel.GetTopLevel(preferredControl) == this &&
+                preferredControl.IsEffectivelyVisible &&
+                preferredControl.IsEffectivelyEnabled &&
+                preferredControl.Focusable)
+            {
+                preferredControl.Focus();
+                return;
+            }
+
+            var activeTab = NavigationTabs.Children
+                .OfType<Button>()
+                .FirstOrDefault(tab => tab.Classes.Contains("active"));
+            activeTab?.Focus();
+        }, DispatcherPriority.Input);
+    }
+
+    public void ShowToast(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return;
+        }
+
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => ShowToast(message));
+            return;
+        }
+
+        ShowToastCoreAsync(message.Trim());
+    }
+
+    private async void ShowToastCoreAsync(string message)
+    {
+        CancelPendingToast();
+        var cts = new CancellationTokenSource();
+        _toastCts = cts;
+
+        ToastTextBlock.Text = message;
+        ToastOverlay.IsVisible = true;
+        ToastOverlay.Opacity = 1;
+
+        try
+        {
+            await Task.Delay(2400, cts.Token);
+            ToastOverlay.Opacity = 0;
+            await Task.Delay(180, cts.Token);
+            if (!cts.IsCancellationRequested)
+            {
+                ToastOverlay.IsVisible = false;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Replaced by a newer toast or window teardown.
+        }
+    }
+
+    private void CancelPendingToast()
+    {
+        if (_toastCts is null)
+        {
+            return;
+        }
+
+        _toastCts.Cancel();
+        _toastCts.Dispose();
+        _toastCts = null;
     }
 
     private void OnHeaderPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -613,5 +872,32 @@ public static class WindowSizing
 
         var height = Math.Clamp(requestedHeight, minHeight, maxHeight);
         return new WindowResizeBounds(height * AspectRatio, height);
+    }
+
+    public static PixelPoint ClampPositionToWorkArea(
+        int x,
+        int y,
+        double logicalWidth,
+        double logicalHeight,
+        int workAreaX,
+        int workAreaY,
+        int workAreaWidthPixels,
+        int workAreaHeightPixels,
+        double scalingFactor)
+    {
+        var scale = double.IsFinite(scalingFactor) && scalingFactor > 0 ? scalingFactor : 1d;
+        var safeWidth = double.IsFinite(logicalWidth) && logicalWidth > 0 ? logicalWidth : 0d;
+        var safeHeight = double.IsFinite(logicalHeight) && logicalHeight > 0 ? logicalHeight : 0d;
+        var safeAreaWidth = Math.Max(1, workAreaWidthPixels);
+        var safeAreaHeight = Math.Max(1, workAreaHeightPixels);
+
+        var windowWidthPx = Math.Clamp((int)Math.Round(safeWidth * scale), 1, safeAreaWidth);
+        var windowHeightPx = Math.Clamp((int)Math.Round(safeHeight * scale), 1, safeAreaHeight);
+        var maxX = workAreaX + Math.Max(0, safeAreaWidth - windowWidthPx);
+        var maxY = workAreaY + Math.Max(0, safeAreaHeight - windowHeightPx);
+
+        return new PixelPoint(
+            Math.Clamp(x, workAreaX, maxX),
+            Math.Clamp(y, workAreaY, maxY));
     }
 }

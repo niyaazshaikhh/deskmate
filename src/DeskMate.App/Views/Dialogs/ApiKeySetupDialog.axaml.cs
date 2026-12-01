@@ -20,6 +20,7 @@ public partial class ApiKeySetupDialog : Window
     private readonly bool _syncLegacyAvailability;
     private CancellationTokenSource? _validationCancellation;
     private string? _editingProviderId;
+    private string? _pendingOwnerToast;
     private bool _openedDirectlyInAddForm;
     private bool _hasAnyCredentialChange;
     private bool _isValidating;
@@ -338,6 +339,7 @@ public partial class ApiKeySetupDialog : Window
         }
 
         _hasAnyCredentialChange = true;
+        _pendingOwnerToast = "API key removed";
         if (_syncLegacyAvailability)
         {
             MockCredentialAvailability.MarkRemoved(providerId);
@@ -425,6 +427,7 @@ public partial class ApiKeySetupDialog : Window
         }
 
         _hasAnyCredentialChange = true;
+        _pendingOwnerToast = "API key saved";
         if (_syncLegacyAvailability)
         {
             MockCredentialAvailability.MarkConfigured(providerId);
@@ -527,6 +530,10 @@ public partial class ApiKeySetupDialog : Window
         if (Owner is MainWindow mainWindow)
         {
             mainWindow.SetModalDimOverlayVisible(false);
+            if (!string.IsNullOrWhiteSpace(_pendingOwnerToast))
+            {
+                mainWindow.ShowToast(_pendingOwnerToast);
+            }
         }
     }
 

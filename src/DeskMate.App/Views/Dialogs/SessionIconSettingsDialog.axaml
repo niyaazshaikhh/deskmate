@@ -8,6 +8,7 @@
         MinHeight="410"
         CanResize="False"
         CanMaximize="False"
+        UseLayoutRounding="True"
         WindowDecorations="None"
         WindowStartupLocation="CenterOwner"
         Background="Transparent"
@@ -182,7 +183,8 @@
                                     VerticalAlignment="Center">
                                 <Grid ColumnDefinitions="*,*"
                                       HorizontalAlignment="Stretch"
-                                      VerticalAlignment="Stretch">
+                                      VerticalAlignment="Stretch"
+                                      KeyDown="OnColorSegmentKeyDown">
                                     <Button x:Name="WhiteColorButton"
                                             Grid.Column="0"
                                             Classes="theme-segment icon-color-segment selected"

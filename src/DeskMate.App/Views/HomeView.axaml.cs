@@ -27,10 +27,13 @@ public partial class HomeView : UserControl
     private readonly DispatcherTimer _connectionTimer = new() { Interval = TimeSpan.FromMilliseconds(900) };
     private readonly DispatcherTimer _activeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer _stopTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private MainWindow? _ownerWindow;
     private SessionOverlayWindow? _sessionOverlay;
     private Button? _firstRecoveryAction;
     private CaptureSource _selectedSource = CaptureSource.Window;
     private string? _stateSwitcherMessage;
+
+    public SessionState CurrentSessionState => _session.State;
 
     public HomeView()
     {
@@ -49,13 +52,34 @@ public partial class HomeView : UserControl
 
     public void SetNavigationHandler(Action<string> navigate) => _navigate = navigate;
 
-    public void Initialize(MockUiStateStore sharedState)
+    public void Initialize(MockUiStateStore sharedState, MainWindow? ownerWindow = null)
     {
+        _ownerWindow = ownerWindow;
         _sharedState.SettingsChanged -= OnSharedSettingsChanged;
         _sharedState = sharedState;
         _sharedState.SettingsChanged += OnSharedSettingsChanged;
         _session.BindStateStore(_sharedState);
         ApplySharedSettings(_sharedState.Settings);
+    }
+
+    public void ForceEndSessionOnExit()
+    {
+        DisposeSessionOnWindowClose();
+        if (_session.State != SessionState.Idle)
+        {
+            _session.ResetPreview(DateTimeOffset.UtcNow);
+        }
+
+        RenderSessionState();
+    }
+
+    public void DisposeSessionOnWindowClose()
+    {
+        _connectionTimer.Stop();
+        _activeTimer.Stop();
+        _stopTimer.Stop();
+        _sessionOverlay?.Close();
+        _sessionOverlay = null;
     }
 
     private void OnSharedSettingsChanged(AppSettings settings)
@@ -222,7 +246,20 @@ public partial class HomeView : UserControl
 
         if (needsFullDisclosure && _session.CurrentDisclosure is { } context)
         {
-            if (TopLevel.GetTopLevel(this) is not Window owner)
+            var mainWindow = _ownerWindow ?? TopLevel.GetTopLevel(this) as MainWindow;
+            bool confirmed;
+            if (mainWindow is not null)
+            {
+                confirmed = await mainWindow.ShowModalDialogAsync<bool>(
+                    _ => new ProviderDisclosureDialog(context),
+                    suppressedResult: false,
+                    returnFocusTo: StartSessionButton);
+            }
+            else if (TopLevel.GetTopLevel(this) is Window owner)
+            {
+                confirmed = await new ProviderDisclosureDialog(context).ShowDialog<bool>(owner);
+            }
+            else
             {
                 _session.CancelDisclosure();
                 RenderSessionState();
@@ -230,8 +267,6 @@ public partial class HomeView : UserControl
                 return;
             }
 
-            var dialog = new ProviderDisclosureDialog(context);
-            var confirmed = await dialog.ShowDialog<bool>(owner);
             if (confirmed)
             {
                 _session.ConfirmDisclosure();
@@ -428,12 +463,25 @@ public partial class HomeView : UserControl
 
     private async Task OpenSettingsApiSetupAsync(string? preferredProviderId = null)
     {
-        if (TopLevel.GetTopLevel(this) is not Window owner)
+        var mainWindow = _ownerWindow ?? TopLevel.GetTopLevel(this) as MainWindow;
+        var returnFocusTarget = _firstRecoveryAction ?? StartSessionButton;
+        bool saved;
+        if (mainWindow is not null)
+        {
+            saved = await mainWindow.ShowModalDialogAsync<bool>(
+                _ => new ApiKeySetupDialog(_sharedState, preferredProviderId, startInAddMode: true),
+                suppressedResult: false,
+                returnFocusTo: returnFocusTarget);
+        }
+        else if (TopLevel.GetTopLevel(this) is Window owner)
+        {
+            saved = await new ApiKeySetupDialog(_sharedState, preferredProviderId, startInAddMode: true).ShowDialog<bool>(owner);
+        }
+        else
         {
             return;
         }
 
-        var saved = await new ApiKeySetupDialog(_sharedState, preferredProviderId, startInAddMode: true).ShowDialog<bool>(owner);
         var activeProviderId = preferredProviderId ?? ResolveProviderId(EffectiveSelectedModelId);
         if (saved && IsCredentialAvailable(activeProviderId))
         {

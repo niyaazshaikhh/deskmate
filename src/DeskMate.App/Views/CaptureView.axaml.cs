@@ -46,15 +46,17 @@ public static class CaptureViewLogic
 public partial class CaptureView : UserControl
 {
     private MockUiStateStore _state = null!;
+    private MainWindow? _ownerWindow;
 
     public CaptureView()
     {
         InitializeComponent();
     }
 
-    public void Initialize(MockUiStateStore state)
+    public void Initialize(MockUiStateStore state, MainWindow? ownerWindow = null)
     {
         _state = state;
+        _ownerWindow = ownerWindow;
         UpdateSelection();
         UpdateCaptureStatus();
     }
@@ -85,16 +87,19 @@ public partial class CaptureView : UserControl
 
     private void OnFullScreenSourceClick(object? sender, RoutedEventArgs e) => SelectFullScreenSource();
 
-    private void SelectWindowSource()
-    {
-        _state.SelectCaptureSourceFromCapturePage(CaptureSource.Window);
-        UpdateSelection();
-    }
+    private void SelectWindowSource() => SelectCaptureSource(CaptureSource.Window);
 
-    private void SelectFullScreenSource()
+    private void SelectFullScreenSource() => SelectCaptureSource(CaptureSource.FullScreen);
+
+    private void SelectCaptureSource(CaptureSource source)
     {
-        _state.SelectCaptureSourceFromCapturePage(CaptureSource.FullScreen);
+        var changed = _state.Settings.CaptureSource != source;
+        _state.SelectCaptureSourceFromCapturePage(source);
         UpdateSelection();
+        if (changed)
+        {
+            _ownerWindow?.ShowToast("Default capture mode updated");
+        }
     }
 
     private void UpdateCaptureStatus()

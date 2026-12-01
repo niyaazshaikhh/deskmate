@@ -15,11 +15,13 @@
         MinHeight="432"
         CanResize="True"
         CanMaximize="False"
+        UseLayoutRounding="True"
         WindowDecorations="None"
         Background="Transparent">
     <Grid>
-      <Border Margin="8" Background="Transparent" BoxShadow="0 4 14 0 #2A000000">
-       <Border CornerRadius="18"
+      <Border x:Name="WindowShadowBorder" Margin="8" Background="Transparent" BoxShadow="0 4 14 0 #2A000000">
+       <Border x:Name="WindowFrame"
+               CornerRadius="18"
                BorderThickness="1"
                BorderBrush="{DynamicResource BorderBrush}"
                Background="{DynamicResource WindowSurfaceBrush}"
@@ -45,12 +47,12 @@
                             Orientation="Horizontal"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center">
-                    <Button x:Name="HomeTab" Classes="nav-tab active" Content="Home" Tag="Home" TabIndex="0" Click="OnNavigationTabClick" />
-                    <Button x:Name="ModelTab" Classes="nav-tab" Content="Model" Tag="Model" TabIndex="1" Click="OnNavigationTabClick" />
-                    <Button x:Name="CaptureTab" Classes="nav-tab" Content="Capture" Tag="Capture" TabIndex="2" Click="OnNavigationTabClick" />
-                    <Button x:Name="HistoryTab" Classes="nav-tab" Content="History" Tag="History" TabIndex="3" Click="OnNavigationTabClick" />
-                    <Button x:Name="SettingsTab" Classes="nav-tab" Content="Settings" Tag="Settings" TabIndex="4" Click="OnNavigationTabClick" />
-                    <Button x:Name="AboutTab" Classes="nav-tab" Content="About" Tag="About" TabIndex="5" Click="OnNavigationTabClick" />
+                    <Button x:Name="HomeTab" Classes="nav-tab active" Content="Home" Tag="Home" TabIndex="0" ToolTip.Tip="Home (Ctrl+1)" Click="OnNavigationTabClick" />
+                    <Button x:Name="ModelTab" Classes="nav-tab" Content="Model" Tag="Model" TabIndex="1" ToolTip.Tip="Model (Ctrl+2)" Click="OnNavigationTabClick" />
+                    <Button x:Name="CaptureTab" Classes="nav-tab" Content="Capture" Tag="Capture" TabIndex="2" ToolTip.Tip="Capture (Ctrl+3)" Click="OnNavigationTabClick" />
+                    <Button x:Name="HistoryTab" Classes="nav-tab" Content="History" Tag="History" TabIndex="3" ToolTip.Tip="History (Ctrl+4)" Click="OnNavigationTabClick" />
+                    <Button x:Name="SettingsTab" Classes="nav-tab" Content="Settings" Tag="Settings" TabIndex="4" ToolTip.Tip="Settings (Ctrl+5 / Ctrl+,)" Click="OnNavigationTabClick" />
+                    <Button x:Name="AboutTab" Classes="nav-tab" Content="About" Tag="About" TabIndex="5" ToolTip.Tip="About (Ctrl+6)" Click="OnNavigationTabClick" />
                 </StackPanel>
 
                 <StackPanel x:Name="WindowCaptionControls"
@@ -59,7 +61,8 @@
                             Spacing="4"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Center">
-                    <Button Classes="window-control"
+                    <Button x:Name="MinimizeCaptionButton"
+                            Classes="window-control"
                             ToolTip.Tip="Minimize"
                             AutomationProperties.Name="Minimize window"
                             TabIndex="6"
@@ -73,8 +76,9 @@
                                              IsHitTestVisible="False"
                                              IconData="{StaticResource IconMinimize}" />
                     </Button>
-                    <Button Classes="window-control close-control"
-                            ToolTip.Tip="Close"
+                    <Button x:Name="CloseCaptionButton"
+                            Classes="window-control close-control"
+                            ToolTip.Tip="Hide to tray"
                             AutomationProperties.Name="Close window"
                             TabIndex="7"
                             Click="OnCloseClick">
@@ -108,6 +112,41 @@
                                     VerticalContentAlignment="Stretch" />
                 </Grid>
             </ScrollViewer>
+
+            <Border x:Name="ToastOverlay"
+                    Grid.Row="1"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Bottom"
+                    Margin="24,0,24,18"
+                    Padding="14,8"
+                    CornerRadius="10"
+                    BorderThickness="1"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    Background="{DynamicResource CardSurfaceBrush}"
+                    BoxShadow="0 6 18 0 #26000000"
+                    Opacity="0"
+                    IsVisible="False"
+                    IsHitTestVisible="False">
+                <Border.Transitions>
+                    <Transitions>
+                        <DoubleTransition Property="Opacity" Duration="0:0:0.16" />
+                    </Transitions>
+                </Border.Transitions>
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <controls:LucideIcon Width="14"
+                                         Height="14"
+                                         VerticalAlignment="Center"
+                                         Foreground="{DynamicResource AccentBrush}"
+                                         IconData="{StaticResource IconCheck}" />
+                    <TextBlock x:Name="ToastTextBlock"
+                               FontSize="12.5"
+                               FontWeight="Medium"
+                               Foreground="{DynamicResource PrimaryTextBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               MaxWidth="420"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
         </Grid>
        </Border>
       </Border>
@@ -138,9 +177,22 @@
         </Style>
         <Style Selector="TextBlock#HeaderTitle">
             <Setter Property="Margin" Value="36,0,0,0" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         </Style>
         <Style Selector="Window.compact-width TextBlock#HeaderTitle">
             <Setter Property="Margin" Value="20,0,0,0" />
+        </Style>
+        <Style Selector="Window.window-inactive Border#WindowShadowBorder">
+            <Setter Property="BoxShadow" Value="0 2 8 0 #14000000" />
+        </Style>
+        <Style Selector="Window.window-inactive TextBlock#HeaderTitle">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+        </Style>
+        <Style Selector="Window.window-inactive StackPanel#NavigationTabs">
+            <Setter Property="Opacity" Value="0.72" />
+        </Style>
+        <Style Selector="Window.window-inactive StackPanel#WindowCaptionControls">
+            <Setter Property="Opacity" Value="0.65" />
         </Style>
         <Style Selector="StackPanel#WindowCaptionControls">
             <Setter Property="Margin" Value="0,0,28,0" />

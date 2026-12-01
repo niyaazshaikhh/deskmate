@@ -1,0 +1,115 @@
+using Avalonia.Input;
+using DeskMate.Domain;
+using DeskMate.Domain.Session;
+
+namespace DeskMate.App;
+
+public enum EscapeLayerAction
+{
+    None = 0,
+    CloseModal = 1,
+    CancelShortcutRecording = 2,
+    CloseComboBox = 3,
+    CloseHistoryInspector = 4
+}
+
+/// <summary>Resolves layered Escape dismissal priority for the main desktop shell.</summary>
+public static class LayeredEscapePolicy
+{
+    public static EscapeLayerAction ResolveLayer(
+        bool hasOpenModal,
+        bool isShortcutRecording,
+        bool hasOpenComboBox,
+        bool hasOpenHistoryInspector)
+    {
+        if (hasOpenModal)
+        {
+            return EscapeLayerAction.CloseModal;
+        }
+
+        if (isShortcutRecording)
+        {
+            return EscapeLayerAction.CancelShortcutRecording;
+        }
+
+        if (hasOpenComboBox)
+        {
+            return EscapeLayerAction.CloseComboBox;
+        }
+
+        if (hasOpenHistoryInspector)
+        {
+            return EscapeLayerAction.CloseHistoryInspector;
+        }
+
+        return EscapeLayerAction.None;
+    }
+}
+
+/// <summary>Routes window-level navigation shortcuts and suppression checks.</summary>
+public static class WindowShortcutRouter
+{
+    private static readonly string[] OrderedTabs = ["Home", "Model", "Capture", "History", "Settings", "About"];
+
+    public static bool ShouldSuppressWindowShortcuts(
+        bool isModalOpen,
+        bool isShortcutRecording,
+        bool isTextEntryFocused) =>
+        isModalOpen || isShortcutRecording || isTextEntryFocused;
+
+    public static bool TryResolveNavigationTab(Key key, KeyModifiers modifiers, out string tabName)
+    {
+        if (modifiers != KeyModifiers.Control)
+        {
+            tabName = string.Empty;
+            return false;
+        }
+
+        if (key == Key.OemComma)
+        {
+            tabName = "Settings";
+            return true;
+        }
+
+        var index = key switch
+        {
+            Key.D1 or Key.NumPad1 => 0,
+            Key.D2 or Key.NumPad2 => 1,
+            Key.D3 or Key.NumPad3 => 2,
+            Key.D4 or Key.NumPad4 => 3,
+            Key.D5 or Key.NumPad5 => 4,
+            Key.D6 or Key.NumPad6 => 5,
+            _ => -1
+        };
+
+        tabName = index >= 0 ? OrderedTabs[index] : string.Empty;
+        return index >= 0;
+    }
+}
+
+/// <summary>Determines when closing the main window requires active-session exit confirmation.</summary>
+public static class ExitGuardPolicy
+{
+    public static bool ShouldConfirmClose(CloseBehavior closeBehavior, SessionState sessionState) =>
+        closeBehavior == CloseBehavior.CloseApplication &&
+        sessionState is SessionState.Active or SessionState.Connecting;
+}
+
+/// <summary>Re-entrancy gate ensuring only one modal dialog owns focus and backdrop state at a time.</summary>
+public sealed class SingleModalGate
+{
+    public bool IsOpen { get; private set; }
+
+    public bool TryEnter()
+    {
+        if (IsOpen)
+        {
+            return false;
+        }
+
+        IsOpen = true;
+        return true;
+    }
+
+    public void Exit() => IsOpen = false;
+}

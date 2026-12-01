@@ -160,13 +160,21 @@ public partial class SettingsView : UserControl
             return;
         }
 
+        var mainWindow = _owner as MainWindow;
+        var previousModelId = _state.Settings.SelectedModelId;
+        var previousLevel = _state.Settings.ExtendedThinkingLevel;
+
         if (model.SupportsExtendedThinking)
         {
             var current = StringComparer.Ordinal.Equals(_state.Settings.SelectedModelId, model.Id)
                 ? _state.Settings.ExtendedThinkingLevel ?? model.DefaultExtendedThinkingLevel ?? ExtendedThinkingLevel.Low
                 : model.DefaultExtendedThinkingLevel ?? ExtendedThinkingLevel.Low;
-            var dialog = new ThinkingLevelDialog(current);
-            var level = await dialog.ShowDialog<ExtendedThinkingLevel?>(_owner);
+            var level = mainWindow is not null
+                ? await mainWindow.ShowModalDialogAsync<ExtendedThinkingLevel?>(
+                    _ => new ThinkingLevelDialog(current),
+                    suppressedResult: null,
+                    returnFocusTo: DefaultModelSelector)
+                : await new ThinkingLevelDialog(current).ShowDialog<ExtendedThinkingLevel?>(_owner);
             if (level is null)
             {
                 _initializing = true;
@@ -187,6 +195,11 @@ public partial class SettingsView : UserControl
             DefaultModelSelector.Focus();
         }
 
+        if (!StringComparer.Ordinal.Equals(previousModelId, _state.Settings.SelectedModelId) ||
+            previousLevel != _state.Settings.ExtendedThinkingLevel)
+        {
+            mainWindow?.ShowToast("Default model updated");
+        }
     }
 
     private void OnCaptureSelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -196,8 +209,13 @@ public partial class SettingsView : UserControl
             return;
         }
 
+        var changed = _state.Settings.CaptureSource != source;
         _state.SetDefaultCaptureSourceFromSettings(source);
         AutomationProperties.SetName(DefaultCaptureSelector, $"Default capture source, {(source == CaptureSource.Window ? "Capture a Window" : "Capture full Screen")} selected");
+        if (changed)
+        {
+            (_owner as MainWindow)?.ShowToast("Default capture mode updated");
+        }
     }
 
     private void OnCloseBehaviorSelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -216,6 +234,30 @@ public partial class SettingsView : UserControl
     private void OnDarkThemeClick(object? sender, RoutedEventArgs e) => ChangeTheme(AppearanceTheme.Dark);
 
     private void OnSystemThemeClick(object? sender, RoutedEventArgs e) => ChangeTheme(AppearanceTheme.System);
+
+    private void OnThemeSegmentKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Left or Key.Right) || e.KeyModifiers != KeyModifiers.None)
+        {
+            return;
+        }
+
+        Button[] buttons = [LightThemeButton, DarkThemeButton, SystemThemeButton];
+        AppearanceTheme[] themes = [AppearanceTheme.Light, AppearanceTheme.Dark, AppearanceTheme.System];
+        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        var currentIndex = Array.FindIndex(buttons, button => ReferenceEquals(button, focused));
+        if (currentIndex < 0)
+        {
+            return;
+        }
+
+        var nextIndex = e.Key == Key.Right
+            ? (currentIndex + 1) % buttons.Length
+            : (currentIndex + buttons.Length - 1) % buttons.Length;
+        ChangeTheme(themes[nextIndex]);
+        buttons[nextIndex].Focus();
+        e.Handled = true;
+    }
 
     private void ChangeTheme(AppearanceTheme theme)
     {
@@ -361,6 +403,7 @@ public partial class SettingsView : UserControl
         {
             _state.SetShortcut(shortcut);
             ShortcutReadout.Text = shortcut.ToString();
+            (_owner as MainWindow)?.ShowToast($"Shortcut updated to {shortcut}");
         }
 
         StopShortcutRecording(
@@ -371,6 +414,17 @@ public partial class SettingsView : UserControl
                 ShortcutRecordStatus.Conflict or ShortcutRecordStatus.Invalid => "warning",
                 _ => null
             });
+    }
+
+    public bool CancelShortcutRecording()
+    {
+        if (!_recordingShortcut)
+        {
+            return false;
+        }
+
+        StopShortcutRecording("Recording cancelled. The current shortcut is unchanged.");
+        return true;
     }
 
     private void StopShortcutRecording(string message, string? feedbackClass = null, bool focusEditButton = true)
@@ -402,19 +456,45 @@ public partial class SettingsView : UserControl
 
     private async void OnSetupApiClick(object? sender, RoutedEventArgs e)
     {
-        var dialog = new ApiKeySetupDialog(_state);
-        await dialog.ShowDialog<bool>(_owner);
+        if (_owner is MainWindow mainWindow)
+        {
+            await mainWindow.ShowModalDialogAsync<bool>(
+                _ => new ApiKeySetupDialog(_state),
+                suppressedResult: false,
+                returnFocusTo: SettingsApiSetupButton);
+        }
+        else
+        {
+            await new ApiKeySetupDialog(_state).ShowDialog<bool>(_owner);
+            SettingsApiSetupButton.Focus();
+        }
+
         UpdateApiKeyCardSummary();
-        SettingsApiSetupButton.Focus();
     }
 
     private async void OnSessionIconClick(object? sender, RoutedEventArgs e)
     {
         CloseTemporaryOpacityPreview();
-        var dialog = new SessionIconSettingsDialog(_state, _owner);
-        await dialog.ShowDialog(_owner);
+        SessionIconSettingsDialog? completedDialog;
+        if (_owner is MainWindow mainWindow)
+        {
+            completedDialog = await mainWindow.ShowModalWindowAsync(
+                owner => new SessionIconSettingsDialog(_state, owner),
+                SettingsSessionIconButton);
+        }
+        else
+        {
+            var dialog = new SessionIconSettingsDialog(_state, _owner);
+            await dialog.ShowDialog(_owner);
+            completedDialog = dialog;
+            SettingsSessionIconButton.Focus();
+        }
+
         UpdateSessionIconCardSummary();
-        SettingsSessionIconButton.Focus();
+        if (completedDialog?.HasChanges == true && _owner is MainWindow hostWindow)
+        {
+            hostWindow.ShowToast("Session icon settings updated");
+        }
     }
 
     private void UpdateApiKeyCardSummary()

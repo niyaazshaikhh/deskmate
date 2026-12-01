@@ -224,6 +224,7 @@ public partial class HistoryView : UserControl
     private TextBlock? _listFooterRetentionText;
     private Border? _inspectorHost;
     private readonly Dictionary<string, RowVisualEntry> _rowEntries = new(StringComparer.Ordinal);
+    private readonly List<RowVisualEntry> _orderedRows = [];
 
     private bool IsCompactWidth =>
         _isCompactWidth || Classes.Contains("compact-width");
@@ -309,16 +310,51 @@ public partial class HistoryView : UserControl
 
     private void OnHistoryKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Handled || _isEmptyMode || _state?.SelectedHistorySessionId is not string openId)
+        if (e.Handled || _isEmptyMode)
         {
             return;
         }
 
-        if (e.Key == Key.Escape)
+        if (e.Key == Key.Escape && _state?.SelectedHistorySessionId is string openId)
         {
             e.Handled = true;
             CloseInspectorAndRestoreRowFocus(openId);
+            return;
         }
+
+        if (e.KeyModifiers == KeyModifiers.None &&
+            e.Key is Key.Up or Key.Down or Key.Home or Key.End &&
+            _orderedRows.Count > 0)
+        {
+            var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+            var index = _orderedRows.FindIndex(entry => ReferenceEquals(entry.RowButton, focused));
+            if (index >= 0)
+            {
+                var nextIndex = e.Key switch
+                {
+                    Key.Down => Math.Min(_orderedRows.Count - 1, index + 1),
+                    Key.Up => Math.Max(0, index - 1),
+                    Key.Home => 0,
+                    Key.End => _orderedRows.Count - 1,
+                    _ => index
+                };
+                var target = _orderedRows[nextIndex].RowButton;
+                target.BringIntoView();
+                target.Focus();
+                e.Handled = true;
+            }
+        }
+    }
+
+    public bool CloseOpenInspector()
+    {
+        if (_isEmptyMode || _state?.SelectedHistorySessionId is not string openId)
+        {
+            return false;
+        }
+
+        CloseInspectorAndRestoreRowFocus(openId);
+        return true;
     }
 
     private void ShowEmptyState()
@@ -365,6 +401,7 @@ public partial class HistoryView : UserControl
         _listFooterRetentionText = null;
         _inspectorHost = null;
         _rowEntries.Clear();
+        _orderedRows.Clear();
     }
 
     private Control BuildEmptyCard()
@@ -456,6 +493,7 @@ public partial class HistoryView : UserControl
     private void BuildPopulatedLayout(IReadOnlyList<HistoryRecord> records)
     {
         _rowEntries.Clear();
+        _orderedRows.Clear();
 
         _populatedLayoutGrid = new Grid
         {
@@ -496,6 +534,7 @@ public partial class HistoryView : UserControl
         {
             var entry = BuildSessionRow(record);
             _rowEntries[record.Id] = entry;
+            _orderedRows.Add(entry);
             rowsStack.Children.Add(entry.RowButton);
         }
 
@@ -957,8 +996,8 @@ public partial class HistoryView : UserControl
             VerticalAlignment = VerticalAlignment.Top
         };
         closeButton.Classes.Add("history-close-btn");
-        AutomationProperties.SetName(closeButton, "Close session details");
-        ToolTip.SetTip(closeButton, "Close session details (Esc)");
+        AutomationProperties.SetName(closeButton, "Close details");
+        ToolTip.SetTip(closeButton, "Close details (Esc)");
 
         var closeIcon = new LucideIcon
         {

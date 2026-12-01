@@ -20,6 +20,8 @@ public partial class SessionIconSettingsDialog : Window
     private bool _adjustingControl;
     private bool _draggingPreview;
 
+    public bool HasChanges { get; private set; }
+
     public SessionIconSettingsDialog() : this(new MockUiStateStore(), null)
     {
     }
@@ -76,6 +78,11 @@ public partial class SessionIconSettingsDialog : Window
             return;
         }
 
+        if (_state.Settings.SessionIconOpacity.Value != percent)
+        {
+            HasChanges = true;
+        }
+
         _state.SetSessionIconOpacity(percent);
         OpacityValueText.Text = $"{percent}%";
         TriggerLivePreview();
@@ -93,6 +100,11 @@ public partial class SessionIconSettingsDialog : Window
         {
             SizeSlider.Value = sizePercent;
             return;
+        }
+
+        if (_state.Settings.SessionIconSize.Value != sizePercent)
+        {
+            HasChanges = true;
         }
 
         _state.SetSessionIconSize(sizePercent);
@@ -188,8 +200,34 @@ public partial class SessionIconSettingsDialog : Window
 
     private void OnBlackColorClick(object? sender, RoutedEventArgs e) => SelectColor(OverlayIconColor.Black);
 
+    private void OnColorSegmentKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Left or Key.Right) || e.KeyModifiers != KeyModifiers.None)
+        {
+            return;
+        }
+
+        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        if (!ReferenceEquals(focused, WhiteColorButton) && !ReferenceEquals(focused, BlackColorButton))
+        {
+            return;
+        }
+
+        var nextColor = ReferenceEquals(focused, WhiteColorButton)
+            ? OverlayIconColor.Black
+            : OverlayIconColor.White;
+        SelectColor(nextColor);
+        (nextColor == OverlayIconColor.White ? WhiteColorButton : BlackColorButton).Focus();
+        e.Handled = true;
+    }
+
     private void SelectColor(OverlayIconColor color)
     {
+        if (_state.Settings.SessionIconColor != color)
+        {
+            HasChanges = true;
+        }
+
         _state.SetSessionIconColor(color);
         ApplyColorChoice(color);
         TriggerLivePreview();

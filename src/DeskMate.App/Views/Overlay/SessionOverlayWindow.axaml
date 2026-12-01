@@ -9,6 +9,7 @@
         MaxHeight="56"
         CanResize="False"
         CanMaximize="False"
+        UseLayoutRounding="True"
         ShowInTaskbar="False"
         ShowActivated="False"
         Focusable="False"

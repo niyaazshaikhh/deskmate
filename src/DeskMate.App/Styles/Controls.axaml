@@ -830,4 +830,101 @@
     </Style>
     <Style Selector="Viewbox.capsule-spinner.spinning">
     </Style>
+
+    <!-- Consistent interactive pointer cursors -->
+    <Style Selector="Button, ToggleButton, ComboBox, ComboBoxItem, CheckBox, Slider.phase-slider">
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <!-- Themed ToolTip matching Light/Dark eye-comfort tokens -->
+    <Style Selector="ToolTip">
+        <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="10,6" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="MaxWidth" Value="300" />
+    </Style>
+
+    <!-- Sleek auto-hiding ScrollBar styling for all ScrollViewer hosts -->
+    <Style Selector="ScrollViewer">
+        <Setter Property="AllowAutoHide" Value="True" />
+    </Style>
+    <Style Selector="ScrollBar:vertical">
+        <Setter Property="Width" Value="8" />
+        <Setter Property="MinWidth" Value="8" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="1,4" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Track Minimum="{TemplateBinding Minimum}"
+                       Maximum="{TemplateBinding Maximum}"
+                       Value="{TemplateBinding Value, Mode=TwoWay}"
+                       ViewportSize="{TemplateBinding ViewportSize}"
+                       Orientation="{TemplateBinding Orientation}"
+                       IsDirectionReversed="True">
+                    <Track.DecreaseButton>
+                        <RepeatButton Name="PART_PageUpButton" Background="Transparent" BorderThickness="0" Focusable="False" Opacity="0" />
+                    </Track.DecreaseButton>
+                    <Track.IncreaseButton>
+                        <RepeatButton Name="PART_PageDownButton" Background="Transparent" BorderThickness="0" Focusable="False" Opacity="0" />
+                    </Track.IncreaseButton>
+                    <Track.Thumb>
+                        <Thumb Cursor="Hand" MinHeight="24">
+                            <Thumb.Template>
+                                <ControlTemplate>
+                                    <Border CornerRadius="3"
+                                            Margin="1,0"
+                                            Background="{DynamicResource AccessibleTertiaryTextBrush}"
+                                            Opacity="0.38" />
+                                </ControlTemplate>
+                            </Thumb.Template>
+                        </Thumb>
+                    </Track.Thumb>
+                </Track>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ScrollBar:vertical:pointerover /template/ Thumb Border">
+        <Setter Property="Opacity" Value="0.65" />
+    </Style>
+    <Style Selector="ScrollBar:horizontal">
+        <Setter Property="Height" Value="8" />
+        <Setter Property="MinHeight" Value="8" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="4,1" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Track Minimum="{TemplateBinding Minimum}"
+                       Maximum="{TemplateBinding Maximum}"
+                       Value="{TemplateBinding Value, Mode=TwoWay}"
+                       ViewportSize="{TemplateBinding ViewportSize}"
+                       Orientation="{TemplateBinding Orientation}">
+                    <Track.DecreaseButton>
+                        <RepeatButton Name="PART_PageUpButton" Background="Transparent" BorderThickness="0" Focusable="False" Opacity="0" />
+                    </Track.DecreaseButton>
+                    <Track.IncreaseButton>
+                        <RepeatButton Name="PART_PageDownButton" Background="Transparent" BorderThickness="0" Focusable="False" Opacity="0" />
+                    </Track.IncreaseButton>
+                    <Track.Thumb>
+                        <Thumb Cursor="Hand" MinWidth="24">
+                            <Thumb.Template>
+                                <ControlTemplate>
+                                    <Border CornerRadius="3"
+                                            Margin="0,1"
+                                            Background="{DynamicResource AccessibleTertiaryTextBrush}"
+                                            Opacity="0.38" />
+                                </ControlTemplate>
+                            </Thumb.Template>
+                        </Thumb>
+                    </Track.Thumb>
+                </Track>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ScrollBar:horizontal:pointerover /template/ Thumb Border">
+        <Setter Property="Opacity" Value="0.65" />
+    </Style>
 </Styles>

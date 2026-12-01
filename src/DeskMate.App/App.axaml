@@ -21,6 +21,7 @@
             <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}" />
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
             <Setter Property="Background" Value="{DynamicResource WindowSurfaceBrush}" />
+            <Setter Property="UseLayoutRounding" Value="True" />
         </Style>
     </Application.Styles>
 </Application>

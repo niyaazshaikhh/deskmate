@@ -247,6 +247,7 @@
                                     HorizontalContentAlignment="Center"
                                     VerticalContentAlignment="Center"
                                     Content="Edit"
+                                    ToolTip.Tip="Record a custom start/stop keyboard shortcut"
                                     Click="OnEditShortcutClick"
                                     AutomationProperties.Name="Edit session shortcut (mock only)" />
                         </Grid>
@@ -333,7 +334,8 @@
                             VerticalAlignment="Center">
                         <Grid ColumnDefinitions="*,*,*"
                               HorizontalAlignment="Stretch"
-                              VerticalAlignment="Stretch">
+                              VerticalAlignment="Stretch"
+                              KeyDown="OnThemeSegmentKeyDown">
                             <Button x:Name="LightThemeButton"
                                     Grid.Column="0"
                                     Classes="theme-segment"
@@ -387,6 +389,7 @@
                     Classes="settings-action-card"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    ToolTip.Tip="Manage provider API keys"
                     Click="OnSetupApiClick"
                     AutomationProperties.Name="Set up API key. View, edit, or add keys securely. No keys configured.">
                 <Grid ColumnDefinitions="20,*,Auto"
@@ -425,6 +428,7 @@
                     Classes="settings-action-card"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    ToolTip.Tip="Customize overlay size, opacity, and icon color"
                     Click="OnSessionIconClick"
                     AutomationProperties.Name="Session icon. Opacity 100%, Size 100%, White.">
                 <Grid ColumnDefinitions="20,*,Auto"

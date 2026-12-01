@@ -1,0 +1,84 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:DeskMate.App.Controls"
+        x:Class="DeskMate.App.Views.Dialogs.ConfirmCloseSessionDialog"
+        Title="End active session and exit?"
+        Width="464"
+        SizeToContent="Height"
+        MinWidth="380"
+        CanResize="False"
+        CanMaximize="False"
+        UseLayoutRounding="True"
+        WindowDecorations="None"
+        WindowStartupLocation="CenterOwner"
+        Background="Transparent"
+        Opened="OnDialogOpened"
+        Closed="OnDialogClosed"
+        KeyDown="OnDialogKeyDown">
+    <Border Margin="12"
+            BoxShadow="0 8 24 0 #36000000"
+            Background="{DynamicResource WindowSurfaceBrush}"
+            BorderBrush="{DynamicResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="16"
+            Padding="22">
+        <StackPanel Spacing="18">
+            <Grid ColumnDefinitions="24,*"
+                  ColumnSpacing="12"
+                  Background="Transparent"
+                  PointerPressed="OnHeaderPointerPressed">
+                <controls:LucideIcon Grid.Column="0"
+                                     Width="22"
+                                     Height="22"
+                                     IconData="{StaticResource IconAlertTriangle}"
+                                     Foreground="{DynamicResource WarningBrush}"
+                                     VerticalAlignment="Top"
+                                     Margin="0,2,0,0"
+                                     IsHitTestVisible="False" />
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Text="End active session and exit?"
+                               FontSize="18"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource PrimaryTextBrush}"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="A session is currently active. Closing DeskMate will end the session."
+                               FontSize="13.5"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        Spacing="10">
+                <Button x:Name="CancelExitButton"
+                        Classes="phase-secondary dialog-footer-button"
+                        MinWidth="104"
+                        Height="40"
+                        CornerRadius="20"
+                        Content="Cancel"
+                        Click="OnCancelClick"
+                        AutomationProperties.Name="Cancel closing DeskMate and keep the session open" />
+                <Button x:Name="ConfirmExitButton"
+                        Classes="phase-primary dialog-footer-button"
+                        MinWidth="156"
+                        Height="40"
+                        CornerRadius="20"
+                        Content="End session &amp; exit"
+                        Click="OnConfirmClick"
+                        AutomationProperties.Name="End active session and exit DeskMate" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+
+    <Window.Styles>
+        <Style Selector="Button.dialog-footer-button">
+            <Setter Property="Height" Value="40" />
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="CornerRadius" Value="20" />
+            <Setter Property="Padding" Value="18,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </Window.Styles>
+</Window>
