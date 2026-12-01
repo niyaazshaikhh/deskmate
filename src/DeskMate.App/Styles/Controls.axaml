@@ -18,11 +18,27 @@
     </Style>
     <Style Selector="Button.phase-primary:pointerover">
         <Setter Property="Background" Value="{DynamicResource PrimaryActionHoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionHoverBrush}" />
+    </Style>
+    <Style Selector="Button.phase-primary:pointerover /template/ Border#PART_Border">
+        <Setter Property="Background" Value="{DynamicResource PrimaryActionHoverBrush}" />
+    </Style>
+    <Style Selector="Button.phase-primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource PrimaryActionHoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
     </Style>
     <Style Selector="Button.phase-primary:pressed">
         <Setter Property="Background" Value="{DynamicResource PrimaryActionPressedBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionPressedBrush}" />
+    </Style>
+    <Style Selector="Button.phase-primary:pressed /template/ Border#PART_Border">
+        <Setter Property="Background" Value="{DynamicResource PrimaryActionPressedBrush}" />
+    </Style>
+    <Style Selector="Button.phase-primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource PrimaryActionPressedBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
     </Style>
     <Style Selector="Button.phase-primary:focus">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />

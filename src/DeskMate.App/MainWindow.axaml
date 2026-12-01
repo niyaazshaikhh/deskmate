@@ -79,16 +79,23 @@
                         IsHitTestVisible="False" />
             </Grid>
 
-            <ScrollViewer Grid.Row="1"
+            <ScrollViewer x:Name="PageScrollViewer"
+                          Grid.Row="1"
                           HorizontalScrollBarVisibility="Disabled"
                           VerticalScrollBarVisibility="Auto">
-                <StackPanel Margin="36,20,36,24" Spacing="20">
-                    <ContentControl x:Name="PageContent" />
+                <Grid RowDefinitions="*,Auto"
+                      MinHeight="{Binding Viewport.Height, ElementName=PageScrollViewer}">
+                    <ContentControl x:Name="PageContent"
+                                    Grid.Row="0"
+                                    Margin="36,20,36,20"
+                                    VerticalAlignment="Center" />
                     <TextBlock x:Name="VersionText"
+                               Grid.Row="1"
+                               Margin="36,0,36,24"
                                HorizontalAlignment="Right"
                                FontSize="{DynamicResource FontSizeMetadata}"
                                Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
-                </StackPanel>
+                </Grid>
             </ScrollViewer>
         </Grid>
        </Border>

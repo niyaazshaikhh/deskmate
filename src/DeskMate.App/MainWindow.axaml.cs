@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using DeskMate.Application;
 using DeskMate.App.Views;
 using DeskMate.App.Views.Installer;
@@ -157,6 +158,18 @@ public partial class MainWindow : Window
             "About" => _aboutView,
             _ => CreatePlaceholder(tabName)
         };
+    }
+
+    public void NavigateToSettingsShortcut()
+    {
+        NavigateTo("Settings");
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (PageContent.Content is SettingsView settingsView)
+            {
+                settingsView.FocusKeyboardShortcutEdit();
+            }
+        });
     }
 
     private void UpdateNavigationAccessibility(string selectedTabName)

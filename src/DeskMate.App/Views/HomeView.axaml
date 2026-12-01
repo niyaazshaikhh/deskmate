@@ -5,7 +5,7 @@
       <StackPanel x:Name="HomeContent" Spacing="40">
         <StackPanel x:Name="HomeHero" HorizontalAlignment="Center" Spacing="0">
             <!-- Crop the supplied black app mark to its reference viewBox. -->
-            <Viewbox Width="56" Height="42" Stretch="Uniform" AutomationProperties.Name="DeskMate mark">
+            <Viewbox Width="89.6" Height="67.2" Stretch="Uniform" AutomationProperties.Name="DeskMate mark">
                 <Canvas Width="7200" Height="4000" ClipToBounds="True">
                     <Path Width="11000" Height="8500" Canvas.Left="-2000" Canvas.Top="-2200" Stretch="None" Fill="#000000" Data="M3790.1 2523.19l3419.8 0c909.66,0 1653.92,744.26 1653.92,1653.92l0 145.77c0,909.66 -744.26,1653.92 -1653.92,1653.92l-3419.8 0c-909.66,0 -1653.92,-744.26 -1653.92,-1653.92l0 -145.77c0,-909.66 744.26,-1653.92 1653.92,-1653.92z" />
                     <Path Width="11000" Height="8500" Canvas.Left="-2000" Canvas.Top="-2200" Stretch="None" Fill="#FFFFFF" Data="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49z" />
@@ -19,10 +19,10 @@
                 <Grid Width="276" Height="52">
                     <Viewbox Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="28,0,0,0" Stretch="Uniform">
                         <Canvas Width="24" Height="24">
-                            <Path Width="24" Height="24" Stretch="None" Fill="#FFFFFF" Data="{StaticResource IconPlay}" />
+                            <Path Width="24" Height="24" Stretch="None" Fill="{DynamicResource PrimaryActionTextBrush}" Data="{StaticResource IconPlay}" />
                         </Canvas>
                     </Viewbox>
-                    <TextBlock Text="Start Session" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Text="Start Session" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryActionTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Grid>
             </Button>
             <TextBlock Text="No screen or microphone capture is active." Margin="0,10,0,0" FontSize="13" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" HorizontalAlignment="Center" />
@@ -107,7 +107,7 @@
         <ContentControl x:Name="RecoveryCardHost" />
 
         <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16">
-            <Button Grid.Column="0" Classes="support-card" AutomationProperties.Name="Quick Start: choose the default model" Click="OnQuickStartClick">
+            <Button Grid.Column="0" Classes="support-card" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.Name="Quick Start: choose the default model" Click="OnQuickStartClick">
                 <Grid ColumnDefinitions="22,*,12" ColumnSpacing="12" VerticalAlignment="Center">
                     <Path Grid.Column="0" Classes="support-icon" Data="{StaticResource IconSparkle}" VerticalAlignment="Top" />
                     <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
@@ -117,8 +117,8 @@
                     <Path Grid.Column="2" Classes="support-chevron" Data="{StaticResource IconChevronRight}" VerticalAlignment="Center" />
                 </Grid>
             </Button>
-            <Border Grid.Column="1" Classes="support-card-static">
-                <Grid ColumnDefinitions="22,*" ColumnSpacing="12" VerticalAlignment="Center">
+            <Button x:Name="KeyboardShortcutCard" Grid.Column="1" Classes="support-card" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.Name="Keyboard shortcut: open Settings to edit the Ctrl plus Alt plus G shortcut" Click="OnShortcutCardClick">
+                <Grid ColumnDefinitions="22,*,12" ColumnSpacing="12" VerticalAlignment="Center">
                     <Path Grid.Column="0" Classes="support-icon" Data="{StaticResource IconKeyboard}" VerticalAlignment="Top" />
                     <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
                         <TextBlock Text="Keyboard shortcut" FontSize="15" FontWeight="SemiBold" />
@@ -127,9 +127,10 @@
                             <TextBlock Text="Ctrl + Alt + G" FontSize="11.5" Foreground="{DynamicResource PrimaryTextBrush}" FontWeight="Medium" />
                         </Border>
                     </StackPanel>
+                    <Path Grid.Column="2" Classes="support-chevron" Data="{StaticResource IconChevronRight}" VerticalAlignment="Center" />
                 </Grid>
-            </Border>
-            <Button Grid.Column="2" Classes="support-card" AutomationProperties.Name="Recent Activity: open History" Click="OnRecentActivityClick">
+            </Button>
+            <Button Grid.Column="2" Classes="support-card" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.Name="Recent Activity: open History" Click="OnRecentActivityClick">
                 <Grid ColumnDefinitions="22,*,12" ColumnSpacing="12" VerticalAlignment="Center">
                     <Path Grid.Column="0" Classes="support-icon" Data="{StaticResource IconHistoryRewind}" VerticalAlignment="Top" />
                     <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
@@ -218,6 +219,8 @@
             <Setter Property="CornerRadius" Value="16" />
             <Setter Property="Padding" Value="14,12" />
             <Setter Property="Height" Value="112" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
@@ -230,14 +233,6 @@
         <Style Selector="Button.support-card:focus">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
             <Setter Property="BorderThickness" Value="2" />
-        </Style>
-        <Style Selector="Border.support-card-static">
-            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="16" />
-            <Setter Property="Padding" Value="14,12" />
-            <Setter Property="Height" Value="112" />
         </Style>
         <Style Selector="Path.support-icon">
             <Setter Property="Width" Value="22" />

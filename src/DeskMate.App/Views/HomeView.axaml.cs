@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using DeskMate.App;
 using DeskMate.App.Views.Dialogs;
 using DeskMate.App.Views.Overlay;
 using DeskMate.Application.Session;
@@ -49,6 +50,18 @@ public partial class HomeView : UserControl
     private void OnQuickStartClick(object? sender, RoutedEventArgs e) => _navigate("Model");
 
     private void OnRecentActivityClick(object? sender, RoutedEventArgs e) => _navigate("History");
+
+    private void OnShortcutCardClick(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is MainWindow mainWindow)
+        {
+            mainWindow.NavigateToSettingsShortcut();
+        }
+        else
+        {
+            _navigate("Settings");
+        }
+    }
 
     private void InitializeMockStateSwitcher()
     {

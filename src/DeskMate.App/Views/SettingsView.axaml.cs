@@ -38,6 +38,12 @@ public partial class SettingsView : UserControl
         _initializing = false;
     }
 
+    public void FocusKeyboardShortcutEdit()
+    {
+        ShortcutEditButton.BringIntoView();
+        ShortcutEditButton.Focus();
+    }
+
     private void PopulateModelOptions()
     {
         DefaultModelSelector.Items.Clear();
