@@ -2,34 +2,215 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:DeskMate.App.Controls"
              x:Class="DeskMate.App.Views.HistoryView"
-             VerticalAlignment="Stretch">
-    <Grid RowDefinitions="Auto,*">
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,18">
-            <StackPanel Grid.Column="0" Spacing="4">
+             VerticalAlignment="Stretch"
+             KeyDown="OnHistoryKeyDown">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.history-primary-text">
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+
+        <Style Selector="TextBlock.history-secondary-text">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+        </Style>
+
+        <Style Selector="TextBlock.history-tertiary-text">
+            <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
+        </Style>
+
+        <Style Selector="TextBlock.history-warning-text">
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+        </Style>
+
+        <Style Selector="TextBlock.history-success-text">
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+        </Style>
+
+        <Style Selector="TextBlock.history-error-text">
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+        </Style>
+
+        <Style Selector="TextBlock.history-column-header">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="LetterSpacing" Value="0.6" />
+            <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style Selector="Button.history-mode-tab">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Padding" Value="14,6" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+
+        <Style Selector="Button.history-mode-tab:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HoverCardSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+
+        <Style Selector="Button.history-mode-tab.selected">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <Style Selector="Button.history-mode-tab.selected:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+
+        <Style Selector="Button.history-mode-tab:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+
+        <Style Selector="Border.history-card-shell">
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="ClipToBounds" Value="True" />
+        </Style>
+
+        <Style Selector="Border.history-header-strip">
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+
+        <Style Selector="Border.history-footer-strip">
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+        </Style>
+
+        <Style Selector="Border.history-muted-circle">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+
+        <Style Selector="Button.history-row">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="14,11" />
+            <Setter Property="MinHeight" Value="58" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+
+        <Style Selector="Button.history-row:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HoverCardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HoverCardBorderBrush}" />
+        </Style>
+
+        <Style Selector="Button.history-row:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        </Style>
+
+        <Style Selector="Button.history-row.selected">
+            <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SelectedCardBorderBrush}" />
+        </Style>
+
+        <Style Selector="Button.history-row.selected:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SelectedCardBorderBrush}" />
+        </Style>
+
+        <Style Selector="Button.history-row:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+
+        <Style Selector="Button.history-close-btn">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+
+        <Style Selector="Button.history-close-btn:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HoverCardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HoverCardBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+
+        <Style Selector="Button.history-close-btn:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+
+        <Style Selector="Button.history-close-btn:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+
+        <Style Selector="Border.history-stat-tile">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="12,9" />
+        </Style>
+
+        <Style Selector="Border.history-timeline-line">
+            <Setter Property="Width" Value="1.5" />
+            <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*"
+          RowSpacing="16"
+          VerticalAlignment="Stretch">
+        <Grid Grid.Row="0"
+              ColumnDefinitions="*,Auto"
+              ColumnSpacing="16">
+            <StackPanel Grid.Column="0"
+                        Spacing="4">
                 <TextBlock Text="History"
-                           FontSize="{DynamicResource FontSizePageTitleCompact}"
-                           FontWeight="Bold" />
+                           FontSize="{StaticResource FontSizePageTitleCompact}"
+                           FontWeight="Bold"
+                           Classes="history-primary-text" />
                 <TextBlock Text="Review sessions from the last 90 days."
                            FontSize="14"
-                           Foreground="{DynamicResource SecondaryTextBrush}"
-                           TextWrapping="Wrap" />
+                           Classes="history-secondary-text" />
             </StackPanel>
 
             <Border Grid.Column="1"
-                    Classes="history-toggle-pill"
-                    VerticalAlignment="Top"
-                    Margin="0,2,0,0">
-                <StackPanel Orientation="Horizontal" Spacing="2">
-                    <Button x:Name="EmptyViewButton"
-                            Classes="history-view-toggle active"
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource MutedSurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="20"
+                    Padding="4">
+                <StackPanel Orientation="Horizontal"
+                            Spacing="4">
+                    <Button x:Name="EmptyStateButton"
+                            Classes="history-mode-tab selected"
                             Content="Empty"
-                            Click="OnEmptyViewClick"
-                            AutomationProperties.Name="Show empty History mock state" />
-                    <Button x:Name="PopulatedViewButton"
-                            Classes="history-view-toggle"
+                            Click="OnEmptyViewClick" />
+                    <Button x:Name="PopulatedStateButton"
+                            Classes="history-mode-tab"
                             Content="Populated"
-                            Click="OnPopulatedViewClick"
-                            AutomationProperties.Name="Show populated History mock state" />
+                            Click="OnPopulatedViewClick" />
                 </StackPanel>
             </Border>
         </Grid>
@@ -41,193 +222,4 @@
                         HorizontalContentAlignment="Stretch"
                         VerticalContentAlignment="Stretch" />
     </Grid>
-
-    <UserControl.Styles>
-        <Style Selector="TextBlock.history-primary-copy">
-            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-        </Style>
-        <Style Selector="TextBlock.history-secondary-copy">
-            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
-        </Style>
-        <Style Selector="TextBlock.history-tertiary-copy">
-            <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
-        </Style>
-        <Style Selector="TextBlock.history-timeline-time">
-            <Setter Property="FontFeatures" Value="tnum" />
-            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
-        </Style>
-
-        <Style Selector="Border.history-toggle-pill">
-            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
-            <Setter Property="CornerRadius" Value="16" />
-            <Setter Property="Padding" Value="3" />
-        </Style>
-        <Style Selector="Button.history-view-toggle">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Height" Value="26" />
-            <Setter Property="MinHeight" Value="26" />
-            <Setter Property="MinWidth" Value="0" />
-            <Setter Property="CornerRadius" Value="13" />
-            <Setter Property="Padding" Value="12,0" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="Medium" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="FocusAdorner" Value="{x:Null}" />
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="{TemplateBinding CornerRadius}"
-                            Padding="{TemplateBinding Padding}">
-                        <ContentPresenter Background="Transparent"
-                                          Foreground="{TemplateBinding Foreground}"
-                                          Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-        </Style>
-        <Style Selector="Button.history-view-toggle:pointerover">
-            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-        </Style>
-        <Style Selector="Button.history-view-toggle:focus-visible">
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-        </Style>
-        <Style Selector="Button.history-view-toggle.active">
-            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
-
-        <Style Selector="Border.history-empty-panel">
-            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="16" />
-            <Setter Property="MinHeight" Value="200" />
-            <Setter Property="Padding" Value="24" />
-        </Style>
-        <Style Selector="Border.history-empty-icon-circle">
-            <Setter Property="Width" Value="64" />
-            <Setter Property="Height" Value="64" />
-            <Setter Property="CornerRadius" Value="32" />
-            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-        </Style>
-        <Style Selector="controls|LucideIcon.history-empty-icon">
-            <Setter Property="Width" Value="28" />
-            <Setter Property="Height" Value="28" />
-            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-
-        <Style Selector="Button.history-session-row">
-            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="14" />
-            <Setter Property="Padding" Value="14,12" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="FocusAdorner" Value="{x:Null}" />
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="{TemplateBinding CornerRadius}"
-                            Padding="{TemplateBinding Padding}">
-                        <ContentPresenter Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-        </Style>
-        <Style Selector="Button.history-session-row:pointerover">
-            <Setter Property="Background" Value="{DynamicResource HoverCardSurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource HoverCardBorderBrush}" />
-        </Style>
-        <Style Selector="Button.history-session-row:focus-visible">
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="BorderThickness" Value="1.5" />
-            <Setter Property="Padding" Value="13.5,11.5" />
-        </Style>
-        <Style Selector="Button.history-session-row.selected">
-            <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource SelectedCardBorderBrush}" />
-            <Setter Property="BorderThickness" Value="1.5" />
-            <Setter Property="Padding" Value="13.5,11.5" />
-        </Style>
-        <Style Selector="Button.history-session-row.selected:pointerover">
-            <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource SelectedCardBorderBrush}" />
-        </Style>
-
-        <Style Selector="Border.history-session-badge">
-            <Setter Property="Width" Value="34" />
-            <Setter Property="Height" Value="34" />
-            <Setter Property="CornerRadius" Value="17" />
-            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style Selector="controls|LucideIcon.history-badge-icon">
-            <Setter Property="Width" Value="16" />
-            <Setter Property="Height" Value="16" />
-            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-
-        <Style Selector="Border.history-detail-card">
-            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="16" />
-            <Setter Property="Padding" Value="22,14" />
-            <Setter Property="VerticalAlignment" Value="Stretch" />
-        </Style>
-        <Style Selector="Border.history-divider">
-            <Setter Property="Height" Value="1" />
-            <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
-        </Style>
-        <Style Selector="Border.history-stat-tile">
-            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="Padding" Value="14,8" />
-        </Style>
-        <Style Selector="Border.history-timeline-line">
-            <Setter Property="Width" Value="1.5" />
-            <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="VerticalAlignment" Value="Stretch" />
-        </Style>
-        <Style Selector="Ellipse.history-timeline-dot">
-            <Setter Property="Width" Value="8" />
-            <Setter Property="Height" Value="8" />
-            <Setter Property="Fill" Value="{DynamicResource BorderBrush}" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style Selector="Ellipse.history-timeline-dot.endpoint">
-            <Setter Property="Fill" Value="{DynamicResource PrimaryTextBrush}" />
-        </Style>
-        <Style Selector="Ellipse.history-timeline-dot.warning">
-            <Setter Property="Fill" Value="{DynamicResource WarningBrush}" />
-        </Style>
-    </UserControl.Styles>
 </UserControl>

@@ -245,6 +245,49 @@ public sealed class MockUiStateStoreTests
         Assert.Equal(2, notifications);
     }
 
+    [Fact]
+    public void HistorySelection_StartsUnselectedWithNullDetailSession()
+    {
+        var store = new MockUiStateStore();
+
+        Assert.Equal(2, store.History.Count);
+        Assert.Null(store.SelectedHistorySessionId);
+        Assert.Null(store.SelectedHistorySession);
+    }
+
+    [Fact]
+    public void HistorySelection_SelectToggleClearAndUnknownIdsBehavePredictably()
+    {
+        var store = new MockUiStateStore();
+        var notifications = new List<string?>();
+        store.SelectedHistorySessionChanged += notifications.Add;
+
+        // Selecting a valid session opens that session cleanly
+        Assert.True(store.SelectHistorySession("mock-session-2026-11-28-a"));
+        Assert.Equal("mock-session-2026-11-28-a", store.SelectedHistorySessionId);
+        Assert.Equal("mock-session-2026-11-28-a", store.SelectedHistorySession?.Id);
+
+        // Selecting the already-selected session deduplicates notifications
+        Assert.False(store.SelectHistorySession("mock-session-2026-11-28-a"));
+
+        // Clicking/selecting a different session switches cleanly
+        Assert.True(store.ToggleHistorySession("mock-session-2026-11-21-b"));
+        Assert.Equal("mock-session-2026-11-21-b", store.SelectedHistorySessionId);
+        Assert.Equal("mock-session-2026-11-21-b", store.SelectedHistorySession?.Id);
+
+        // Clicking the already-selected row again closes the detail panel back to full width
+        Assert.True(store.ToggleHistorySession("mock-session-2026-11-21-b"));
+        Assert.Null(store.SelectedHistorySessionId);
+        Assert.Null(store.SelectedHistorySession);
+
+        // Clear and unknown/blank inputs remain null without spurious notifications
+        Assert.False(store.ClearHistorySelection());
+        Assert.False(store.SelectHistorySession("non-existent-session"));
+        Assert.False(store.SelectHistorySession("   "));
+
+        Assert.Equal(["mock-session-2026-11-28-a", "mock-session-2026-11-21-b", null], notifications);
+    }
+
     private static HistoryRecord MinimalRecord(string id, DateTimeOffset endedAtUtc) =>
         new(
             id,

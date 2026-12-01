@@ -31,6 +31,7 @@ public sealed class MockUiStateStore
     private readonly Dictionary<string, long> _providerCredentialRevisions = new(StringComparer.Ordinal);
     private AppSettings _settings = AppSettings.Defaults;
     private OverlayPosition? _sessionOverlayPosition;
+    private string? _selectedHistorySessionId;
 
     public AppSettings Settings
     {
@@ -80,6 +81,88 @@ public sealed class MockUiStateStore
     public event Action<AppSettings>? SettingsChanged;
     public event Action? CredentialsChanged;
     public event Action<OverlayPosition>? SessionOverlayPositionChanged;
+    public event Action<string?>? SelectedHistorySessionChanged;
+
+    public string? SelectedHistorySessionId
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _selectedHistorySessionId;
+            }
+        }
+    }
+
+    public HistoryRecord? SelectedHistorySession
+    {
+        get
+        {
+            string? selectedId;
+            lock (_sync)
+            {
+                selectedId = _selectedHistorySessionId;
+            }
+
+            if (string.IsNullOrWhiteSpace(selectedId))
+            {
+                return null;
+            }
+
+            return History.FirstOrDefault(record => StringComparer.Ordinal.Equals(record.Id, selectedId));
+        }
+    }
+
+    /// <summary>
+    /// Selects a retained History record by ID, or clears selection when null, blank, or unknown.
+    /// Returns true only when the active selection changed.
+    /// </summary>
+    public bool SelectHistorySession(string? sessionId)
+    {
+        var normalized = !string.IsNullOrWhiteSpace(sessionId)
+            && History.Any(record => StringComparer.Ordinal.Equals(record.Id, sessionId))
+            ? sessionId
+            : null;
+
+        lock (_sync)
+        {
+            if (StringComparer.Ordinal.Equals(_selectedHistorySessionId, normalized))
+            {
+                return false;
+            }
+
+            _selectedHistorySessionId = normalized;
+        }
+
+        SelectedHistorySessionChanged?.Invoke(normalized);
+        return true;
+    }
+
+    /// <summary>
+    /// Clears any active History inspector selection so the session list returns to full width.
+    /// </summary>
+    public bool ClearHistorySelection() => SelectHistorySession(null);
+
+    /// <summary>
+    /// Opens the requested History record in the detail inspector, or closes it when already selected.
+    /// </summary>
+    public bool ToggleHistorySession(string? sessionId)
+    {
+        if (string.IsNullOrWhiteSpace(sessionId))
+        {
+            return ClearHistorySelection();
+        }
+
+        string? currentId;
+        lock (_sync)
+        {
+            currentId = _selectedHistorySessionId;
+        }
+
+        return StringComparer.Ordinal.Equals(currentId, sessionId)
+            ? ClearHistorySelection()
+            : SelectHistorySession(sessionId);
+    }
 
     /// <summary>
     /// Stores the finalized floating overlay coordinates once after a move completes, returning

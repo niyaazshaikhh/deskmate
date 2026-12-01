@@ -2,524 +2,1428 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Shapes;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using DeskMate.Application;
+using Avalonia.Threading;
 using DeskMate.App.Controls;
+using DeskMate.Application;
 using DeskMate.Domain;
 
 namespace DeskMate.App.Views;
 
-public partial class HistoryView : UserControl
+public enum HistoryTimelineVisualKind
 {
-    private MockUiStateStore _state = null!;
-    private string? _selectedRecordId;
-    private bool _showPopulated;
+    Endpoint,
+    Operational,
+    Warning,
+    Success,
+    Error
+}
 
-    public HistoryView()
+public sealed record HistorySessionStatusInfo(string Label, bool IsInterrupted, bool HasFailure);
+
+/// <summary>
+/// Pure formatting and status-classification helpers for History rows and the on-demand timeline inspector.
+/// Keeps view rendering, theme styling, and unit tests aligned around approved operational metadata only.
+/// </summary>
+public static class HistoryViewLogic
+{
+    public const string RetentionFooterCopy =
+        "90-day retention · operational events only, no transcript or captured media";
+
+    public const string SelectRowHintCopy = "Select a session to inspect its timeline";
+    public const string CloseInspectorHintCopy = "Click selected row again or press Esc to close";
+
+    public static string FormatSessionBadge(string recordId) => recordId switch
     {
-        InitializeComponent();
-        ShowEmptyState();
+        "mock-session-2026-11-28-a" => "Session #0142",
+        "mock-session-2026-11-21-b" => "Session #0139",
+        _ => recordId
+    };
+
+    public static string ResolveModelShortLabel(string modelId)
+    {
+        var model = MockModelCatalog.FindModel(modelId);
+        return model is not null ? model.DisplayName : modelId;
     }
 
-    public void Initialize(MockUiStateStore state)
+    public static string ResolveCaptureLabel(HistoryCaptureKind kind) => kind switch
     {
-        _state = state;
-        _selectedRecordId = _state.History.FirstOrDefault()?.Id;
-        ShowEmptyState();
-    }
+        HistoryCaptureKind.Window => "Window",
+        HistoryCaptureKind.FullScreen => "Main display",
+        _ => kind.ToString()
+    };
 
-    private void OnEmptyViewClick(object? sender, RoutedEventArgs e) => ShowEmptyState();
-
-    private void OnPopulatedViewClick(object? sender, RoutedEventArgs e) => ShowPopulatedState();
-
-    private void ShowEmptyState()
+    public static HistorySessionStatusInfo ResolveSessionStatus(HistoryRecord record)
     {
-        _showPopulated = false;
-        SetToggleState();
-        HistoryStateContent.Content = new Border
+        ArgumentNullException.ThrowIfNull(record);
+
+        if (record.Events.Any(e => e.Kind == HistoryLifecycleKind.ConnectionFailed))
         {
-            Classes = { "history-empty-panel" },
-            Child = new StackPanel
-            {
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                Spacing = 10,
-                Children =
-                {
-                    new Border
-                    {
-                        Classes = { "history-empty-icon-circle" },
-                        Child = CreateIcon("IconHistory", "history-empty-icon")
-                    },
-                    new TextBlock
-                    {
-                        Text = "No sessions yet",
-                        FontSize = 18,
-                        FontWeight = FontWeight.SemiBold,
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        Classes = { "history-primary-copy" }
-                    },
-                    new TextBlock
-                    {
-                        Text = "Start a session, and it will appear here after it ends.",
-                        FontSize = 13,
-                        TextWrapping = TextWrapping.Wrap,
-                        TextAlignment = TextAlignment.Center,
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        MaxWidth = 380,
-                        Classes = { "history-secondary-copy" }
-                    }
-                }
-            }
-        };
-    }
-
-    private void ShowPopulatedState()
-    {
-        _showPopulated = true;
-        SetToggleState();
-
-        var records = _state.History.OrderByDescending(record => record.StartedAtUtc).ToArray();
-        if (records.Length == 0)
-        {
-            ShowEmptyState();
-            return;
+            return new HistorySessionStatusInfo("Connection failed", IsInterrupted: false, HasFailure: true);
         }
 
-        if (records.All(record => !StringComparer.Ordinal.Equals(record.Id, _selectedRecordId)))
+        var interrupted = record.Events.Any(e => e.Kind == HistoryLifecycleKind.SessionInterrupted);
+        if (!interrupted)
         {
-            _selectedRecordId = records[0].Id;
+            return new HistorySessionStatusInfo("Completed", IsInterrupted: false, HasFailure: false);
         }
 
-        var selected = records.First(record => StringComparer.Ordinal.Equals(record.Id, _selectedRecordId));
-        var columns = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("1*,1.18*"),
-            ColumnSpacing = 20,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch
-        };
-        columns.Children.Add(BuildRecentSessions(records));
-        var detail = BuildSessionDetails(selected, Array.IndexOf(records, selected));
-        Grid.SetColumn(detail, 1);
-        columns.Children.Add(detail);
-        HistoryStateContent.Content = columns;
+        var resumed = record.Events.Any(e => e.Kind == HistoryLifecycleKind.SessionResumed);
+        return new HistorySessionStatusInfo(
+            resumed ? "Interrupted & resumed" : "Interrupted",
+            IsInterrupted: true,
+            HasFailure: false);
     }
 
-    private Control BuildRecentSessions(IReadOnlyList<HistoryRecord> records)
+    public static HistoryTimelineVisualKind ResolveTimelineVisualKind(HistoryLifecycleKind kind) => kind switch
     {
-        var list = new StackPanel
-        {
-            Spacing = 10,
-            VerticalAlignment = VerticalAlignment.Top
-        };
+        HistoryLifecycleKind.SessionActivated or HistoryLifecycleKind.SessionEnded => HistoryTimelineVisualKind.Endpoint,
+        HistoryLifecycleKind.SessionInterrupted => HistoryTimelineVisualKind.Warning,
+        HistoryLifecycleKind.SessionResumed => HistoryTimelineVisualKind.Success,
+        HistoryLifecycleKind.ConnectionFailed => HistoryTimelineVisualKind.Error,
+        _ => HistoryTimelineVisualKind.Operational
+    };
 
-        list.Children.Add(new TextBlock
-        {
-            Text = "Recent sessions",
-            FontSize = 14,
-            FontWeight = FontWeight.SemiBold,
-            Classes = { "history-primary-copy" }
-        });
-
-        for (var index = 0; index < records.Count; index++)
-        {
-            var record = records[index];
-            var modelName = MockModelCatalog.FindModel(record.ModelId)?.DisplayName ?? "Model unavailable";
-            var durationLabel = FormatActiveDuration(record.CumulativeActiveDuration);
-            var timestampLabel = FormatTimestampWithZone(record.StartedAtUtc, record.TimeZoneId);
-
-            var badge = new Border
-            {
-                Classes = { "history-session-badge" },
-                Child = CreateIcon("IconCheck", "history-badge-icon")
-            };
-
-            var middle = new StackPanel
-            {
-                Spacing = 2,
-                VerticalAlignment = VerticalAlignment.Center,
-                Children =
-                {
-                    new TextBlock
-                    {
-                        Text = $"Session #{142 - index:0000}",
-                        FontSize = 14,
-                        FontWeight = FontWeight.SemiBold,
-                        Classes = { "history-primary-copy" }
-                    },
-                    new TextBlock
-                    {
-                        Text = modelName,
-                        FontSize = 12,
-                        TextTrimming = TextTrimming.CharacterEllipsis,
-                        Classes = { "history-secondary-copy" }
-                    }
-                }
-            };
-            Grid.SetColumn(middle, 1);
-
-            var right = new StackPanel
-            {
-                Spacing = 2,
-                VerticalAlignment = VerticalAlignment.Center,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                Children =
-                {
-                    new TextBlock
-                    {
-                        Text = durationLabel,
-                        FontSize = 12.5,
-                        FontWeight = FontWeight.Medium,
-                        HorizontalAlignment = HorizontalAlignment.Right,
-                        Classes = { "history-primary-copy" }
-                    },
-                    new TextBlock
-                    {
-                        Text = timestampLabel,
-                        FontSize = 12,
-                        HorizontalAlignment = HorizontalAlignment.Right,
-                        Classes = { "history-secondary-copy" }
-                    }
-                }
-            };
-            Grid.SetColumn(right, 2);
-
-            var rowGrid = new Grid
-            {
-                ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
-                ColumnSpacing = 12,
-                Children = { badge, middle, right }
-            };
-
-            var button = new Button
-            {
-                Content = rowGrid,
-                Tag = record.Id
-            };
-            var rowSelected = StringComparer.Ordinal.Equals(record.Id, _selectedRecordId);
-            AutomationProperties.SetName(
-                button,
-                $"{(rowSelected ? "Selected" : "Select")} session {142 - index:0000}, {modelName}, {durationLabel}");
-            button.Classes.Add("history-session-row");
-            if (rowSelected)
-            {
-                button.Classes.Add("selected");
-            }
-
-            button.Click += OnSessionClick;
-            list.Children.Add(button);
-        }
-
-        list.Children.Add(new TextBlock
-        {
-            Text = "Select a session to view its details.",
-            FontSize = 12,
-            Margin = new Thickness(0, 2, 0, 0),
-            Classes = { "history-tertiary-copy" }
-        });
-
-        return list;
-    }
-
-    private Control BuildSessionDetails(HistoryRecord record, int index)
+    public static string FormatElapsedOffset(DateTimeOffset sessionStartUtc, DateTimeOffset eventUtc)
     {
-        var modelName = MockModelCatalog.FindModel(record.ModelId)?.DisplayName ?? "Model unavailable";
-        var header = new StackPanel
-        {
-            Spacing = 2,
-            Children =
-            {
-                new TextBlock
-                {
-                    Text = $"Session #{142 - index:0000}",
-                    FontSize = 18,
-                    FontWeight = FontWeight.Bold,
-                    Classes = { "history-primary-copy" }
-                },
-                new TextBlock
-                {
-                    Text = $"{FormatDateRangeWithZone(record.StartedAtUtc, record.EndedAtUtc, record.TimeZoneId)} · {CaptureLabel(record.CaptureKind)}",
-                    FontSize = 12.5,
-                    TextWrapping = TextWrapping.Wrap,
-                    Classes = { "history-secondary-copy" }
-                }
-            }
-        };
-
-        var divider = new Border
-        {
-            Classes = { "history-divider" },
-            Margin = new Thickness(0, 8, 0, 8)
-        };
-        Grid.SetRow(divider, 1);
-
-        var summaryGrid = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,*"),
-            ColumnSpacing = 12
-        };
-        summaryGrid.Children.Add(MetadataCell("DURATION", FormatActiveDuration(record.CumulativeActiveDuration)));
-        var modelCell = MetadataCell("MODEL", modelName);
-        Grid.SetColumn(modelCell, 1);
-        summaryGrid.Children.Add(modelCell);
-
-        var summarySection = new StackPanel
-        {
-            Spacing = 6,
-            Children =
-            {
-                new TextBlock
-                {
-                    Text = "Session summary",
-                    FontSize = 13.5,
-                    FontWeight = FontWeight.SemiBold,
-                    Classes = { "history-primary-copy" }
-                },
-                summaryGrid
-            }
-        };
-        Grid.SetRow(summarySection, 2);
-
-        var activityHeader = new TextBlock
-        {
-            Text = "Essential activity",
-            FontSize = 13.5,
-            FontWeight = FontWeight.SemiBold,
-            Margin = new Thickness(0, 10, 0, 6),
-            Classes = { "history-primary-copy" }
-        };
-        Grid.SetRow(activityHeader, 3);
-
-        var orderedEvents = record.Events.OrderBy(item => item.OccurredAtUtc).ToArray();
-        var timeline = new StackPanel
-        {
-            Spacing = 0,
-            VerticalAlignment = VerticalAlignment.Top
-        };
-        for (var i = 0; i < orderedEvents.Length; i++)
-        {
-            var item = orderedEvents[i];
-            var isFirst = i == 0;
-            var isLast = i == orderedEvents.Length - 1;
-            var isInterrupted = item.Kind == HistoryLifecycleKind.SessionInterrupted;
-
-            var connectorGrid = new Grid
-            {
-                RowDefinitions = new RowDefinitions("*,*")
-            };
-            if (!isFirst)
-            {
-                var topLine = new Border { Classes = { "history-timeline-line" } };
-                Grid.SetRow(topLine, 0);
-                connectorGrid.Children.Add(topLine);
-            }
-            if (!isLast)
-            {
-                var bottomLine = new Border { Classes = { "history-timeline-line" } };
-                Grid.SetRow(bottomLine, 1);
-                connectorGrid.Children.Add(bottomLine);
-            }
-
-            var dot = new Ellipse { Classes = { "history-timeline-dot" } };
-            if (isFirst || isLast)
-            {
-                dot.Classes.Add("endpoint");
-            }
-            else if (isInterrupted)
-            {
-                dot.Classes.Add("warning");
-            }
-            Grid.SetRowSpan(dot, 2);
-            connectorGrid.Children.Add(dot);
-
-            var label = new TextBlock
-            {
-                Text = EventLabel(item.Kind),
-                FontSize = 12.5,
-                VerticalAlignment = VerticalAlignment.Center,
-                Classes = { "history-primary-copy" }
-            };
-            Grid.SetColumn(label, 1);
-
-            var time = new TextBlock
-            {
-                Text = FormatEventTime(item.OccurredAtUtc, record.TimeZoneId),
-                FontSize = 11.5,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center,
-                Classes = { "history-timeline-time" }
-            };
-            Grid.SetColumn(time, 2);
-
-            var eventRow = new Grid
-            {
-                ColumnDefinitions = new ColumnDefinitions("20,*,Auto"),
-                ColumnSpacing = 8,
-                MinHeight = 20,
-                Children = { connectorGrid, label, time }
-            };
-            timeline.Children.Add(eventRow);
-        }
-        Grid.SetRow(timeline, 4);
-
-        var footer = new TextBlock
-        {
-            Text = "90-day retention · operational events only, no transcript or captured media",
-            FontSize = 11.5,
-            Margin = new Thickness(0, 8, 0, 0),
-            TextWrapping = TextWrapping.Wrap,
-            Classes = { "history-tertiary-copy" }
-        };
-        Grid.SetRow(footer, 5);
-
-        var content = new Grid
-        {
-            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,*,Auto"),
-            Children = { header, divider, summarySection, activityHeader, timeline, footer }
-        };
-
-        return new Border
-        {
-            Classes = { "history-detail-card" },
-            Child = content
-        };
+        var delta = eventUtc >= sessionStartUtc ? eventUtc - sessionStartUtc : TimeSpan.Zero;
+        return delta.TotalHours >= 1
+            ? string.Format(
+                CultureInfo.InvariantCulture,
+                "+{0}:{1:00}:{2:00}",
+                (int)delta.TotalHours,
+                delta.Minutes,
+                delta.Seconds)
+            : string.Format(
+                CultureInfo.InvariantCulture,
+                "+{0:00}:{1:00}",
+                delta.Minutes,
+                delta.Seconds);
     }
 
-    private static Border MetadataCell(string label, string value)
+    public static string ResolveEventTitle(HistoryLifecycleKind kind) => kind switch
     {
-        return new Border
-        {
-            Classes = { "history-stat-tile" },
-            Child = new StackPanel
-            {
-                Spacing = 2,
-                Children =
-                {
-                    new TextBlock
-                    {
-                        Text = label,
-                        FontSize = 11,
-                        FontWeight = FontWeight.SemiBold,
-                        Classes = { "history-tertiary-copy" }
-                    },
-                    new TextBlock
-                    {
-                        Text = value,
-                        FontSize = 13.5,
-                        FontWeight = FontWeight.Bold,
-                        TextWrapping = TextWrapping.Wrap,
-                        Classes = { "history-primary-copy" }
-                    }
-                }
-            }
-        };
-    }
+        HistoryLifecycleKind.SessionActivated => "Session started",
+        HistoryLifecycleKind.ConnectionSucceeded => "Connected to provider",
+        HistoryLifecycleKind.CaptureStarted => "Capture started",
+        HistoryLifecycleKind.SessionInterrupted => "Session interrupted",
+        HistoryLifecycleKind.SessionResumed => "Session resumed",
+        HistoryLifecycleKind.CaptureStopped => "Capture stopped",
+        HistoryLifecycleKind.SessionEnded => "Session ended",
+        HistoryLifecycleKind.ConnectionFailed => "Provider connection failed",
+        _ => kind.ToString()
+    };
 
-    private void OnSessionClick(object? sender, RoutedEventArgs e)
+    public static string ResolveEventDetail(
+        HistoryLifecycleKind kind,
+        DateTimeOffset sessionStartUtc,
+        DateTimeOffset eventUtc)
     {
-        if (sender is Button { Tag: string recordId })
+        var offset = FormatElapsedOffset(sessionStartUtc, eventUtc);
+        var suffix = kind switch
         {
-            _selectedRecordId = recordId;
-            ShowPopulatedState();
-        }
-    }
-
-    private void SetToggleState()
-    {
-        SetActive(EmptyViewButton, !_showPopulated);
-        SetActive(PopulatedViewButton, _showPopulated);
-        AutomationProperties.SetName(EmptyViewButton, $"Show empty History mock state{(!_showPopulated ? ", selected" : string.Empty)}");
-        AutomationProperties.SetName(PopulatedViewButton, $"Show populated History mock state{(_showPopulated ? ", selected" : string.Empty)}");
-    }
-
-    private static void SetActive(Button button, bool active)
-    {
-        button.Classes.Remove("active");
-        if (active)
-        {
-            button.Classes.Add("active");
-        }
-    }
-
-    private static LucideIcon CreateIcon(string resourceKey, string styleClass) =>
-        new()
-        {
-            IconData = Avalonia.Application.Current?.FindResource(resourceKey) as Geometry,
-            Classes = { styleClass }
+            HistoryLifecycleKind.SessionActivated => "Activation confirmed",
+            HistoryLifecycleKind.ConnectionSucceeded => "Transport ready",
+            HistoryLifecycleKind.CaptureStarted => "Capture feed active",
+            HistoryLifecycleKind.SessionInterrupted => "Active timer paused",
+            HistoryLifecycleKind.SessionResumed => "Connection & timer restored",
+            HistoryLifecycleKind.CaptureStopped => "Capture source released",
+            HistoryLifecycleKind.SessionEnded => "Session closed",
+            HistoryLifecycleKind.ConnectionFailed => "Retry required before resume",
+            _ => "Operational event"
         };
 
-    private static string FormatTimestampWithZone(DateTimeOffset utc, string timeZoneId)
-    {
-        var (local, abbr) = ConvertToZone(utc, timeZoneId);
-        return $"{local.ToString("MMM d, yyyy · h:mm tt", CultureInfo.InvariantCulture)} {abbr}";
+        return $"{offset} · {suffix}";
     }
 
-    private static string FormatDateRangeWithZone(DateTimeOffset startUtc, DateTimeOffset endUtc, string timeZoneId)
+    public static string FormatActiveDuration(TimeSpan activeDuration, bool includeActiveSuffix = true)
     {
-        var (startLocal, abbr) = ConvertToZone(startUtc, timeZoneId);
-        var (endLocal, _) = ConvertToZone(endUtc, timeZoneId);
-        return $"{startLocal.ToString("MMM d, yyyy · h:mm tt", CultureInfo.InvariantCulture)}–{endLocal.ToString("h:mm tt", CultureInfo.InvariantCulture)} {abbr}";
+        var minutes = Math.Max(1, (int)Math.Round(activeDuration.TotalMinutes));
+        return includeActiveSuffix ? $"{minutes} min active" : $"{minutes} min";
     }
 
-    private static string FormatEventTime(DateTimeOffset utc, string timeZoneId)
+    public static string FormatStartTimestampWithZone(HistoryRecord record)
     {
-        var (local, _) = ConvertToZone(utc, timeZoneId);
-        return local.ToString("h:mm:ss tt", CultureInfo.InvariantCulture);
+        ArgumentNullException.ThrowIfNull(record);
+        var local = ConvertToZone(record.StartedAtUtc, record.TimeZoneId);
+        var tz = ResolveTimeZoneAbbreviation(record.TimeZoneId, local);
+        return string.Format(CultureInfo.InvariantCulture, "{0:MMM d, yyyy · HH:mm} {1}", local, tz);
     }
 
-    private static (DateTimeOffset Local, string Abbreviation) ConvertToZone(DateTimeOffset utc, string timeZoneId)
+    public static string FormatDateRangeWithZone(HistoryRecord record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        var startLocal = ConvertToZone(record.StartedAtUtc, record.TimeZoneId);
+        var endLocal = ConvertToZone(record.EndedAtUtc, record.TimeZoneId);
+        var tz = ResolveTimeZoneAbbreviation(record.TimeZoneId, startLocal);
+        return string.Format(
+            CultureInfo.InvariantCulture,
+            "{0:MMM d, yyyy · HH:mm} – {1:HH:mm} {2}",
+            startLocal,
+            endLocal,
+            tz);
+    }
+
+    public static string FormatEventTimeWithZone(DateTimeOffset utc, string timeZoneId)
+    {
+        var local = ConvertToZone(utc, timeZoneId);
+        var tz = ResolveTimeZoneAbbreviation(timeZoneId, local);
+        return string.Format(CultureInfo.InvariantCulture, "{0:HH:mm:ss} {1}", local, tz);
+    }
+
+    public static DateTimeOffset ConvertToZone(DateTimeOffset utc, string timeZoneId)
     {
         try
         {
             var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
-            var local = TimeZoneInfo.ConvertTime(utc, zone);
-            return (local, ResolveTimeZoneAbbreviation(timeZoneId, local, zone));
+            return TimeZoneInfo.ConvertTime(utc, zone);
         }
         catch (TimeZoneNotFoundException)
         {
-            return (utc, "UTC");
+            return utc;
         }
         catch (InvalidTimeZoneException)
         {
-            return (utc, "UTC");
+            return utc;
         }
     }
 
-    private static string ResolveTimeZoneAbbreviation(string timeZoneId, DateTimeOffset local, TimeZoneInfo zone) =>
-        timeZoneId switch
+    public static string ResolveTimeZoneAbbreviation(string timeZoneId, DateTimeOffset localTime) => timeZoneId switch
+    {
+        "Asia/Kolkata" => "IST",
+        "America/Los_Angeles" => TimeZoneInfo.FindSystemTimeZoneById("America/Los_Angeles").IsDaylightSavingTime(localTime)
+            ? "PDT"
+            : "PST",
+        _ => string.Format(CultureInfo.InvariantCulture, "UTC{0:+00;-00;+00}:{1:00}", localTime.Offset.Hours, Math.Abs(localTime.Offset.Minutes))
+    };
+}
+
+public partial class HistoryView : UserControl
+{
+    private sealed record RowVisualEntry(
+        HistoryRecord Record,
+        Button RowButton,
+        Grid FullContent,
+        Grid CompactContent,
+        LucideIcon ChevronIcon);
+
+    private MockUiStateStore? _state;
+    private bool _isEmptyMode = true;
+    private bool _subscribed;
+
+    private Grid? _populatedLayoutGrid;
+    private Border? _listCard;
+    private Grid? _fullListHeaderRow;
+    private Grid? _compactListHeaderRow;
+    private TextBlock? _listFooterHintText;
+    private TextBlock? _listFooterRetentionText;
+    private Border? _inspectorHost;
+    private readonly Dictionary<string, RowVisualEntry> _rowEntries = new(StringComparer.Ordinal);
+
+    public HistoryView()
+    {
+        InitializeComponent();
+    }
+
+    public void Initialize(MockUiStateStore state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+
+        if (_state is not null && _subscribed)
         {
-            "Asia/Kolkata" => "IST",
-            "America/Los_Angeles" => zone.IsDaylightSavingTime(local) ? "PDT" : "PST",
-            "UTC" => "UTC",
-            _ => timeZoneId
+            _state.SelectedHistorySessionChanged -= OnStoreHistorySelectionChanged;
+            _subscribed = false;
+        }
+
+        _state = state;
+        _state.SelectedHistorySessionChanged += OnStoreHistorySelectionChanged;
+        _subscribed = true;
+
+        _state.ClearHistorySelection();
+        ShowEmptyState();
+    }
+
+    private void OnEmptyViewClick(object? sender, RoutedEventArgs e)
+    {
+        _state?.ClearHistorySelection();
+        ShowEmptyState();
+    }
+
+    private void OnPopulatedViewClick(object? sender, RoutedEventArgs e)
+    {
+        _state?.ClearHistorySelection();
+        ShowPopulatedState();
+    }
+
+    private void OnStoreHistorySelectionChanged(string? selectedId)
+    {
+        if (_isEmptyMode || _populatedLayoutGrid is null)
+        {
+            return;
+        }
+
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            UpdatePopulatedSelection(selectedId);
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(() => UpdatePopulatedSelection(selectedId));
+        }
+    }
+
+    private void OnHistoryKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || _isEmptyMode || _state?.SelectedHistorySessionId is not string openId)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            CloseInspectorAndRestoreRowFocus(openId);
+        }
+    }
+
+    private void ShowEmptyState()
+    {
+        _isEmptyMode = true;
+        ClearPopulatedReferences();
+        UpdateModeButtons();
+        HistoryStateContent.Content = BuildEmptyCard();
+    }
+
+    private void ShowPopulatedState()
+    {
+        _isEmptyMode = false;
+        UpdateModeButtons();
+
+        var records = _state?.History ?? HistoryRetention.RetainRecent(MockHistory.Records, MockHistory.SnapshotUtc);
+        if (records.Count == 0)
+        {
+            ClearPopulatedReferences();
+            HistoryStateContent.Content = BuildEmptyCard();
+            return;
+        }
+
+        BuildPopulatedLayout(records);
+        UpdatePopulatedSelection(_state?.SelectedHistorySessionId);
+        HistoryStateContent.Content = _populatedLayoutGrid;
+    }
+
+    private void UpdateModeButtons()
+    {
+        EmptyStateButton.Classes.Set("selected", _isEmptyMode);
+        PopulatedStateButton.Classes.Set("selected", !_isEmptyMode);
+        AutomationProperties.SetName(EmptyStateButton, _isEmptyMode ? "Empty state, selected" : "Empty state");
+        AutomationProperties.SetName(PopulatedStateButton, !_isEmptyMode ? "Populated state, selected" : "Populated state");
+    }
+
+    private void ClearPopulatedReferences()
+    {
+        _populatedLayoutGrid = null;
+        _listCard = null;
+        _fullListHeaderRow = null;
+        _compactListHeaderRow = null;
+        _listFooterHintText = null;
+        _listFooterRetentionText = null;
+        _inspectorHost = null;
+        _rowEntries.Clear();
+    }
+
+    private Control BuildEmptyCard()
+    {
+        var card = new Border();
+        card.Classes.Add("history-card-shell");
+
+        var root = new Grid
+        {
+            RowDefinitions = new RowDefinitions("*,Auto")
         };
 
-    private static string FormatActiveDuration(TimeSpan duration) =>
-        duration.TotalHours >= 1
-            ? $"{(int)duration.TotalHours} hr {duration.Minutes:00} min"
-            : $"{(int)duration.TotalMinutes} min {duration.Seconds:00} sec";
+        var iconShell = new Border
+        {
+            Width = 52,
+            Height = 52,
+            CornerRadius = new CornerRadius(26),
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        iconShell.Classes.Add("history-muted-circle");
 
-    private static string CaptureLabel(HistoryCaptureKind captureKind) => captureKind switch
-    {
-        HistoryCaptureKind.Window => "Capture a Window",
-        HistoryCaptureKind.FullScreen => "Capture full Screen",
-        _ => "Unknown"
-    };
+        var historyIcon = new LucideIcon
+        {
+            Width = 22,
+            Height = 22,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            IconData = ResolveIcon("IconHistory")
+        };
+        BindBrush(historyIcon, ForegroundProperty, "SecondaryTextBrush");
+        iconShell.Child = historyIcon;
 
-    private static string EventLabel(HistoryLifecycleKind kind) => kind switch
+        var title = new TextBlock
+        {
+            Text = "No sessions yet",
+            FontSize = 17,
+            FontWeight = FontWeight.SemiBold,
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        title.Classes.Add("history-primary-text");
+
+        var subtitle = new TextBlock
+        {
+            Text = "Start a session, and it will appear here after it ends.",
+            FontSize = 13,
+            TextWrapping = TextWrapping.Wrap,
+            TextAlignment = TextAlignment.Center,
+            MaxWidth = 380,
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        subtitle.Classes.Add("history-secondary-text");
+
+        var centerStack = new StackPanel
+        {
+            Spacing = 12,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(32, 40)
+        };
+        centerStack.Children.Add(iconShell);
+        centerStack.Children.Add(title);
+        centerStack.Children.Add(subtitle);
+
+        var footerText = new TextBlock
+        {
+            Text = HistoryViewLogic.RetentionFooterCopy,
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        footerText.Classes.Add("history-tertiary-text");
+
+        var footerStrip = new Border
+        {
+            Padding = new Thickness(20, 11),
+            Child = footerText
+        };
+        footerStrip.Classes.Add("history-footer-strip");
+
+        Grid.SetRow(centerStack, 0);
+        Grid.SetRow(footerStrip, 1);
+        root.Children.Add(centerStack);
+        root.Children.Add(footerStrip);
+
+        card.Child = root;
+        return card;
+    }
+
+    private void BuildPopulatedLayout(IReadOnlyList<HistoryRecord> records)
     {
-        HistoryLifecycleKind.SessionActivated => "Session started",
-        HistoryLifecycleKind.ConnectionSucceeded => "Connection established",
-        HistoryLifecycleKind.CaptureStarted => "Screen capture started",
-        HistoryLifecycleKind.SessionInterrupted => "Session interrupted",
-        HistoryLifecycleKind.SessionResumed => "Session resumed",
-        HistoryLifecycleKind.CaptureStopped => "Screen capture stopped",
-        HistoryLifecycleKind.SessionEnded => "Session ended",
-        HistoryLifecycleKind.ConnectionFailed => "Connection failed",
-        _ => "Session event"
-    };
+        _rowEntries.Clear();
+
+        _populatedLayoutGrid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,0"),
+            ColumnSpacing = 0,
+            VerticalAlignment = VerticalAlignment.Stretch
+        };
+
+        var listShell = new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,*,Auto")
+        };
+
+        // Header bar: switches cleanly between full-width column headings and compact list header
+        _fullListHeaderRow = BuildFullListHeader();
+        _compactListHeaderRow = BuildCompactListHeader(records.Count);
+        _compactListHeaderRow.IsVisible = false;
+
+        var headerContainer = new Grid();
+        headerContainer.Children.Add(_fullListHeaderRow);
+        headerContainer.Children.Add(_compactListHeaderRow);
+
+        var headerBorder = new Border
+        {
+            Padding = new Thickness(25, 11),
+            Child = headerContainer
+        };
+        headerBorder.Classes.Add("history-header-strip");
+
+        // Rows container
+        var rowsStack = new StackPanel
+        {
+            Spacing = 6,
+            Margin = new Thickness(10, 10)
+        };
+
+        foreach (var record in records)
+        {
+            var entry = BuildSessionRow(record);
+            _rowEntries[record.Id] = entry;
+            rowsStack.Children.Add(entry.RowButton);
+        }
+
+        // Bottom footer strip
+        _listFooterHintText = new TextBlock
+        {
+            Text = HistoryViewLogic.SelectRowHintCopy,
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        _listFooterHintText.Classes.Add("history-tertiary-text");
+
+        _listFooterRetentionText = new TextBlock
+        {
+            Text = HistoryViewLogic.RetentionFooterCopy,
+            FontSize = 12,
+            TextAlignment = TextAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        _listFooterRetentionText.Classes.Add("history-tertiary-text");
+
+        var footerGrid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            ColumnSpacing = 16
+        };
+        Grid.SetColumn(_listFooterHintText, 0);
+        Grid.SetColumn(_listFooterRetentionText, 1);
+        footerGrid.Children.Add(_listFooterHintText);
+        footerGrid.Children.Add(_listFooterRetentionText);
+
+        var footerBorder = new Border
+        {
+            Padding = new Thickness(20, 11),
+            Child = footerGrid
+        };
+        footerBorder.Classes.Add("history-footer-strip");
+
+        Grid.SetRow(headerBorder, 0);
+        Grid.SetRow(rowsStack, 1);
+        Grid.SetRow(footerBorder, 2);
+
+        listShell.Children.Add(headerBorder);
+        listShell.Children.Add(rowsStack);
+        listShell.Children.Add(footerBorder);
+
+        _listCard = new Border
+        {
+            VerticalAlignment = VerticalAlignment.Stretch,
+            Child = listShell
+        };
+        _listCard.Classes.Add("history-card-shell");
+
+        _inspectorHost = new Border
+        {
+            IsVisible = false,
+            VerticalAlignment = VerticalAlignment.Stretch
+        };
+        _inspectorHost.Classes.Add("history-card-shell");
+
+        Grid.SetColumn(_listCard, 0);
+        Grid.SetColumn(_inspectorHost, 1);
+        _populatedLayoutGrid.Children.Add(_listCard);
+        _populatedLayoutGrid.Children.Add(_inspectorHost);
+    }
+
+    private static Grid BuildFullListHeader()
+    {
+        var grid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("1.75*,1.35*,0.95*,0.75*,1.65*,20"),
+            ColumnSpacing = 12
+        };
+
+        var labels = new[] { "SESSION", "MODEL", "CAPTURE", "DURATION", "STARTED" };
+        for (var i = 0; i < labels.Length; i++)
+        {
+            var text = new TextBlock { Text = labels[i] };
+            text.Classes.Add("history-column-header");
+            Grid.SetColumn(text, i);
+            grid.Children.Add(text);
+        }
+
+        return grid;
+    }
+
+    private static Grid BuildCompactListHeader(int count)
+    {
+        var grid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            ColumnSpacing = 8
+        };
+
+        var title = new TextBlock { Text = "RECENT SESSIONS" };
+        title.Classes.Add("history-column-header");
+
+        var summary = new TextBlock
+        {
+            Text = count == 1 ? "1 logged" : $"{count} logged",
+            FontSize = 11.5,
+            FontWeight = FontWeight.Medium,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        summary.Classes.Add("history-tertiary-text");
+
+        Grid.SetColumn(title, 0);
+        Grid.SetColumn(summary, 1);
+        grid.Children.Add(title);
+        grid.Children.Add(summary);
+        return grid;
+    }
+
+    private RowVisualEntry BuildSessionRow(HistoryRecord record)
+    {
+        var status = HistoryViewLogic.ResolveSessionStatus(record);
+        var sessionLabel = HistoryViewLogic.FormatSessionBadge(record.Id);
+        var modelLabel = HistoryViewLogic.ResolveModelShortLabel(record.ModelId);
+        var captureLabel = HistoryViewLogic.ResolveCaptureLabel(record.CaptureKind);
+        var durationShort = HistoryViewLogic.FormatActiveDuration(record.CumulativeActiveDuration, includeActiveSuffix: false);
+        var startedText = HistoryViewLogic.FormatStartTimestampWithZone(record);
+
+        var rowButton = new Button();
+        rowButton.Classes.Add("history-row");
+
+        // Shared chevron for full & compact views (placed cleanly inside whichever content grid is active)
+        var fullChevron = CreateChevronIcon();
+        var compactChevron = CreateChevronIcon();
+
+        // Full-width row layout matching BuildFullListHeader columns cleanly
+        var fullGrid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("1.75*,1.35*,0.95*,0.75*,1.65*,20"),
+            ColumnSpacing = 12
+        };
+
+        var fullSessionStack = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 10,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var fullStatusIcon = CreateStatusBadgeCircle(status, diameter: 26, iconSize: 13);
+        fullStatusIcon.VerticalAlignment = VerticalAlignment.Center;
+
+        var fullTitleStack = new StackPanel
+        {
+            Spacing = 1,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var fullSessionTitle = new TextBlock
+        {
+            Text = sessionLabel,
+            FontSize = 13.5,
+            FontWeight = FontWeight.SemiBold
+        };
+        fullSessionTitle.Classes.Add("history-primary-text");
+
+        var fullStatusSub = new TextBlock
+        {
+            Text = status.Label,
+            FontSize = 11.5
+        };
+        fullStatusSub.Classes.Add(status.IsInterrupted ? "history-warning-text" : "history-secondary-text");
+
+        fullTitleStack.Children.Add(fullSessionTitle);
+        fullTitleStack.Children.Add(fullStatusSub);
+        fullSessionStack.Children.Add(fullStatusIcon);
+        fullSessionStack.Children.Add(fullTitleStack);
+
+        var modelCell = new TextBlock
+        {
+            Text = modelLabel,
+            FontSize = 13,
+            FontWeight = FontWeight.Medium,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        modelCell.Classes.Add("history-primary-text");
+
+        var captureCell = new TextBlock
+        {
+            Text = captureLabel,
+            FontSize = 13,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        captureCell.Classes.Add("history-secondary-text");
+
+        var durationCell = new TextBlock
+        {
+            Text = durationShort,
+            FontSize = 13,
+            FontWeight = FontWeight.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        durationCell.Classes.Add("history-primary-text");
+
+        var startedCell = new TextBlock
+        {
+            Text = startedText,
+            FontSize = 12.5,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        startedCell.Classes.Add("history-secondary-text");
+
+        Grid.SetColumn(fullSessionStack, 0);
+        Grid.SetColumn(modelCell, 1);
+        Grid.SetColumn(captureCell, 2);
+        Grid.SetColumn(durationCell, 3);
+        Grid.SetColumn(startedCell, 4);
+        Grid.SetColumn(fullChevron, 5);
+
+        fullGrid.Children.Add(fullSessionStack);
+        fullGrid.Children.Add(modelCell);
+        fullGrid.Children.Add(captureCell);
+        fullGrid.Children.Add(durationCell);
+        fullGrid.Children.Add(startedCell);
+        fullGrid.Children.Add(fullChevron);
+
+        // Compact 2-line row layout used smoothly when the right detail inspector opens
+        var compactGrid = new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,Auto"),
+            RowSpacing = 4,
+            IsVisible = false
+        };
+
+        var compactTopRow = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            ColumnSpacing = 8
+        };
+
+        var compactLeft = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        compactLeft.Children.Add(CreateStatusBadgeCircle(status, diameter: 24, iconSize: 12));
+
+        var compactSessionTitle = new TextBlock
+        {
+            Text = sessionLabel,
+            FontSize = 13.5,
+            FontWeight = FontWeight.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        compactSessionTitle.Classes.Add("history-primary-text");
+        compactLeft.Children.Add(compactSessionTitle);
+
+        if (status.IsInterrupted || status.HasFailure)
+        {
+            var tagText = new TextBlock
+            {
+                Text = status.HasFailure ? "Failed" : "Interrupted",
+                FontSize = 11,
+                FontWeight = FontWeight.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            tagText.Classes.Add(status.HasFailure ? "history-error-text" : "history-warning-text");
+            compactLeft.Children.Add(tagText);
+        }
+
+        var compactRight = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var compactDuration = new TextBlock
+        {
+            Text = durationShort,
+            FontSize = 12.5,
+            FontWeight = FontWeight.Medium,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        compactDuration.Classes.Add("history-secondary-text");
+        compactRight.Children.Add(compactDuration);
+        compactRight.Children.Add(compactChevron);
+
+        Grid.SetColumn(compactLeft, 0);
+        Grid.SetColumn(compactRight, 1);
+        compactTopRow.Children.Add(compactLeft);
+        compactTopRow.Children.Add(compactRight);
+
+        var compactMeta = new TextBlock
+        {
+            Text = $"{startedText} · {modelLabel} · {captureLabel}",
+            FontSize = 12,
+            Margin = new Thickness(32, 0, 0, 0),
+            TextWrapping = TextWrapping.Wrap
+        };
+        compactMeta.Classes.Add("history-secondary-text");
+
+        Grid.SetRow(compactTopRow, 0);
+        Grid.SetRow(compactMeta, 1);
+        compactGrid.Children.Add(compactTopRow);
+        compactGrid.Children.Add(compactMeta);
+
+        var contentHost = new Grid();
+        contentHost.Children.Add(fullGrid);
+        contentHost.Children.Add(compactGrid);
+
+        rowButton.Content = contentHost;
+        rowButton.Click += (_, _) => _state?.ToggleHistorySession(record.Id);
+
+        return new RowVisualEntry(record, rowButton, fullGrid, compactGrid, compactChevron);
+    }
+
+    private void UpdatePopulatedSelection(string? selectedId)
+    {
+        if (_populatedLayoutGrid is null || _inspectorHost is null || _fullListHeaderRow is null || _compactListHeaderRow is null)
+        {
+            return;
+        }
+
+        HistoryRecord? selectedRecord = null;
+        if (!string.IsNullOrWhiteSpace(selectedId) && _rowEntries.TryGetValue(selectedId, out var matched))
+        {
+            selectedRecord = matched.Record;
+        }
+
+        var inspectorOpen = selectedRecord is not null;
+
+        _populatedLayoutGrid.ColumnDefinitions = inspectorOpen
+            ? new ColumnDefinitions("1*,1.15*")
+            : new ColumnDefinitions("*,0");
+        _populatedLayoutGrid.ColumnSpacing = inspectorOpen ? 16 : 0;
+
+        _fullListHeaderRow.IsVisible = !inspectorOpen;
+        _compactListHeaderRow.IsVisible = inspectorOpen;
+
+        if (_listFooterHintText is not null)
+        {
+            _listFooterHintText.Text = inspectorOpen
+                ? HistoryViewLogic.CloseInspectorHintCopy
+                : HistoryViewLogic.SelectRowHintCopy;
+        }
+
+        if (_listFooterRetentionText is not null)
+        {
+            // Shown in the full-width list footer; moves cleanly to the inspector footer in split mode.
+            _listFooterRetentionText.IsVisible = !inspectorOpen;
+        }
+
+        foreach (var entry in _rowEntries.Values)
+        {
+            var isSelected = selectedRecord is not null
+                && StringComparer.Ordinal.Equals(entry.Record.Id, selectedRecord.Id);
+
+            entry.FullContent.IsVisible = !inspectorOpen;
+            entry.CompactContent.IsVisible = inspectorOpen;
+            entry.RowButton.Classes.Set("selected", isSelected);
+
+            BindBrush(
+                entry.ChevronIcon,
+                ForegroundProperty,
+                isSelected ? "PrimaryTextBrush" : "AccessibleTertiaryTextBrush");
+
+            var badge = HistoryViewLogic.FormatSessionBadge(entry.Record.Id);
+            var status = HistoryViewLogic.ResolveSessionStatus(entry.Record);
+            var model = HistoryViewLogic.ResolveModelShortLabel(entry.Record.ModelId);
+            var capture = HistoryViewLogic.ResolveCaptureLabel(entry.Record.CaptureKind);
+            var duration = HistoryViewLogic.FormatActiveDuration(entry.Record.CumulativeActiveDuration);
+            var started = HistoryViewLogic.FormatStartTimestampWithZone(entry.Record);
+
+            AutomationProperties.SetName(
+                entry.RowButton,
+                isSelected
+                    ? $"{badge}, {status.Label}, {model}, {capture}, {duration}, {started}, details open"
+                    : $"{badge}, {status.Label}, {model}, {capture}, {duration}, {started}, select to view timeline");
+        }
+
+        if (selectedRecord is not null)
+        {
+            _inspectorHost.Child = BuildDetailCard(selectedRecord);
+            _inspectorHost.IsVisible = true;
+        }
+        else
+        {
+            _inspectorHost.IsVisible = false;
+            _inspectorHost.Child = null;
+        }
+    }
+
+    private Control BuildDetailCard(HistoryRecord record)
+    {
+        var status = HistoryViewLogic.ResolveSessionStatus(record);
+        var sessionLabel = HistoryViewLogic.FormatSessionBadge(record.Id);
+        var modelLabel = HistoryViewLogic.ResolveModelShortLabel(record.ModelId);
+        var captureLabel = HistoryViewLogic.ResolveCaptureLabel(record.CaptureKind);
+        var activeDuration = HistoryViewLogic.FormatActiveDuration(record.CumulativeActiveDuration);
+
+        var shell = new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,*,Auto")
+        };
+
+        // 1. Inspector header: session ID + status badge + range/timezone + circular Close (×) button
+        var headerGrid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            ColumnSpacing = 12
+        };
+
+        var titleText = new TextBlock
+        {
+            Text = sessionLabel,
+            FontSize = 18,
+            FontWeight = FontWeight.Bold,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        titleText.Classes.Add("history-primary-text");
+
+        var statusBadge = BuildStatusPill(status);
+        var titleRow = new WrapPanel
+        {
+            Orientation = Orientation.Horizontal,
+            ItemSpacing = 10,
+            LineSpacing = 6,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        titleRow.Children.Add(titleText);
+        titleRow.Children.Add(statusBadge);
+
+        var dateRange = new TextBlock
+        {
+            Text = HistoryViewLogic.FormatDateRangeWithZone(record),
+            FontSize = 12.5,
+            TextWrapping = TextWrapping.Wrap
+        };
+        dateRange.Classes.Add("history-secondary-text");
+
+        var headerInfo = new StackPanel
+        {
+            Spacing = 5,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        headerInfo.Children.Add(titleRow);
+        headerInfo.Children.Add(dateRange);
+
+        var closeButton = new Button
+        {
+            VerticalAlignment = VerticalAlignment.Top
+        };
+        closeButton.Classes.Add("history-close-btn");
+        AutomationProperties.SetName(closeButton, "Close session details");
+        ToolTip.SetTip(closeButton, "Close session details (Esc)");
+
+        var closeIcon = new LucideIcon
+        {
+            Width = 14,
+            Height = 14,
+            IconData = ResolveIcon("IconClose"),
+            IsHitTestVisible = false
+        };
+        BindBrush(closeIcon, ForegroundProperty, "SecondaryTextBrush");
+        closeButton.Content = closeIcon;
+        closeButton.Click += (_, _) => CloseInspectorAndRestoreRowFocus(record.Id);
+
+        Grid.SetColumn(headerInfo, 0);
+        Grid.SetColumn(closeButton, 1);
+        headerGrid.Children.Add(headerInfo);
+        headerGrid.Children.Add(closeButton);
+
+        var headerBorder = new Border
+        {
+            Padding = new Thickness(20, 16, 16, 14),
+            Child = headerGrid
+        };
+        headerBorder.Classes.Add("history-header-strip");
+
+        // 2. Metrics + timeline body (stays cleanly inside outer MainWindow shared scroll region)
+        var bodyStack = new StackPanel
+        {
+            Spacing = 16,
+            Margin = new Thickness(20, 16)
+        };
+
+        var metricsGrid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,*,*"),
+            ColumnSpacing = 8
+        };
+        var activeTile = BuildStatTile("ACTIVE TIME", activeDuration);
+        var modelTile = BuildStatTile("MODEL", modelLabel);
+        var captureTile = BuildStatTile("CAPTURE", captureLabel);
+        Grid.SetColumn(activeTile, 0);
+        Grid.SetColumn(modelTile, 1);
+        Grid.SetColumn(captureTile, 2);
+        metricsGrid.Children.Add(activeTile);
+        metricsGrid.Children.Add(modelTile);
+        metricsGrid.Children.Add(captureTile);
+        bodyStack.Children.Add(metricsGrid);
+
+        var timelineSectionHeader = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            ColumnSpacing = 8
+        };
+        var timelineHeading = new TextBlock { Text = "OPERATIONAL TIMELINE" };
+        timelineHeading.Classes.Add("history-column-header");
+        var eventCountText = new TextBlock
+        {
+            Text = record.Events.Count == 1 ? "1 event" : $"{record.Events.Count} events",
+            FontSize = 11.5,
+            FontWeight = FontWeight.Medium,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        eventCountText.Classes.Add("history-tertiary-text");
+
+        Grid.SetColumn(timelineHeading, 0);
+        Grid.SetColumn(eventCountText, 1);
+        timelineSectionHeader.Children.Add(timelineHeading);
+        timelineSectionHeader.Children.Add(eventCountText);
+        bodyStack.Children.Add(timelineSectionHeader);
+
+        var timelineStack = new StackPanel { Spacing = 0 };
+        for (var i = 0; i < record.Events.Count; i++)
+        {
+            var item = record.Events[i];
+            var isFirst = i == 0;
+            var isLast = i == record.Events.Count - 1;
+            timelineStack.Children.Add(BuildTimelineEntry(record, item, isFirst, isLast));
+        }
+
+        bodyStack.Children.Add(timelineStack);
+
+        // 3. Retention footer pinned neatly at bottom of the inspector
+        var footerText = new TextBlock
+        {
+            Text = HistoryViewLogic.RetentionFooterCopy,
+            FontSize = 11.5,
+            TextWrapping = TextWrapping.Wrap
+        };
+        footerText.Classes.Add("history-tertiary-text");
+
+        var footerBorder = new Border
+        {
+            Padding = new Thickness(20, 10),
+            Child = footerText
+        };
+        footerBorder.Classes.Add("history-footer-strip");
+
+        Grid.SetRow(headerBorder, 0);
+        Grid.SetRow(bodyStack, 1);
+        Grid.SetRow(footerBorder, 2);
+        shell.Children.Add(headerBorder);
+        shell.Children.Add(bodyStack);
+        shell.Children.Add(footerBorder);
+
+        return shell;
+    }
+
+    private Control BuildTimelineEntry(
+        HistoryRecord record,
+        HistoryLifecycleEvent item,
+        bool isFirst,
+        bool isLast)
+    {
+        var visualKind = HistoryViewLogic.ResolveTimelineVisualKind(item.Kind);
+
+        var rowGrid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("20,*"),
+            ColumnSpacing = 8
+        };
+
+        // Track column: 3 rows keep the connector stem cleanly stopped at the dot without crossing hollow rings
+        var trackGrid = new Grid
+        {
+            RowDefinitions = new RowDefinitions("14,12,*")
+        };
+
+        if (!isFirst)
+        {
+            var topLine = new Border();
+            topLine.Classes.Add("history-timeline-line");
+            Grid.SetRow(topLine, 0);
+            trackGrid.Children.Add(topLine);
+        }
+
+        var nodeMarker = CreateTimelineNode(visualKind);
+        Grid.SetRow(nodeMarker, 1);
+        trackGrid.Children.Add(nodeMarker);
+
+        if (!isLast)
+        {
+            var bottomLine = new Border();
+            bottomLine.Classes.Add("history-timeline-line");
+            Grid.SetRow(bottomLine, 2);
+            trackGrid.Children.Add(bottomLine);
+        }
+
+        // Event card/row content
+        var contentGrid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            ColumnSpacing = 12
+        };
+
+        var labelStack = new StackPanel { Spacing = 1 };
+        var title = new TextBlock
+        {
+            Text = HistoryViewLogic.ResolveEventTitle(item.Kind),
+            FontSize = 13,
+            FontWeight = visualKind is HistoryTimelineVisualKind.Endpoint
+                or HistoryTimelineVisualKind.Warning
+                or HistoryTimelineVisualKind.Success
+                or HistoryTimelineVisualKind.Error
+                ? FontWeight.SemiBold
+                : FontWeight.Medium,
+            TextWrapping = TextWrapping.Wrap
+        };
+        title.Classes.Add(visualKind switch
+        {
+            HistoryTimelineVisualKind.Warning => "history-warning-text",
+            HistoryTimelineVisualKind.Error => "history-error-text",
+            _ => "history-primary-text"
+        });
+
+        var detail = new TextBlock
+        {
+            Text = HistoryViewLogic.ResolveEventDetail(item.Kind, record.StartedAtUtc, item.OccurredAtUtc),
+            FontSize = 11.5,
+            TextWrapping = TextWrapping.Wrap
+        };
+        detail.Classes.Add("history-tertiary-text");
+
+        labelStack.Children.Add(title);
+        labelStack.Children.Add(detail);
+
+        var timeText = new TextBlock
+        {
+            Text = HistoryViewLogic.FormatEventTimeWithZone(item.OccurredAtUtc, record.TimeZoneId),
+            FontSize = 12,
+            FontWeight = FontWeight.Medium,
+            VerticalAlignment = VerticalAlignment.Top
+        };
+        timeText.Classes.Add("history-secondary-text");
+
+        Grid.SetColumn(labelStack, 0);
+        Grid.SetColumn(timeText, 1);
+        contentGrid.Children.Add(labelStack);
+        contentGrid.Children.Add(timeText);
+
+        Control eventSurface = visualKind switch
+        {
+            HistoryTimelineVisualKind.Warning => CreateTintedBox(
+                "WarningBrush",
+                fillOpacity: 0.08,
+                borderOpacity: 0.28,
+                radius: new CornerRadius(9),
+                padding: new Thickness(10, 7, 10, 8),
+                margin: new Thickness(0, 2, 0, isLast ? 0 : 7),
+                child: contentGrid),
+            HistoryTimelineVisualKind.Success => CreateTintedBox(
+                "SuccessBrush",
+                fillOpacity: 0.06,
+                borderOpacity: 0.22,
+                radius: new CornerRadius(9),
+                padding: new Thickness(10, 7, 10, 8),
+                margin: new Thickness(0, 2, 0, isLast ? 0 : 7),
+                child: contentGrid),
+            HistoryTimelineVisualKind.Error => CreateTintedBox(
+                "ErrorBrush",
+                fillOpacity: 0.08,
+                borderOpacity: 0.28,
+                radius: new CornerRadius(9),
+                padding: new Thickness(10, 7, 10, 8),
+                margin: new Thickness(0, 2, 0, isLast ? 0 : 7),
+                child: contentGrid),
+            _ => new Border
+            {
+                Padding = new Thickness(6, 5, 6, 7),
+                Margin = new Thickness(0, 2, 0, isLast ? 0 : 5),
+                Child = contentGrid
+            }
+        };
+
+        Grid.SetColumn(trackGrid, 0);
+        Grid.SetColumn(eventSurface, 1);
+        rowGrid.Children.Add(trackGrid);
+        rowGrid.Children.Add(eventSurface);
+        return rowGrid;
+    }
+
+    private Control CreateTimelineNode(HistoryTimelineVisualKind kind)
+    {
+        switch (kind)
+        {
+            case HistoryTimelineVisualKind.Operational:
+            {
+                var ring = new Border
+                {
+                    Width = 9,
+                    Height = 9,
+                    CornerRadius = new CornerRadius(4.5),
+                    BorderThickness = new Thickness(2),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                BindBrush(ring, BackgroundProperty, "CardSurfaceBrush");
+                BindBrush(ring, BorderBrushProperty, "SecondaryTextBrush");
+                return ring;
+            }
+            default:
+            {
+                var brushKey = kind switch
+                {
+                    HistoryTimelineVisualKind.Warning => "WarningBrush",
+                    HistoryTimelineVisualKind.Success => "SuccessBrush",
+                    HistoryTimelineVisualKind.Error => "ErrorBrush",
+                    _ => "PrimaryTextBrush"
+                };
+
+                var host = new Grid
+                {
+                    Width = 12,
+                    Height = 12,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+
+                var halo = new Border
+                {
+                    Width = 12,
+                    Height = 12,
+                    CornerRadius = new CornerRadius(6),
+                    Opacity = kind == HistoryTimelineVisualKind.Endpoint ? 0.14 : 0.22
+                };
+                BindBrush(halo, BackgroundProperty, brushKey);
+
+                var core = new Border
+                {
+                    Width = 6,
+                    Height = 6,
+                    CornerRadius = new CornerRadius(3),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                BindBrush(core, BackgroundProperty, brushKey);
+
+                host.Children.Add(halo);
+                host.Children.Add(core);
+                return host;
+            }
+        }
+    }
+
+    private Control BuildStatusPill(HistorySessionStatusInfo status)
+    {
+        var brushKey = status.HasFailure
+            ? "ErrorBrush"
+            : status.IsInterrupted
+                ? "WarningBrush"
+                : "SuccessBrush";
+
+        var iconKey = status.HasFailure || status.IsInterrupted ? "IconAlertTriangle" : "IconCheck";
+
+        var inner = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 5,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        var icon = new LucideIcon
+        {
+            Width = 12,
+            Height = 12,
+            IconData = ResolveIcon(iconKey),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        BindBrush(icon, ForegroundProperty, brushKey);
+
+        var label = new TextBlock
+        {
+            Text = status.Label,
+            FontSize = 11.5,
+            FontWeight = FontWeight.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        label.Classes.Add(status.HasFailure
+            ? "history-error-text"
+            : status.IsInterrupted
+                ? "history-warning-text"
+                : "history-success-text");
+
+        inner.Children.Add(icon);
+        inner.Children.Add(label);
+
+        return CreateTintedBox(
+            brushKey,
+            fillOpacity: 0.08,
+            borderOpacity: 0.30,
+            radius: new CornerRadius(12),
+            padding: new Thickness(9, 3),
+            margin: new Thickness(0),
+            child: inner);
+    }
+
+    private Control CreateStatusBadgeCircle(HistorySessionStatusInfo status, double diameter, double iconSize)
+    {
+        var brushKey = status.HasFailure
+            ? "ErrorBrush"
+            : status.IsInterrupted
+                ? "WarningBrush"
+                : "SuccessBrush";
+        var iconKey = status.HasFailure || status.IsInterrupted ? "IconAlertTriangle" : "IconCheck";
+
+        var icon = new LucideIcon
+        {
+            Width = iconSize,
+            Height = iconSize,
+            IconData = ResolveIcon(iconKey),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        BindBrush(icon, ForegroundProperty, brushKey);
+
+        var host = new Grid
+        {
+            Width = diameter,
+            Height = diameter
+        };
+
+        var fill = new Border
+        {
+            CornerRadius = new CornerRadius(diameter / 2),
+            Opacity = 0.11,
+            IsHitTestVisible = false
+        };
+        BindBrush(fill, BackgroundProperty, brushKey);
+
+        host.Children.Add(fill);
+        host.Children.Add(icon);
+        return host;
+    }
+
+    private Control CreateTintedBox(
+        string brushKey,
+        double fillOpacity,
+        double borderOpacity,
+        CornerRadius radius,
+        Thickness padding,
+        Thickness margin,
+        Control child)
+    {
+        var host = new Grid
+        {
+            Margin = margin
+        };
+
+        var fillLayer = new Border
+        {
+            CornerRadius = radius,
+            Opacity = fillOpacity,
+            IsHitTestVisible = false
+        };
+        BindBrush(fillLayer, BackgroundProperty, brushKey);
+
+        var strokeLayer = new Border
+        {
+            CornerRadius = radius,
+            BorderThickness = new Thickness(1),
+            Opacity = borderOpacity,
+            IsHitTestVisible = false
+        };
+        BindBrush(strokeLayer, BorderBrushProperty, brushKey);
+
+        var contentWrapper = new Border
+        {
+            Padding = padding,
+            Child = child
+        };
+
+        host.Children.Add(fillLayer);
+        host.Children.Add(strokeLayer);
+        host.Children.Add(contentWrapper);
+        return host;
+    }
+
+    private static Control BuildStatTile(string caption, string value)
+    {
+        var tile = new Border();
+        tile.Classes.Add("history-stat-tile");
+
+        var captionBlock = new TextBlock
+        {
+            Text = caption,
+            FontSize = 10.5,
+            FontWeight = FontWeight.SemiBold,
+            LetterSpacing = 0.5
+        };
+        captionBlock.Classes.Add("history-tertiary-text");
+
+        var valueBlock = new TextBlock
+        {
+            Text = value,
+            FontSize = 13,
+            FontWeight = FontWeight.SemiBold,
+            TextWrapping = TextWrapping.Wrap
+        };
+        valueBlock.Classes.Add("history-primary-text");
+
+        tile.Child = new StackPanel
+        {
+            Spacing = 3,
+            Children = { captionBlock, valueBlock }
+        };
+
+        return tile;
+    }
+
+    private LucideIcon CreateChevronIcon()
+    {
+        var icon = new LucideIcon
+        {
+            Width = 14,
+            Height = 14,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            IconData = ResolveIcon("IconChevronRight"),
+            IsHitTestVisible = false
+        };
+        BindBrush(icon, ForegroundProperty, "AccessibleTertiaryTextBrush");
+        return icon;
+    }
+
+    private void CloseInspectorAndRestoreRowFocus(string previousSessionId)
+    {
+        _state?.ClearHistorySelection();
+
+        if (_rowEntries.TryGetValue(previousSessionId, out var entry))
+        {
+            Dispatcher.UIThread.Post(() => entry.RowButton.Focus());
+        }
+    }
+
+    private void BindBrush(AvaloniaObject target, AvaloniaProperty property, string resourceKey) =>
+        target.Bind(property, this.GetResourceObservable(resourceKey));
+
+    private Geometry ResolveIcon(string resourceKey)
+    {
+        if (this.TryFindResource(resourceKey, out var local) && local is Geometry localGeometry)
+        {
+            return localGeometry;
+        }
+
+        if (Avalonia.Application.Current?.TryFindResource(resourceKey, out var appResource) == true &&
+            appResource is Geometry appGeometry)
+        {
+            return appGeometry;
+        }
+
+        throw new InvalidOperationException($"Missing icon resource '{resourceKey}'.");
+    }
 }
