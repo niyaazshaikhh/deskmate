@@ -20,19 +20,23 @@ public sealed class CaptureViewTests
     }
 
     [Fact]
-    public void SelectionPresentation_UpdatesLabelsAndAccessibleNamesForBothModes()
+    public void SelectionPresentation_UpdatesLabelsTooltipsAndAccessibleNamesForBothModes()
     {
         var windowDefault = CaptureViewLogic.ResolveSelection(CaptureSource.Window);
-        Assert.Equal("Current default", windowDefault.WindowActionLabel);
+        Assert.Equal("Default", windowDefault.WindowActionLabel);
         Assert.Equal("Set as default", windowDefault.FullScreenActionLabel);
         Assert.Equal("Capture a Window, selected as the default source", windowDefault.WindowAccessibleName);
         Assert.Equal("Set Capture full Screen as the default source", windowDefault.FullScreenAccessibleName);
+        Assert.Equal("Capture a Window is your current default", windowDefault.WindowTooltip);
+        Assert.Equal("Set Capture full Screen as the default mode", windowDefault.FullScreenTooltip);
 
         var fullScreenDefault = CaptureViewLogic.ResolveSelection(CaptureSource.FullScreen);
         Assert.Equal("Set as default", fullScreenDefault.WindowActionLabel);
-        Assert.Equal("Current default", fullScreenDefault.FullScreenActionLabel);
+        Assert.Equal("Default", fullScreenDefault.FullScreenActionLabel);
         Assert.Equal("Set Capture a Window as the default source", fullScreenDefault.WindowAccessibleName);
         Assert.Equal("Capture full Screen, selected as the default source", fullScreenDefault.FullScreenAccessibleName);
+        Assert.Equal("Set Capture a Window as the default mode", fullScreenDefault.WindowTooltip);
+        Assert.Equal("Capture full Screen is your current default", fullScreenDefault.FullScreenTooltip);
     }
 
     [Fact]
@@ -40,14 +44,14 @@ public sealed class CaptureViewTests
     {
         var store = new MockUiStateStore();
         Assert.Equal(CaptureSource.Window, store.Settings.CaptureSource);
-        Assert.Equal("Current default", CaptureViewLogic.ResolveSelection(store.Settings.CaptureSource).WindowActionLabel);
+        Assert.Equal("Default", CaptureViewLogic.ResolveSelection(store.Settings.CaptureSource).WindowActionLabel);
 
         store.SelectCaptureSourceFromCapturePage(CaptureSource.FullScreen);
         Assert.Equal(CaptureSource.FullScreen, store.Settings.CaptureSource);
-        Assert.Equal("Current default", CaptureViewLogic.ResolveSelection(store.Settings.CaptureSource).FullScreenActionLabel);
+        Assert.Equal("Default", CaptureViewLogic.ResolveSelection(store.Settings.CaptureSource).FullScreenActionLabel);
 
         store.SetDefaultCaptureSourceFromSettings(CaptureSource.Window);
         Assert.Equal(CaptureSource.Window, store.Settings.CaptureSource);
-        Assert.Equal("Current default", CaptureViewLogic.ResolveSelection(store.Settings.CaptureSource).WindowActionLabel);
+        Assert.Equal("Default", CaptureViewLogic.ResolveSelection(store.Settings.CaptureSource).WindowActionLabel);
     }
 }

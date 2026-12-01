@@ -3,6 +3,8 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using DeskMate.App.Views.Overlay;
 using DeskMate.Application;
 using DeskMate.Domain;
@@ -15,10 +17,12 @@ public readonly record struct CaptureSelectionPresentation(
     string WindowActionLabel,
     string FullScreenActionLabel,
     string WindowAccessibleName,
-    string FullScreenAccessibleName);
+    string FullScreenAccessibleName,
+    string WindowTooltip,
+    string FullScreenTooltip);
 
 /// <summary>
-/// Pure view-model logic for CaptureView selection labels, accessible descriptions, and mock session status.
+/// Pure view-model logic for CaptureView selection labels, tooltips, accessible descriptions, and mock session status.
 /// Keeps UI behavior and shared-store assertions unit-testable without live OS capture hooks.
 /// </summary>
 public static class CaptureViewLogic
@@ -32,14 +36,20 @@ public static class CaptureViewLogic
     {
         var windowSelected = selectedSource == CaptureSource.Window;
         return new CaptureSelectionPresentation(
-            WindowActionLabel: windowSelected ? "Current default" : "Set as default",
-            FullScreenActionLabel: windowSelected ? "Set as default" : "Current default",
+            WindowActionLabel: windowSelected ? "Default" : "Set as default",
+            FullScreenActionLabel: windowSelected ? "Set as default" : "Default",
             WindowAccessibleName: windowSelected
                 ? "Capture a Window, selected as the default source"
                 : "Set Capture a Window as the default source",
             FullScreenAccessibleName: windowSelected
                 ? "Set Capture full Screen as the default source"
-                : "Capture full Screen, selected as the default source");
+                : "Capture full Screen, selected as the default source",
+            WindowTooltip: windowSelected
+                ? "Capture a Window is your current default"
+                : "Set Capture a Window as the default mode",
+            FullScreenTooltip: windowSelected
+                ? "Set Capture full Screen as the default mode"
+                : "Capture full Screen is your current default");
     }
 }
 
@@ -51,12 +61,25 @@ public partial class CaptureView : UserControl
     public CaptureView()
     {
         InitializeComponent();
+        DetachedFromVisualTree += (_, _) =>
+        {
+            if (_state is not null)
+            {
+                _state.SettingsChanged -= OnSharedSettingsChanged;
+            }
+        };
     }
 
     public void Initialize(MockUiStateStore state, MainWindow? ownerWindow = null)
     {
+        if (_state is not null)
+        {
+            _state.SettingsChanged -= OnSharedSettingsChanged;
+        }
+
         _state = state;
         _ownerWindow = ownerWindow;
+        _state.SettingsChanged += OnSharedSettingsChanged;
         UpdateSelection();
         UpdateCaptureStatus();
     }
@@ -64,32 +87,66 @@ public partial class CaptureView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        if (_state is not null)
+        {
+            _state.SettingsChanged -= OnSharedSettingsChanged;
+            _state.SettingsChanged += OnSharedSettingsChanged;
+            UpdateSelection();
+        }
+
         UpdateCaptureStatus();
     }
 
-    private void OnWindowCardPointerPressed(object? sender, PointerPressedEventArgs e)
+    private void OnSharedSettingsChanged(AppSettings _)
     {
-        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (Dispatcher.UIThread.CheckAccess())
         {
-            SelectWindowSource();
+            UpdateSelection();
+            UpdateCaptureStatus();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                UpdateSelection();
+                UpdateCaptureStatus();
+            });
         }
     }
 
-    private void OnFullScreenCardPointerPressed(object? sender, PointerPressedEventArgs e)
+    private void OnWindowCardPointerPressed(object? sender, PointerPressedEventArgs e) =>
+        HandleCardPointerPressed(e, CaptureSource.Window, WindowActionButton);
+
+    private void OnFullScreenCardPointerPressed(object? sender, PointerPressedEventArgs e) =>
+        HandleCardPointerPressed(e, CaptureSource.FullScreen, FullScreenActionButton);
+
+    private void HandleCardPointerPressed(PointerPressedEventArgs e, CaptureSource source, Button actionButton)
     {
-        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || IsInsideButton(e.Source as Visual))
         {
-            SelectFullScreenSource();
+            return;
         }
+
+        SelectCaptureSource(source);
+        actionButton.Focus();
     }
 
-    private void OnWindowSourceClick(object? sender, RoutedEventArgs e) => SelectWindowSource();
+    private static bool IsInsideButton(Visual? source)
+    {
+        for (var current = source; current is not null; current = current.GetVisualParent())
+        {
+            if (current is Button)
+            {
+                return true;
+            }
+        }
 
-    private void OnFullScreenSourceClick(object? sender, RoutedEventArgs e) => SelectFullScreenSource();
+        return false;
+    }
 
-    private void SelectWindowSource() => SelectCaptureSource(CaptureSource.Window);
+    private void OnWindowSourceClick(object? sender, RoutedEventArgs e) => SelectCaptureSource(CaptureSource.Window);
 
-    private void SelectFullScreenSource() => SelectCaptureSource(CaptureSource.FullScreen);
+    private void OnFullScreenSourceClick(object? sender, RoutedEventArgs e) => SelectCaptureSource(CaptureSource.FullScreen);
 
     private void SelectCaptureSource(CaptureSource source)
     {
@@ -133,6 +190,8 @@ public partial class CaptureView : UserControl
 
         WindowSelectLabel.Text = presentation.WindowActionLabel;
         FullScreenSelectLabel.Text = presentation.FullScreenActionLabel;
+        ToolTip.SetTip(WindowActionButton, presentation.WindowTooltip);
+        ToolTip.SetTip(FullScreenActionButton, presentation.FullScreenTooltip);
 
         AutomationProperties.SetName(WindowCard, presentation.WindowAccessibleName);
         AutomationProperties.SetName(WindowActionButton, presentation.WindowAccessibleName);
