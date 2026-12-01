@@ -14,7 +14,9 @@ public sealed record ModelCatalogEntry(
     string DisplayName,
     string Description,
     IReadOnlyList<ExtendedThinkingLevel> SupportedExtendedThinkingLevels,
-    ExtendedThinkingLevel? DefaultExtendedThinkingLevel)
+    ExtendedThinkingLevel? DefaultExtendedThinkingLevel,
+    bool IsRecommended = false,
+    IReadOnlyList<string>? Capabilities = null)
 {
     public bool SupportsExtendedThinking => SupportedExtendedThinkingLevels.Count > 0;
 }
@@ -42,9 +44,11 @@ public static class MockModelCatalog
                 new ModelCatalogEntry(
                     "example-a-guided",
                     "Aster Guided",
-                    "A fictional guided model with adjustable thinking for mock UI states.",
+                    "For complex, multi-step tasks where additional reasoning can help.",
                     AdjustableLevels,
-                    ExtendedThinkingLevel.Low)
+                    ExtendedThinkingLevel.Low,
+                    IsRecommended: true,
+                    Capabilities: Array.AsReadOnly(["Extended reasoning"]))
             ])),
         new ProviderCatalogEntry(
             "example-provider-b",
@@ -54,9 +58,11 @@ public static class MockModelCatalog
                 new ModelCatalogEntry(
                     "example-b-guided",
                     "Birch Guided",
-                    "A fictional guided model with a fixed reasoning profile.",
+                    "Natural, low-latency live voice help for everyday tasks.",
                     NoThinkingLevels,
-                    null)
+                    null,
+                    IsRecommended: false,
+                    Capabilities: Array.AsReadOnly(["Live audio", "Text + images"]))
             ]))
     ]);
 

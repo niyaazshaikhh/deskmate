@@ -3,8 +3,8 @@
         xmlns:controls="clr-namespace:DeskMate.App.Controls"
         x:Class="DeskMate.App.Views.Dialogs.ThinkingLevelDialog"
         Title="Extended Thinking level"
-        Width="444"
-        Height="584"
+        Width="480"
+        Height="436"
         MinHeight="384"
         CanResize="False"
         CanMaximize="False"
@@ -20,13 +20,19 @@
             BorderThickness="1"
             CornerRadius="18"
             Padding="24">
-        <Grid RowDefinitions="*,Auto" RowSpacing="12">
-          <ScrollViewer x:Name="ThinkingDialogContentScroll" Grid.Row="0" Focusable="True" IsTabStop="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Extended Thinking options and usage notice">
+        <Grid RowDefinitions="*,Auto" RowSpacing="16">
+          <ScrollViewer x:Name="ThinkingDialogContentScroll"
+                        Grid.Row="0"
+                        Focusable="True"
+                        IsTabStop="True"
+                        VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled"
+                        AutomationProperties.Name="Extended Thinking options and usage notice">
             <StackPanel Spacing="14">
-              <StackPanel Spacing="5" PointerPressed="OnHeaderPointerPressed">
-                <TextBlock Text="Extended Thinking level" FontSize="21" FontWeight="SemiBold" />
+              <StackPanel Spacing="4" PointerPressed="OnHeaderPointerPressed">
+                <TextBlock Text="Extended Thinking level" FontSize="20" FontWeight="Bold" />
                 <TextBlock Text="Choose the reasoning level for new sessions."
-                           FontSize="14"
+                           FontSize="13.5"
                            Foreground="{DynamicResource SecondaryTextBrush}"
                            TextWrapping="Wrap" />
               </StackPanel>
@@ -34,8 +40,8 @@
               <StackPanel Spacing="8">
                 <Button x:Name="LowOption" Classes="thinking-option selected" Click="OnLowClick">
                     <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Spacing="2">
-                            <TextBlock Text="Low" FontWeight="SemiBold" />
+                        <StackPanel Grid.Column="0" Spacing="2">
+                            <TextBlock Text="Low" FontSize="14" FontWeight="SemiBold" />
                             <TextBlock Text="Default · lower token use" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
                         </StackPanel>
                         <controls:LucideIcon Grid.Column="1" Classes="thinking-check" IconData="{StaticResource IconCheck}" IsVisible="True" />
@@ -43,44 +49,45 @@
                 </Button>
                 <Button x:Name="MediumOption" Classes="thinking-option" Click="OnMediumClick">
                     <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Spacing="2">
-                            <TextBlock Text="Medium" FontWeight="SemiBold" />
+                        <StackPanel Grid.Column="0" Spacing="2">
+                            <TextBlock Text="Medium" FontSize="14" FontWeight="SemiBold" />
                             <TextBlock Text="More reasoning · more token use" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
                         </StackPanel>
-                        <controls:LucideIcon Classes="thinking-check" IconData="{StaticResource IconCheck}" IsVisible="False" />
+                        <controls:LucideIcon Grid.Column="1" Classes="thinking-check" IconData="{StaticResource IconCheck}" IsVisible="False" />
                     </Grid>
                 </Button>
                 <Button x:Name="HighOption" Classes="thinking-option" Click="OnHighClick">
                     <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Spacing="2">
-                            <TextBlock Text="High" FontWeight="SemiBold" />
+                        <StackPanel Grid.Column="0" Spacing="2">
+                            <TextBlock Text="High" FontSize="14" FontWeight="SemiBold" />
                             <TextBlock Text="Deepest reasoning · highest token use" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
                         </StackPanel>
-                        <controls:LucideIcon Classes="thinking-check" IconData="{StaticResource IconCheck}" IsVisible="False" />
+                        <controls:LucideIcon Grid.Column="1" Classes="thinking-check" IconData="{StaticResource IconCheck}" IsVisible="False" />
                     </Grid>
                 </Button>
               </StackPanel>
 
-              <Border Background="{DynamicResource MutedSurfaceBrush}" CornerRadius="12" Padding="12">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <controls:LucideIcon Classes="thinking-warning-icon" IconData="{StaticResource IconAlertTriangle}" />
-                    <TextBlock Text="Higher reasoning levels can consume more tokens."
-                               FontSize="13"
-                               Foreground="{DynamicResource WarningBrush}"
-                               TextWrapping="Wrap"
-                               VerticalAlignment="Center" />
-                </StackPanel>
+              <Border Background="{DynamicResource MutedSurfaceBrush}" CornerRadius="12" Padding="12,10">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <controls:LucideIcon Grid.Column="0" Classes="thinking-warning-icon" IconData="{StaticResource IconAlertTriangle}" />
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="Higher reasoning levels can consume more tokens."
+                                   FontSize="12.5"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource WarningBrush}"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Text="You can change this level later in the Model section."
+                                   FontSize="12"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
               </Border>
-
-              <TextBlock Text="You can change this level later in the Model section."
-                       FontSize="12"
-                       Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
-                       TextWrapping="Wrap" />
             </StackPanel>
           </ScrollViewer>
-          <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="8" Margin="0,2,0,0">
-                <Button Classes="phase-secondary dialog-footer-button" Content="Cancel" MinWidth="90" Click="OnCancelClick" />
-                <Button x:Name="ApplyButton" Classes="phase-primary dialog-footer-button" Content="Use Low" MinWidth="118" Click="OnApplyClick" />
+          <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="10">
+                <Button Classes="phase-secondary dialog-footer-button" Content="Cancel" MinWidth="96" Click="OnCancelClick" />
+                <Button x:Name="ApplyButton" Classes="phase-primary dialog-footer-button" Content="Use Low" MinWidth="128" Click="OnApplyClick" />
           </StackPanel>
         </Grid>
     </Border>
@@ -92,35 +99,58 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="Padding" Value="12,10" />
-            <Setter Property="MinHeight" Value="54" />
+            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="MinHeight" Value="52" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
         </Style>
         <Style Selector="Button.thinking-option:pointerover">
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
         </Style>
-        <Style Selector="Button.thinking-option:focus">
+        <Style Selector="Button.thinking-option:focus-visible">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
             <Setter Property="BorderThickness" Value="2" />
         </Style>
         <Style Selector="Button.thinking-option.selected">
-            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionBrush}" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="Padding" Value="13.5,9.5" />
         </Style>
         <Style Selector="controls|LucideIcon.thinking-check">
-            <Setter Property="Width" Value="20" />
-            <Setter Property="Height" Value="20" />
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Margin" Value="12,0,0,0" />
         </Style>
         <Style Selector="controls|LucideIcon.thinking-warning-icon">
-            <Setter Property="Width" Value="24" />
-            <Setter Property="Height" Value="24" />
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
             <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style Selector="Button.dialog-footer-button">
             <Setter Property="Height" Value="40" />
+            <Setter Property="MinHeight" Value="40" />
             <Setter Property="CornerRadius" Value="20" />
+            <Setter Property="Padding" Value="20,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
     </Window.Styles>
 </Window>

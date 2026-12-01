@@ -1,11 +1,12 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Layout;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using DeskMate.Application;
-using DeskMate.Domain;
 using DeskMate.App.Views.Dialogs;
+using DeskMate.Domain;
 
 namespace DeskMate.App.Views;
 
@@ -36,88 +37,125 @@ public partial class ModelView : UserControl
             foreach (var model in provider.Models)
             {
                 var isDefault = StringComparer.Ordinal.Equals(settings.SelectedModelId, model.Id);
-                var heading = new Grid
-                {
-                    ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-                    ColumnSpacing = 12,
-                    Children =
-                    {
-                        new TextBlock
-                        {
-                            Text = model.DisplayName,
-                            FontSize = 17,
-                            FontWeight = Avalonia.Media.FontWeight.SemiBold,
-                            Classes = { "model-name" },
-                            VerticalAlignment = VerticalAlignment.Center
-                        },
-                        new TextBlock
-                        {
-                            Text = provider.DisplayName,
-                            FontSize = 12,
-                            Classes = { "model-provider" },
-                            VerticalAlignment = VerticalAlignment.Center,
-                            HorizontalAlignment = HorizontalAlignment.Right
-                        }
-                    }
-                };
-                Grid.SetColumn(heading.Children[1], 1);
 
-                var description = new TextBlock
+                var leftColumn = new StackPanel
+                {
+                    Spacing = 4,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                leftColumn.Children.Add(new TextBlock
+                {
+                    Text = model.DisplayName,
+                    FontSize = 17,
+                    FontWeight = FontWeight.Bold,
+                    Classes = { "model-name" }
+                });
+                leftColumn.Children.Add(new TextBlock
                 {
                     Text = model.Description,
-                    FontSize = 13,
+                    FontSize = 13.5,
                     TextWrapping = TextWrapping.Wrap,
                     Classes = { "model-description" }
-                };
-                var details = new StackPanel { Spacing = 7, VerticalAlignment = VerticalAlignment.Center };
-                details.Children.Add(heading);
-                details.Children.Add(description);
+                });
 
-                var badges = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8 };
+                var chips = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8,
+                    Margin = new Thickness(0, 8, 0, 0)
+                };
+                if (model.Capabilities is { Count: > 0 } declaredCapabilities)
+                {
+                    foreach (var capability in declaredCapabilities)
+                    {
+                        chips.Children.Add(CreateBadge(capability));
+                    }
+                }
                 if (model.SupportsExtendedThinking)
                 {
                     var level = isDefault
                         ? settings.ExtendedThinkingLevel ?? model.DefaultExtendedThinkingLevel
                         : model.DefaultExtendedThinkingLevel;
-                    badges.Children.Add(CreateBadge("Extended Thinking"));
-                    badges.Children.Add(CreateBadge($"Default level: {level}"));
+                    chips.Children.Add(CreateBadge($"Default level: {level}"));
                 }
-                else
+                leftColumn.Children.Add(chips);
+
+                var rightTopRow = new StackPanel
                 {
-                    badges.Children.Add(CreateBadge("Fixed reasoning profile"));
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 10,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                rightTopRow.Children.Add(new TextBlock
+                {
+                    Text = provider.DisplayName,
+                    FontSize = 12.5,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Classes = { "model-provider" }
+                });
+                if (model.IsRecommended)
+                {
+                    rightTopRow.Children.Add(new Border
+                    {
+                        Classes = { "model-recommended-badge" },
+                        Child = new TextBlock
+                        {
+                            Text = "Recommended",
+                            Classes = { "model-recommended-text" }
+                        }
+                    });
                 }
-                details.Children.Add(badges);
 
                 var action = new Button
                 {
                     Content = isDefault ? "Default" : "Set as default",
-                    VerticalAlignment = VerticalAlignment.Center,
                     Tag = model.Id
                 };
-                Avalonia.Automation.AutomationProperties.SetName(
+                AutomationProperties.SetName(
                     action,
-                    isDefault ? $"{model.DisplayName} is the current default model; activate to review its settings" : $"Set {model.DisplayName} as the default model");
-                action.Classes.Add(isDefault ? "phase-primary" : "phase-secondary");
-                action.Classes.Add("model-action");
+                    isDefault
+                        ? $"{model.DisplayName} is the current default model; activate to review its settings"
+                        : $"Set {model.DisplayName} as the default model");
                 if (isDefault)
                 {
+                    action.Classes.Add("phase-primary");
+                    action.Classes.Add("model-action");
                     action.Classes.Add("is-default");
                 }
+                else
+                {
+                    action.Classes.Add("model-action-outline");
+                }
                 action.Click += OnSelectModelClick;
+
+                var rightColumn = new Grid
+                {
+                    RowDefinitions = new RowDefinitions("Auto,Auto"),
+                    RowSpacing = 14,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Children = { rightTopRow, action }
+                };
+                Grid.SetRow(action, 1);
+                Grid.SetColumn(rightColumn, 1);
 
                 var cardContent = new Grid
                 {
                     ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-                    ColumnSpacing = 16,
-                    Children = { details, action }
+                    ColumnSpacing = 24,
+                    Children = { leftColumn, rightColumn }
                 };
-                Grid.SetColumn(action, 1);
 
                 var card = new Border
                 {
-                    Classes = { "content-card", "model-card" },
+                    Classes = { "model-card" },
                     Child = cardContent
                 };
+                if (isDefault)
+                {
+                    card.Classes.Add("selected");
+                }
                 ModelCards.Children.Add(card);
             }
         }
@@ -129,9 +167,7 @@ public partial class ModelView : UserControl
         Child = new TextBlock
         {
             Text = text,
-            FontSize = 11,
-            Classes = { "model-badge-text" },
-            VerticalAlignment = VerticalAlignment.Center
+            Classes = { "model-badge-text" }
         }
     };
 
@@ -176,10 +212,17 @@ public partial class ModelView : UserControl
     {
         foreach (var card in ModelCards.Children.OfType<Border>())
         {
-            if (card.Child is Grid grid && grid.Children.OfType<Button>().FirstOrDefault(button => StringComparer.Ordinal.Equals(button.Tag as string, modelId)) is { } action)
+            if (card.Child is Grid outerGrid)
             {
-                action.Focus();
-                return;
+                var action = outerGrid.Children
+                    .OfType<Grid>()
+                    .SelectMany(inner => inner.Children.OfType<Button>())
+                    .FirstOrDefault(button => StringComparer.Ordinal.Equals(button.Tag as string, modelId));
+                if (action is not null)
+                {
+                    action.Focus();
+                    return;
+                }
             }
         }
     }

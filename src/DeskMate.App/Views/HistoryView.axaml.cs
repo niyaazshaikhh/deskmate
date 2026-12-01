@@ -1,12 +1,14 @@
 using System.Globalization;
-using Avalonia.Controls;
+using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Interactivity;
 using DeskMate.Application;
-using DeskMate.Domain;
 using DeskMate.App.Controls;
+using DeskMate.Domain;
 
 namespace DeskMate.App.Views;
 
@@ -47,19 +49,23 @@ public partial class HistoryView : UserControl
                 Spacing = 10,
                 Children =
                 {
-                    CreateIcon("IconHistory", "SecondaryTextBrush", 34),
+                    new Border
+                    {
+                        Classes = { "history-empty-icon-circle" },
+                        Child = CreateIcon("IconHistory", "history-empty-icon")
+                    },
                     new TextBlock
                     {
                         Text = "No sessions yet",
-                        FontSize = 19,
-                        FontWeight = Avalonia.Media.FontWeight.SemiBold,
+                        FontSize = 18,
+                        FontWeight = FontWeight.SemiBold,
                         HorizontalAlignment = HorizontalAlignment.Center,
                         Classes = { "history-primary-copy" }
                     },
                     new TextBlock
                     {
                         Text = "Start a session, and it will appear here after it ends.",
-                        FontSize = 15,
+                        FontSize = 13,
                         TextWrapping = TextWrapping.Wrap,
                         TextAlignment = TextAlignment.Center,
                         HorizontalAlignment = HorizontalAlignment.Center,
@@ -91,8 +97,10 @@ public partial class HistoryView : UserControl
         var selected = records.First(record => StringComparer.Ordinal.Equals(record.Id, _selectedRecordId));
         var columns = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("0.95*,1.45*"),
-            ColumnSpacing = 16
+            ColumnDefinitions = new ColumnDefinitions("1*,1.18*"),
+            ColumnSpacing = 20,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch
         };
         columns.Children.Add(BuildRecentSessions(records));
         var detail = BuildSessionDetails(selected, Array.IndexOf(records, selected));
@@ -103,13 +111,17 @@ public partial class HistoryView : UserControl
 
     private Control BuildRecentSessions(IReadOnlyList<HistoryRecord> records)
     {
-        var list = new StackPanel { Spacing = 8 };
+        var list = new StackPanel
+        {
+            Spacing = 10,
+            VerticalAlignment = VerticalAlignment.Top
+        };
+
         list.Children.Add(new TextBlock
         {
             Text = "Recent sessions",
-            FontSize = 19,
-            FontWeight = Avalonia.Media.FontWeight.SemiBold,
-            Margin = new Avalonia.Thickness(0, 0, 0, 4),
+            FontSize = 14,
+            FontWeight = FontWeight.SemiBold,
             Classes = { "history-primary-copy" }
         });
 
@@ -117,47 +129,81 @@ public partial class HistoryView : UserControl
         {
             var record = records[index];
             var modelName = MockModelCatalog.FindModel(record.ModelId)?.DisplayName ?? "Model unavailable";
-            var rowText = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
-            rowText.Children.Add(new TextBlock
+            var durationLabel = FormatActiveDuration(record.CumulativeActiveDuration);
+            var timestampLabel = FormatTimestampWithZone(record.StartedAtUtc, record.TimeZoneId);
+
+            var badge = new Border
             {
-                Text = $"Session #{142 - index:0000}",
-                FontSize = 15,
-                FontWeight = Avalonia.Media.FontWeight.SemiBold,
-                Classes = { "history-primary-copy" }
-            });
-            rowText.Children.Add(new TextBlock
+                Classes = { "history-session-badge" },
+                Child = CreateIcon("IconCheck", "history-badge-icon")
+            };
+
+            var middle = new StackPanel
             {
-                Text = $"{FormatTimestamp(record.StartedAtUtc, record.TimeZoneId)} · {FormatActiveDuration(record.CumulativeActiveDuration)} active",
-                FontSize = 12,
-                Foreground = Brush("AccessibleTertiaryTextBrush"),
-                TextWrapping = TextWrapping.Wrap
-            });
-            rowText.Children.Add(new TextBlock
+                Spacing = 2,
+                VerticalAlignment = VerticalAlignment.Center,
+                Children =
+                {
+                    new TextBlock
+                    {
+                        Text = $"Session #{142 - index:0000}",
+                        FontSize = 14,
+                        FontWeight = FontWeight.SemiBold,
+                        Classes = { "history-primary-copy" }
+                    },
+                    new TextBlock
+                    {
+                        Text = modelName,
+                        FontSize = 12,
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                        Classes = { "history-secondary-copy" }
+                    }
+                }
+            };
+            Grid.SetColumn(middle, 1);
+
+            var right = new StackPanel
             {
-                Text = $"{modelName} · {CaptureLabel(record.CaptureKind)}",
-                FontSize = 13,
-                Foreground = Brush("SecondaryTextBrush"),
-                TextWrapping = TextWrapping.Wrap
-            });
+                Spacing = 2,
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Children =
+                {
+                    new TextBlock
+                    {
+                        Text = durationLabel,
+                        FontSize = 12.5,
+                        FontWeight = FontWeight.Medium,
+                        HorizontalAlignment = HorizontalAlignment.Right,
+                        Classes = { "history-primary-copy" }
+                    },
+                    new TextBlock
+                    {
+                        Text = timestampLabel,
+                        FontSize = 12,
+                        HorizontalAlignment = HorizontalAlignment.Right,
+                        Classes = { "history-secondary-copy" }
+                    }
+                }
+            };
+            Grid.SetColumn(right, 2);
 
             var rowGrid = new Grid
             {
-                ColumnDefinitions = new ColumnDefinitions("24,*"),
-                ColumnSpacing = 8,
-                Children = { CreateIcon("IconCheckCircle", "SuccessBrush", 19), rowText }
+                ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
+                ColumnSpacing = 12,
+                Children = { badge, middle, right }
             };
-            Grid.SetColumn(rowText, 1);
 
             var button = new Button
             {
                 Content = rowGrid,
-                Tag = record.Id,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch
+                Tag = record.Id
             };
             var rowSelected = StringComparer.Ordinal.Equals(record.Id, _selectedRecordId);
-            Avalonia.Automation.AutomationProperties.SetName(
+            AutomationProperties.SetName(
                 button,
-                $"{(rowSelected ? "Selected" : "Select")} session {142 - index:0000}, {modelName}, {FormatActiveDuration(record.CumulativeActiveDuration)} active");
+                $"{(rowSelected ? "Selected" : "Select")} session {142 - index:0000}, {modelName}, {durationLabel}");
             button.Classes.Add("history-session-row");
             if (rowSelected)
             {
@@ -168,132 +214,208 @@ public partial class HistoryView : UserControl
             list.Children.Add(button);
         }
 
-        var panel = new Border
+        list.Children.Add(new TextBlock
         {
-            Classes = { "content-card" },
-            Child = list
-        };
-        return panel;
+            Text = "Select a session to view its details.",
+            FontSize = 12,
+            Margin = new Thickness(0, 2, 0, 0),
+            Classes = { "history-tertiary-copy" }
+        });
+
+        return list;
     }
 
     private Control BuildSessionDetails(HistoryRecord record, int index)
     {
         var modelName = MockModelCatalog.FindModel(record.ModelId)?.DisplayName ?? "Model unavailable";
-        var content = new StackPanel { Spacing = 14 };
-        content.Children.Add(new StackPanel
+        var header = new StackPanel
         {
-            Spacing = 4,
+            Spacing = 2,
             Children =
             {
                 new TextBlock
                 {
                     Text = $"Session #{142 - index:0000}",
-                    FontSize = 19,
-                    FontWeight = Avalonia.Media.FontWeight.SemiBold,
+                    FontSize = 18,
+                    FontWeight = FontWeight.Bold,
                     Classes = { "history-primary-copy" }
                 },
                 new TextBlock
                 {
-                    Text = $"{FormatTimestamp(record.StartedAtUtc, record.TimeZoneId)} – {FormatTime(record.EndedAtUtc, record.TimeZoneId)} · {record.TimeZoneId}",
-                    FontSize = 13,
-                    Foreground = Brush("SecondaryTextBrush"),
-                    TextWrapping = TextWrapping.Wrap
+                    Text = $"{FormatDateRangeWithZone(record.StartedAtUtc, record.EndedAtUtc, record.TimeZoneId)} · {CaptureLabel(record.CaptureKind)}",
+                    FontSize = 12.5,
+                    TextWrapping = TextWrapping.Wrap,
+                    Classes = { "history-secondary-copy" }
                 }
             }
-        });
+        };
 
-        var metadata = new Grid
+        var divider = new Border
+        {
+            Classes = { "history-divider" },
+            Margin = new Thickness(0, 8, 0, 8)
+        };
+        Grid.SetRow(divider, 1);
+
+        var summaryGrid = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,*"),
-            RowDefinitions = new RowDefinitions("Auto,Auto"),
-            ColumnSpacing = 12,
-            RowSpacing = 12
+            ColumnSpacing = 12
         };
-        metadata.Children.Add(MetadataCell("CUMULATIVE ACTIVE", FormatActiveDuration(record.CumulativeActiveDuration)));
+        summaryGrid.Children.Add(MetadataCell("DURATION", FormatActiveDuration(record.CumulativeActiveDuration)));
         var modelCell = MetadataCell("MODEL", modelName);
         Grid.SetColumn(modelCell, 1);
-        metadata.Children.Add(modelCell);
-        var captureCell = MetadataCell("CAPTURE", CaptureLabel(record.CaptureKind));
-        Grid.SetRow(captureCell, 1);
-        metadata.Children.Add(captureCell);
-        content.Children.Add(metadata);
+        summaryGrid.Children.Add(modelCell);
 
-        content.Children.Add(new TextBlock
+        var summarySection = new StackPanel
+        {
+            Spacing = 6,
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = "Session summary",
+                    FontSize = 13.5,
+                    FontWeight = FontWeight.SemiBold,
+                    Classes = { "history-primary-copy" }
+                },
+                summaryGrid
+            }
+        };
+        Grid.SetRow(summarySection, 2);
+
+        var activityHeader = new TextBlock
         {
             Text = "Essential activity",
-            FontSize = 16,
-            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+            FontSize = 13.5,
+            FontWeight = FontWeight.SemiBold,
+            Margin = new Thickness(0, 10, 0, 6),
             Classes = { "history-primary-copy" }
-        });
-        var timeline = new StackPanel { Spacing = 8 };
-        foreach (var item in record.Events.OrderBy(item => item.OccurredAtUtc))
+        };
+        Grid.SetRow(activityHeader, 3);
+
+        var orderedEvents = record.Events.OrderBy(item => item.OccurredAtUtc).ToArray();
+        var timeline = new StackPanel
         {
+            Spacing = 0,
+            VerticalAlignment = VerticalAlignment.Top
+        };
+        for (var i = 0; i < orderedEvents.Length; i++)
+        {
+            var item = orderedEvents[i];
+            var isFirst = i == 0;
+            var isLast = i == orderedEvents.Length - 1;
             var isInterrupted = item.Kind == HistoryLifecycleKind.SessionInterrupted;
+
+            var connectorGrid = new Grid
+            {
+                RowDefinitions = new RowDefinitions("*,*")
+            };
+            if (!isFirst)
+            {
+                var topLine = new Border { Classes = { "history-timeline-line" } };
+                Grid.SetRow(topLine, 0);
+                connectorGrid.Children.Add(topLine);
+            }
+            if (!isLast)
+            {
+                var bottomLine = new Border { Classes = { "history-timeline-line" } };
+                Grid.SetRow(bottomLine, 1);
+                connectorGrid.Children.Add(bottomLine);
+            }
+
+            var dot = new Ellipse { Classes = { "history-timeline-dot" } };
+            if (isFirst || isLast)
+            {
+                dot.Classes.Add("endpoint");
+            }
+            else if (isInterrupted)
+            {
+                dot.Classes.Add("warning");
+            }
+            Grid.SetRowSpan(dot, 2);
+            connectorGrid.Children.Add(dot);
+
+            var label = new TextBlock
+            {
+                Text = EventLabel(item.Kind),
+                FontSize = 12.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                Classes = { "history-primary-copy" }
+            };
+            Grid.SetColumn(label, 1);
+
+            var time = new TextBlock
+            {
+                Text = FormatEventTime(item.OccurredAtUtc, record.TimeZoneId),
+                FontSize = 11.5,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                Classes = { "history-timeline-time" }
+            };
+            Grid.SetColumn(time, 2);
+
             var eventRow = new Grid
             {
-                ColumnDefinitions = new ColumnDefinitions("22,*"),
+                ColumnDefinitions = new ColumnDefinitions("20,*,Auto"),
                 ColumnSpacing = 8,
-                Children =
-                {
-                    CreateIcon(isInterrupted ? "IconAlertCircle" : "IconCheckCircle", isInterrupted ? "WarningBrush" : "SuccessBrush", 17),
-                    new StackPanel
-                    {
-                        Spacing = 2,
-                        Children =
-                        {
-                            new TextBlock
-                            {
-                                Text = EventLabel(item.Kind),
-                                FontSize = 13,
-                                Classes = { "history-primary-copy" }
-                            },
-                            new TextBlock
-                            {
-                                Text = FormatEventTime(item.OccurredAtUtc, record.TimeZoneId),
-                                FontSize = 12,
-                                Foreground = Brush("AccessibleTertiaryTextBrush")
-                            }
-                        }
-                    }
-                }
+                MinHeight = 20,
+                Children = { connectorGrid, label, time }
             };
-            Grid.SetColumn(eventRow.Children[1], 1);
             timeline.Children.Add(eventRow);
         }
+        Grid.SetRow(timeline, 4);
 
-        content.Children.Add(timeline);
+        var footer = new TextBlock
+        {
+            Text = "90-day retention · operational events only, no transcript or captured media",
+            FontSize = 11.5,
+            Margin = new Thickness(0, 8, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
+            Classes = { "history-tertiary-copy" }
+        };
+        Grid.SetRow(footer, 5);
+
+        var content = new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,*,Auto"),
+            Children = { header, divider, summarySection, activityHeader, timeline, footer }
+        };
+
         return new Border
         {
-            Classes = { "content-card" },
+            Classes = { "history-detail-card" },
             Child = content
         };
     }
 
     private static Border MetadataCell(string label, string value)
     {
-        var content = new StackPanel { Spacing = 3 };
-        content.Children.Add(new TextBlock
-        {
-            Text = label,
-            FontSize = 11,
-            FontWeight = Avalonia.Media.FontWeight.SemiBold,
-            Foreground = Brush("AccessibleTertiaryTextBrush")
-        });
-        content.Children.Add(new TextBlock
-        {
-            Text = value,
-            FontSize = 13,
-            FontWeight = Avalonia.Media.FontWeight.Medium,
-            Classes = { "history-primary-copy" },
-            TextWrapping = TextWrapping.Wrap
-        });
-
         return new Border
         {
-            Background = Brush("MutedSurfaceBrush"),
-            CornerRadius = new Avalonia.CornerRadius(10),
-            Padding = new Avalonia.Thickness(10, 8),
-            Child = content
+            Classes = { "history-stat-tile" },
+            Child = new StackPanel
+            {
+                Spacing = 2,
+                Children =
+                {
+                    new TextBlock
+                    {
+                        Text = label,
+                        FontSize = 11,
+                        FontWeight = FontWeight.SemiBold,
+                        Classes = { "history-tertiary-copy" }
+                    },
+                    new TextBlock
+                    {
+                        Text = value,
+                        FontSize = 13.5,
+                        FontWeight = FontWeight.Bold,
+                        TextWrapping = TextWrapping.Wrap,
+                        Classes = { "history-primary-copy" }
+                    }
+                }
+            }
         };
     }
 
@@ -323,49 +445,58 @@ public partial class HistoryView : UserControl
         }
     }
 
-    private static LucideIcon CreateIcon(string resourceKey, string brushKey, double size)
-    {
-        return new LucideIcon
+    private static LucideIcon CreateIcon(string resourceKey, string styleClass) =>
+        new()
         {
             IconData = Avalonia.Application.Current?.FindResource(resourceKey) as Geometry,
-            Width = size,
-            Height = size,
-            Foreground = Brush(brushKey),
-            VerticalAlignment = VerticalAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Center
+            Classes = { styleClass }
         };
+
+    private static string FormatTimestampWithZone(DateTimeOffset utc, string timeZoneId)
+    {
+        var (local, abbr) = ConvertToZone(utc, timeZoneId);
+        return $"{local.ToString("MMM d, yyyy · h:mm tt", CultureInfo.InvariantCulture)} {abbr}";
     }
 
-    private static IBrush Brush(string key) =>
-        Avalonia.Application.Current?.TryFindResource(key, out var resource) == true && resource is IBrush brush
-            ? brush
-            : new SolidColorBrush(Colors.Black);
+    private static string FormatDateRangeWithZone(DateTimeOffset startUtc, DateTimeOffset endUtc, string timeZoneId)
+    {
+        var (startLocal, abbr) = ConvertToZone(startUtc, timeZoneId);
+        var (endLocal, _) = ConvertToZone(endUtc, timeZoneId);
+        return $"{startLocal.ToString("MMM d, yyyy · h:mm tt", CultureInfo.InvariantCulture)}–{endLocal.ToString("h:mm tt", CultureInfo.InvariantCulture)} {abbr}";
+    }
 
-    private static string FormatTimestamp(DateTimeOffset utc, string timeZoneId) =>
-        FormatZoned(utc, timeZoneId, "MMM d, yyyy · h:mm tt");
+    private static string FormatEventTime(DateTimeOffset utc, string timeZoneId)
+    {
+        var (local, _) = ConvertToZone(utc, timeZoneId);
+        return local.ToString("h:mm:ss tt", CultureInfo.InvariantCulture);
+    }
 
-    private static string FormatTime(DateTimeOffset utc, string timeZoneId) =>
-        FormatZoned(utc, timeZoneId, "h:mm tt");
-
-    private static string FormatEventTime(DateTimeOffset utc, string timeZoneId) =>
-        FormatZoned(utc, timeZoneId, "h:mm:ss tt");
-
-    private static string FormatZoned(DateTimeOffset utc, string timeZoneId, string format)
+    private static (DateTimeOffset Local, string Abbreviation) ConvertToZone(DateTimeOffset utc, string timeZoneId)
     {
         try
         {
             var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
-            return TimeZoneInfo.ConvertTime(utc, zone).ToString(format, CultureInfo.InvariantCulture);
+            var local = TimeZoneInfo.ConvertTime(utc, zone);
+            return (local, ResolveTimeZoneAbbreviation(timeZoneId, local, zone));
         }
         catch (TimeZoneNotFoundException)
         {
-            return utc.ToString(format + " 'UTC'", CultureInfo.InvariantCulture);
+            return (utc, "UTC");
         }
         catch (InvalidTimeZoneException)
         {
-            return utc.ToString(format + " 'UTC'", CultureInfo.InvariantCulture);
+            return (utc, "UTC");
         }
     }
+
+    private static string ResolveTimeZoneAbbreviation(string timeZoneId, DateTimeOffset local, TimeZoneInfo zone) =>
+        timeZoneId switch
+        {
+            "Asia/Kolkata" => "IST",
+            "America/Los_Angeles" => zone.IsDaylightSavingTime(local) ? "PDT" : "PST",
+            "UTC" => "UTC",
+            _ => timeZoneId
+        };
 
     private static string FormatActiveDuration(TimeSpan duration) =>
         duration.TotalHours >= 1
@@ -374,8 +505,8 @@ public partial class HistoryView : UserControl
 
     private static string CaptureLabel(HistoryCaptureKind captureKind) => captureKind switch
     {
-        HistoryCaptureKind.Window => "Window",
-        HistoryCaptureKind.FullScreen => "Full Screen",
+        HistoryCaptureKind.Window => "Capture a Window",
+        HistoryCaptureKind.FullScreen => "Capture full Screen",
         _ => "Unknown"
     };
 

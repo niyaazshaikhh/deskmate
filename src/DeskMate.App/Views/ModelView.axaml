@@ -1,30 +1,51 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:DeskMate.App.Controls"
              x:Class="DeskMate.App.Views.ModelView"
              VerticalAlignment="Top">
     <StackPanel Spacing="18">
         <StackPanel Spacing="4">
-            <TextBlock Text="Model" FontSize="{DynamicResource FontSizePageTitleCompact}" FontWeight="Bold" />
+            <TextBlock Text="Model"
+                       FontSize="{DynamicResource FontSizePageTitleCompact}"
+                       FontWeight="Bold" />
             <TextBlock Text="Choose the default model used for new sessions."
                        FontSize="14"
                        Foreground="{DynamicResource SecondaryTextBrush}"
                        TextWrapping="Wrap" />
         </StackPanel>
-        <StackPanel Spacing="16">
-            <StackPanel Spacing="4">
-                <TextBlock Text="Available models" FontSize="{DynamicResource FontSizeSectionTitle}" FontWeight="SemiBold" />
-                <TextBlock Text="Fictional examples from two provider plug-ins. No provider connection is active."
-                           FontSize="{DynamicResource FontSizeHelper}"
+
+        <StackPanel Spacing="14">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0"
+                           Text="Available models"
+                           FontSize="16"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1"
+                           Text="Models from reviewed provider plug-ins"
+                           FontSize="13"
+                           Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Center" />
+            </Grid>
+
+            <StackPanel x:Name="ModelCards" Spacing="14" HorizontalAlignment="Stretch" />
+
+            <StackPanel Orientation="Horizontal"
+                        Spacing="8"
+                        Margin="0,2,0,0"
+                        VerticalAlignment="Center">
+                <controls:LucideIcon Width="16"
+                                     Height="16"
+                                     IconData="{StaticResource IconAbout}"
+                                     Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
+                                     VerticalAlignment="Center" />
+                <TextBlock Text="Model and Settings share one default. Extended Thinking opens a Low/Medium/High dialog with token-use guidance."
+                           FontSize="12.5"
                            Foreground="{DynamicResource SecondaryTextBrush}"
-                           TextWrapping="Wrap" />
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
             </StackPanel>
-            <StackPanel x:Name="ModelCards" Spacing="12" />
-            <Border Background="{DynamicResource MutedSurfaceBrush}" CornerRadius="12" Padding="14,12">
-                <TextBlock Text="Model and Settings share one default. Selecting a model here does not connect to a provider."
-                           FontSize="{DynamicResource FontSizeHelper}"
-                           Foreground="{DynamicResource SecondaryTextBrush}"
-                           TextWrapping="Wrap" />
-            </Border>
         </StackPanel>
     </StackPanel>
 
@@ -32,37 +53,113 @@
         <Style Selector="TextBlock.model-name">
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         </Style>
-        <Style Selector="TextBlock.model-provider, TextBlock.model-description">
+        <Style Selector="TextBlock.model-description">
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
         </Style>
-        <Style Selector="TextBlock.model-thinking-info">
+        <Style Selector="TextBlock.model-provider">
             <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
         </Style>
+
         <Style Selector="Border.model-card">
-            <Setter Property="Padding" Value="20" />
-            <Setter Property="MinHeight" Value="112" />
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Padding" Value="24,18" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
         </Style>
+        <Style Selector="Border.model-card.selected">
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionBrush}" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="Padding" Value="23.5,17.5" />
+        </Style>
+
         <Style Selector="Border.model-badge">
+            <Setter Property="Height" Value="26" />
+            <Setter Property="CornerRadius" Value="13" />
+            <Setter Property="Padding" Value="12,0" />
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style Selector="TextBlock.model-badge-text">
-            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
+
+        <Style Selector="Border.model-recommended-badge">
+            <Setter Property="Height" Value="26" />
+            <Setter Property="CornerRadius" Value="13" />
+            <Setter Property="Padding" Value="14,0" />
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.model-recommended-text">
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
         <Style Selector="Button.model-action">
-            <Setter Property="MinWidth" Value="128" />
-            <Setter Property="Width" Value="132" />
-            <Setter Property="Height" Value="36" />
-            <Setter Property="CornerRadius" Value="18" />
-            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="MinWidth" Value="126" />
+            <Setter Property="CornerRadius" Value="20" />
+            <Setter Property="Padding" Value="20,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
         </Style>
-        <Style Selector="Button.model-action.is-default">
-            <Setter Property="Background" Value="{DynamicResource PrimaryActionBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionBrush}" />
+        <Style Selector="Button.model-action:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
         </Style>
-        <Style Selector="Button.model-action:focus">
+
+        <Style Selector="Button.model-action-outline">
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="BorderThickness" Value="1.25" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="MinWidth" Value="126" />
+            <Setter Property="CornerRadius" Value="20" />
+            <Setter Property="Padding" Value="20,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.model-action-outline:pointerover">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.model-action-outline:pressed">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.model-action-outline:focus-visible">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
             <Setter Property="BorderThickness" Value="2" />
         </Style>
