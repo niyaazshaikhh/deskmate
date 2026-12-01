@@ -25,16 +25,19 @@ public partial class AboutView : UserControl
 
     private void OnCheckUpdatesClick(object? sender, RoutedEventArgs e)
     {
-        UpdateFeedback.Text = "Update check is a mock; no network request was made.";
+        var versionText = string.IsNullOrWhiteSpace(VersionBadge.Text)
+            ? FormatAssemblyVersion(typeof(AboutView).Assembly.GetName().Version)
+            : VersionBadge.Text;
+        UpdateFeedback.Text = $"Mock check: {versionText} is current · manual updates only";
         UpdateFeedback.Opacity = 1;
     }
 
     private void OnPlaceholderLinkClick(object? sender, RoutedEventArgs e)
     {
         var destination = (sender as Control)?.Tag as string;
-        UpdateFeedback.Text = string.IsNullOrWhiteSpace(destination)
+        LinkFeedback.Text = string.IsNullOrWhiteSpace(destination)
             ? "Placeholder destination is shown for review and will not open a website."
-            : $"Placeholder destination ({destination}) is shown for review and will not open a website.";
-        UpdateFeedback.Opacity = 1;
+            : $"Placeholder destination: {destination} (mock only; no browser opened)";
+        LinkFeedback.Opacity = 1;
     }
 }
