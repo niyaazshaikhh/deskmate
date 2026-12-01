@@ -32,6 +32,27 @@ public readonly record struct OpacityPercent
     public static implicit operator int(OpacityPercent value) => value.Value;
 }
 
+/// <summary>Scale percentage for the floating session overlay constrained to 75–150%.</summary>
+public readonly record struct OverlaySizePercent
+{
+    public const int Minimum = 75;
+    public const int Default = 100;
+    public const int Maximum = 150;
+
+    public int Value { get; }
+
+    public OverlaySizePercent(int value) => Value = Math.Clamp(value, Minimum, Maximum);
+
+    public static implicit operator int(OverlaySizePercent value) => value.Value;
+}
+
+/// <summary>Tile color scheme for the floating Active-session overlay.</summary>
+public enum OverlayIconColor
+{
+    White,
+    Black
+}
+
 /// <summary>Ctrl+Alt plus one non-modifier key; this value does not register a system hotkey.</summary>
 public readonly record struct SessionShortcut
 {
@@ -59,7 +80,9 @@ public sealed record AppSettings
     public AppearanceTheme Theme { get; init; } = AppearanceTheme.System;
     public CloseBehavior CloseBehavior { get; init; } = CloseBehavior.HideToTray;
     public SessionShortcut Shortcut { get; init; } = new('G');
-    public OpacityPercent SessionIconOpacity { get; init; } = new(100);
+    public OpacityPercent SessionIconOpacity { get; init; } = new(OpacityPercent.Maximum);
+    public OverlaySizePercent SessionIconSize { get; init; } = new(OverlaySizePercent.Default);
+    public OverlayIconColor SessionIconColor { get; init; } = OverlayIconColor.White;
 
     public static AppSettings Defaults { get; } = new();
 }

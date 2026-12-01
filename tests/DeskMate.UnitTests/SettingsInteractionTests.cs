@@ -326,18 +326,18 @@ public sealed class SettingsInteractionTests
             Scaling: 1.25);
 
         var initial = SessionOverlayWindow.ResolveInitialPosition(store, display);
-        Assert.Equal(new PixelPoint(1810, 110), initial);
+        Assert.Equal(new PixelPoint(1820, 110), initial);
         Assert.Null(store.SessionOverlayPosition);
 
         var committed = SessionOverlayWindow.CommitDraggedPosition(
             new PixelPoint(2100, 990),
             display,
             store);
-        Assert.Equal(new PixelPoint(1840, 952), committed);
-        Assert.Equal(new DeskMate.Application.OverlayPosition(1840, 952), store.SessionOverlayPosition);
+        Assert.Equal(new PixelPoint(1850, 962), committed);
+        Assert.Equal(new DeskMate.Application.OverlayPosition(1850, 962), store.SessionOverlayPosition);
 
         var restored = SessionOverlayWindow.ResolveInitialPosition(store, display);
-        Assert.Equal(new PixelPoint(1840, 952), restored);
+        Assert.Equal(new PixelPoint(1850, 962), restored);
     }
 
     [Fact]
@@ -358,8 +358,8 @@ public sealed class SettingsInteractionTests
             new PixelPoint(3510, 840),
             secondaryDisplay,
             store);
-        Assert.Equal(new PixelPoint(3456, 796), committedBottomRight);
-        Assert.Equal(new PixelPoint(3456, 796), SessionOverlayWindow.ResolveInitialPosition(store, secondaryDisplay));
+        Assert.Equal(new PixelPoint(3464, 804), committedBottomRight);
+        Assert.Equal(new PixelPoint(3464, 804), SessionOverlayWindow.ResolveInitialPosition(store, secondaryDisplay));
     }
 
     [Fact]
@@ -398,7 +398,7 @@ public sealed class SettingsInteractionTests
             display,
             store,
             isTemporaryPreview: false);
-        Assert.Equal(new PixelPoint(1856, 968), activeOutcome.FinalPosition);
+        Assert.Equal(new PixelPoint(1864, 976), activeOutcome.FinalPosition);
         Assert.True(activeOutcome.PersistedToStore);
         Assert.False(activeOutcome.ShouldActivateOwner);
         Assert.False(activeOutcome.ShouldRestoreOwnerWindow);
@@ -430,5 +430,81 @@ public sealed class SettingsInteractionTests
     public void OverlayLifecycle_CloseAllOpenOverlaysIsSafeWhenNoneAreOpen()
     {
         Assert.Equal(0, SessionOverlayWindow.CloseAllOpenOverlays());
+    }
+
+    [Theory]
+    [InlineData(20d, 75, 42d)]
+    [InlineData(75d, 75, 42d)]
+    [InlineData(100d, 100, 56d)]
+    [InlineData(150d, 150, 84d)]
+    [InlineData(240d, 150, 84d)]
+    [InlineData(double.NaN, 100, 56d)]
+    public void OverlaySize_ClampsRangeAndScalesDimensionsProportionally(
+        double rawValue,
+        int expectedPercent,
+        double expectedTileSize)
+    {
+        var clamped = OpacityPreviewLogic.ClampSizePercent(rawValue);
+        Assert.Equal(expectedPercent, clamped);
+
+        var metrics = SessionOverlayWindow.CalculateScaledDimensions(clamped);
+        Assert.Equal(expectedPercent, metrics.SizePercent);
+        Assert.Equal(expectedTileSize, metrics.TileSize);
+        Assert.True(metrics.CornerRadius > 0);
+        Assert.True(metrics.MarkWidth > 0 && metrics.MarkHeight > 0);
+        Assert.True(metrics.DotSize > 0);
+    }
+
+    [Fact]
+    public void OverlayPlacement_ClampsScaledOverlayDimensionsInsideWorkingArea()
+    {
+        var store = new DeskMate.Application.MockUiStateStore();
+        var display = new OverlayDisplayBounds(
+            WorkAreaX: 0,
+            WorkAreaY: 0,
+            WorkAreaWidth: 1920,
+            WorkAreaHeight: 1032,
+            Scaling: 1.25);
+
+        store.SetSessionIconSize(75);
+        var smallClamped = SessionOverlayWindow.CommitDraggedPosition(new PixelPoint(1900, 1000), display, store);
+        Assert.Equal(new PixelPoint(1868, 980), smallClamped);
+
+        store.SetSessionIconSize(150);
+        var enlargedClamped = SessionOverlayWindow.ClampToDisplay(smallClamped, display, store.Settings.SessionIconSize.Value);
+        Assert.Equal(new PixelPoint(1815, 927), enlargedClamped);
+    }
+
+    [Fact]
+    public void OverlayAppearance_BroadcastsClampedSizeColorAndOpacity()
+    {
+        OverlayAppearanceState? observed = null;
+        void Handler(OverlayAppearanceState state) => observed = state;
+        SessionOverlayWindow.SessionAppearanceChanged += Handler;
+        try
+        {
+            SessionOverlayWindow.SetSessionAppearance(4, 240, OverlayIconColor.Black);
+            Assert.NotNull(observed);
+            Assert.Equal(10, observed!.Value.OpacityPercent);
+            Assert.Equal(150, observed.Value.SizePercent);
+            Assert.Equal(OverlayIconColor.Black, observed.Value.Color);
+        }
+        finally
+        {
+            SessionOverlayWindow.SetSessionAppearance(100, 100, OverlayIconColor.White);
+            SessionOverlayWindow.SessionAppearanceChanged -= Handler;
+        }
+    }
+
+    [Theory]
+    [InlineData(100, 100, OverlayIconColor.White, "Opacity 100% · Size 100% · White")]
+    [InlineData(45, 130, OverlayIconColor.Black, "Opacity 45% · Size 130% · Black")]
+    public void SettingsSessionIconCard_FormatsSummaryWithoutSecrets(
+        int opacityPercent,
+        int sizePercent,
+        OverlayIconColor color,
+        string expected)
+    {
+        Assert.Equal(expected, SettingsView.FormatSessionIconCardStatus(opacityPercent, sizePercent, color));
     }
 }

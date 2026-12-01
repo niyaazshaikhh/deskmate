@@ -18,6 +18,8 @@ public sealed class MockUiStateStoreTests
         Assert.Equal(CloseBehavior.HideToTray, store.Settings.CloseBehavior);
         Assert.Equal(new SessionShortcut('G'), store.Settings.Shortcut);
         Assert.Equal(100, store.Settings.SessionIconOpacity.Value);
+        Assert.Equal(100, store.Settings.SessionIconSize.Value);
+        Assert.Equal(OverlayIconColor.White, store.Settings.SessionIconColor);
     }
 
     [Fact]
@@ -202,6 +204,45 @@ public sealed class MockUiStateStoreTests
         Assert.Equal(new OverlayPosition(140, 96), store.SessionOverlayPosition);
         Assert.Equal(2, positionNotifications);
         Assert.Equal(0, settingsNotifications);
+    }
+
+    [Theory]
+    [InlineData(-10, 75)]
+    [InlineData(0, 75)]
+    [InlineData(74, 75)]
+    [InlineData(75, 75)]
+    [InlineData(100, 100)]
+    [InlineData(125, 125)]
+    [InlineData(150, 150)]
+    [InlineData(240, 150)]
+    public void SessionIconSize_IsClampedToSeventyFiveThroughOneFifty(int input, int expected)
+    {
+        var store = new MockUiStateStore();
+
+        store.SetSessionIconSize(input);
+
+        Assert.Equal(expected, store.Settings.SessionIconSize.Value);
+    }
+
+    [Fact]
+    public void SessionIconColor_DefaultsToWhiteSwitchesCleanlyAndDeduplicatesUpdates()
+    {
+        var store = new MockUiStateStore();
+        var notifications = 0;
+        store.SettingsChanged += _ => notifications++;
+
+        Assert.Equal(OverlayIconColor.White, store.Settings.SessionIconColor);
+
+        store.SetSessionIconColor(OverlayIconColor.White);
+        Assert.Equal(0, notifications);
+
+        store.SetSessionIconColor(OverlayIconColor.Black);
+        Assert.Equal(OverlayIconColor.Black, store.Settings.SessionIconColor);
+        Assert.Equal(1, notifications);
+
+        store.SetSessionIconColor(OverlayIconColor.White);
+        Assert.Equal(OverlayIconColor.White, store.Settings.SessionIconColor);
+        Assert.Equal(2, notifications);
     }
 
     private static HistoryRecord MinimalRecord(string id, DateTimeOffset endedAtUtc) =>

@@ -240,7 +240,13 @@ public sealed class MockUiStateStore
     public void SetShortcut(SessionShortcut shortcut) => Update(settings => settings with { Shortcut = shortcut });
 
     public void SetSessionIconOpacity(int percent) =>
-        Update(settings => settings with { SessionIconOpacity = new OpacityPercent(percent) });
+        UpdateIfChanged(settings => settings with { SessionIconOpacity = new OpacityPercent(percent) });
+
+    public void SetSessionIconSize(int percent) =>
+        UpdateIfChanged(settings => settings with { SessionIconSize = new OverlaySizePercent(percent) });
+
+    public void SetSessionIconColor(OverlayIconColor color) =>
+        UpdateIfChanged(settings => settings with { SessionIconColor = color });
 
     private void Update(Func<AppSettings, AppSettings> update)
     {
@@ -248,6 +254,23 @@ public sealed class MockUiStateStore
         lock (_sync)
         {
             updated = update(_settings);
+            _settings = updated;
+        }
+
+        SettingsChanged?.Invoke(updated);
+    }
+
+    private void UpdateIfChanged(Func<AppSettings, AppSettings> update)
+    {
+        AppSettings updated;
+        lock (_sync)
+        {
+            updated = update(_settings);
+            if (_settings == updated)
+            {
+                return;
+            }
+
             _settings = updated;
         }
 

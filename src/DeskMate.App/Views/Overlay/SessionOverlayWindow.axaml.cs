@@ -4,9 +4,11 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using DeskMate.Application;
+using DeskMate.Domain;
 
 namespace DeskMate.App.Views.Overlay;
 
@@ -16,6 +18,22 @@ public readonly record struct OverlayDisplayBounds(
     int WorkAreaWidth,
     int WorkAreaHeight,
     double Scaling);
+
+public readonly record struct OverlayScaledMetrics(
+    int SizePercent,
+    double TileSize,
+    double CornerRadius,
+    double MarkWidth,
+    double MarkHeight,
+    double MarkBottomMargin,
+    double DotSize,
+    double DotMargin,
+    double DotStrokeThickness);
+
+public readonly record struct OverlayAppearanceState(
+    int OpacityPercent,
+    int SizePercent,
+    OverlayIconColor Color);
 
 public readonly record struct OverlayDragOutcome(
     PixelPoint FinalPosition,
@@ -27,19 +45,32 @@ public readonly record struct OverlayDragOutcome(
 /// <summary>A package-free, unowned, process-local Avalonia preview of the Active-session mark.</summary>
 public partial class SessionOverlayWindow : Window
 {
-    public const double IconSize = 64;
+    public const double BaseIconSize = 56;
+    public const double IconSize = BaseIconSize;
+
+    private static readonly IBrush WhiteTileBackground = new SolidColorBrush(Color.Parse("#FAFBFD"));
+    private static readonly IBrush WhiteTileBorder = new SolidColorBrush(Color.Parse("#D7DDE7"));
+    private static readonly IBrush BlackTileBackground = new SolidColorBrush(Color.Parse("#1B1E24"));
+    private static readonly IBrush BlackTileBorder = new SolidColorBrush(Color.Parse("#3B414C"));
+    private static readonly IBrush MarkBlackBrush = new SolidColorBrush(Color.Parse("#000000"));
+    private static readonly IBrush MarkWhiteBrush = new SolidColorBrush(Color.Parse("#FFFFFF"));
+
     private static readonly List<SessionOverlayWindow> OpenOverlays = [];
     private static PixelPoint? _lastPosition;
-    private static double _sessionOpacity = 1d;
+    private static int _sessionOpacityPercent = OpacityPercent.Maximum;
+    private static int _sessionSizePercent = OverlaySizePercent.Default;
+    private static OverlayIconColor _sessionColor = OverlayIconColor.White;
 
     private readonly Window? _referenceWindow;
     private readonly MockUiStateStore? _stateStore;
     private readonly IClassicDesktopStyleApplicationLifetime? _desktopLifetime;
+    private OverlayAppearanceState _currentAppearance;
     private bool _dragging;
 
     public bool IsTemporaryPreview { get; }
 
     public static event Action<double>? SessionOpacityChanged;
+    public static event Action<OverlayAppearanceState>? SessionAppearanceChanged;
     public event EventHandler? DragStarted;
     public event EventHandler? DragCompleted;
 
@@ -66,10 +97,18 @@ public partial class SessionOverlayWindow : Window
         {
             AutomationProperties.SetName(
                 OverlayTile,
-                "DeskMate session overlay preview. Drag to reposition while previewing opacity.");
+                "DeskMate session overlay preview. Drag to reposition while customizing appearance.");
         }
 
-        Opacity = _sessionOpacity;
+        var initialAppearance = _stateStore is not null
+            ? new OverlayAppearanceState(
+                _stateStore.Settings.SessionIconOpacity.Value,
+                _stateStore.Settings.SessionIconSize.Value,
+                _stateStore.Settings.SessionIconColor)
+            : new OverlayAppearanceState(_sessionOpacityPercent, _sessionSizePercent, _sessionColor);
+
+        ApplyAppearance(initialAppearance, reclampToScreen: false);
+
         AddHandler(
             PointerReleasedEvent,
             OnWindowPointerReleased,
@@ -77,7 +116,7 @@ public partial class SessionOverlayWindow : Window
             handledEventsToo: true);
         Opened += OnOverlayOpened;
         Closed += OnOverlayClosed;
-        SessionOpacityChanged += OnSessionOpacityChanged;
+        SessionAppearanceChanged += OnSessionAppearanceChanged;
         if (_referenceWindow is not null)
         {
             _referenceWindow.Closed += OnReferenceWindowClosed;
@@ -104,13 +143,38 @@ public partial class SessionOverlayWindow : Window
         }
 
         var display = CreateDisplayBounds(screen);
-        Position = CanFitOverlay(display)
-            ? ResolveInitialPosition(savedPosition, display)
+        Position = CanFitOverlay(display, initialAppearance.SizePercent)
+            ? ResolveInitialPosition(savedPosition, display, initialAppearance.SizePercent)
             : savedPosition ?? new PixelPoint(display.WorkAreaX, display.WorkAreaY);
     }
 
+    /// <summary>Computes proportional tile, corner radius, mark, and status-dot metrics for a size percentage.</summary>
+    public static OverlayScaledMetrics CalculateScaledDimensions(int sizePercent)
+    {
+        var clamped = Math.Clamp(sizePercent, OverlaySizePercent.Minimum, OverlaySizePercent.Maximum);
+        var tileSize = Math.Round(BaseIconSize * clamped / 100d, 2);
+        var ratio = tileSize / BaseIconSize;
+        var markWidth = Math.Round(48d * ratio, 2);
+        var markHeight = Math.Round(markWidth * (8500d / 11000d), 2);
+        return new OverlayScaledMetrics(
+            SizePercent: clamped,
+            TileSize: tileSize,
+            CornerRadius: Math.Round(15d * ratio, 2),
+            MarkWidth: markWidth,
+            MarkHeight: markHeight,
+            MarkBottomMargin: Math.Round(1.75d * ratio, 2),
+            DotSize: Math.Round(10.5d * ratio, 2),
+            DotMargin: Math.Round(3.5d * ratio, 2),
+            DotStrokeThickness: Math.Round(Math.Max(1.25d, 1.75d * ratio), 2));
+    }
+
     /// <summary>Closes all open unowned overlay windows so DeskMate exits cleanly on shutdown.</summary>
-    public static int CloseAllOpenOverlays()
+    public static int CloseAllOpenOverlays() => CloseMatchingOverlays(includeActive: true, includePreview: true);
+
+    /// <summary>Closes only temporary preview overlays without disturbing an active-session overlay.</summary>
+    public static int CloseTemporaryPreviewOverlays() => CloseMatchingOverlays(includeActive: false, includePreview: true);
+
+    private static int CloseMatchingOverlays(bool includeActive, bool includePreview)
     {
         var targets = new HashSet<SessionOverlayWindow>(OpenOverlays);
         if (Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
@@ -124,8 +188,11 @@ public partial class SessionOverlayWindow : Window
         var closedCount = 0;
         foreach (var overlay in targets)
         {
-            closedCount++;
-            overlay.Close();
+            if ((overlay.IsTemporaryPreview && includePreview) || (!overlay.IsTemporaryPreview && includeActive))
+            {
+                closedCount++;
+                overlay.Close();
+            }
         }
 
         return closedCount;
@@ -133,8 +200,26 @@ public partial class SessionOverlayWindow : Window
 
     public static void SetSessionOpacity(int percent)
     {
-        _sessionOpacity = Math.Clamp(percent, 10, 100) / 100d;
-        SessionOpacityChanged?.Invoke(_sessionOpacity);
+        var clamped = Math.Clamp(percent, OpacityPercent.Minimum, OpacityPercent.Maximum);
+        _sessionOpacityPercent = clamped;
+        SessionOpacityChanged?.Invoke(clamped / 100d);
+        SessionAppearanceChanged?.Invoke(new OverlayAppearanceState(_sessionOpacityPercent, _sessionSizePercent, _sessionColor));
+    }
+
+    public static void SetSessionAppearance(int opacityPercent, int sizePercent, OverlayIconColor color)
+    {
+        var clampedOpacity = Math.Clamp(opacityPercent, OpacityPercent.Minimum, OpacityPercent.Maximum);
+        var clampedSize = Math.Clamp(sizePercent, OverlaySizePercent.Minimum, OverlaySizePercent.Maximum);
+        var opacityChanged = _sessionOpacityPercent != clampedOpacity;
+        _sessionOpacityPercent = clampedOpacity;
+        _sessionSizePercent = clampedSize;
+        _sessionColor = color;
+        if (opacityChanged)
+        {
+            SessionOpacityChanged?.Invoke(clampedOpacity / 100d);
+        }
+
+        SessionAppearanceChanged?.Invoke(new OverlayAppearanceState(clampedOpacity, clampedSize, color));
     }
 
     /// <summary>Clamps a pixel-space overlay rectangle to a display's usable work area.</summary>
@@ -159,11 +244,14 @@ public partial class SessionOverlayWindow : Window
         return new PixelPoint(Math.Clamp(x, workAreaX, maximumX), Math.Clamp(y, workAreaY, maximumY));
     }
 
-    /// <summary>Clamps an overlay origin to the supplied display work area at its DPI scale.</summary>
-    public static PixelPoint ClampToDisplay(PixelPoint position, OverlayDisplayBounds display)
+    /// <summary>Clamps an overlay origin to the supplied display work area at its DPI scale and configured icon size.</summary>
+    public static PixelPoint ClampToDisplay(
+        PixelPoint position,
+        OverlayDisplayBounds display,
+        int sizePercent = OverlaySizePercent.Default)
     {
         var scale = NormalizeScale(display.Scaling);
-        var sizePixels = ToPixels(IconSize, scale);
+        var sizePixels = ToPixels(CalculateScaledDimensions(sizePercent).TileSize, scale);
         return ClampPosition(
             position.X,
             position.Y,
@@ -176,10 +264,13 @@ public partial class SessionOverlayWindow : Window
     }
 
     /// <summary>Resolves the initial overlay position, reusing saved coordinates or defaulting below caption controls.</summary>
-    public static PixelPoint ResolveInitialPosition(PixelPoint? savedPosition, OverlayDisplayBounds display)
+    public static PixelPoint ResolveInitialPosition(
+        PixelPoint? savedPosition,
+        OverlayDisplayBounds display,
+        int sizePercent = OverlaySizePercent.Default)
     {
         var scale = NormalizeScale(display.Scaling);
-        var sizePixels = ToPixels(IconSize, scale);
+        var sizePixels = ToPixels(CalculateScaledDimensions(sizePercent).TileSize, scale);
         var x = savedPosition?.X ?? display.WorkAreaX + display.WorkAreaWidth - sizePixels - ToPixels(24, scale);
         var y = savedPosition?.Y ?? display.WorkAreaY + ToPixels(88, scale);
         return ClampPosition(x, y, display.WorkAreaX, display.WorkAreaY, display.WorkAreaWidth, display.WorkAreaHeight, sizePixels, sizePixels);
@@ -188,7 +279,8 @@ public partial class SessionOverlayWindow : Window
     public static PixelPoint ResolveInitialPosition(MockUiStateStore? stateStore, OverlayDisplayBounds display) =>
         ResolveInitialPosition(
             stateStore?.SessionOverlayPosition is { } saved ? new PixelPoint(saved.X, saved.Y) : null,
-            display);
+            display,
+            stateStore?.Settings.SessionIconSize.Value ?? OverlaySizePercent.Default);
 
     /// <summary>Clamps a finished overlay move to the target display and persists it once in the mock store.</summary>
     public static PixelPoint CommitDraggedPosition(
@@ -196,7 +288,8 @@ public partial class SessionOverlayWindow : Window
         OverlayDisplayBounds display,
         MockUiStateStore? stateStore)
     {
-        var clamped = ClampToDisplay(rawPosition, display);
+        var sizePercent = stateStore?.Settings.SessionIconSize.Value ?? OverlaySizePercent.Default;
+        var clamped = ClampToDisplay(rawPosition, display, sizePercent);
         stateStore?.SetSessionOverlayPosition(clamped.X, clamped.Y);
         return clamped;
     }
@@ -209,10 +302,12 @@ public partial class SessionOverlayWindow : Window
         PixelPoint rawPosition,
         OverlayDisplayBounds? display,
         MockUiStateStore? stateStore,
-        bool isTemporaryPreview)
+        bool isTemporaryPreview,
+        int? sizePercentOverride = null)
     {
-        var finalPosition = display is { } bounds && CanFitOverlay(bounds)
-            ? ClampToDisplay(rawPosition, bounds)
+        var sizePercent = sizePercentOverride ?? stateStore?.Settings.SessionIconSize.Value ?? OverlaySizePercent.Default;
+        var finalPosition = display is { } bounds && CanFitOverlay(bounds, sizePercent)
+            ? ClampToDisplay(rawPosition, bounds, sizePercent)
             : rawPosition;
         var persisted = stateStore?.SetSessionOverlayPosition(finalPosition.X, finalPosition.Y) ?? false;
         return new OverlayDragOutcome(
@@ -270,13 +365,96 @@ public partial class SessionOverlayWindow : Window
     {
         var screen = ResolveScreenForWindow();
         OverlayDisplayBounds? display = screen is null ? null : CreateDisplayBounds(screen);
-        var outcome = EvaluateDragOutcome(Position, display, _stateStore, IsTemporaryPreview);
+        var sizePercent = _currentAppearance.SizePercent;
+        var outcome = EvaluateDragOutcome(Position, display, _stateStore, IsTemporaryPreview, sizePercent);
         if (_stateStore is null)
         {
             _lastPosition = outcome.FinalPosition;
         }
 
         return outcome;
+    }
+
+    private void OnSessionAppearanceChanged(OverlayAppearanceState state)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            ApplyAppearance(state, reclampToScreen: IsVisible && !_dragging);
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(() => ApplyAppearance(state, reclampToScreen: IsVisible && !_dragging));
+        }
+    }
+
+    private void ApplyAppearance(OverlayAppearanceState state, bool reclampToScreen)
+    {
+        var clampedState = new OverlayAppearanceState(
+            Math.Clamp(state.OpacityPercent, OpacityPercent.Minimum, OpacityPercent.Maximum),
+            Math.Clamp(state.SizePercent, OverlaySizePercent.Minimum, OverlaySizePercent.Maximum),
+            state.Color);
+        var sizeChanged = _currentAppearance.SizePercent != clampedState.SizePercent;
+        _currentAppearance = clampedState;
+
+        Opacity = clampedState.OpacityPercent / 100d;
+
+        var metrics = CalculateScaledDimensions(clampedState.SizePercent);
+        MinWidth = 0;
+        MinHeight = 0;
+        MaxWidth = double.PositiveInfinity;
+        MaxHeight = double.PositiveInfinity;
+        Width = metrics.TileSize;
+        Height = metrics.TileSize;
+        MinWidth = metrics.TileSize;
+        MinHeight = metrics.TileSize;
+        MaxWidth = metrics.TileSize;
+        MaxHeight = metrics.TileSize;
+
+        OverlayTile.CornerRadius = new CornerRadius(metrics.CornerRadius);
+        MarkViewbox.Width = metrics.MarkWidth;
+        MarkViewbox.Height = metrics.MarkHeight;
+        MarkViewbox.Margin = new Thickness(0, 0, 0, metrics.MarkBottomMargin);
+        StatusDot.Width = metrics.DotSize;
+        StatusDot.Height = metrics.DotSize;
+        StatusDot.Margin = new Thickness(0, 0, metrics.DotMargin, metrics.DotMargin);
+        StatusDot.StrokeThickness = metrics.DotStrokeThickness;
+
+        if (clampedState.Color == OverlayIconColor.Black)
+        {
+            OverlayTile.Background = BlackTileBackground;
+            OverlayTile.BorderBrush = BlackTileBorder;
+            MarkBodyPath.Fill = MarkWhiteBrush;
+            MarkLeftEyePath.Fill = MarkBlackBrush;
+            MarkRightEyePath.Fill = MarkBlackBrush;
+            StatusDot.Stroke = BlackTileBackground;
+        }
+        else
+        {
+            OverlayTile.Background = WhiteTileBackground;
+            OverlayTile.BorderBrush = WhiteTileBorder;
+            MarkBodyPath.Fill = MarkBlackBrush;
+            MarkLeftEyePath.Fill = MarkWhiteBrush;
+            MarkRightEyePath.Fill = MarkWhiteBrush;
+            StatusDot.Stroke = WhiteTileBackground;
+        }
+
+        if (reclampToScreen && sizeChanged)
+        {
+            var screen = ResolveScreenForWindow();
+            if (screen is not null)
+            {
+                var display = CreateDisplayBounds(screen);
+                if (CanFitOverlay(display, metrics.SizePercent))
+                {
+                    var clampedPosition = ClampToDisplay(Position, display, metrics.SizePercent);
+                    if (Position != clampedPosition)
+                    {
+                        Position = clampedPosition;
+                        _stateStore?.SetSessionOverlayPosition(clampedPosition.X, clampedPosition.Y);
+                    }
+                }
+            }
+        }
     }
 
     private Screen? ResolveScreenForWindow() =>
@@ -305,16 +483,14 @@ public partial class SessionOverlayWindow : Window
             screen.WorkingArea.Height,
             NormalizeScale(screen.Scaling));
 
-    private static bool CanFitOverlay(OverlayDisplayBounds display)
+    private static bool CanFitOverlay(OverlayDisplayBounds display, int sizePercent)
     {
-        var sizePixels = ToPixels(IconSize, NormalizeScale(display.Scaling));
+        var sizePixels = ToPixels(CalculateScaledDimensions(sizePercent).TileSize, NormalizeScale(display.Scaling));
         return display.WorkAreaWidth >= sizePixels && display.WorkAreaHeight >= sizePixels;
     }
 
     private static double NormalizeScale(double scaling) =>
         double.IsFinite(scaling) && scaling > 0 ? scaling : 1d;
-
-    private void OnSessionOpacityChanged(double opacity) => Opacity = opacity;
 
     private void OnOverlayOpened(object? sender, EventArgs e)
     {
@@ -350,7 +526,7 @@ public partial class SessionOverlayWindow : Window
 
         Opened -= OnOverlayOpened;
         Closed -= OnOverlayClosed;
-        SessionOpacityChanged -= OnSessionOpacityChanged;
+        SessionAppearanceChanged -= OnSessionAppearanceChanged;
     }
 
     private static int ToPixels(double logicalValue, double scale) => (int)Math.Round(logicalValue * scale);

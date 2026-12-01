@@ -1,0 +1,352 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:DeskMate.App.Controls"
+        x:Class="DeskMate.App.Views.Dialogs.SessionIconSettingsDialog"
+        Title="Session icon"
+        Width="520"
+        Height="520"
+        MinHeight="410"
+        CanResize="False"
+        CanMaximize="False"
+        WindowDecorations="None"
+        WindowStartupLocation="CenterOwner"
+        Background="Transparent"
+        Closed="OnDialogClosed"
+        Opened="OnDialogOpened"
+        KeyDown="OnDialogKeyDown">
+    <Window.Resources>
+        <ResourceDictionary>
+            <Geometry x:Key="IconSessionOverlay">M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5ZM13 7.5h5v5h-5z</Geometry>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Border Margin="12"
+            BoxShadow="0 10 30 0 #40000000"
+            Background="{DynamicResource WindowSurfaceBrush}"
+            BorderBrush="{DynamicResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="16"
+            Padding="22">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="16">
+            <Grid Grid.Row="0"
+                  ColumnDefinitions="22,*,34"
+                  ColumnSpacing="12"
+                  Background="Transparent"
+                  PointerPressed="OnHeaderPointerPressed">
+                <controls:LucideIcon Grid.Column="0"
+                                     Width="22"
+                                     Height="22"
+                                     IconData="{StaticResource IconSessionOverlay}"
+                                     Foreground="{DynamicResource PrimaryTextBrush}"
+                                     VerticalAlignment="Top"
+                                     Margin="0,3,0,0"
+                                     IsHitTestVisible="False" />
+                <StackPanel Grid.Column="1" Spacing="4">
+                    <TextBlock Text="Session icon"
+                               FontSize="20"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                    <TextBlock Text="Customize how the floating session icon appears over other apps."
+                               FontSize="12.5"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+                <Button x:Name="CloseButton"
+                        Grid.Column="2"
+                        Classes="api-close-button"
+                        VerticalAlignment="Top"
+                        ToolTip.Tip="Close"
+                        AutomationProperties.Name="Close Session icon dialog"
+                        Click="OnCloseClick">
+                    <controls:LucideIcon Width="16"
+                                         Height="16"
+                                         IconData="{StaticResource IconClose}"
+                                         Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                         IsHitTestVisible="False" />
+                </Button>
+            </Grid>
+
+            <ScrollViewer x:Name="ContentScroll"
+                          Grid.Row="1"
+                          Focusable="True"
+                          IsTabStop="True"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          AutomationProperties.Name="Session icon customization options">
+                <StackPanel Spacing="12">
+                    <!-- Icon opacity -->
+                    <Border Background="{DynamicResource CardSurfaceBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="14"
+                            Padding="16,14">
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBlock Grid.Column="0"
+                                           Text="Opacity"
+                                           FontSize="14"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                           VerticalAlignment="Center" />
+                                <TextBlock x:Name="OpacityValueText"
+                                           Grid.Column="1"
+                                           Text="100%"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+                            <Slider x:Name="OpacitySlider"
+                                    Classes="phase-slider opacity-floor"
+                                    Minimum="0"
+                                    Maximum="100"
+                                    Value="100"
+                                    TickFrequency="1"
+                                    IsSnapToTickEnabled="True"
+                                    ValueChanged="OnOpacityValueChanged"
+                                    KeyDown="OnOpacityKeyDown"
+                                    AutomationProperties.Name="Icon opacity from 10 to 100 percent" />
+                            <Grid ColumnDefinitions="*,*">
+                                <TextBlock Grid.Column="0"
+                                           Text="10% minimum"
+                                           FontSize="10.5"
+                                           Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
+                                <TextBlock Grid.Column="1"
+                                           Text="100% maximum"
+                                           FontSize="10.5"
+                                           Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
+                                           HorizontalAlignment="Right" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Icon size -->
+                    <Border Background="{DynamicResource CardSurfaceBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="14"
+                            Padding="16,14">
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBlock Grid.Column="0"
+                                           Text="Size"
+                                           FontSize="14"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                           VerticalAlignment="Center" />
+                                <TextBlock x:Name="SizeValueText"
+                                           Grid.Column="1"
+                                           Text="100%"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+                            <Slider x:Name="SizeSlider"
+                                    Classes="phase-slider"
+                                    Minimum="75"
+                                    Maximum="150"
+                                    Value="100"
+                                    TickFrequency="1"
+                                    IsSnapToTickEnabled="True"
+                                    ValueChanged="OnSizeValueChanged"
+                                    KeyDown="OnSizeKeyDown"
+                                    AutomationProperties.Name="Icon size from 75 to 150 percent" />
+                            <Grid ColumnDefinitions="*,*">
+                                <TextBlock Grid.Column="0"
+                                           Text="75% smaller"
+                                           FontSize="10.5"
+                                           Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
+                                <TextBlock Grid.Column="1"
+                                           Text="150% larger"
+                                           FontSize="10.5"
+                                           Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
+                                           HorizontalAlignment="Right" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Icon color -->
+                    <Border Background="{DynamicResource CardSurfaceBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="14"
+                            Padding="16,14">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="Icon color"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <Border Classes="theme-segment-track icon-color-track"
+                                    HorizontalAlignment="Stretch"
+                                    VerticalAlignment="Center">
+                                <Grid ColumnDefinitions="*,*"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Stretch">
+                                    <Button x:Name="WhiteColorButton"
+                                            Grid.Column="0"
+                                            Classes="theme-segment icon-color-segment selected"
+                                            HorizontalAlignment="Stretch"
+                                            VerticalAlignment="Stretch"
+                                            HorizontalContentAlignment="Center"
+                                            VerticalContentAlignment="Center"
+                                            Click="OnWhiteColorClick"
+                                            AutomationProperties.Name="White icon style, selected">
+                                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                                            <Border Width="22"
+                                                    Height="22"
+                                                    CornerRadius="6"
+                                                    Background="#FAFBFD"
+                                                    BorderBrush="#B9C2D1"
+                                                    BorderThickness="1">
+                                                <Grid IsHitTestVisible="False">
+                                                    <Viewbox Width="16" Height="12.36" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,1">
+                                                        <Canvas Width="11000" Height="8500">
+                                                            <Path Fill="#000000" Data="M3790.1 2523.19l3419.8 0c909.66,0 1653.92,744.26 1653.92,1653.92l0 145.77c0,909.66 -744.26,1653.92 -1653.92,1653.92l-3419.8 0c-909.66,0 -1653.92,-744.26 -1653.92,-1653.92l0 -145.77c0,-909.66 744.26,-1653.92 1653.92,-1653.92z" />
+                                                            <Path Fill="#FFFFFF" Data="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49l0 -0.01z" />
+                                                            <Path Fill="#FFFFFF" Data="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39l0.01 -0.01z" />
+                                                        </Canvas>
+                                                    </Viewbox>
+                                                    <Ellipse Width="5" Height="5" Fill="#26A269" Stroke="#FAFBFD" StrokeThickness="0.8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,1.2,1.2" />
+                                                </Grid>
+                                            </Border>
+                                            <TextBlock Text="White"
+                                                       FontSize="12.5"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                            <Ellipse Width="8"
+                                                     Height="8"
+                                                     Fill="#FAFBFD"
+                                                     Stroke="#9AA3B2"
+                                                     StrokeThickness="1"
+                                                     VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button x:Name="BlackColorButton"
+                                            Grid.Column="1"
+                                            Classes="theme-segment icon-color-segment"
+                                            HorizontalAlignment="Stretch"
+                                            VerticalAlignment="Stretch"
+                                            HorizontalContentAlignment="Center"
+                                            VerticalContentAlignment="Center"
+                                            Click="OnBlackColorClick"
+                                            AutomationProperties.Name="Black icon style">
+                                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                                            <Border Width="22"
+                                                    Height="22"
+                                                    CornerRadius="6"
+                                                    Background="#1B1E24"
+                                                    BorderBrush="#495160"
+                                                    BorderThickness="1">
+                                                <Grid IsHitTestVisible="False">
+                                                    <Viewbox Width="16" Height="12.36" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,1">
+                                                        <Canvas Width="11000" Height="8500">
+                                                            <Path Fill="#FFFFFF" Data="M3790.1 2523.19l3419.8 0c909.66,0 1653.92,744.26 1653.92,1653.92l0 145.77c0,909.66 -744.26,1653.92 -1653.92,1653.92l-3419.8 0c-909.66,0 -1653.92,-744.26 -1653.92,-1653.92l0 -145.77c0,-909.66 744.26,-1653.92 1653.92,-1653.92z" />
+                                                            <Path Fill="#000000" Data="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49l0 -0.01z" />
+                                                            <Path Fill="#000000" Data="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39l0.01 -0.01z" />
+                                                        </Canvas>
+                                                    </Viewbox>
+                                                    <Ellipse Width="5" Height="5" Fill="#26A269" Stroke="#1B1E24" StrokeThickness="0.8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,1.2,1.2" />
+                                                </Grid>
+                                            </Border>
+                                            <TextBlock Text="Black"
+                                                       FontSize="12.5"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                            <Ellipse Width="8"
+                                                     Height="8"
+                                                     Fill="#1B1E24"
+                                                     Stroke="#5B6474"
+                                                     StrokeThickness="1"
+                                                     VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,2,0,0">
+                <TextBlock Grid.Column="0"
+                           Text="Preview updates live over your desktop"
+                           FontSize="12"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           VerticalAlignment="Center"
+                           TextWrapping="Wrap" />
+                <Button x:Name="DoneButton"
+                        Grid.Column="1"
+                        Classes="phase-primary dialog-footer-button"
+                        Content="Done"
+                        Click="OnDoneClick"
+                        AutomationProperties.Name="Done customizing session icon" />
+            </Grid>
+        </Grid>
+    </Border>
+
+    <Window.Styles>
+        <Style Selector="Border.icon-color-track">
+            <Setter Property="Height" Value="48" />
+            <Setter Property="CornerRadius" Value="24" />
+            <Setter Property="Padding" Value="4" />
+        </Style>
+        <Style Selector="Button.icon-color-segment">
+            <Setter Property="CornerRadius" Value="20" />
+            <Setter Property="Padding" Value="10,0" />
+        </Style>
+        <Style Selector="Button.api-close-button">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+        </Style>
+        <Style Selector="Button.api-close-button /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.api-close-button:pointerover">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.api-close-button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.api-close-button:pressed">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.api-close-button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.api-close-button:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.api-close-button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.dialog-footer-button">
+            <Setter Property="MinWidth" Value="96" />
+            <Setter Property="Height" Value="38" />
+            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="CornerRadius" Value="19" />
+            <Setter Property="Padding" Value="18,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </Window.Styles>
+</Window>

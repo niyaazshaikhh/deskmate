@@ -23,11 +23,7 @@ public partial class SettingsView : UserControl
     private bool _initializing;
     private bool _recordingShortcut;
     private bool _captureHasFocus;
-    private bool _adjustingOpacity;
-    private bool _draggingPreview;
     private InputElement? _tunnelKeyTarget;
-    private SessionOverlayWindow? _previewOverlay;
-    private readonly DispatcherTimer _previewTimer = new() { Interval = TimeSpan.FromMilliseconds(1200) };
 
     public SettingsView()
     {
@@ -41,6 +37,7 @@ public partial class SettingsView : UserControl
             if (_state is not null)
             {
                 _state.CredentialsChanged -= OnCredentialsChanged;
+                _state.SettingsChanged -= OnSettingsChanged;
             }
         };
         ShortcutCaptureBox.GotFocus += (_, _) =>
@@ -51,10 +48,6 @@ public partial class SettingsView : UserControl
             }
         };
         ShortcutCaptureBox.LostFocus += OnShortcutCaptureLostFocus;
-        _previewTimer.Tick += OnPreviewTimeout;
-        OpacitySlider.AddHandler(PointerPressedEvent, OnOpacityPointerPressed, RoutingStrategies.Tunnel);
-        OpacitySlider.AddHandler(PointerReleasedEvent, OnOpacityPointerReleased, RoutingStrategies.Tunnel);
-        OpacitySlider.AddHandler(PointerCaptureLostEvent, OnOpacityPointerCaptureLost, RoutingStrategies.Tunnel);
     }
 
     public void Initialize(MockUiStateStore state, Window owner)
@@ -62,16 +55,30 @@ public partial class SettingsView : UserControl
         if (_state is not null)
         {
             _state.CredentialsChanged -= OnCredentialsChanged;
+            _state.SettingsChanged -= OnSettingsChanged;
         }
 
         _state = state;
         _state.CredentialsChanged += OnCredentialsChanged;
+        _state.SettingsChanged += OnSettingsChanged;
         _owner = owner;
         _initializing = true;
         PopulateModelOptions();
         PopulateCaptureOptions();
         ApplyState();
         _initializing = false;
+    }
+
+    private void OnSettingsChanged(AppSettings _)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            UpdateSessionIconCardSummary();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(UpdateSessionIconCardSummary);
+        }
     }
 
     private void OnCredentialsChanged()
@@ -132,11 +139,11 @@ public partial class SettingsView : UserControl
             .FirstOrDefault(item => StringComparer.Ordinal.Equals(item.Tag as string, settings.CloseBehavior.ToString()));
         ShortcutReadout.Text = settings.Shortcut.ToString();
         ApplyThemeChoice(settings.Theme);
-        var opacityPercent = settings.SessionIconOpacity.Value;
-        SessionOverlayWindow.SetSessionOpacity(opacityPercent);
-        OpacitySlider.Value = opacityPercent;
-        OpacityValueText.Text = $"{opacityPercent}%";
-        UpdateFloatingOpacityPreview(opacityPercent, startAdjustmentPreview: false);
+        SessionOverlayWindow.SetSessionAppearance(
+            settings.SessionIconOpacity.Value,
+            settings.SessionIconSize.Value,
+            settings.SessionIconColor);
+        UpdateSessionIconCardSummary();
         UpdateApiKeyCardSummary();
     }
 
@@ -401,6 +408,15 @@ public partial class SettingsView : UserControl
         SettingsApiSetupButton.Focus();
     }
 
+    private async void OnSessionIconClick(object? sender, RoutedEventArgs e)
+    {
+        CloseTemporaryOpacityPreview();
+        var dialog = new SessionIconSettingsDialog(_state, _owner);
+        await dialog.ShowDialog(_owner);
+        UpdateSessionIconCardSummary();
+        SettingsSessionIconButton.Focus();
+    }
+
     private void UpdateApiKeyCardSummary()
     {
         if (_state is null)
@@ -413,6 +429,22 @@ public partial class SettingsView : UserControl
         AutomationProperties.SetName(SettingsApiSetupButton, $"Set up API key. {statusText}");
     }
 
+    private void UpdateSessionIconCardSummary()
+    {
+        if (_state is null)
+        {
+            return;
+        }
+
+        var settings = _state.Settings;
+        var summary = FormatSessionIconCardStatus(
+            settings.SessionIconOpacity.Value,
+            settings.SessionIconSize.Value,
+            settings.SessionIconColor);
+        SessionIconCardStatusText.Text = summary;
+        AutomationProperties.SetName(SettingsSessionIconButton, $"Session icon. {summary}");
+    }
+
     public static string FormatApiKeyCardStatus(int configuredProviderCount) => configuredProviderCount switch
     {
         <= 0 => "View, edit, or add keys securely · No keys configured",
@@ -420,197 +452,15 @@ public partial class SettingsView : UserControl
         _ => $"View, edit, or add keys securely · {configuredProviderCount} providers configured"
     };
 
-    private void OnOpacityValueChanged(object? sender, RangeBaseValueChangedEventArgs e)
+    public static string FormatSessionIconCardStatus(int opacityPercent, int sizePercent, OverlayIconColor color)
     {
-        if (_initializing)
-        {
-            return;
-        }
-
-        if (OpacityPreviewLogic.ShouldCoerceSliderValue(e.NewValue, out var percent))
-        {
-            OpacitySlider.Value = percent;
-            return;
-        }
-
-        _state.SetSessionIconOpacity(percent);
-        OpacityValueText.Text = $"{percent}%";
-        UpdateFloatingOpacityPreview(percent, startAdjustmentPreview: true);
+        var clampedOpacity = Math.Clamp(opacityPercent, OpacityPercent.Minimum, OpacityPercent.Maximum);
+        var clampedSize = Math.Clamp(sizePercent, OverlaySizePercent.Minimum, OverlaySizePercent.Maximum);
+        var colorLabel = color == OverlayIconColor.Black ? "Black" : "White";
+        return $"Opacity {clampedOpacity}% · Size {clampedSize}% · {colorLabel}";
     }
 
-    private void OnOpacityPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (!e.GetCurrentPoint(OpacitySlider).Properties.IsLeftButtonPressed)
-        {
-            return;
-        }
-
-        _adjustingOpacity = true;
-        _previewTimer.Stop();
-        var percent = CurrentOpacityPercent();
-        if (Math.Abs(OpacitySlider.Value - percent) > double.Epsilon)
-        {
-            OpacitySlider.Value = percent;
-        }
-
-        UpdateFloatingOpacityPreview(percent, startAdjustmentPreview: true);
-    }
-
-    private void OnOpacityPointerReleased(object? sender, PointerReleasedEventArgs e) => EndPointerOpacityAdjustment();
-
-    private void OnOpacityPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e) => EndPointerOpacityAdjustment();
-
-    private void EndPointerOpacityAdjustment()
-    {
-        if (!_adjustingOpacity)
-        {
-            return;
-        }
-
-        _adjustingOpacity = false;
-        if (!IsMockSessionActive() && !_draggingPreview)
-        {
-            _previewTimer.Stop();
-            _previewTimer.Start();
-        }
-    }
-
-    private void OnOpacityKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Home)
-        {
-            e.Handled = true;
-            if (Math.Abs(OpacitySlider.Value - OpacityPercent.Minimum) > double.Epsilon)
-            {
-                OpacitySlider.Value = OpacityPercent.Minimum;
-            }
-            else
-            {
-                UpdateFloatingOpacityPreview(OpacityPercent.Minimum, startAdjustmentPreview: true);
-            }
-
-            return;
-        }
-
-        if (e.Key is Key.Left or Key.Down or Key.PageDown && OpacitySlider.Value <= OpacityPercent.Minimum)
-        {
-            e.Handled = true;
-            OpacitySlider.Value = OpacityPercent.Minimum;
-            UpdateFloatingOpacityPreview(OpacityPercent.Minimum, startAdjustmentPreview: true);
-            return;
-        }
-
-        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.End)
-        {
-            UpdateFloatingOpacityPreview(CurrentOpacityPercent(), startAdjustmentPreview: true);
-        }
-    }
-
-    public void CloseTemporaryOpacityPreview()
-    {
-        _adjustingOpacity = false;
-        _draggingPreview = false;
-        ClosePreviewWindowOnly();
-    }
-
-    private int CurrentOpacityPercent() => OpacityPreviewLogic.ClampPercent(OpacitySlider.Value);
-
-    private void UpdateFloatingOpacityPreview(int percent, bool startAdjustmentPreview)
-    {
-        SessionOverlayWindow.SetSessionOpacity(percent);
-        var hasActiveSessionOverlay = IsMockSessionActive();
-        switch (OpacityPreviewLogic.Evaluate(hasActiveSessionOverlay, startAdjustmentPreview, _adjustingOpacity, _draggingPreview))
-        {
-            case OpacityPreviewAction.UpdateActiveOverlayOnly:
-                ClosePreviewWindowOnly();
-                break;
-            case OpacityPreviewAction.ShowTemporaryPreviewHoldOpen:
-                _previewTimer.Stop();
-                EnsurePreviewOverlayVisible();
-                break;
-            case OpacityPreviewAction.ShowTemporaryPreviewAndScheduleHide:
-                EnsurePreviewOverlayVisible();
-                _previewTimer.Stop();
-                _previewTimer.Start();
-                break;
-            case OpacityPreviewAction.HideTemporaryPreview:
-                CloseTemporaryOpacityPreview();
-                break;
-        }
-    }
-
-    private void EnsurePreviewOverlayVisible()
-    {
-        if (_owner is null || !_owner.IsVisible)
-        {
-            return;
-        }
-
-        if (_previewOverlay is { IsVisible: true })
-        {
-            return;
-        }
-
-        _previewOverlay = new SessionOverlayWindow(_owner, isTemporaryPreview: true, stateStore: _state);
-        _previewOverlay.DragStarted += OnPreviewOverlayDragStarted;
-        _previewOverlay.DragCompleted += OnPreviewOverlayDragCompleted;
-        _previewOverlay.Closed += OnPreviewOverlayClosed;
-        _previewOverlay.Show();
-    }
-
-    private void ClosePreviewWindowOnly()
-    {
-        _previewTimer.Stop();
-        _draggingPreview = false;
-        if (_previewOverlay is not null)
-        {
-            _previewOverlay.DragStarted -= OnPreviewOverlayDragStarted;
-            _previewOverlay.DragCompleted -= OnPreviewOverlayDragCompleted;
-            _previewOverlay.Closed -= OnPreviewOverlayClosed;
-            _previewOverlay.Close();
-            _previewOverlay = null;
-        }
-    }
-
-    private void OnPreviewOverlayDragStarted(object? sender, EventArgs e)
-    {
-        _draggingPreview = true;
-        _previewTimer.Stop();
-    }
-
-    private void OnPreviewOverlayDragCompleted(object? sender, EventArgs e)
-    {
-        _draggingPreview = false;
-        if (!IsMockSessionActive() && !_adjustingOpacity && _previewOverlay is { IsVisible: true })
-        {
-            _previewTimer.Stop();
-            _previewTimer.Start();
-        }
-    }
-
-    private void OnPreviewOverlayClosed(object? sender, EventArgs e)
-    {
-        if (sender is SessionOverlayWindow closedWindow)
-        {
-            closedWindow.DragStarted -= OnPreviewOverlayDragStarted;
-            closedWindow.DragCompleted -= OnPreviewOverlayDragCompleted;
-            closedWindow.Closed -= OnPreviewOverlayClosed;
-        }
-
-        _draggingPreview = false;
-        _previewOverlay = null;
-    }
-
-    private void OnPreviewTimeout(object? sender, EventArgs e)
-    {
-        _previewTimer.Stop();
-        if (!_adjustingOpacity && !_draggingPreview)
-        {
-            ClosePreviewWindowOnly();
-        }
-    }
-
-    private static bool IsMockSessionActive() => SessionOverlayWindow.HasActiveSessionOverlay;
+    public void CloseTemporaryOpacityPreview() => SessionOverlayWindow.CloseTemporaryPreviewOverlays();
 }
 
 public enum OpacityPreviewAction
@@ -622,12 +472,16 @@ public enum OpacityPreviewAction
     HideTemporaryPreview
 }
 
-/// <summary>Pure decision rules for floating opacity preview visibility and range clamping.</summary>
+/// <summary>Pure decision rules for floating overlay preview visibility, size, and opacity range clamping.</summary>
 public static class OpacityPreviewLogic
 {
     public static int ClampPercent(double value) => double.IsNaN(value) || double.IsInfinity(value)
         ? OpacityPercent.Maximum
         : Math.Clamp((int)Math.Round(value), OpacityPercent.Minimum, OpacityPercent.Maximum);
+
+    public static int ClampSizePercent(double value) => double.IsNaN(value) || double.IsInfinity(value)
+        ? OverlaySizePercent.Default
+        : Math.Clamp((int)Math.Round(value), OverlaySizePercent.Minimum, OverlaySizePercent.Maximum);
 
     public static bool ShouldCoerceSliderValue(double rawSliderValue, out int clampedPercent)
     {

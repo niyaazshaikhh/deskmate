@@ -8,6 +8,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using DeskMate.Application;
+using DeskMate.Domain;
 using DeskMate.App.Views;
 using DeskMate.App.Views.Installer;
 using DeskMate.App.Views.Previews;
@@ -55,7 +56,28 @@ public partial class MainWindow : Window
 
         var versionText = AboutView.FormatAssemblyVersion(typeof(MainWindow).Assembly.GetName().Version);
         _aboutView.Initialize(versionText);
+
+        _mockState.SettingsChanged += OnSharedSettingsChanged;
+        SyncOverlayAppearance(_mockState.Settings);
     }
+
+    private void OnSharedSettingsChanged(AppSettings settings)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            SyncOverlayAppearance(settings);
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(() => SyncOverlayAppearance(settings));
+        }
+    }
+
+    private static void SyncOverlayAppearance(AppSettings settings) =>
+        Views.Overlay.SessionOverlayWindow.SetSessionAppearance(
+            settings.SessionIconOpacity.Value,
+            settings.SessionIconSize.Value,
+            settings.SessionIconColor);
 
     private void ConfigureScreenBounds()
     {
@@ -377,6 +399,7 @@ public partial class MainWindow : Window
         base.OnClosing(e);
         if (!e.Cancel)
         {
+            _mockState.SettingsChanged -= OnSharedSettingsChanged;
             Views.Overlay.SessionOverlayWindow.CloseAllOpenOverlays();
         }
     }

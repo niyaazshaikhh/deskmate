@@ -6,7 +6,7 @@
              VerticalAlignment="Top">
     <UserControl.Resources>
         <ResourceDictionary>
-            <Geometry x:Key="IconOpacityEye">M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z</Geometry>
+            <Geometry x:Key="IconSessionOverlay">M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5ZM13 7.5h5v5h-5z</Geometry>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -432,60 +432,43 @@
                 </Grid>
             </Button>
 
-            <!-- Row 2, Col 1: Session icon opacity -->
-            <Border Grid.Row="2" Grid.Column="1" Classes="content-card settings-card">
-                <Grid ColumnDefinitions="20,*"
-                      RowDefinitions="Auto,Auto,Auto,Auto"
+            <!-- Row 2, Col 1: Session icon -->
+            <Button x:Name="SettingsSessionIconButton"
+                    Grid.Row="2" Grid.Column="1"
+                    Classes="settings-action-card"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch"
+                    Click="OnSessionIconClick"
+                    AutomationProperties.Name="Session icon. Opacity 100%, Size 100%, White.">
+                <Grid ColumnDefinitions="20,*,Auto"
                       ColumnSpacing="12"
-                      RowSpacing="4"
                       VerticalAlignment="Center">
-                    <controls:LucideIcon Grid.Row="0" Grid.Column="0"
+                    <controls:LucideIcon Grid.Column="0"
                                          Width="20" Height="20"
-                                         IconData="{StaticResource IconOpacityEye}"
+                                         IconData="{StaticResource IconSessionOverlay}"
                                          Foreground="{DynamicResource PrimaryTextBrush}"
-                                         VerticalAlignment="Center" />
-                    <Grid Grid.Row="0" Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <TextBlock Grid.Column="0"
-                                   Text="Session icon opacity"
+                                         VerticalAlignment="Top"
+                                         Margin="0,2,0,0"
+                                         IsHitTestVisible="False" />
+                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Text="Session icon"
                                    FontSize="15"
                                    FontWeight="SemiBold"
-                                   VerticalAlignment="Center" />
-                        <TextBlock x:Name="OpacityValueText"
-                                   Grid.Column="1"
-                                   Text="100%"
-                                   FontSize="12.5"
-                                   FontWeight="SemiBold"
-                                   VerticalAlignment="Center" />
-                    </Grid>
-                    <TextBlock Grid.Row="1" Grid.Column="1"
-                               Text="Shows a temporary overlay preview while adjusting · live when active"
-                               FontSize="11.5"
-                               Foreground="{DynamicResource SecondaryTextBrush}"
-                               TextWrapping="Wrap" />
-                    <Slider x:Name="OpacitySlider"
-                            Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
-                            Classes="phase-slider opacity-floor"
-                            Margin="0,4,0,0"
-                            Minimum="0"
-                            Maximum="100"
-                            Value="100"
-                            TickFrequency="1"
-                            IsSnapToTickEnabled="True"
-                            ValueChanged="OnOpacityValueChanged"
-                            KeyDown="OnOpacityKeyDown"
-                            AutomationProperties.Name="Session icon opacity from 10 to 100 percent" />
-                    <Grid Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" ColumnDefinitions="*,*">
-                        <TextBlock Text="10% minimum"
-                                   FontSize="10"
-                                   Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
-                        <TextBlock Grid.Column="1"
-                                   Text="100% maximum"
-                                   FontSize="10"
-                                   Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
-                                   HorizontalAlignment="Right" />
-                    </Grid>
+                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                        <TextBlock x:Name="SessionIconCardStatusText"
+                                   Text="Opacity 100% · Size 100% · White"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <controls:LucideIcon Grid.Column="2"
+                                         Width="16" Height="16"
+                                         IconData="{StaticResource IconChevronRight}"
+                                         Foreground="{DynamicResource TertiaryTextBrush}"
+                                         VerticalAlignment="Center"
+                                         IsHitTestVisible="False" />
                 </Grid>
-            </Border>
+            </Button>
         </Grid>
         </StackPanel>
     </StackPanel>

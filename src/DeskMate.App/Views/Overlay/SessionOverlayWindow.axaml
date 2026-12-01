@@ -1,12 +1,12 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="DeskMate.App.Views.Overlay.SessionOverlayWindow"
-        Width="64"
-        Height="64"
-        MinWidth="64"
-        MinHeight="64"
-        MaxWidth="64"
-        MaxHeight="64"
+        Width="56"
+        Height="56"
+        MinWidth="56"
+        MinHeight="56"
+        MaxWidth="56"
+        MaxHeight="56"
         CanResize="False"
         CanMaximize="False"
         ShowInTaskbar="False"
@@ -19,23 +19,23 @@
         Background="Transparent"
         TransparencyLevelHint="Transparent">
     <Border x:Name="OverlayTile"
-            Background="#F8FFFFFF"
-            BorderBrush="#E0E4EC"
+            Background="#FAFBFD"
+            BorderBrush="#D7DDE7"
             BorderThickness="1"
-            CornerRadius="17"
+            CornerRadius="15"
             Cursor="SizeAll"
             PointerPressed="OnOverlayPointerPressed"
             AutomationProperties.Name="DeskMate session active indicator. Drag to reposition.">
         <Grid IsHitTestVisible="False">
-            <!-- Exact three path geometries and 11000×8500 viewBox from DeskMateIconBlack.svg. -->
-            <Viewbox Width="55" Height="42.5" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,2" IsHitTestVisible="False">
+            <!-- Exact three path geometries and 11000×8500 viewBox from DeskMateIconBlack.svg / DeskMateIconWhite.svg. -->
+            <Viewbox x:Name="MarkViewbox" Width="48" Height="37.09" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,1.75" IsHitTestVisible="False">
                 <Canvas Width="11000" Height="8500" IsHitTestVisible="False">
-                    <Path Fill="#000000" Data="M3790.1 2523.19l3419.8 0c909.66,0 1653.92,744.26 1653.92,1653.92l0 145.77c0,909.66 -744.26,1653.92 -1653.92,1653.92l-3419.8 0c-909.66,0 -1653.92,-744.26 -1653.92,-1653.92l0 -145.77c0,-909.66 744.26,-1653.92 1653.92,-1653.92z" />
-                    <Path Fill="#FFFFFF" Data="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49l0 -0.01z" />
-                    <Path Fill="#FFFFFF" Data="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39l0.01 -0.01z" />
+                    <Path x:Name="MarkBodyPath" Fill="#000000" Data="M3790.1 2523.19l3419.8 0c909.66,0 1653.92,744.26 1653.92,1653.92l0 145.77c0,909.66 -744.26,1653.92 -1653.92,1653.92l-3419.8 0c-909.66,0 -1653.92,-744.26 -1653.92,-1653.92l0 -145.77c0,-909.66 744.26,-1653.92 1653.92,-1653.92z" />
+                    <Path x:Name="MarkLeftEyePath" Fill="#FFFFFF" Data="M7258.6 3570.72c-82.37,10.21 -373.24,110.46 -476.22,144.01 -128.18,41.75 -359.94,98.74 -450.67,167.18 -106.24,80.15 -199.13,256.8 -119.65,440.07 58.43,134.73 195.72,243.93 400.11,196.53 167.2,-38.77 329.47,-81.77 497.49,-119.78 168.95,-38.22 355.14,-56.85 460.65,-157.08 50.26,-47.75 94.11,-103.8 113.47,-195.41 20.57,-97.32 2.96,-179.77 -36.17,-257.03 -60.68,-119.81 -195.72,-242.44 -389.01,-218.49l0 -0.01z" />
+                    <Path x:Name="MarkRightEyePath" Fill="#FFFFFF" Data="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39l0.01 -0.01z" />
                 </Canvas>
             </Viewbox>
-            <Ellipse Width="12" Height="12" Fill="#26A269" Stroke="#FFFFFF" StrokeThickness="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,4,4" IsHitTestVisible="False" />
+            <Ellipse x:Name="StatusDot" Width="10.5" Height="10.5" Fill="#26A269" Stroke="#FAFBFD" StrokeThickness="1.75" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,3.5,3.5" IsHitTestVisible="False" />
         </Grid>
     </Border>
 </Window>
