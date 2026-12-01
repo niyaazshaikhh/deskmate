@@ -17,15 +17,24 @@ public readonly record struct OverlayDisplayBounds(
     int WorkAreaHeight,
     double Scaling);
 
-/// <summary>A package-free, process-local Avalonia preview of the Active-session mark.</summary>
+public readonly record struct OverlayDragOutcome(
+    PixelPoint FinalPosition,
+    bool PersistedToStore,
+    bool ShouldActivateOwner,
+    bool ShouldRestoreOwnerWindow,
+    bool ShouldResumePreviewAutoHide);
+
+/// <summary>A package-free, unowned, process-local Avalonia preview of the Active-session mark.</summary>
 public partial class SessionOverlayWindow : Window
 {
     public const double IconSize = 64;
+    private static readonly List<SessionOverlayWindow> OpenOverlays = [];
     private static PixelPoint? _lastPosition;
     private static double _sessionOpacity = 1d;
 
-    private readonly Window? _owner;
+    private readonly Window? _referenceWindow;
     private readonly MockUiStateStore? _stateStore;
+    private readonly IClassicDesktopStyleApplicationLifetime? _desktopLifetime;
     private bool _dragging;
 
     public bool IsTemporaryPreview { get; }
@@ -47,8 +56,9 @@ public partial class SessionOverlayWindow : Window
         bool isTemporaryPreview = false,
         MockUiStateStore? stateStore = null)
     {
-        _owner = owner;
+        _referenceWindow = owner;
         _stateStore = stateStore ?? (owner as MainWindow)?.SharedStateStore;
+        _desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
         IsTemporaryPreview = isTemporaryPreview;
         InitializeComponent();
         OverlayTile.IsHitTestVisible = true;
@@ -65,16 +75,28 @@ public partial class SessionOverlayWindow : Window
             OnWindowPointerReleased,
             RoutingStrategies.Tunnel | RoutingStrategies.Bubble,
             handledEventsToo: true);
+        Opened += OnOverlayOpened;
         Closed += OnOverlayClosed;
         SessionOpacityChanged += OnSessionOpacityChanged;
+        if (_referenceWindow is not null)
+        {
+            _referenceWindow.Closed += OnReferenceWindowClosed;
+        }
+
+        if (_desktopLifetime is not null)
+        {
+            _desktopLifetime.ShutdownRequested += OnApplicationShutdownRequested;
+        }
 
         var savedPosition = ResolveSavedPosition(_stateStore);
         var screen = savedPosition is { } saved
             ? Screens.ScreenFromPoint(saved)
-              ?? (owner is null ? Screens.Primary : owner.Screens.ScreenFromWindow(owner) ?? owner.Screens.Primary)
-            : owner is null
+              ?? (_referenceWindow is null
+                  ? Screens.Primary
+                  : _referenceWindow.Screens.ScreenFromWindow(_referenceWindow) ?? _referenceWindow.Screens.Primary)
+            : _referenceWindow is null
                 ? Screens.Primary
-                : owner.Screens.ScreenFromWindow(owner) ?? owner.Screens.Primary;
+                : _referenceWindow.Screens.ScreenFromWindow(_referenceWindow) ?? _referenceWindow.Screens.Primary;
         if (screen is null)
         {
             Position = savedPosition ?? PixelPoint.Origin;
@@ -85,6 +107,28 @@ public partial class SessionOverlayWindow : Window
         Position = CanFitOverlay(display)
             ? ResolveInitialPosition(savedPosition, display)
             : savedPosition ?? new PixelPoint(display.WorkAreaX, display.WorkAreaY);
+    }
+
+    /// <summary>Closes all open unowned overlay windows so DeskMate exits cleanly on shutdown.</summary>
+    public static int CloseAllOpenOverlays()
+    {
+        var targets = new HashSet<SessionOverlayWindow>(OpenOverlays);
+        if (Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            foreach (var window in desktop.Windows.OfType<SessionOverlayWindow>())
+            {
+                targets.Add(window);
+            }
+        }
+
+        var closedCount = 0;
+        foreach (var overlay in targets)
+        {
+            closedCount++;
+            overlay.Close();
+        }
+
+        return closedCount;
     }
 
     public static void SetSessionOpacity(int percent)
@@ -157,6 +201,28 @@ public partial class SessionOverlayWindow : Window
         return clamped;
     }
 
+    /// <summary>
+    /// Evaluates drag completion for an unowned overlay: clamps onto the target display, persists
+    /// once in the mock store, and never activates, shows, or restores the main window.
+    /// </summary>
+    public static OverlayDragOutcome EvaluateDragOutcome(
+        PixelPoint rawPosition,
+        OverlayDisplayBounds? display,
+        MockUiStateStore? stateStore,
+        bool isTemporaryPreview)
+    {
+        var finalPosition = display is { } bounds && CanFitOverlay(bounds)
+            ? ClampToDisplay(rawPosition, bounds)
+            : rawPosition;
+        var persisted = stateStore?.SetSessionOverlayPosition(finalPosition.X, finalPosition.Y) ?? false;
+        return new OverlayDragOutcome(
+            FinalPosition: finalPosition,
+            PersistedToStore: persisted,
+            ShouldActivateOwner: false,
+            ShouldRestoreOwnerWindow: false,
+            ShouldResumePreviewAutoHide: isTemporaryPreview);
+    }
+
     private void OnOverlayPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (_dragging || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
@@ -191,49 +257,32 @@ public partial class SessionOverlayWindow : Window
         }
 
         _dragging = false;
-        var finalPosition = ClampAndPersistCurrentPosition();
-        if (Position != finalPosition)
+        var outcome = ClampAndPersistCurrentPosition();
+        if (Position != outcome.FinalPosition)
         {
-            Position = finalPosition;
-        }
-
-        if (IsTemporaryPreview && IsActive && _owner is { IsVisible: true, WindowState: not WindowState.Minimized })
-        {
-            _owner.Activate();
+            Position = outcome.FinalPosition;
         }
 
         DragCompleted?.Invoke(this, EventArgs.Empty);
     }
 
-    private PixelPoint ClampAndPersistCurrentPosition()
+    private OverlayDragOutcome ClampAndPersistCurrentPosition()
     {
         var screen = ResolveScreenForWindow();
-        var finalPosition = Position;
-        if (screen is not null)
+        OverlayDisplayBounds? display = screen is null ? null : CreateDisplayBounds(screen);
+        var outcome = EvaluateDragOutcome(Position, display, _stateStore, IsTemporaryPreview);
+        if (_stateStore is null)
         {
-            var display = CreateDisplayBounds(screen);
-            if (CanFitOverlay(display))
-            {
-                finalPosition = ClampToDisplay(Position, display);
-            }
+            _lastPosition = outcome.FinalPosition;
         }
 
-        if (_stateStore is not null)
-        {
-            _stateStore.SetSessionOverlayPosition(finalPosition.X, finalPosition.Y);
-        }
-        else
-        {
-            _lastPosition = finalPosition;
-        }
-
-        return finalPosition;
+        return outcome;
     }
 
     private Screen? ResolveScreenForWindow() =>
         Screens.ScreenFromWindow(this)
         ?? Screens.ScreenFromPoint(Position)
-        ?? (_owner is null ? null : Screens.ScreenFromWindow(_owner))
+        ?? (_referenceWindow is null ? null : Screens.ScreenFromWindow(_referenceWindow))
         ?? Screens.Primary;
 
     private PixelPoint? ResolveSavedPosition(MockUiStateStore? stateStore)
@@ -267,8 +316,21 @@ public partial class SessionOverlayWindow : Window
 
     private void OnSessionOpacityChanged(double opacity) => Opacity = opacity;
 
+    private void OnOverlayOpened(object? sender, EventArgs e)
+    {
+        if (!OpenOverlays.Contains(this))
+        {
+            OpenOverlays.Add(this);
+        }
+    }
+
+    private void OnReferenceWindowClosed(object? sender, EventArgs e) => Close();
+
+    private void OnApplicationShutdownRequested(object? sender, ShutdownRequestedEventArgs e) => Close();
+
     private void OnOverlayClosed(object? sender, EventArgs e)
     {
+        OpenOverlays.Remove(this);
         if (_dragging)
         {
             _dragging = false;
@@ -276,6 +338,18 @@ public partial class SessionOverlayWindow : Window
             DragCompleted?.Invoke(this, EventArgs.Empty);
         }
 
+        if (_referenceWindow is not null)
+        {
+            _referenceWindow.Closed -= OnReferenceWindowClosed;
+        }
+
+        if (_desktopLifetime is not null)
+        {
+            _desktopLifetime.ShutdownRequested -= OnApplicationShutdownRequested;
+        }
+
+        Opened -= OnOverlayOpened;
+        Closed -= OnOverlayClosed;
         SessionOpacityChanged -= OnSessionOpacityChanged;
     }
 

@@ -555,7 +555,7 @@ public partial class SettingsView : UserControl
         _previewOverlay.DragStarted += OnPreviewOverlayDragStarted;
         _previewOverlay.DragCompleted += OnPreviewOverlayDragCompleted;
         _previewOverlay.Closed += OnPreviewOverlayClosed;
-        _previewOverlay.Show(_owner);
+        _previewOverlay.Show();
     }
 
     private void ClosePreviewWindowOnly()

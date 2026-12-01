@@ -375,6 +375,10 @@ public partial class MainWindow : Window
         }
 
         base.OnClosing(e);
+        if (!e.Cancel)
+        {
+            Views.Overlay.SessionOverlayWindow.CloseAllOpenOverlays();
+        }
     }
 
     private void OnHeaderPointerPressed(object? sender, PointerPressedEventArgs e)

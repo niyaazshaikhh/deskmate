@@ -381,4 +381,54 @@ public sealed class SettingsInteractionTests
                 pointerPressed: false,
                 draggingPreview: false));
     }
+
+    [Fact]
+    public void OverlayDrag_NeverActivatesOrRestoresMainWindowForActiveOrPreviewOverlays()
+    {
+        var store = new DeskMate.Application.MockUiStateStore();
+        var display = new OverlayDisplayBounds(
+            WorkAreaX: 0,
+            WorkAreaY: 0,
+            WorkAreaWidth: 1920,
+            WorkAreaHeight: 1032,
+            Scaling: 1d);
+
+        var activeOutcome = SessionOverlayWindow.EvaluateDragOutcome(
+            new PixelPoint(2050, 990),
+            display,
+            store,
+            isTemporaryPreview: false);
+        Assert.Equal(new PixelPoint(1856, 968), activeOutcome.FinalPosition);
+        Assert.True(activeOutcome.PersistedToStore);
+        Assert.False(activeOutcome.ShouldActivateOwner);
+        Assert.False(activeOutcome.ShouldRestoreOwnerWindow);
+        Assert.False(activeOutcome.ShouldResumePreviewAutoHide);
+
+        var repeatedOutcome = SessionOverlayWindow.EvaluateDragOutcome(
+            new PixelPoint(2050, 990),
+            display,
+            store,
+            isTemporaryPreview: false);
+        Assert.False(repeatedOutcome.PersistedToStore);
+        Assert.False(repeatedOutcome.ShouldActivateOwner);
+        Assert.False(repeatedOutcome.ShouldRestoreOwnerWindow);
+
+        var previewOutcome = SessionOverlayWindow.EvaluateDragOutcome(
+            new PixelPoint(420, 310),
+            display,
+            store,
+            isTemporaryPreview: true);
+        Assert.Equal(new PixelPoint(420, 310), previewOutcome.FinalPosition);
+        Assert.True(previewOutcome.PersistedToStore);
+        Assert.False(previewOutcome.ShouldActivateOwner);
+        Assert.False(previewOutcome.ShouldRestoreOwnerWindow);
+        Assert.True(previewOutcome.ShouldResumePreviewAutoHide);
+        Assert.Equal(new PixelPoint(420, 310), SessionOverlayWindow.ResolveInitialPosition(store, display));
+    }
+
+    [Fact]
+    public void OverlayLifecycle_CloseAllOpenOverlaysIsSafeWhenNoneAreOpen()
+    {
+        Assert.Equal(0, SessionOverlayWindow.CloseAllOpenOverlays());
+    }
 }

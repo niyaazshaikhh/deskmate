@@ -792,7 +792,7 @@ public partial class HomeView : UserControl
         if (TopLevel.GetTopLevel(this) is Window owner)
         {
             _sessionOverlay = new SessionOverlayWindow(owner);
-            _sessionOverlay.Show(owner);
+            _sessionOverlay.Show();
         }
     }
 
