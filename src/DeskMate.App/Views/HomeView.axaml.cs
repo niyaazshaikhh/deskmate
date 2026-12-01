@@ -714,6 +714,7 @@ public partial class HomeView : UserControl
         InlineDisclosurePanel.IsVisible = state == SessionState.Disclosure && !_session.RequiresFullDisclosure;
         RecoveryCardHost.Content = _session.Failure is null ? null : BuildRecoveryCard();
         RecoveryCardHost.IsVisible = _session.Failure is not null;
+        UpdateFlowPanelsHostVisibility();
         ActiveTimerText.Text = FormatElapsed(_session.ActiveElapsed(DateTimeOffset.UtcNow));
         if (_session.CurrentDisclosure is { } activeContext && state == SessionState.Active)
         {
@@ -744,10 +745,17 @@ public partial class HomeView : UserControl
             : $"{stateMessage} · Coordinator state: {state}.";
     }
 
+    private void UpdateFlowPanelsHostVisibility() =>
+        FlowPanelsHost.IsVisible = SourceSelectionPanel.IsVisible ||
+                                   InlineDisclosurePanel.IsVisible ||
+                                   OverlayUnavailableNotice.IsVisible ||
+                                   RecoveryCardHost.IsVisible;
+
     private void SynchronizeOverlay(bool active)
     {
         var unavailable = active && MockOverlayUnavailableToggle.IsChecked == true;
         OverlayUnavailableNotice.IsVisible = unavailable;
+        UpdateFlowPanelsHostVisibility();
         if (!active || unavailable)
         {
             _sessionOverlay?.Close();

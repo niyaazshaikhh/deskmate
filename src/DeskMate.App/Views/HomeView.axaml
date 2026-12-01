@@ -3,8 +3,8 @@
              x:Class="DeskMate.App.Views.HomeView"
              VerticalAlignment="Stretch">
     <Grid>
-      <Grid x:Name="HomeContent" RowDefinitions="Auto,*,Auto,Auto">
-        <StackPanel x:Name="HomeHero" Grid.Row="0" Margin="0,2,0,0" HorizontalAlignment="Center" Spacing="0">
+      <StackPanel x:Name="HomeContent" VerticalAlignment="Center" Spacing="0">
+        <StackPanel x:Name="HomeHero" HorizontalAlignment="Center" Spacing="0">
             <!-- Theme-aware DeskMate mark: DeskMateIconBlack in Light, DeskMateIconWhite in Dark. -->
             <Viewbox Width="89.6" Height="52" Stretch="Uniform" AutomationProperties.Name="DeskMate mark">
                 <Canvas Width="7200" Height="4000" ClipToBounds="True">
@@ -19,16 +19,16 @@
                           Data="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39z" />
                 </Canvas>
             </Viewbox>
-            <TextBlock Text="Welcome to DeskMate" Margin="0,12,0,0" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" />
-            <TextBlock Text="Your AI workspace for quick actions and guided tasks." Margin="0,4,0,0" FontSize="15" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" />
-            <TextBlock Text="Start a live session for real-time, guided assistance." Margin="0,3,0,0" FontSize="13" Foreground="{DynamicResource TertiaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" />
+            <TextBlock Text="Welcome to DeskMate" Margin="0,14,0,0" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" />
+            <TextBlock Text="Your AI workspace for quick actions and guided tasks." Margin="0,8,0,0" FontSize="15" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" />
+            <TextBlock Text="Start a live session for real-time, guided assistance." Margin="0,4,0,0" FontSize="13" Foreground="{DynamicResource TertiaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" />
             <Button x:Name="StartSessionButton"
                     Classes="phase-primary home-start"
                     Width="332"
                     Height="56"
                     CornerRadius="28"
                     Padding="22,0"
-                    Margin="0,14,0,0"
+                    Margin="0,22,0,0"
                     HorizontalAlignment="Center"
                     HorizontalContentAlignment="Stretch"
                     VerticalContentAlignment="Stretch"
@@ -141,8 +141,8 @@
                 </Grid>
             </Button>
 
-            <!-- Fixed-height slot below the capsule prevents vertical jump across Idle, Connecting, and Active states. -->
-            <Grid Height="36" Margin="0,6,0,0">
+            <!-- Fixed-height slot below the capsule prevents vertical jump across Idle and Active states. -->
+            <Grid MinHeight="18" Margin="0,14,0,0">
                 <TextBlock x:Name="IdleCaptureDisclaimer"
                            Text="No screen or microphone capture is active."
                            FontSize="13"
@@ -181,7 +181,7 @@
             </Grid>
         </StackPanel>
 
-        <StackPanel Grid.Row="1" Spacing="12" VerticalAlignment="Center" Margin="0,12,0,12">
+        <StackPanel x:Name="FlowPanelsHost" Spacing="12" Margin="0,20,0,0" IsVisible="False">
         <Border x:Name="SourceSelectionPanel" Classes="session-flow-panel" IsVisible="False">
             <StackPanel Spacing="10">
                 <StackPanel Spacing="3">
@@ -230,44 +230,68 @@
         <ContentControl x:Name="RecoveryCardHost" />
         </StackPanel>
 
-        <Grid Grid.Row="2" ColumnDefinitions="*,*,*" ColumnSpacing="16">
+        <Grid x:Name="SupportCardsGrid" ColumnDefinitions="*,*,*" ColumnSpacing="16" Margin="0,40,0,0" HorizontalAlignment="Stretch">
             <Button Grid.Column="0" Classes="support-card" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.Name="Quick Start: choose the default model" Click="OnQuickStartClick">
-                <Grid ColumnDefinitions="22,*,12" ColumnSpacing="12" VerticalAlignment="Center">
-                    <Path Grid.Column="0" Classes="support-icon" Data="{StaticResource IconSparkle}" VerticalAlignment="Top" />
-                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" VerticalAlignment="Top">
+                    <Viewbox Grid.Column="0" Width="22" Height="22" Stretch="Uniform" VerticalAlignment="Top" Margin="0,2,0,0">
+                        <Canvas Width="24" Height="24">
+                            <Path Classes="support-icon" Width="24" Height="24" Stretch="None" Data="{StaticResource IconSparkle}" />
+                        </Canvas>
+                    </Viewbox>
+                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Top">
                         <TextBlock Text="Quick Start" FontSize="15" FontWeight="SemiBold" />
                         <TextBlock Text="Choose the default model." FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
                     </StackPanel>
-                    <Path Grid.Column="2" Classes="support-chevron" Data="{StaticResource IconChevronRight}" VerticalAlignment="Center" />
+                    <Viewbox Grid.Column="2" Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Top" Margin="0,12,0,0">
+                        <Canvas Width="24" Height="24">
+                            <Path Classes="support-chevron" Width="24" Height="24" Stretch="None" Data="{StaticResource IconChevronRight}" />
+                        </Canvas>
+                    </Viewbox>
                 </Grid>
             </Button>
             <Button x:Name="KeyboardShortcutCard" Grid.Column="1" Classes="support-card" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.Name="Keyboard shortcut: open Settings to edit the Ctrl plus Alt plus G shortcut" Click="OnShortcutCardClick">
-                <Grid ColumnDefinitions="22,*,12" ColumnSpacing="12" VerticalAlignment="Center">
-                    <Path Grid.Column="0" Classes="support-icon" Data="{StaticResource IconKeyboard}" VerticalAlignment="Top" />
-                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" VerticalAlignment="Top">
+                    <Viewbox Grid.Column="0" Width="22" Height="22" Stretch="Uniform" VerticalAlignment="Top" Margin="0,2,0,0">
+                        <Canvas Width="24" Height="24">
+                            <Path Classes="support-icon" Width="24" Height="24" Stretch="None" Data="{StaticResource IconKeyboard}" />
+                        </Canvas>
+                    </Viewbox>
+                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Top">
                         <TextBlock Text="Keyboard shortcut" FontSize="15" FontWeight="SemiBold" />
                         <TextBlock Text="Start a session from anywhere." FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
-                        <Border Classes="shortcut-keycap" HorizontalAlignment="Left">
+                        <Border Classes="shortcut-keycap" HorizontalAlignment="Left" Margin="0,8,0,0">
                             <TextBlock x:Name="HomeShortcutText" Text="Ctrl + Alt + G" FontSize="11.5" Foreground="{DynamicResource PrimaryTextBrush}" FontWeight="Medium" />
                         </Border>
                     </StackPanel>
-                    <Path Grid.Column="2" Classes="support-chevron" Data="{StaticResource IconChevronRight}" VerticalAlignment="Center" />
+                    <Viewbox Grid.Column="2" Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Top" Margin="0,12,0,0">
+                        <Canvas Width="24" Height="24">
+                            <Path Classes="support-chevron" Width="24" Height="24" Stretch="None" Data="{StaticResource IconChevronRight}" />
+                        </Canvas>
+                    </Viewbox>
                 </Grid>
             </Button>
             <Button Grid.Column="2" Classes="support-card" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.Name="Recent Activity: open History" Click="OnRecentActivityClick">
-                <Grid ColumnDefinitions="22,*,12" ColumnSpacing="12" VerticalAlignment="Center">
-                    <Path Grid.Column="0" Classes="support-icon" Data="{StaticResource IconHistoryRewind}" VerticalAlignment="Top" />
-                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" VerticalAlignment="Top">
+                    <Viewbox Grid.Column="0" Width="22" Height="22" Stretch="Uniform" VerticalAlignment="Top" Margin="0,2,0,0">
+                        <Canvas Width="24" Height="24">
+                            <Path Classes="support-icon" Width="24" Height="24" Stretch="None" Data="{StaticResource IconHistoryRewind}" />
+                        </Canvas>
+                    </Viewbox>
+                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Top">
                         <TextBlock Text="Recent Activity" FontSize="15" FontWeight="SemiBold" />
                         <TextBlock Text="View sessions in History." FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
-                        <TextBlock Text="No sessions yet" FontSize="12" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
+                        <TextBlock Text="No sessions yet" Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
                     </StackPanel>
-                    <Path Grid.Column="2" Classes="support-chevron" Data="{StaticResource IconChevronRight}" VerticalAlignment="Center" />
+                    <Viewbox Grid.Column="2" Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Top" Margin="0,12,0,0">
+                        <Canvas Width="24" Height="24">
+                            <Path Classes="support-chevron" Width="24" Height="24" Stretch="None" Data="{StaticResource IconChevronRight}" />
+                        </Canvas>
+                    </Viewbox>
                 </Grid>
             </Button>
         </Grid>
 
-        <Border x:Name="SessionGuidancePanel" Grid.Row="3" Margin="0,16,0,0" Classes="session-guidance-panel" IsVisible="False">
+        <Border x:Name="SessionGuidancePanel" Margin="0,24,0,0" Classes="session-guidance-panel" IsVisible="False">
             <StackPanel Spacing="12">
                 <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Spacing="3">
@@ -287,7 +311,7 @@
             </StackPanel>
         </Border>
 
-      </Grid>
+      </StackPanel>
 
       <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" ZIndex="10" Spacing="6">
             <Button x:Name="StateSwitcherToggle" Classes="state-switcher-heading" Content="Mock states" Click="OnToggleStateSwitcherClick" AutomationProperties.Name="Open mock session state review panel" />
@@ -385,12 +409,12 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="16" />
-            <Setter Property="Padding" Value="14,12" />
-            <Setter Property="Height" Value="112" />
+            <Setter Property="Padding" Value="22,20" />
+            <Setter Property="MinHeight" Value="116" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="VerticalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
         </Style>
         <Style Selector="Button.support-card:pointerover">
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
@@ -403,8 +427,6 @@
             <Setter Property="BorderThickness" Value="2" />
         </Style>
         <Style Selector="Path.support-icon">
-            <Setter Property="Width" Value="22" />
-            <Setter Property="Height" Value="22" />
             <Setter Property="Fill" Value="Transparent" />
             <Setter Property="Stroke" Value="{DynamicResource SecondaryTextBrush}" />
             <Setter Property="StrokeThickness" Value="2" />
@@ -412,19 +434,16 @@
             <Setter Property="StrokeJoin" Value="Round" />
         </Style>
         <Style Selector="Path.support-chevron">
-            <Setter Property="Width" Value="12" />
-            <Setter Property="Height" Value="12" />
-            <Setter Property="Stretch" Value="Uniform" />
             <Setter Property="Fill" Value="Transparent" />
             <Setter Property="Stroke" Value="{DynamicResource TertiaryTextBrush}" />
-            <Setter Property="StrokeThickness" Value="1.7" />
+            <Setter Property="StrokeThickness" Value="2" />
             <Setter Property="StrokeLineCap" Value="Round" />
             <Setter Property="StrokeJoin" Value="Round" />
         </Style>
         <Style Selector="Border.shortcut-keycap">
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
-            <Setter Property="CornerRadius" Value="6" />
-            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12,4" />
         </Style>
         <Style Selector="Border.session-flow-panel">
             <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
