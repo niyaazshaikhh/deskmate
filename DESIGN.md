@@ -150,13 +150,15 @@ The owner approved the existing UI palette and Inter typography on 2026-11-30. P
 | Token | Value | Source / usage |
 |---|---|---|
 | Desktop backdrop | #DCE9F6 → #A9C5E3 with the supplied pale-blue wallpaper treatment | Locked palette role/gradient; existing shared app-shell SVGs |
-| Window surface | #FFFFFF → #F8F8FA; white #FFFFFF for cards and elevated surfaces | Locked palette roles/gradient; existing refined SVG fills |
-| Muted/selected surface | #F1F3F7; selected navigation pill #E7E8EC | Locked palette roles; existing refined SVG fills |
-| Border/divider | #E0E4EC | Locked palette role; existing refined SVG stroke values |
-| Primary text/action | #17181B text; #111214 primary action | Locked palette roles; existing refined SVG fills |
-| Secondary/muted text | #616570 secondary; #777C86 tertiary/helper | Locked palette roles; existing refined SVG text colors |
-| Blue accent | #3478D4 for restrained accent/decorative use | Locked palette role; primary selection remains black/neutral |
-| Semantic states | Retain the existing success, warning, and error colors with icon/text labels | Contrast and accessibility review remains in Phase 3; do not shift the base palette |
+| Window surface | Light: `#F3F5F8` → `#ECEFF4` window canvas; `#FAFBFD` for cards and elevated surfaces (Dark: `#17191E` / `#202329`) | Eye-comfort Light refinement reducing pure-white glare while preserving palette roles |
+| Muted/selected surface | Light: `#E8ECF2` muted surface; `#DFE4EC` selected navigation pill (Dark: `#252932` / `#2D323D`) | Softened Light neutral tray and selected pill roles in `src/DeskMate.App/Styles/Tokens.axaml` |
+| Border/divider | Light: `#D7DDE7` (Dark: `#3B414C`) | Clean subtle separation against `#F3F5F8` / `#FAFBFD` without harsh dark rules |
+| Selection & hover card surfaces | Light: `#F0F3F8` selected / `#F5F7FA` hover; Dark: `#262C36` selected / `#242932` hover | Calm elevated surfaces in `src/DeskMate.App/Styles/Tokens.axaml` for Model, Capture, History, Settings, and ThinkingLevel selections |
+| Selection & secondary borders | Light: `#646C7C` selected (1.5px), `#BFC7D5` hover, `#C5CDD9` secondary action; Dark: `#7D8798` selected (1.5px), `#535C6B` hover, `#525B6B` secondary action | Eye-comfort UI boundaries avoiding stark `#111214` / `#F1F2F5` cages while meeting >= 3:1 UI contrast |
+| Primary text/action | Light: `#1F232A` text / `#232730` primary action (`#F8F9FB` text, hover `#323744`, pressed `#3E4453`); Dark: `#F1F2F5` text / `#E2E6EE` primary action (hover `#CFD5E0`, pressed `#BCC4D2`) | Low-glare graphite Light inks (`15.23:1` on cards, `14.43:1` on window) and softened Dark primary action (`14.06:1`) |
+| Secondary/muted text | Light: `#565C68` secondary; `#666D7A` tertiary/helper (Dark: `#9BA1AE` / `#9299A5`) | Accessible contrast across card and window surfaces without harsh black ink |
+| Blue accent | Light: `#3478D4` accent / `#275FA6` accessible link text; Dark: `#4A90E2` / `#7EAFF3` | Restrained blue accent and accessible link roles; primary selection remains slate-neutral |
+| Semantic states | Light: `#25804E` success, `#A65A00` warning (`#F8F9FB` warning-on), `#C0392B` error (Dark retains `#28A766`, `#FF9F0A`, `#E5534B`) | Meets >= 4.5:1 foreground contrast on Light `#FAFBFD` cards and `#F3F5F8` window surfaces with icon/text labels |
 | Font family | Inter required primary; Segoe UI fallback only if Inter cannot load | Supplied TTF family under OFL 1.1; keep the license with the font files |
 | Type scale | 12–13 metadata/helper; 15–16 body/control; 19 section; 28–29 page title; 34 hero | Observed declarations across current SVG samples |
 | Font weights | Regular body; Medium controls; Semibold section/title; Bold hero | Supplied family and current samples |
@@ -182,7 +184,7 @@ Known requirements from [Section 9 of DeskMate_Context.md](DeskMate_Context.md#9
 
 The SVG canvas dimensions describe design coordinates, not physical pixels. Unit-tested sizing at a 1280×720 physical work area maps the 768×432 logical minimum to 768×432, 960×540, and 1152×648 physical pixels at 100%, 125%, and 150% scaling respectively. The six 74×36 nav targets, title, and two caption controls stay in the shared header; nav positioning compresses inward below the design width. A work area unable to fit the minimum is rejected by the pure sizing helper and falls back to centered startup; it requires separate review because the supported display floor is 1280×720.
 
-The shell applies the 18px window radius, 1px `#E0E4EC` border/divider, 56px visual header, 24px divider insets, 36px horizontal content inset, 74×36 nav slots, `#E7E8EC` selected pill, and shared palette/typography resources from `src/DeskMate.App/Styles/`. The maximum remains screen-dependent, using the formula above.
+The shell applies the 18px window radius, 1px `#D7DDE7` Light / `#3B414C` Dark border/divider, 56px visual header, 24px divider insets, 36px horizontal content inset, 74×36 nav slots, `#DFE4EC` Light / `#2D323D` Dark selected pill, and shared palette/typography resources from `src/DeskMate.App/Styles/`. The maximum remains screen-dependent, using the formula above.
 
 ### Phase 1 runtime asset record
 
@@ -230,7 +232,7 @@ The source/layout pass covers all six main pages, the three dialogs, the six ins
 | 125% | 768×432 | 960×540 | 80×80 | `WorkingArea / scale - 24` logical pixels |
 | 150% | 768×432 | 1152×648 | 96×96 | `WorkingArea / scale - 24` logical pixels |
 
-The 16:9 shell values are covered by the existing `WindowSizing` unit cases. Overlay clamping is covered by `SettingsInteractionTests`; overlay placement uses physical work-area coordinates and excludes the taskbar. Light text variants measure at least 4.5:1 on white/card and muted surfaces: accessible tertiary `#696E78` is 5.12:1 on white and 4.61:1 on `#F1F3F7`; accessible link `#275FA6` is 6.41:1 on white. Dark accessible tertiary `#9299A5` is 5.49:1 on `#202329` and 5.08:1 on `#252932`; dark link `#7EAFF3` is 6.98:1 on `#202329` and 6.46:1 on `#252932`. Warning badges use theme-appropriate foregrounds.
+The 16:9 shell values are covered by the existing `WindowSizing` unit cases. Overlay clamping is covered by `SettingsInteractionTests`; overlay placement uses physical work-area coordinates and excludes the taskbar. In Light theme, primary ink `#1F232A` measures 15.23:1 on `#FAFBFD` cards and 14.43:1 on `#F3F5F8` window surfaces; `#232730` primary actions with `#F8F9FB` text measure 14.19:1; secondary `#565C68` measures 6.49:1 on `#FAFBFD` and 5.67:1 on `#E8ECF2` muted surfaces; accessible tertiary `#666D7A` measures 5.03:1 on `#FAFBFD` cards, 4.77:1 on `#F3F5F8` window surfaces, and 4.39:1 on `#E8ECF2` muted trays; accessible link `#275FA6` measures 6.20:1 on `#FAFBFD`; selected card border `#646C7C` measures 5.10:1 on `#FAFBFD` (4.75:1 on `#F0F3F8`); and semantic Light states on `#FAFBFD` / `#F3F5F8` measure 4.74:1 / 4.50:1 (`#25804E` success), 4.97:1 / 4.71:1 (`#A65A00` warning; 4.88:1 with `#F8F9FB`), and 5.25:1 / 4.98:1 (`#C0392B` error; 5.16:1 with `#F8F9FB`). Dark accessible tertiary `#9299A5` is 5.49:1 on `#202329` and 5.08:1 on `#252932`; dark link `#7EAFF3` is 6.98:1 on `#202329` and 6.46:1 on `#252932`; dark selected card border `#7D8798` measures 4.34:1 on `#202329` (`3.87:1` on `#262C36`), and softened dark primary action `#E2E6EE` with `#17191E` text measures 14.06:1. Warning badges use theme-appropriate foregrounds, and interactive cards/buttons render focus outlines strictly on `:focus-visible`.
 
 #### Verification limits and remaining review
 

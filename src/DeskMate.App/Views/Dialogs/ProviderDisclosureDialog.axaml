@@ -120,15 +120,17 @@
             <Setter Property="HorizontalContentAlignment" Value="Left" />
             <Setter Property="Padding" Value="0,4" />
             <Setter Property="FontSize" Value="12" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
         </Style>
-        <Style Selector="Button.disclosure-terms-link:focus">
+        <Style Selector="Button.disclosure-terms-link:focus-visible">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderThickness" Value="1.5" />
         </Style>
         <Style Selector="Button.disclosure-action">
             <Setter Property="MinWidth" Value="104" />
             <Setter Property="Height" Value="40" />
             <Setter Property="CornerRadius" Value="20" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
         </Style>
     </Window.Styles>
 </Window>

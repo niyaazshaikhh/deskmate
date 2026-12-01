@@ -200,8 +200,9 @@ Before implementation, inspect the current reference and record a small DeskMate
 
 This is a **visual-style reference only**. Do not reproduce x.ai/Grok branding, logo, product name, marketing copy, page composition, content, illustrations, product features, workflows, or interaction patterns. Design DeskMate's own information architecture, screens, copy, and identity using the matched visual language. Do not use xAI assets as DeskMate assets.
 
-### Owner-locked visual foundation (2026-11-30)
-- Preserve the current UI design's color palette as recorded in the `DESIGN.md` token table; do not introduce a replacement palette or shift the visual direction. Keep existing semantic state colors, with contrast review during Phase 3.
+### Owner-locked visual foundation (2026-11-30; Light eye-comfort refinement 2026-12-01)
+- Preserve the current UI design's neutral aesthetic and palette roles as recorded in the `DESIGN.md` token table; do not introduce an unapproved replacement color theme or shift the visual direction.
+- Owner-directed Light palette eye-comfort refinement (2026-12-01): soften Light / `Default` surfaces, borders, inks, and semantic states from stark `#FFFFFF` / `#111214` to the low-glare neutral hierarchy (`#F3F5F8` -> `#ECEFF4` window, `#FAFBFD` cards, `#E8ECF2` muted trays, `#D7DDE7` borders, `#1F232A` / `#232730` primary ink/action) recorded in `DESIGN.md`, while preserving Dark mode unchanged and keeping all Phase 3 screens mock-only pending owner review.
 - Use the supplied **Inter** family as the required primary UI typeface across the app and installer. Segoe UI is only a system fallback if Inter cannot load; it is not an alternative design font.
 - The shared app window's design bounds are **960×540 (16:9)** on the 1600×900 reference canvas. Preserve a **16:9 aspect ratio** when scaling or resizing the application window.
 - The shared title/header composition is locked: text-only **DeskMate** at the left, the six primary navigation items centered, and **Minimize** then **Close** at the right; no logo symbol or maximize control in the header.

@@ -119,17 +119,23 @@
             </Setter>
         </Style>
         <Style Selector="Button.thinking-option:pointerover">
-            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="Background" Value="{DynamicResource HoverCardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HoverCardBorderBrush}" />
         </Style>
         <Style Selector="Button.thinking-option:focus-visible">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="BorderThickness" Value="2" />
-        </Style>
-        <Style Selector="Button.thinking-option.selected">
-            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionBrush}" />
             <Setter Property="BorderThickness" Value="1.5" />
             <Setter Property="Padding" Value="13.5,9.5" />
+        </Style>
+        <Style Selector="Button.thinking-option.selected">
+            <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SelectedCardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="Padding" Value="13.5,9.5" />
+        </Style>
+        <Style Selector="Button.thinking-option.selected:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SelectedCardBorderBrush}" />
         </Style>
         <Style Selector="controls|LucideIcon.thinking-check">
             <Setter Property="Width" Value="18" />

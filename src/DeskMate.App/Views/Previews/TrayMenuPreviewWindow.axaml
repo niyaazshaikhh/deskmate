@@ -74,13 +74,28 @@
             <Setter Property="CornerRadius" Value="10" />
             <Setter Property="Padding" Value="12,10" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+        </Style>
+        <Style Selector="Button.tray-preview-action /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
         </Style>
         <Style Selector="Button.tray-preview-action:pointerover">
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
         </Style>
-        <Style Selector="Button.tray-preview-action:focus">
+        <Style Selector="Button.tray-preview-action:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.tray-preview-action:focus-visible">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderThickness" Value="1.5" />
+        </Style>
+        <Style Selector="Button.tray-preview-action:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="1.5" />
         </Style>
         <Style Selector="controls|LucideIcon.tray-preview-icon">
             <Setter Property="Width" Value="24" />

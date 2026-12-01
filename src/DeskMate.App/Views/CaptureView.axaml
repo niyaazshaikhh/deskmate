@@ -65,7 +65,7 @@
                                 <TextBlock Text="Default"
                                            FontSize="12"
                                            FontWeight="SemiBold"
-                                           Foreground="{DynamicResource PrimaryActionTextBrush}"
+                                           Foreground="{DynamicResource PrimaryTextBrush}"
                                            HorizontalAlignment="Center"
                                            VerticalAlignment="Center" />
                             </Border>
@@ -81,23 +81,23 @@
                         <Button x:Name="WindowActionButton"
                                 Grid.Row="3"
                                 Margin="0,14,0,0"
-                                Classes="phase-primary source-action-btn"
+                                Classes="source-action-btn selected"
                                 HorizontalAlignment="Stretch"
                                 Click="OnWindowSourceClick"
                                 AutomationProperties.Name="Capture a Window, selected as the default source">
-                            <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
                                 <controls:LucideIcon x:Name="WindowCheckIcon"
                                                      Width="15"
                                                      Height="15"
                                                      IconData="{StaticResource IconCheck}"
-                                                     Foreground="{DynamicResource PrimaryActionTextBrush}"
+                                                     Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                                      VerticalAlignment="Center"
                                                      IsVisible="True" />
                                 <TextBlock x:Name="WindowSelectLabel"
                                            Text="Default"
                                            FontSize="13"
                                            FontWeight="SemiBold"
-                                           Foreground="{DynamicResource PrimaryActionTextBrush}"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                            VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
@@ -135,7 +135,7 @@
                                 <TextBlock Text="Default"
                                            FontSize="12"
                                            FontWeight="SemiBold"
-                                           Foreground="{DynamicResource PrimaryActionTextBrush}"
+                                           Foreground="{DynamicResource PrimaryTextBrush}"
                                            HorizontalAlignment="Center"
                                            VerticalAlignment="Center" />
                             </Border>
@@ -151,23 +151,23 @@
                         <Button x:Name="FullScreenActionButton"
                                 Grid.Row="3"
                                 Margin="0,14,0,0"
-                                Classes="phase-primary source-action-btn"
+                                Classes="source-action-btn"
                                 HorizontalAlignment="Stretch"
                                 Click="OnFullScreenSourceClick"
                                 AutomationProperties.Name="Set Capture full Screen as the default source">
-                            <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
                                 <controls:LucideIcon x:Name="FullScreenCheckIcon"
                                                      Width="15"
                                                      Height="15"
                                                      IconData="{StaticResource IconCheck}"
-                                                     Foreground="{DynamicResource PrimaryActionTextBrush}"
+                                                     Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                                      VerticalAlignment="Center"
                                                      IsVisible="False" />
                                 <TextBlock x:Name="FullScreenSelectLabel"
                                            Text="Set as default"
                                            FontSize="13"
                                            FontWeight="SemiBold"
-                                           Foreground="{DynamicResource PrimaryActionTextBrush}"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                            VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
@@ -216,15 +216,18 @@
             <Setter Property="Cursor" Value="Hand" />
         </Style>
         <Style Selector="Border.source-card:pointerover">
-            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource HoverCardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HoverCardBorderBrush}" />
         </Style>
         <Style Selector="Border.source-card.selected">
-            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionBrush}" />
-            <Setter Property="BorderThickness" Value="2" />
-            <Setter Property="Padding" Value="23" />
+            <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SelectedCardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="Padding" Value="23.5" />
         </Style>
         <Style Selector="Border.source-card.selected:pointerover">
-            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SelectedCardBorderBrush}" />
         </Style>
 
         <Style Selector="Border.default-badge">
@@ -234,7 +237,9 @@
             <Setter Property="Padding" Value="14,0" />
             <Setter Property="VerticalAlignment" Value="Top" />
             <Setter Property="HorizontalAlignment" Value="Right" />
-            <Setter Property="Background" Value="{DynamicResource PrimaryActionBrush}" />
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryButtonBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
         </Style>
 
         <Style Selector="Border.source-icon-tile">
@@ -253,16 +258,62 @@
 
         <Style Selector="Button.source-action-btn">
             <Setter Property="Height" Value="44" />
+            <Setter Property="MinHeight" Value="44" />
             <Setter Property="CornerRadius" Value="22" />
             <Setter Property="Padding" Value="16,0" />
+            <Setter Property="Background" Value="{DynamicResource PrimaryActionBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Background="Transparent"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.source-action-btn:pointerover">
+            <Setter Property="Background" Value="{DynamicResource PrimaryActionHoverBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionHoverBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
+        </Style>
+        <Style Selector="Button.source-action-btn:pressed">
+            <Setter Property="Background" Value="{DynamicResource PrimaryActionPressedBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionPressedBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
+        </Style>
+        <Style Selector="Button.source-action-btn.selected">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryButtonBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.source-action-btn.selected:pointerover">
+            <Setter Property="Background" Value="{DynamicResource HoverCardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HoverCardBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.source-action-btn.selected:pressed">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SelectedCardBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         </Style>
         <Style Selector="Button.source-action-btn:focus-visible">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderThickness" Value="1.5" />
         </Style>
     </UserControl.Styles>
 </UserControl>

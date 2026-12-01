@@ -377,7 +377,7 @@
             <Setter Property="FontWeight" Value="Medium" />
             <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryButtonBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />

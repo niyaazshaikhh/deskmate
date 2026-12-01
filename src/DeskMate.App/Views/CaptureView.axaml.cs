@@ -59,6 +59,8 @@ public partial class CaptureView : UserControl
         var windowSelected = _state.Settings.CaptureSource == CaptureSource.Window;
         SetSelected(WindowCard, windowSelected);
         SetSelected(FullScreenCard, !windowSelected);
+        SetSelected(WindowActionButton, windowSelected);
+        SetSelected(FullScreenActionButton, !windowSelected);
         WindowDefaultBadge.IsVisible = windowSelected;
         FullScreenDefaultBadge.IsVisible = !windowSelected;
         WindowCheckIcon.IsVisible = windowSelected;
@@ -78,12 +80,12 @@ public partial class CaptureView : UserControl
         AutomationProperties.SetName(FullScreenActionButton, fullScreenName);
     }
 
-    private static void SetSelected(Border card, bool selected)
+    private static void SetSelected(Control control, bool selected)
     {
-        card.Classes.Remove("selected");
+        control.Classes.Remove("selected");
         if (selected)
         {
-            card.Classes.Add("selected");
+            control.Classes.Add("selected");
         }
     }
 }

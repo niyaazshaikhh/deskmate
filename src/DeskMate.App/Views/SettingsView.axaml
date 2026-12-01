@@ -534,9 +534,9 @@
             <Setter Property="BorderThickness" Value="0" />
         </Style>
         <Style Selector="Button.settings-action-card:pointerover">
-            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="Background" Value="{DynamicResource HoverCardSurfaceBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HoverCardBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
         </Style>
         <Style Selector="Button.settings-action-card:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -548,7 +548,7 @@
         <Style Selector="Button.settings-action-card:pressed">
             <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SelectedCardBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
         </Style>
         <Style Selector="Button.settings-action-card:pressed /template/ ContentPresenter#PART_ContentPresenter">

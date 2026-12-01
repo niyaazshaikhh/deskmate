@@ -249,22 +249,22 @@
         </Style>
         <Style Selector="Button.close-control:pointerover">
             <Setter Property="Background" Value="#C0392B" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="Foreground" Value="#F8F9FB" />
             <Setter Property="BorderBrush" Value="#C0392B" />
         </Style>
         <Style Selector="Button.close-control:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="#C0392B" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="Foreground" Value="#F8F9FB" />
             <Setter Property="BorderBrush" Value="#C0392B" />
         </Style>
         <Style Selector="Button.close-control:pressed">
             <Setter Property="Background" Value="#A93226" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="Foreground" Value="#F8F9FB" />
             <Setter Property="BorderBrush" Value="#A93226" />
         </Style>
         <Style Selector="Button.close-control:pressed /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="#A93226" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="Foreground" Value="#F8F9FB" />
             <Setter Property="BorderBrush" Value="#A93226" />
         </Style>
     </Window.Styles>

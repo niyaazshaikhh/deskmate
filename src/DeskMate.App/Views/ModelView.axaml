@@ -69,7 +69,8 @@
             <Setter Property="HorizontalAlignment" Value="Stretch" />
         </Style>
         <Style Selector="Border.model-card.selected">
-            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SelectedCardBorderBrush}" />
             <Setter Property="BorderThickness" Value="1.5" />
             <Setter Property="Padding" Value="23.5,17.5" />
         </Style>
@@ -117,14 +118,14 @@
         </Style>
         <Style Selector="Button.model-action:focus-visible">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderThickness" Value="1.5" />
         </Style>
 
         <Style Selector="Button.model-action-outline">
             <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
-            <Setter Property="BorderThickness" Value="1.25" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryButtonBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Height" Value="40" />
             <Setter Property="MinHeight" Value="40" />
             <Setter Property="MinWidth" Value="126" />
@@ -143,7 +144,9 @@
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{TemplateBinding CornerRadius}"
                             Padding="{TemplateBinding Padding}">
-                        <ContentPresenter Content="{TemplateBinding Content}"
+                        <ContentPresenter Background="Transparent"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}"
                                           HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
@@ -152,16 +155,16 @@
             </Setter>
         </Style>
         <Style Selector="Button.model-action-outline:pointerover">
-            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource HoverCardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HoverCardBorderBrush}" />
         </Style>
         <Style Selector="Button.model-action-outline:pressed">
             <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SelectedCardBorderBrush}" />
         </Style>
         <Style Selector="Button.model-action-outline:focus-visible">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderThickness" Value="1.5" />
         </Style>
     </UserControl.Styles>
 </UserControl>
