@@ -49,7 +49,33 @@ public partial class HomeView : UserControl
 
     public void SetNavigationHandler(Action<string> navigate) => _navigate = navigate;
 
-    public void Initialize(MockUiStateStore sharedState) => _sharedState = sharedState;
+    public void Initialize(MockUiStateStore sharedState)
+    {
+        _sharedState.SettingsChanged -= OnSharedSettingsChanged;
+        _sharedState = sharedState;
+        _sharedState.SettingsChanged += OnSharedSettingsChanged;
+        ApplySharedSettings(_sharedState.Settings);
+    }
+
+    private void OnSharedSettingsChanged(AppSettings settings)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            ApplySharedSettings(settings);
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(() => ApplySharedSettings(settings));
+        }
+    }
+
+    private void ApplySharedSettings(AppSettings settings)
+    {
+        HomeShortcutText.Text = settings.Shortcut.ToString();
+        Avalonia.Automation.AutomationProperties.SetName(
+            KeyboardShortcutCard,
+            $"Keyboard shortcut: open Settings to edit the Ctrl plus Alt plus {settings.Shortcut.Key} shortcut");
+    }
 
     private void OnQuickStartClick(object? sender, RoutedEventArgs e) => _navigate("Model");
 
@@ -82,16 +108,17 @@ public partial class HomeView : UserControl
     }
 
     private string? SelectedMockModelId => (MockModelSelector.SelectedItem as ComboBoxItem)?.Tag as string;
-    private string? SelectedMockProviderId
+    private string? EffectiveSelectedModelId => MockModelSelector.SelectedIndex < 0
+        ? null
+        : _sharedState.Settings.SelectedModelId ?? SelectedMockModelId;
+    private static string? ResolveProviderId(string? modelId)
     {
-        get
-        {
-            var model = SelectedMockModelId is { } modelId ? MockModelCatalog.FindModel(modelId) : null;
-            return model is null
-                ? null
-                : MockModelCatalog.Providers.FirstOrDefault(provider => provider.Models.Any(item => item.Id == model.Id))?.Id;
-        }
+        var model = modelId is { } resolvedModelId ? MockModelCatalog.FindModel(resolvedModelId) : null;
+        return model is null
+            ? null
+            : MockModelCatalog.Providers.FirstOrDefault(provider => provider.Models.Any(item => item.Id == model.Id))?.Id;
     }
+    private string? SelectedMockProviderId => ResolveProviderId(SelectedMockModelId);
     private CaptureSource MockSource => (MockSourceSelector.SelectedItem as ComboBoxItem)?.Tag is CaptureSource source ? source : CaptureSource.Window;
     private bool MockCredentialAvailable => MockCredentialToggle.IsChecked == true || MockCredentialAvailability.IsConfigured(SelectedMockProviderId);
     private bool MockMicrophoneEnabled => MockMicrophoneToggle.IsChecked == true;
@@ -116,9 +143,13 @@ public partial class HomeView : UserControl
         _stopTimer.Stop();
         var captureSource = _sharedState.Settings.CaptureSource;
         _selectedSource = captureSource;
+        var modelId = EffectiveSelectedModelId;
+        var providerId = ResolveProviderId(modelId);
+        var credentialAvailable = !forceMissingCredential &&
+            (MockCredentialToggle.IsChecked == true || MockCredentialAvailability.IsConfigured(providerId));
         var outcome = _session.BeginPreflight(
-            SelectedMockModelId,
-            !forceMissingCredential && MockCredentialAvailable,
+            modelId,
+            credentialAvailable,
             captureSource,
             MockMicrophoneEnabled,
             DateTimeOffset.UtcNow);
@@ -127,7 +158,7 @@ public partial class HomeView : UserControl
         {
             case SessionPreflightOutcome.ApiSetupRequired:
                 _stateSwitcherMessage = "Preflight stayed Idle. Open Settings → Setup for API; this mock does not save credentials.";
-                await OpenSettingsApiSetupAsync(SelectedMockProviderId);
+                await OpenSettingsApiSetupAsync(providerId);
                 break;
             case SessionPreflightOutcome.ModelSelectionRequired:
                 _stateSwitcherMessage = "Preflight stayed Idle. Choose a default model before continuing.";
@@ -268,7 +299,26 @@ public partial class HomeView : UserControl
         RenderSessionState();
     }
 
-    private void OnCancelConnectionClick(object? sender, RoutedEventArgs e)
+    public void TriggerSessionShortcut()
+    {
+        switch (_session.State)
+        {
+            case SessionState.Idle:
+                BeginSessionPreflight();
+                break;
+            case SessionState.Connecting:
+                CancelConnecting();
+                break;
+            case SessionState.Active:
+            case SessionState.Interrupted:
+                BeginStopSession();
+                break;
+        }
+    }
+
+    private void OnCancelConnectionClick(object? sender, RoutedEventArgs e) => CancelConnecting();
+
+    private void CancelConnecting()
     {
         _connectionTimer.Stop();
         _session.CancelConnecting();

@@ -1,11 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="DeskMate.App.Views.HomeView">
+             x:Class="DeskMate.App.Views.HomeView"
+             VerticalAlignment="Stretch">
     <Grid>
-      <StackPanel x:Name="HomeContent" Spacing="16">
-        <StackPanel x:Name="HomeHero" HorizontalAlignment="Center" Spacing="0">
+      <Grid x:Name="HomeContent" RowDefinitions="Auto,*,Auto,Auto">
+        <StackPanel x:Name="HomeHero" Grid.Row="0" Margin="0,2,0,0" HorizontalAlignment="Center" Spacing="0">
             <!-- Theme-aware DeskMate mark: DeskMateIconBlack in Light, DeskMateIconWhite in Dark. -->
-            <Viewbox Width="89.6" Height="67.2" Stretch="Uniform" AutomationProperties.Name="DeskMate mark">
+            <Viewbox Width="89.6" Height="52" Stretch="Uniform" AutomationProperties.Name="DeskMate mark">
                 <Canvas Width="7200" Height="4000" ClipToBounds="True">
                     <Path Width="11000" Height="8500" Canvas.Left="-2000" Canvas.Top="-2200" Stretch="None"
                           Fill="{DynamicResource DeskMateMarkOuterBrush}"
@@ -37,18 +38,14 @@
                 <Grid>
                     <!-- State 1: Idle -->
                     <Grid x:Name="IdleSessionContent" ColumnDefinitions="36,*,84" IsVisible="True">
-                        <Viewbox Grid.Column="0"
-                                 Width="14"
-                                 Height="14"
-                                 HorizontalAlignment="Left"
-                                 VerticalAlignment="Center"
-                                 Stretch="Uniform">
-                            <Canvas Width="24" Height="24">
-                                <Path Width="24" Height="24" Stretch="None"
-                                      Fill="{DynamicResource PrimaryActionTextBrush}"
-                                      Data="{StaticResource IconPlay}" />
-                            </Canvas>
-                        </Viewbox>
+                        <Path Grid.Column="0"
+                              Width="14"
+                              Height="14"
+                              Stretch="Uniform"
+                              HorizontalAlignment="Left"
+                              VerticalAlignment="Center"
+                              Fill="{DynamicResource PrimaryActionTextBrush}"
+                              Data="{StaticResource IconPlay}" />
                         <TextBlock Grid.Column="0"
                                    Grid.ColumnSpan="3"
                                    Text="Start Session"
@@ -145,7 +142,7 @@
             </Button>
 
             <!-- Fixed-height slot below the capsule prevents vertical jump across Idle, Connecting, and Active states. -->
-            <Grid Height="44" Margin="0,8,0,0">
+            <Grid Height="36" Margin="0,6,0,0">
                 <TextBlock x:Name="IdleCaptureDisclaimer"
                            Text="No screen or microphone capture is active."
                            FontSize="13"
@@ -184,6 +181,7 @@
             </Grid>
         </StackPanel>
 
+        <StackPanel Grid.Row="1" Spacing="12" VerticalAlignment="Center" Margin="0,12,0,12">
         <Border x:Name="SourceSelectionPanel" Classes="session-flow-panel" IsVisible="False">
             <StackPanel Spacing="10">
                 <StackPanel Spacing="3">
@@ -230,8 +228,9 @@
         </Border>
 
         <ContentControl x:Name="RecoveryCardHost" />
+        </StackPanel>
 
-        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16">
+        <Grid Grid.Row="2" ColumnDefinitions="*,*,*" ColumnSpacing="16">
             <Button Grid.Column="0" Classes="support-card" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.Name="Quick Start: choose the default model" Click="OnQuickStartClick">
                 <Grid ColumnDefinitions="22,*,12" ColumnSpacing="12" VerticalAlignment="Center">
                     <Path Grid.Column="0" Classes="support-icon" Data="{StaticResource IconSparkle}" VerticalAlignment="Top" />
@@ -249,7 +248,7 @@
                         <TextBlock Text="Keyboard shortcut" FontSize="15" FontWeight="SemiBold" />
                         <TextBlock Text="Start a session from anywhere." FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
                         <Border Classes="shortcut-keycap" HorizontalAlignment="Left">
-                            <TextBlock Text="Ctrl + Alt + G" FontSize="11.5" Foreground="{DynamicResource PrimaryTextBrush}" FontWeight="Medium" />
+                            <TextBlock x:Name="HomeShortcutText" Text="Ctrl + Alt + G" FontSize="11.5" Foreground="{DynamicResource PrimaryTextBrush}" FontWeight="Medium" />
                         </Border>
                     </StackPanel>
                     <Path Grid.Column="2" Classes="support-chevron" Data="{StaticResource IconChevronRight}" VerticalAlignment="Center" />
@@ -268,7 +267,7 @@
             </Button>
         </Grid>
 
-        <Border x:Name="SessionGuidancePanel" Classes="session-guidance-panel" IsVisible="False">
+        <Border x:Name="SessionGuidancePanel" Grid.Row="3" Margin="0,16,0,0" Classes="session-guidance-panel" IsVisible="False">
             <StackPanel Spacing="12">
                 <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Spacing="3">
@@ -288,7 +287,7 @@
             </StackPanel>
         </Border>
 
-      </StackPanel>
+      </Grid>
 
       <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" ZIndex="10" Spacing="6">
             <Button x:Name="StateSwitcherToggle" Classes="state-switcher-heading" Content="Mock states" Click="OnToggleStateSwitcherClick" AutomationProperties.Name="Open mock session state review panel" />

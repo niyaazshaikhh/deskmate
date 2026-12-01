@@ -21,11 +21,17 @@ public partial class SettingsView : UserControl
     private bool _initializing;
     private bool _recordingShortcut;
     private bool _adjustingOpacity;
+    private InputElement? _tunnelKeyTarget;
     private readonly DispatcherTimer _previewTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
 
     public SettingsView()
     {
         InitializeComponent();
+        DetachedFromVisualTree += (_, _) =>
+        {
+            _recordingShortcut = false;
+            DetachShortcutKeyHandler();
+        };
         _previewTimer.Tick += OnPreviewTimeout;
         OpacitySlider.AddHandler(PointerPressedEvent, OnOpacityPointerPressed, RoutingStrategies.Tunnel);
         OpacitySlider.AddHandler(PointerReleasedEvent, OnOpacityPointerReleased, RoutingStrategies.Tunnel);
@@ -213,21 +219,33 @@ public partial class SettingsView : UserControl
         ShortcutFeedback.Classes.Remove("warning");
         ShortcutCurrentPanel.IsVisible = false;
         ShortcutRecordingPanel.IsVisible = true;
-        ShortcutCaptureBox.Text = "Ctrl + Alt + [key]";
+        ShortcutCaptureBox.Text = "Ctrl + Alt + [Press a key]";
+        AttachShortcutKeyHandler();
         Dispatcher.UIThread.Post(() => ShortcutCaptureBox.Focus());
+    }
+
+    private void AttachShortcutKeyHandler()
+    {
+        DetachShortcutKeyHandler();
+        _tunnelKeyTarget = (_owner as InputElement) ?? this;
+        _tunnelKeyTarget.AddHandler(KeyDownEvent, OnShortcutCaptureKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    private void DetachShortcutKeyHandler()
+    {
+        if (_tunnelKeyTarget is null)
+        {
+            return;
+        }
+
+        _tunnelKeyTarget.RemoveHandler(KeyDownEvent, OnShortcutCaptureKeyDown);
+        _tunnelKeyTarget = null;
     }
 
     private void OnShortcutCaptureKeyDown(object? sender, KeyEventArgs e)
     {
         if (!_recordingShortcut)
         {
-            return;
-        }
-
-        if (e.Key == Key.Escape)
-        {
-            e.Handled = true;
-            StopShortcutRecording("Recording cancelled. The current shortcut is unchanged.");
             return;
         }
 
@@ -242,34 +260,39 @@ public partial class SettingsView : UserControl
             return;
         }
 
-        _recordingShortcut = false;
-        ShortcutRecordingPanel.IsVisible = false;
-        ShortcutCurrentPanel.IsVisible = true;
         if (result.Status == ShortcutRecordStatus.Applied && result.Shortcut is { } shortcut)
         {
             _state.SetShortcut(shortcut);
             ShortcutReadout.Text = shortcut.ToString();
         }
 
-        ShortcutFeedback.Text = result.Message;
-        ShortcutFeedback.Classes.Remove("success");
-        ShortcutFeedback.Classes.Remove("warning");
-        ShortcutFeedback.Classes.Add(result.Status == ShortcutRecordStatus.Applied ? "success" : "warning");
-        ShortcutFeedback.IsVisible = true;
-        ShortcutEditButton.Focus();
+        StopShortcutRecording(
+            result.Message,
+            result.Status switch
+            {
+                ShortcutRecordStatus.Applied => "success",
+                ShortcutRecordStatus.Conflict or ShortcutRecordStatus.Invalid => "warning",
+                _ => null
+            });
     }
 
     private void OnCancelShortcutRecordingClick(object? sender, RoutedEventArgs e)
         => StopShortcutRecording("Recording cancelled. The current shortcut is unchanged.");
 
-    private void StopShortcutRecording(string message)
+    private void StopShortcutRecording(string message, string? feedbackClass = null)
     {
         _recordingShortcut = false;
+        DetachShortcutKeyHandler();
         ShortcutRecordingPanel.IsVisible = false;
         ShortcutCurrentPanel.IsVisible = true;
         ShortcutFeedback.Text = message;
         ShortcutFeedback.Classes.Remove("success");
         ShortcutFeedback.Classes.Remove("warning");
+        if (feedbackClass is not null)
+        {
+            ShortcutFeedback.Classes.Add(feedbackClass);
+        }
+
         ShortcutFeedback.IsVisible = true;
         ShortcutEditButton.Focus();
     }
@@ -362,7 +385,8 @@ public enum ShortcutRecordStatus
     WaitingForKey,
     Applied,
     Conflict,
-    Invalid
+    Invalid,
+    Cancelled
 }
 
 public readonly record struct ShortcutRecordingResult(
@@ -379,30 +403,62 @@ public static class ShortcutRecordingLogic
         SessionShortcut current,
         IReadOnlySet<char> conflictingMockKeys)
     {
-        if (IsModifier(key))
+        if (key == Key.Escape)
         {
-            return new ShortcutRecordingResult(ShortcutRecordStatus.WaitingForKey, current, "Ctrl + Alt are fixed. Press one additional letter or number key.");
+            return new ShortcutRecordingResult(
+                ShortcutRecordStatus.Cancelled,
+                current,
+                "Recording cancelled. The current shortcut is unchanged.");
         }
 
-        if ((modifiers & (KeyModifiers.Shift | KeyModifiers.Meta)) != 0 || !TryGetShortcutCharacter(key, out var character))
+        if ((modifiers & (KeyModifiers.Shift | KeyModifiers.Meta)) != 0 || IsDisallowedModifier(key))
         {
-            return new ShortcutRecordingResult(ShortcutRecordStatus.Invalid, current, "That key is not supported. The current shortcut is unchanged; select Edit to try again.");
+            return new ShortcutRecordingResult(
+                ShortcutRecordStatus.Invalid,
+                current,
+                "Shift and Windows/Meta modifiers cannot be used. The current shortcut is unchanged; select Edit to try again.");
+        }
+
+        if (IsFixedModifier(key))
+        {
+            return new ShortcutRecordingResult(
+                ShortcutRecordStatus.WaitingForKey,
+                current,
+                "Ctrl + Alt are fixed. Press one additional letter or number key.");
+        }
+
+        if (modifiers != KeyModifiers.None && modifiers != (KeyModifiers.Control | KeyModifiers.Alt))
+        {
+            return new ShortcutRecordingResult(
+                ShortcutRecordStatus.Invalid,
+                current,
+                "Use one key on its own or Ctrl + Alt together; Ctrl-only and Alt-only cannot be used. The current shortcut is unchanged; select Edit to try again.");
+        }
+
+        if (!TryGetShortcutCharacter(key, out var character))
+        {
+            return new ShortcutRecordingResult(
+                ShortcutRecordStatus.Invalid,
+                current,
+                "That key is not supported. The current shortcut is unchanged; select Edit to try again.");
         }
 
         var candidate = new SessionShortcut(character);
         if (conflictingMockKeys.Contains(candidate.Key))
         {
-            return new ShortcutRecordingResult(ShortcutRecordStatus.Conflict, current, $"Mock conflict for {candidate}; the current shortcut is unchanged. Select Edit to try again.");
+            return new ShortcutRecordingResult(
+                ShortcutRecordStatus.Conflict,
+                current,
+                $"Mock conflict for {candidate}; the current shortcut is unchanged. Select Edit to try again.");
         }
 
-        return new ShortcutRecordingResult(ShortcutRecordStatus.Applied, candidate, $"{candidate} applied in this mock. No system hotkey was registered.");
+        return new ShortcutRecordingResult(
+            ShortcutRecordStatus.Applied,
+            candidate,
+            $"{candidate} applied in this mock. No system hotkey was registered.");
     }
 
-    private static bool IsModifier(Key key) => key is
-        Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or
-        Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin;
-
-    private static bool TryGetShortcutCharacter(Key key, out char character)
+    public static bool TryGetShortcutCharacter(Key key, out char character)
     {
         var name = key.ToString();
         if (name.Length == 1 && name[0] is >= 'A' and <= 'Z')
@@ -426,4 +482,10 @@ public static class ShortcutRecordingLogic
         character = default;
         return false;
     }
+
+    private static bool IsFixedModifier(Key key) => key is
+        Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt;
+
+    private static bool IsDisallowedModifier(Key key) => key is
+        Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin;
 }

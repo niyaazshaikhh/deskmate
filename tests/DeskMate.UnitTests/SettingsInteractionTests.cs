@@ -54,6 +54,95 @@ public sealed class SettingsInteractionTests
     }
 
     [Fact]
+    public void ShortcutRecorder_IgnoresFixedCtrlAndAltModifiersBeforeKeyPress()
+    {
+        var current = new SessionShortcut('G');
+        var conflicts = new HashSet<char> { 'R' };
+
+        foreach (var fixedModifier in new[] { Key.LeftCtrl, Key.RightCtrl, Key.LeftAlt, Key.RightAlt })
+        {
+            var result = ShortcutRecordingLogic.Process(fixedModifier, KeyModifiers.Control | KeyModifiers.Alt, current, conflicts);
+            Assert.Equal(ShortcutRecordStatus.WaitingForKey, result.Status);
+            Assert.Equal(current, result.Shortcut);
+        }
+
+        var applied = ShortcutRecordingLogic.Process(Key.M, KeyModifiers.Control | KeyModifiers.Alt, current, conflicts);
+        Assert.Equal(ShortcutRecordStatus.Applied, applied.Status);
+        Assert.Equal(new SessionShortcut('M'), applied.Shortcut);
+    }
+
+    [Fact]
+    public void ShortcutRecorder_RejectsDisallowedModifierKeysAndCtrlOrAltOnlyCombinations()
+    {
+        var current = new SessionShortcut('G');
+        var conflicts = new HashSet<char> { 'R' };
+
+        var cases = new[]
+        {
+            (Key.LeftShift, KeyModifiers.None),
+            (Key.LeftShift, KeyModifiers.Shift),
+            (Key.LWin, KeyModifiers.None),
+            (Key.RWin, KeyModifiers.Meta),
+            (Key.K, KeyModifiers.Control),
+            (Key.K, KeyModifiers.Alt),
+            (Key.K, KeyModifiers.Meta),
+            (Key.K, KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Shift),
+            (Key.Tab, KeyModifiers.None),
+            (Key.Enter, KeyModifiers.None)
+        };
+
+        foreach (var (key, modifiers) in cases)
+        {
+            var result = ShortcutRecordingLogic.Process(key, modifiers, current, conflicts);
+            Assert.Equal(ShortcutRecordStatus.Invalid, result.Status);
+            Assert.Equal(current, result.Shortcut);
+            Assert.Contains("unchanged", result.Message, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void ShortcutRecorder_CancelsOnEscapeAndPreservesCurrentShortcut()
+    {
+        var current = new SessionShortcut('G');
+        var conflicts = new HashSet<char> { 'R' };
+
+        var bareEscape = ShortcutRecordingLogic.Process(Key.Escape, KeyModifiers.None, current, conflicts);
+        var modifiedEscape = ShortcutRecordingLogic.Process(Key.Escape, KeyModifiers.Control | KeyModifiers.Alt, current, conflicts);
+
+        Assert.Equal(ShortcutRecordStatus.Cancelled, bareEscape.Status);
+        Assert.Equal(current, bareEscape.Shortcut);
+        Assert.Contains("cancelled", bareEscape.Message, StringComparison.OrdinalIgnoreCase);
+
+        Assert.Equal(ShortcutRecordStatus.Cancelled, modifiedEscape.Status);
+        Assert.Equal(current, modifiedEscape.Shortcut);
+    }
+
+    [Fact]
+    public void ShortcutRecorder_ReplacesBindingImmediatelySyncsStoreAndPreservesReplacedOnConflict()
+    {
+        var store = new DeskMate.Application.MockUiStateStore();
+        AppSettings? observed = null;
+        store.SettingsChanged += updated => observed = updated;
+        var conflicts = new HashSet<char> { 'R' };
+
+        Assert.Equal('G', store.Settings.Shortcut.Key);
+
+        var applied = ShortcutRecordingLogic.Process(Key.K, KeyModifiers.None, store.Settings.Shortcut, conflicts);
+        Assert.Equal(ShortcutRecordStatus.Applied, applied.Status);
+        var newShortcut = Assert.IsType<SessionShortcut>(applied.Shortcut);
+        store.SetShortcut(newShortcut);
+
+        Assert.NotNull(observed);
+        Assert.Equal("Ctrl + Alt + K", observed!.Shortcut.ToString());
+        Assert.Equal('K', store.Settings.Shortcut.Key);
+        Assert.NotEqual('G', store.Settings.Shortcut.Key);
+
+        var conflictAfterReplace = ShortcutRecordingLogic.Process(Key.R, KeyModifiers.Control | KeyModifiers.Alt, store.Settings.Shortcut, conflicts);
+        Assert.Equal(ShortcutRecordStatus.Conflict, conflictAfterReplace.Status);
+        Assert.Equal(new SessionShortcut('K'), conflictAfterReplace.Shortcut);
+    }
+
+    [Fact]
     public void MockApiKeyValidator_RejectsEmptyMalformedAndControlCharacterInputWithoutReflection()
     {
         Assert.Equal(MockApiKeyValidationResult.Empty, MockApiKeyValidator.Validate("   "));

@@ -62,14 +62,20 @@ public sealed class MockUiStateStore
 
     public void SetShortcut(SessionShortcut shortcut) => Update(settings => settings with { Shortcut = shortcut });
 
+    public event Action<AppSettings>? SettingsChanged;
+
     public void SetSessionIconOpacity(int percent) =>
         Update(settings => settings with { SessionIconOpacity = new OpacityPercent(percent) });
 
     private void Update(Func<AppSettings, AppSettings> update)
     {
+        AppSettings updated;
         lock (_sync)
         {
-            _settings = update(_settings);
+            updated = update(_settings);
+            _settings = updated;
         }
+
+        SettingsChanged?.Invoke(updated);
     }
 }

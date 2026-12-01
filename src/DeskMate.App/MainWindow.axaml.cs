@@ -175,6 +175,20 @@ public partial class MainWindow : Window
         }
 
         var modifiers = e.KeyModifiers;
+        if (modifiers == (KeyModifiers.Control | KeyModifiers.Alt) &&
+            ShortcutRecordingLogic.TryGetShortcutCharacter(e.Key, out var shortcutKey) &&
+            shortcutKey == _mockState.Settings.Shortcut.Key)
+        {
+            e.Handled = true;
+            if (!ReferenceEquals(PageContent.Content, _homeView))
+            {
+                NavigateTo("Home");
+            }
+
+            _homeView.TriggerSessionShortcut();
+            return;
+        }
+
         if ((e.Key == Key.Left && modifiers == KeyModifiers.Alt) ||
             (e.Key == Key.BrowserBack && modifiers == KeyModifiers.None))
         {

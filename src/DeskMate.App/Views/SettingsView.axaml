@@ -272,16 +272,16 @@
                                 IsVisible="False"
                                 Spacing="5">
                         <TextBlock Text="Recording shortcut" FontSize="13" FontWeight="SemiBold" />
-                        <TextBlock Text="Ctrl + Alt are fixed. Press one additional letter or number key."
+                        <TextBlock Text="Ctrl + Alt are ready; press one additional key (or Esc to cancel)."
                                    FontSize="11"
                                    Foreground="{DynamicResource SecondaryTextBrush}"
                                    TextWrapping="Wrap" />
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <TextBox x:Name="ShortcutCaptureBox"
                                      Classes="form-input shortcut-recording-readout"
-                                     Text="Ctrl + Alt + [key]"
+                                     Text="Ctrl + Alt + [Press a key]"
                                      IsReadOnly="True"
-                                     KeyDown="OnShortcutCaptureKeyDown"
+                                     CaretBrush="Transparent"
                                      AutomationProperties.Name="Shortcut recording field. Press one letter or number key." />
                             <Button Grid.Column="1"
                                     Classes="phase-secondary compact-action"
@@ -527,8 +527,18 @@
         </Style>
         <Style Selector="TextBox.shortcut-recording-readout">
             <Setter Property="MinHeight" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="TextAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Cursor" Value="Arrow" />
+        </Style>
+        <Style Selector="TextBox.shortcut-recording-readout:focus">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         </Style>
         <Style Selector="TextBlock.shortcut-feedback">
