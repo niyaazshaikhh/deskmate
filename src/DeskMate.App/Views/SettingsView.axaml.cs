@@ -46,18 +46,16 @@ public partial class SettingsView : UserControl
 
     private void PopulateModelOptions()
     {
-        DefaultModelSelector.Items.Clear();
+        var options = new List<SettingsModelOption>();
         foreach (var provider in _state.Providers)
         {
             foreach (var model in provider.Models)
             {
-                DefaultModelSelector.Items.Add(new ComboBoxItem
-                {
-                    Content = $"{model.DisplayName} · {provider.DisplayName}",
-                    Tag = model.Id
-                });
+                options.Add(new SettingsModelOption(model.Id, model.DisplayName));
             }
         }
+
+        DefaultModelSelector.ItemsSource = options;
     }
 
     private void PopulateCaptureOptions()
@@ -71,9 +69,8 @@ public partial class SettingsView : UserControl
     {
         var settings = _state.Settings;
         DefaultModelSelector.SelectedItem = DefaultModelSelector.Items
-            .OfType<ComboBoxItem>()
-            .FirstOrDefault(item => StringComparer.Ordinal.Equals(item.Tag as string, settings.SelectedModelId));
-        NoDefaultModelText.IsVisible = settings.SelectedModelId is null;
+            .OfType<SettingsModelOption>()
+            .FirstOrDefault(item => StringComparer.Ordinal.Equals(item.Id, settings.SelectedModelId));
 
         DefaultCaptureSelector.SelectedItem = DefaultCaptureSelector.Items
             .OfType<ComboBoxItem>()
@@ -82,8 +79,9 @@ public partial class SettingsView : UserControl
         AutomationProperties.SetName(DefaultModelSelector, selectedModelName is null ? "Default model, no model selected" : $"Default model, {selectedModelName} selected");
         AutomationProperties.SetName(DefaultCaptureSelector, $"Default capture source, {(settings.CaptureSource == CaptureSource.Window ? "Capture a Window" : "Capture full Screen")} selected");
 
-        SetChoice(HideToTrayChoice, settings.CloseBehavior == CloseBehavior.HideToTray);
-        SetChoice(CloseApplicationChoice, settings.CloseBehavior == CloseBehavior.CloseApplication);
+        CloseBehaviorSelector.SelectedItem = CloseBehaviorSelector.Items
+            .OfType<ComboBoxItem>()
+            .FirstOrDefault(item => StringComparer.Ordinal.Equals(item.Tag as string, settings.CloseBehavior.ToString()));
         ShortcutReadout.Text = settings.Shortcut.ToString();
         ApplyThemeChoice(settings.Theme);
         SessionOverlayWindow.SetSessionOpacity(settings.SessionIconOpacity.Value);
@@ -93,7 +91,7 @@ public partial class SettingsView : UserControl
 
     private async void OnModelSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (_initializing || DefaultModelSelector.SelectedItem is not ComboBoxItem { Tag: string modelId })
+        if (_initializing || DefaultModelSelector.SelectedItem is not SettingsModelOption { Id: string modelId })
         {
             return;
         }
@@ -129,7 +127,6 @@ public partial class SettingsView : UserControl
             DefaultModelSelector.Focus();
         }
 
-        NoDefaultModelText.IsVisible = false;
     }
 
     private void OnCaptureSelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -143,18 +140,15 @@ public partial class SettingsView : UserControl
         AutomationProperties.SetName(DefaultCaptureSelector, $"Default capture source, {(source == CaptureSource.Window ? "Capture a Window" : "Capture full Screen")} selected");
     }
 
-    private void OnHideToTrayClick(object? sender, RoutedEventArgs e)
+    private void OnCloseBehaviorSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        _state.SetCloseBehavior(CloseBehavior.HideToTray);
-        SetChoice(HideToTrayChoice, true);
-        SetChoice(CloseApplicationChoice, false);
-    }
+        if (_initializing || CloseBehaviorSelector.SelectedItem is not ComboBoxItem { Tag: string behavior } ||
+            !Enum.TryParse<CloseBehavior>(behavior, out var closeBehavior))
+        {
+            return;
+        }
 
-    private void OnCloseApplicationClick(object? sender, RoutedEventArgs e)
-    {
-        _state.SetCloseBehavior(CloseBehavior.CloseApplication);
-        SetChoice(HideToTrayChoice, false);
-        SetChoice(CloseApplicationChoice, true);
+        _state.SetCloseBehavior(closeBehavior);
     }
 
     private void OnLightThemeClick(object? sender, RoutedEventArgs e) => ChangeTheme(AppearanceTheme.Light);
@@ -310,6 +304,7 @@ public partial class SettingsView : UserControl
     private void ShowTemporaryPreview()
     {
         PreviewPanel.IsVisible = true;
+        OpacityPlaceholderIcon.IsVisible = false;
         _previewTimer.Stop();
         _previewTimer.Start();
     }
@@ -318,8 +313,11 @@ public partial class SettingsView : UserControl
     {
         _previewTimer.Stop();
         PreviewPanel.IsVisible = false;
+        OpacityPlaceholderIcon.IsVisible = true;
     }
 }
+
+public sealed record SettingsModelOption(string Id, string Label);
 
 public enum ShortcutRecordStatus
 {

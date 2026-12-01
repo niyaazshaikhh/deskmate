@@ -150,6 +150,33 @@
         <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
     </Style>
 
+    <Style Selector="ComboBox.settings-select">
+        <Setter Property="Height" Value="40" />
+        <Setter Property="Padding" Value="12,8" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="ComboBox.settings-select:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+    </Style>
+    <Style Selector="ComboBox.settings-select:focus">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="ComboBox.settings-select:dropdownopen">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="ComboBox.settings-select:disabled">
+        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    </Style>
+
     <Style Selector="ToggleButton.segment-pill">
         <Setter Property="MinHeight" Value="36" />
         <Setter Property="Padding" Value="12,8" />
@@ -179,15 +206,51 @@
         <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
     </Style>
 
+    <Style Selector="Border.theme-segment-track">
+        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="CornerRadius" Value="18" />
+        <Setter Property="Padding" Value="2" />
+    </Style>
+    <Style Selector="Button.theme-segment">
+        <Setter Property="Height" Value="34" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.theme-segment:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+    </Style>
+    <Style Selector="Button.theme-segment:pressed">
+        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+    </Style>
+    <Style Selector="Button.theme-segment:focus">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="Button.theme-segment.selected">
+        <Setter Property="Background" Value="{DynamicResource PrimaryActionBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.theme-segment:disabled">
+        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
+    </Style>
+
     <Style Selector="Slider.phase-slider">
         <Setter Property="MinHeight" Value="32" />
-        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryActionBrush}" />
         <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="Slider.phase-slider:pointerover">
         <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryActionBrush}" />
     </Style>
     <Style Selector="Slider.phase-slider:focus">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
