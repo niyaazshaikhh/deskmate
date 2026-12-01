@@ -10,7 +10,7 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <StackPanel Spacing="18">
+    <StackPanel x:Name="SettingsRoot">
         <StackPanel Spacing="4">
             <TextBlock Text="Settings"
                        FontSize="{DynamicResource FontSizePageTitleCompact}"
@@ -21,7 +21,7 @@
                        TextWrapping="Wrap" />
         </StackPanel>
 
-        <StackPanel Spacing="14">
+        <StackPanel x:Name="SettingsBody">
         <!-- Full-width General preference -->
         <Border Classes="content-card settings-card">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
@@ -55,8 +55,7 @@
 
                 <ComboBox x:Name="CloseBehaviorSelector"
                           Grid.Column="1"
-                          Classes="settings-select"
-                          Width="264"
+                          Classes="settings-select settings-general-select"
                           Height="40"
                           CornerRadius="12"
                           Padding="14,0,12,0"
@@ -93,15 +92,14 @@
             </Grid>
         </Border>
 
-        <Grid ColumnDefinitions="*,*"
-              RowDefinitions="Auto,Auto,Auto"
-              ColumnSpacing="16"
-              RowSpacing="14">
+        <Grid x:Name="SettingsCardsGrid"
+              ColumnDefinitions="*,*"
+              RowDefinitions="Auto,Auto,Auto">
 
             <!-- Row 0, Col 0: Model -->
             <Border Grid.Row="0" Grid.Column="0" Classes="content-card settings-card">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <Grid Grid.Column="0"
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
+                    <Grid Grid.Row="0" Grid.Column="0"
                           ColumnDefinitions="20,*"
                           RowDefinitions="Auto,Auto"
                           ColumnSpacing="12"
@@ -125,13 +123,9 @@
                     </Grid>
 
                     <ComboBox x:Name="DefaultModelSelector"
-                              Grid.Column="1"
-                              Classes="settings-select"
-                              Width="216"
-                              Height="40"
+                              Classes="settings-select responsive-setting-select"
                               CornerRadius="12"
                               Padding="14,0,12,0"
-                              HorizontalAlignment="Right"
                               HorizontalContentAlignment="Stretch"
                               VerticalContentAlignment="Center"
                               VerticalAlignment="Center"
@@ -161,8 +155,8 @@
 
             <!-- Row 0, Col 1: Capture -->
             <Border Grid.Row="0" Grid.Column="1" Classes="content-card settings-card">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <Grid Grid.Column="0"
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
+                    <Grid Grid.Row="0" Grid.Column="0"
                           ColumnDefinitions="20,*"
                           RowDefinitions="Auto,Auto"
                           ColumnSpacing="12"
@@ -186,13 +180,9 @@
                     </Grid>
 
                     <ComboBox x:Name="DefaultCaptureSelector"
-                              Grid.Column="1"
-                              Classes="settings-select"
-                              Width="216"
-                              Height="40"
+                              Classes="settings-select responsive-setting-select"
                               CornerRadius="12"
                               Padding="14,0,12,0"
-                              HorizontalAlignment="Right"
                               HorizontalContentAlignment="Stretch"
                               VerticalContentAlignment="Center"
                               VerticalAlignment="Center"
@@ -224,15 +214,17 @@
                         <Grid x:Name="ShortcutCurrentPanel"
                               Classes="shortcut-stage"
                               ColumnDefinitions="*,Auto"
+                              ColumnSpacing="10"
                               VerticalAlignment="Center"
                               Opacity="1">
                             <Border Grid.Column="0"
                                     Classes="shortcut-keycap"
-                                    Width="180"
+                                    MinWidth="120"
+                                    MaxWidth="180"
                                     Height="34"
                                     CornerRadius="9"
-                                    Padding="0"
-                                    HorizontalAlignment="Left"
+                                    Padding="10,0"
+                                    HorizontalAlignment="Stretch"
                                     VerticalAlignment="Center">
                                 <TextBlock x:Name="ShortcutReadout"
                                            Text="Ctrl + Alt + G"
@@ -244,10 +236,11 @@
                             <Button x:Name="ShortcutEditButton"
                                     Grid.Column="1"
                                     Classes="phase-secondary compact-action"
-                                    Width="104"
+                                    MinWidth="80"
+                                    MaxWidth="104"
                                     Height="34"
                                     CornerRadius="17"
-                                    Padding="0"
+                                    Padding="16,0"
                                     FontSize="12"
                                     FontWeight="SemiBold"
                                     HorizontalAlignment="Right"
@@ -336,9 +329,6 @@
 
                     <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
                             Classes="theme-segment-track"
-                            Height="44"
-                            CornerRadius="22"
-                            Padding="4"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Center">
                         <Grid ColumnDefinitions="*,*,*"
@@ -351,7 +341,6 @@
                                     VerticalAlignment="Stretch"
                                     HorizontalContentAlignment="Center"
                                     VerticalContentAlignment="Center"
-                                    CornerRadius="18"
                                     Click="OnLightThemeClick"
                                     AutomationProperties.Name="Use Light theme">
                                 <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
@@ -366,7 +355,6 @@
                                     VerticalAlignment="Stretch"
                                     HorizontalContentAlignment="Center"
                                     VerticalContentAlignment="Center"
-                                    CornerRadius="18"
                                     Click="OnDarkThemeClick"
                                     AutomationProperties.Name="Use Dark theme">
                                 <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
@@ -381,7 +369,6 @@
                                     VerticalAlignment="Stretch"
                                     HorizontalContentAlignment="Center"
                                     VerticalContentAlignment="Center"
-                                    CornerRadius="18"
                                     Click="OnSystemThemeClick"
                                     AutomationProperties.Name="Use System theme, selected">
                                 <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
@@ -475,7 +462,7 @@
 
     <UserControl.Styles>
         <Style Selector="Border.settings-card">
-            <Setter Property="Padding" Value="20,16" />
+            <Setter Property="Padding" Value="18,14" />
             <Setter Property="CornerRadius" Value="16" />
         </Style>
         <Style Selector="Button.settings-action-card">
@@ -484,7 +471,7 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="16" />
-            <Setter Property="Padding" Value="20,16" />
+            <Setter Property="Padding" Value="18,14" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="VerticalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -607,6 +594,77 @@
             <Setter Property="Padding" Value="14,0" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <!-- Responsive base, compact, and compact-width rules: keep cards spacious and legible down to 768x432 -->
+        <Style Selector="StackPanel#SettingsRoot">
+            <Setter Property="Spacing" Value="16" />
+        </Style>
+        <Style Selector="StackPanel#SettingsBody">
+            <Setter Property="Spacing" Value="12" />
+        </Style>
+        <Style Selector="Grid#SettingsCardsGrid">
+            <Setter Property="ColumnSpacing" Value="16" />
+            <Setter Property="RowSpacing" Value="12" />
+        </Style>
+        <Style Selector="ComboBox.settings-general-select">
+            <Setter Property="MinWidth" Value="200" />
+            <Setter Property="MaxWidth" Value="264" />
+        </Style>
+        <Style Selector="ComboBox.responsive-setting-select">
+            <Setter Property="Grid.Row" Value="0" />
+            <Setter Property="Grid.Column" Value="1" />
+            <Setter Property="Grid.ColumnSpan" Value="1" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="MinWidth" Value="168" />
+            <Setter Property="MaxWidth" Value="216" />
+            <Setter Property="Height" Value="40" />
+        </Style>
+        <Style Selector="Border.theme-segment-track">
+            <Setter Property="Height" Value="44" />
+            <Setter Property="CornerRadius" Value="22" />
+            <Setter Property="Padding" Value="4" />
+        </Style>
+        <Style Selector="Button.theme-segment">
+            <Setter Property="CornerRadius" Value="18" />
+        </Style>
+        <Style Selector="views|SettingsView.compact StackPanel#SettingsRoot">
+            <Setter Property="Spacing" Value="10" />
+        </Style>
+        <Style Selector="views|SettingsView.compact StackPanel#SettingsBody">
+            <Setter Property="Spacing" Value="10" />
+        </Style>
+        <Style Selector="views|SettingsView.compact Grid#SettingsCardsGrid">
+            <Setter Property="ColumnSpacing" Value="12" />
+            <Setter Property="RowSpacing" Value="10" />
+        </Style>
+        <Style Selector="views|SettingsView.compact Border.settings-card">
+            <Setter Property="Padding" Value="14,11" />
+        </Style>
+        <Style Selector="views|SettingsView.compact Button.settings-action-card">
+            <Setter Property="Padding" Value="14,11" />
+        </Style>
+        <Style Selector="views|SettingsView.compact-width ComboBox.settings-general-select">
+            <Setter Property="MinWidth" Value="176" />
+            <Setter Property="MaxWidth" Value="224" />
+        </Style>
+        <Style Selector="views|SettingsView.compact-width ComboBox.responsive-setting-select">
+            <Setter Property="Grid.Row" Value="1" />
+            <Setter Property="Grid.Column" Value="0" />
+            <Setter Property="Grid.ColumnSpan" Value="2" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MaxWidth" Value="Infinity" />
+            <Setter Property="Margin" Value="0,8,0,0" />
+            <Setter Property="Height" Value="36" />
+        </Style>
+        <Style Selector="views|SettingsView.compact Border.theme-segment-track">
+            <Setter Property="Height" Value="38" />
+            <Setter Property="CornerRadius" Value="19" />
+            <Setter Property="Padding" Value="3" />
+        </Style>
+        <Style Selector="views|SettingsView.compact Button.theme-segment">
+            <Setter Property="CornerRadius" Value="16" />
         </Style>
     </UserControl.Styles>
 </UserControl>

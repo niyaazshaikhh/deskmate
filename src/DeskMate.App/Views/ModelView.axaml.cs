@@ -58,10 +58,11 @@ public partial class ModelView : UserControl
                     Classes = { "model-description" }
                 });
 
-                var chips = new StackPanel
+                var chips = new WrapPanel
                 {
                     Orientation = Orientation.Horizontal,
-                    Spacing = 8,
+                    ItemSpacing = 8,
+                    LineSpacing = 6,
                     Margin = new Thickness(0, 8, 0, 0)
                 };
                 if (model.Capabilities is { Count: > 0 } declaredCapabilities)
@@ -143,7 +144,7 @@ public partial class ModelView : UserControl
                 var cardContent = new Grid
                 {
                     ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-                    ColumnSpacing = 24,
+                    ColumnSpacing = 18,
                     Children = { leftColumn, rightColumn }
                 };
 

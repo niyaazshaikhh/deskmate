@@ -18,12 +18,12 @@ namespace DeskMate.App;
 
 public partial class MainWindow : Window
 {
-    private bool _adjustingAspectRatio;
     private readonly MockUiStateStore _mockState = new();
     private readonly HomeView _homeView;
     private readonly HistoryView _historyView;
     private readonly AboutView _aboutView;
     private readonly NavigationHistory _navigationHistory = new();
+    private ResponsiveState _responsiveState;
     private static readonly string[] PrimaryTabs = ["Home", "Model", "Capture", "History", "Settings", "About"];
 
     internal MockUiStateStore SharedStateStore => _mockState;
@@ -57,6 +57,8 @@ public partial class MainWindow : Window
         var versionText = AboutView.FormatAssemblyVersion(typeof(MainWindow).Assembly.GetName().Version);
         _aboutView.Initialize(versionText);
 
+        UpdateResponsiveState(Width, Height);
+
         _mockState.SettingsChanged += OnSharedSettingsChanged;
         SyncOverlayAppearance(_mockState.Settings);
     }
@@ -88,6 +90,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        var scale = screen.Scaling > 0 ? screen.Scaling : 1d;
         var workArea = screen.WorkingArea;
         WindowLaunchBounds bounds;
         try
@@ -97,7 +100,7 @@ public partial class MainWindow : Window
                 workArea.Y,
                 workArea.Width,
                 workArea.Height,
-                screen.Scaling > 0 ? screen.Scaling : 1d,
+                scale,
                 MinWidth,
                 MinHeight);
         }
@@ -108,8 +111,9 @@ public partial class MainWindow : Window
             return;
         }
 
-        MaxWidth = bounds.MaxWidth;
-        MaxHeight = bounds.MaxHeight;
+        // Allow smooth unrestricted resizing within the usable display work area while opening 16:9 centered.
+        MaxWidth = Math.Max(MinWidth, workArea.Width / scale);
+        MaxHeight = Math.Max(MinHeight, workArea.Height / scale);
         Width = bounds.Width;
         Height = bounds.Height;
         WindowStartupLocation = WindowStartupLocation.Manual;
@@ -184,7 +188,9 @@ public partial class MainWindow : Window
             currentSettingsView.CloseTemporaryOpacityPreview();
         }
 
-        PageContent.Content = tabName switch
+        Classes.Set("history-page", StringComparer.Ordinal.Equals(tabName, "History"));
+
+        var nextView = tabName switch
         {
             "Home" => _homeView,
             "Model" => CreateModelView(),
@@ -194,6 +200,8 @@ public partial class MainWindow : Window
             "About" => _aboutView,
             _ => CreatePlaceholder(tabName)
         };
+        ApplyResponsiveClasses(nextView, _responsiveState);
+        PageContent.Content = nextView;
     }
 
     private void OnNavigationKeyDown(object? sender, KeyEventArgs e)
@@ -440,36 +448,72 @@ public partial class MainWindow : Window
 
     public void SetModalDimOverlayVisible(bool visible) => ModalDimOverlay.IsVisible = visible;
 
-    private void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e)
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
-        if (_adjustingAspectRatio)
+        base.OnSizeChanged(e);
+        // Never mutate Width/Height here: fighting native OS DWM resize causes jagged stutter.
+        UpdateResponsiveState(e.NewSize.Width, e.NewSize.Height);
+    }
+
+    private void UpdateResponsiveState(double width, double height)
+    {
+        var next = ResponsiveBreakpoints.Classify(width, height);
+        if (next == _responsiveState)
         {
             return;
         }
 
-        var widthChange = Math.Abs(e.NewSize.Width - e.PreviousSize.Width);
-        var heightChange = Math.Abs(e.NewSize.Height - e.PreviousSize.Height);
-        if (widthChange < 0.01 && heightChange < 0.01)
+        _responsiveState = next;
+        Classes.Set("compact", next.IsCompact);
+        Classes.Set("compact-width", next.IsCompactWidth);
+        Classes.Set("wide", next.IsWide);
+        ApplyResponsiveClasses(PageContent.Content as Control, next);
+    }
+
+    private static void ApplyResponsiveClasses(Control? view, ResponsiveState state)
+    {
+        if (view is null)
         {
             return;
         }
 
-        _adjustingAspectRatio = true;
-        try
+        view.Classes.Set("compact", state.IsCompact);
+        view.Classes.Set("compact-width", state.IsCompactWidth);
+        view.Classes.Set("wide", state.IsWide);
+
+        if (view is HistoryView historyView)
         {
-            var size = WindowSizing.PreserveAspectRatio(
-                e.NewSize.Width,
-                e.NewSize.Height,
-                widthChange / 16d >= heightChange / 9d,
-                MinWidth,
-                MaxWidth);
-            Width = size.Width;
-            Height = size.Height;
+            historyView.RefreshResponsiveLayout();
         }
-        finally
+    }
+}
+
+public readonly record struct ResponsiveState(
+    bool IsCompact,
+    bool IsCompactWidth,
+    bool IsWide);
+
+/// <summary>
+/// Threshold classifier for shell and page-level responsive layout transitions.
+/// </summary>
+public static class ResponsiveBreakpoints
+{
+    public const double CompactMaxWidthExclusive = 880d;
+    public const double CompactMaxHeightExclusive = 500d;
+    public const double WideMinWidthInclusive = 1180d;
+    public const double ContentMaxWidth = 1160d;
+
+    public static ResponsiveState Classify(double width, double height)
+    {
+        if (!double.IsFinite(width) || !double.IsFinite(height))
         {
-            _adjustingAspectRatio = false;
+            return default;
         }
+
+        return new ResponsiveState(
+            IsCompact: width < CompactMaxWidthExclusive || height < CompactMaxHeightExclusive,
+            IsCompactWidth: width < CompactMaxWidthExclusive,
+            IsWide: width >= WideMinWidthInclusive);
     }
 }
 

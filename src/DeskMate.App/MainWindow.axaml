@@ -16,10 +16,9 @@
         CanResize="True"
         CanMaximize="False"
         WindowDecorations="None"
-        Background="Transparent"
-        SizeChanged="OnWindowSizeChanged">
+        Background="Transparent">
     <Grid>
-      <Border Margin="14" Background="Transparent" BoxShadow="0 10 32 0 #40000000">
+      <Border Margin="8" Background="Transparent" BoxShadow="0 4 14 0 #2A000000">
        <Border CornerRadius="18"
                BorderThickness="1"
                BorderBrush="{DynamicResource BorderBrush}"
@@ -32,9 +31,9 @@
                   Background="Transparent"
                   ColumnDefinitions="*,Auto,*"
                   PointerPressed="OnHeaderPointerPressed">
-                <TextBlock Grid.Column="0"
+                <TextBlock x:Name="HeaderTitle"
+                           Grid.Column="0"
                            Text="DeskMate"
-                           Margin="36,0,0,0"
                            FontSize="16"
                            FontWeight="SemiBold"
                            HorizontalAlignment="Left"
@@ -44,7 +43,6 @@
                 <StackPanel x:Name="NavigationTabs"
                             Grid.Column="1"
                             Orientation="Horizontal"
-                            Spacing="6"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center">
                     <Button x:Name="HomeTab" Classes="nav-tab active" Content="Home" Tag="Home" TabIndex="0" Click="OnNavigationTabClick" />
@@ -55,12 +53,12 @@
                     <Button x:Name="AboutTab" Classes="nav-tab" Content="About" Tag="About" TabIndex="5" Click="OnNavigationTabClick" />
                 </StackPanel>
 
-                <StackPanel Grid.Column="2"
+                <StackPanel x:Name="WindowCaptionControls"
+                            Grid.Column="2"
                             Orientation="Horizontal"
                             Spacing="4"
                             HorizontalAlignment="Right"
-                            VerticalAlignment="Center"
-                            Margin="0,0,28,0">
+                            VerticalAlignment="Center">
                     <Button Classes="window-control"
                             ToolTip.Tip="Minimize"
                             AutomationProperties.Name="Minimize window"
@@ -102,9 +100,10 @@
                           Grid.Row="1"
                           HorizontalScrollBarVisibility="Disabled"
                           VerticalScrollBarVisibility="Auto">
-                <Grid MinHeight="{Binding Viewport.Height, ElementName=PageScrollViewer}">
+                <Grid x:Name="PageHostGrid" MinHeight="{Binding Viewport.Height, ElementName=PageScrollViewer}">
                     <ContentControl x:Name="PageContent"
-                                    Margin="{DynamicResource PageContentPadding}"
+                                    MaxWidth="1160"
+                                    HorizontalAlignment="Stretch"
                                     VerticalAlignment="Stretch"
                                     VerticalContentAlignment="Stretch" />
                 </Grid>
@@ -114,23 +113,58 @@
       </Border>
 
       <Border x:Name="ModalDimOverlay"
-              Margin="14"
+              Margin="8"
               CornerRadius="18"
               Background="#52000000"
               IsVisible="False"
               IsHitTestVisible="False" />
 
-      <Border Tag="North" Height="6" Margin="14,0" VerticalAlignment="Top" Background="Transparent" Cursor="SizeNorthSouth" PointerPressed="OnResizeZonePointerPressed" />
-      <Border Tag="South" Height="6" Margin="14,0" VerticalAlignment="Bottom" Background="Transparent" Cursor="SizeNorthSouth" PointerPressed="OnResizeZonePointerPressed" />
-      <Border Tag="West" Width="6" Margin="0,14" HorizontalAlignment="Left" Background="Transparent" Cursor="SizeWestEast" PointerPressed="OnResizeZonePointerPressed" />
-      <Border Tag="East" Width="6" Margin="0,14" HorizontalAlignment="Right" Background="Transparent" Cursor="SizeWestEast" PointerPressed="OnResizeZonePointerPressed" />
-      <Border Tag="NorthWest" Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent" Cursor="TopLeftCorner" PointerPressed="OnResizeZonePointerPressed" />
-      <Border Tag="NorthEast" Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Top" Background="Transparent" Cursor="TopRightCorner" PointerPressed="OnResizeZonePointerPressed" />
-      <Border Tag="SouthWest" Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomLeftCorner" PointerPressed="OnResizeZonePointerPressed" />
-      <Border Tag="SouthEast" Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomRightCorner" PointerPressed="OnResizeZonePointerPressed" />
+      <Border Tag="North" Height="10" Margin="16,0" VerticalAlignment="Top" Background="Transparent" Cursor="SizeNorthSouth" PointerPressed="OnResizeZonePointerPressed" />
+      <Border Tag="South" Height="10" Margin="16,0" VerticalAlignment="Bottom" Background="Transparent" Cursor="SizeNorthSouth" PointerPressed="OnResizeZonePointerPressed" />
+      <Border Tag="West" Width="10" Margin="0,16" HorizontalAlignment="Left" Background="Transparent" Cursor="SizeWestEast" PointerPressed="OnResizeZonePointerPressed" />
+      <Border Tag="East" Width="10" Margin="0,16" HorizontalAlignment="Right" Background="Transparent" Cursor="SizeWestEast" PointerPressed="OnResizeZonePointerPressed" />
+      <Border Tag="NorthWest" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent" Cursor="TopLeftCorner" PointerPressed="OnResizeZonePointerPressed" />
+      <Border Tag="NorthEast" Width="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Top" Background="Transparent" Cursor="TopRightCorner" PointerPressed="OnResizeZonePointerPressed" />
+      <Border Tag="SouthWest" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomLeftCorner" PointerPressed="OnResizeZonePointerPressed" />
+      <Border Tag="SouthEast" Width="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomRightCorner" PointerPressed="OnResizeZonePointerPressed" />
     </Grid>
 
     <Window.Styles>
+        <Style Selector="ContentControl#PageContent">
+            <Setter Property="Margin" Value="{DynamicResource PageContentPadding}" />
+        </Style>
+        <Style Selector="Window.compact ContentControl#PageContent">
+            <Setter Property="Margin" Value="20,12,20,16" />
+        </Style>
+        <Style Selector="TextBlock#HeaderTitle">
+            <Setter Property="Margin" Value="36,0,0,0" />
+        </Style>
+        <Style Selector="Window.compact-width TextBlock#HeaderTitle">
+            <Setter Property="Margin" Value="20,0,0,0" />
+        </Style>
+        <Style Selector="StackPanel#WindowCaptionControls">
+            <Setter Property="Margin" Value="0,0,28,0" />
+        </Style>
+        <Style Selector="Window.compact-width StackPanel#WindowCaptionControls">
+            <Setter Property="Margin" Value="0,0,14,0" />
+        </Style>
+        <Style Selector="StackPanel#NavigationTabs">
+            <Setter Property="Spacing" Value="6" />
+        </Style>
+        <Style Selector="Window.compact-width StackPanel#NavigationTabs">
+            <Setter Property="Spacing" Value="2" />
+        </Style>
+        <Style Selector="Window.compact-width Button.nav-tab">
+            <Setter Property="Width" Value="62" />
+            <Setter Property="MinWidth" Value="62" />
+            <Setter Property="FontSize" Value="12.5" />
+        </Style>
+        <Style Selector="Window.history-page ScrollViewer#PageScrollViewer">
+            <Setter Property="VerticalScrollBarVisibility" Value="Disabled" />
+        </Style>
+        <Style Selector="Window.history-page Grid#PageHostGrid">
+            <Setter Property="Height" Value="{Binding Viewport.Height, ElementName=PageScrollViewer}" />
+        </Style>
         <Style Selector="ContentControl#PageContent views|HomeView">
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>

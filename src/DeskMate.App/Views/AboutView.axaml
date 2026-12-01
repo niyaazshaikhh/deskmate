@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:DeskMate.App.Controls"
+             xmlns:views="clr-namespace:DeskMate.App.Views"
              x:Class="DeskMate.App.Views.AboutView"
              VerticalAlignment="Top">
     <UserControl.Resources>
@@ -22,7 +23,7 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <StackPanel Spacing="18">
+    <StackPanel x:Name="AboutRoot">
         <StackPanel Spacing="4">
             <TextBlock Text="About DeskMate"
                        FontSize="{DynamicResource FontSizePageTitleCompact}"
@@ -33,22 +34,21 @@
                        TextWrapping="Wrap" />
         </StackPanel>
 
-        <StackPanel Spacing="16">
+        <StackPanel x:Name="AboutBody">
             <!-- Row 0: Full-width Product Identity & Updates Card -->
-            <Border Classes="content-card" CornerRadius="16" Padding="28,24">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="28">
+            <Border x:Name="AboutIdentityCard" Classes="content-card about-top-card" CornerRadius="16">
+                <Grid x:Name="AboutIdentityGrid" ColumnDefinitions="*,Auto">
                     <!-- Left: App Identity -->
                     <Grid Grid.Column="0" ColumnDefinitions="Auto,*" ColumnSpacing="20" VerticalAlignment="Center">
-                        <Border Grid.Column="0"
-                                Padding="12,10"
+                        <Border x:Name="AboutMarkTile"
+                                Grid.Column="0"
                                 CornerRadius="14"
                                 Background="{DynamicResource MutedSurfaceBrush}"
                                 BorderBrush="{DynamicResource BorderBrush}"
                                 BorderThickness="1"
                                 VerticalAlignment="Center">
                             <!-- Exact vector paths from DeskMateIconBlack.svg / DeskMateIconWhite.svg; theme-aware contrast. -->
-                            <Viewbox Width="76"
-                                     Height="56"
+                            <Viewbox x:Name="AboutMarkBox"
                                      Stretch="Uniform"
                                      VerticalAlignment="Center"
                                      AutomationProperties.Name="DeskMate mark">
@@ -67,9 +67,9 @@
                         </Border>
 
                         <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal" Spacing="12">
-                                <TextBlock Text="DeskMate"
-                                           FontSize="26"
+                            <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="6">
+                                <TextBlock x:Name="AboutProductTitle"
+                                           Text="DeskMate"
                                            FontWeight="Bold"
                                            VerticalAlignment="Center" />
                                 <Border Background="{DynamicResource MutedSurfaceBrush}"
@@ -86,7 +86,7 @@
                                                Foreground="{DynamicResource PrimaryTextBrush}"
                                                VerticalAlignment="Center" />
                                 </Border>
-                            </StackPanel>
+                            </WrapPanel>
                             <TextBlock Text="Your AI workspace for quick actions, screen capture, and guided tasks."
                                        MaxWidth="480"
                                        HorizontalAlignment="Left"
@@ -97,12 +97,12 @@
                     </Grid>
 
                     <!-- Right: Manual Update Action -->
-                    <Border Grid.Column="1"
+                    <Border x:Name="AboutUpdatesDivider"
+                            Grid.Column="1"
                             BorderBrush="{DynamicResource BorderBrush}"
                             BorderThickness="1,0,0,0"
-                            Padding="24,0,0,0"
                             VerticalAlignment="Stretch">
-                        <StackPanel Width="248" Spacing="6" VerticalAlignment="Center">
+                        <StackPanel x:Name="AboutUpdatesStack" Spacing="6" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <controls:LucideIcon Width="16"
                                                      Height="16"
@@ -138,9 +138,9 @@
             </Border>
 
             <!-- Row 1: Balanced 2-Column Lower Row -->
-            <Grid ColumnDefinitions="1.35*,1*" ColumnSpacing="16">
+            <Grid x:Name="AboutLowerGrid" ColumnDefinitions="1.35*,1*">
                 <!-- Left Card: Developer links -->
-                <Border Grid.Column="0" Classes="content-card" CornerRadius="16" Padding="24,22">
+                <Border Grid.Column="0" Classes="content-card about-lower-card" CornerRadius="16">
                     <StackPanel Spacing="0">
                         <TextBlock Text="Developer links"
                                    FontSize="16"
@@ -221,7 +221,7 @@
                 </Border>
 
                 <!-- Right Card: Support development -->
-                <Border Grid.Column="1" Classes="content-card" CornerRadius="16" Padding="24,22">
+                <Border Grid.Column="1" Classes="content-card about-lower-card" CornerRadius="16">
                     <Grid RowDefinitions="Auto,*,Auto">
                         <Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="14">
                             <Border Grid.Column="0"
@@ -255,8 +255,6 @@
                                 Grid.Row="2"
                                 Classes="phase-primary"
                                 HorizontalAlignment="Stretch"
-                                Height="44"
-                                CornerRadius="22"
                                 Padding="18,0"
                                 HorizontalContentAlignment="Stretch"
                                 Tag="https://example.com/deskmate/coffee"
@@ -422,6 +420,93 @@
         </Style>
         <Style Selector="Button.about-link-tile:pointerover controls|LucideIcon.about-external-icon">
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+
+        <!-- Base, compact, and compact-width breakpoint rules: keep identity description, Updates column, and link tiles crisp down to 768x432 -->
+        <Style Selector="StackPanel#AboutRoot">
+            <Setter Property="Spacing" Value="18" />
+        </Style>
+        <Style Selector="StackPanel#AboutBody">
+            <Setter Property="Spacing" Value="16" />
+        </Style>
+        <Style Selector="Border.about-top-card">
+            <Setter Property="Padding" Value="28,24" />
+        </Style>
+        <Style Selector="Grid#AboutIdentityGrid">
+            <Setter Property="ColumnSpacing" Value="28" />
+        </Style>
+        <Style Selector="Border#AboutMarkTile">
+            <Setter Property="Padding" Value="12,10" />
+        </Style>
+        <Style Selector="Viewbox#AboutMarkBox">
+            <Setter Property="Width" Value="76" />
+            <Setter Property="Height" Value="56" />
+        </Style>
+        <Style Selector="TextBlock#AboutProductTitle">
+            <Setter Property="FontSize" Value="26" />
+        </Style>
+        <Style Selector="Border#AboutUpdatesDivider">
+            <Setter Property="Padding" Value="24,0,0,0" />
+        </Style>
+        <Style Selector="StackPanel#AboutUpdatesStack">
+            <Setter Property="Width" Value="248" />
+        </Style>
+        <Style Selector="Grid#AboutLowerGrid">
+            <Setter Property="ColumnSpacing" Value="16" />
+        </Style>
+        <Style Selector="Border.about-lower-card">
+            <Setter Property="Padding" Value="24,22" />
+        </Style>
+        <Style Selector="Button#SupportButton">
+            <Setter Property="Height" Value="44" />
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="CornerRadius" Value="22" />
+        </Style>
+
+        <Style Selector="views|AboutView.compact StackPanel#AboutRoot">
+            <Setter Property="Spacing" Value="12" />
+        </Style>
+        <Style Selector="views|AboutView.compact StackPanel#AboutBody">
+            <Setter Property="Spacing" Value="12" />
+        </Style>
+        <Style Selector="views|AboutView.compact Border.about-top-card">
+            <Setter Property="Padding" Value="18,16" />
+        </Style>
+        <Style Selector="views|AboutView.compact Grid#AboutIdentityGrid">
+            <Setter Property="ColumnSpacing" Value="16" />
+        </Style>
+        <Style Selector="views|AboutView.compact Border#AboutMarkTile">
+            <Setter Property="Padding" Value="9,8" />
+        </Style>
+        <Style Selector="views|AboutView.compact Viewbox#AboutMarkBox">
+            <Setter Property="Width" Value="54" />
+            <Setter Property="Height" Value="40" />
+        </Style>
+        <Style Selector="views|AboutView.compact TextBlock#AboutProductTitle">
+            <Setter Property="FontSize" Value="22" />
+        </Style>
+        <Style Selector="views|AboutView.compact-width Border#AboutUpdatesDivider">
+            <Setter Property="Padding" Value="16,0,0,0" />
+        </Style>
+        <Style Selector="views|AboutView.compact-width StackPanel#AboutUpdatesStack">
+            <Setter Property="Width" Value="196" />
+        </Style>
+        <Style Selector="views|AboutView.compact Grid#AboutLowerGrid">
+            <Setter Property="ColumnSpacing" Value="12" />
+        </Style>
+        <Style Selector="views|AboutView.compact Border.about-lower-card">
+            <Setter Property="Padding" Value="16,14" />
+        </Style>
+        <Style Selector="views|AboutView.compact Button.about-link-tile">
+            <Setter Property="Height" Value="38" />
+            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="Padding" Value="11,0" />
+        </Style>
+        <Style Selector="views|AboutView.compact Button#SupportButton">
+            <Setter Property="Height" Value="38" />
+            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="CornerRadius" Value="19" />
+            <Setter Property="Margin" Value="0,10,0,0" />
         </Style>
     </UserControl.Styles>
 </UserControl>

@@ -1,12 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:DeskMate.App.Views"
              x:Class="DeskMate.App.Views.HomeView"
              VerticalAlignment="Stretch">
     <Grid>
       <StackPanel x:Name="HomeContent" VerticalAlignment="Center" Spacing="0">
         <StackPanel x:Name="HomeHero" HorizontalAlignment="Center" Spacing="0">
             <!-- Theme-aware DeskMate mark: DeskMateIconBlack in Light, DeskMateIconWhite in Dark. -->
-            <Viewbox Width="89.6" Height="52" Stretch="Uniform" AutomationProperties.Name="DeskMate mark">
+            <Viewbox x:Name="HeroMark" Stretch="Uniform" AutomationProperties.Name="DeskMate mark">
                 <Canvas Width="7200" Height="4000" ClipToBounds="True">
                     <Path Width="11000" Height="8500" Canvas.Left="-2000" Canvas.Top="-2200" Stretch="None"
                           Fill="{DynamicResource DeskMateMarkOuterBrush}"
@@ -19,16 +20,12 @@
                           Data="M3661.98 3571.96c-369.9,46.39 -480.06,517.59 -187.13,713.96 100.56,67.41 550.93,152.09 729.48,196.56 83.5,20.8 173.45,53.08 262.54,53.6 379.67,2.21 476.53,-522.81 145.87,-687.38 -107.56,-53.54 -528.42,-178.11 -694.9,-231.34 -89.72,-28.69 -148.51,-58.86 -255.87,-45.39z" />
                 </Canvas>
             </Viewbox>
-            <TextBlock Text="Welcome to DeskMate" Margin="0,14,0,0" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" />
-            <TextBlock Text="Your AI workspace for quick actions and guided tasks." Margin="0,8,0,0" FontSize="15" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" />
-            <TextBlock Text="Start a live session for real-time, guided assistance." Margin="0,4,0,0" FontSize="13" Foreground="{DynamicResource TertiaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" />
+            <TextBlock x:Name="HeroTitle" Text="Welcome to DeskMate" FontWeight="Bold" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
+            <TextBlock x:Name="HeroSubtitle" Text="Your AI workspace for quick actions and guided tasks." Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+            <TextBlock x:Name="HeroCaption" Text="Start a live session for real-time, guided assistance." Foreground="{DynamicResource TertiaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
             <Button x:Name="StartSessionButton"
                     Classes="phase-primary home-start"
-                    Width="332"
-                    Height="56"
-                    CornerRadius="28"
                     Padding="22,0"
-                    Margin="0,22,0,0"
                     HorizontalAlignment="Center"
                     HorizontalContentAlignment="Stretch"
                     VerticalContentAlignment="Stretch"
@@ -142,7 +139,7 @@
             </Button>
 
             <!-- Fixed-height slot below the capsule prevents vertical jump across Idle and Active states. -->
-            <Grid MinHeight="18" Margin="0,14,0,0">
+            <Grid x:Name="HeroDisclaimerSlot" MinHeight="18">
                 <TextBlock x:Name="IdleCaptureDisclaimer"
                            Text="No screen or microphone capture is active."
                            FontSize="13"
@@ -230,17 +227,17 @@
         <ContentControl x:Name="RecoveryCardHost" />
         </StackPanel>
 
-        <Grid x:Name="SupportCardsGrid" ColumnDefinitions="*,*,*" ColumnSpacing="16" Margin="0,40,0,0" HorizontalAlignment="Stretch">
+        <Grid x:Name="SupportCardsGrid" ColumnDefinitions="*,*,*" HorizontalAlignment="Stretch">
             <Button Grid.Column="0" Classes="support-card" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.Name="Quick Start: choose the default model" Click="OnQuickStartClick">
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" VerticalAlignment="Top">
-                    <Viewbox Grid.Column="0" Width="22" Height="22" Stretch="Uniform" VerticalAlignment="Top" Margin="0,2,0,0">
+                <Grid Classes="support-card-layout" ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Top">
+                    <Viewbox Grid.Column="0" Classes="support-icon-box" Stretch="Uniform" VerticalAlignment="Top" Margin="0,2,0,0">
                         <Canvas Width="24" Height="24">
                             <Path Classes="support-icon" Width="24" Height="24" Stretch="None" Data="{StaticResource IconSparkle}" />
                         </Canvas>
                     </Viewbox>
                     <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Top">
-                        <TextBlock Text="Quick Start" FontSize="15" FontWeight="SemiBold" />
-                        <TextBlock Text="Choose the default model." FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                        <TextBlock Classes="support-title" Text="Quick Start" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Classes="support-subtitle" Text="Choose the default model." Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
                     </StackPanel>
                     <Viewbox Grid.Column="2" Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Top" Margin="0,12,0,0">
                         <Canvas Width="24" Height="24">
@@ -250,16 +247,16 @@
                 </Grid>
             </Button>
             <Button x:Name="KeyboardShortcutCard" Grid.Column="1" Classes="support-card" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.Name="Keyboard shortcut: open Settings to edit the Ctrl plus Alt plus G shortcut" Click="OnShortcutCardClick">
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" VerticalAlignment="Top">
-                    <Viewbox Grid.Column="0" Width="22" Height="22" Stretch="Uniform" VerticalAlignment="Top" Margin="0,2,0,0">
+                <Grid Classes="support-card-layout" ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Top">
+                    <Viewbox Grid.Column="0" Classes="support-icon-box" Stretch="Uniform" VerticalAlignment="Top" Margin="0,2,0,0">
                         <Canvas Width="24" Height="24">
                             <Path Classes="support-icon" Width="24" Height="24" Stretch="None" Data="{StaticResource IconKeyboard}" />
                         </Canvas>
                     </Viewbox>
                     <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Top">
-                        <TextBlock Text="Keyboard shortcut" FontSize="15" FontWeight="SemiBold" />
-                        <TextBlock Text="Start a session from anywhere." FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
-                        <Border Classes="shortcut-keycap" HorizontalAlignment="Left" Margin="0,8,0,0">
+                        <TextBlock Classes="support-title" Text="Keyboard shortcut" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Classes="support-subtitle" Text="Start a session from anywhere." Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                        <Border x:Name="HomeShortcutKeycap" Classes="shortcut-keycap" HorizontalAlignment="Left">
                             <TextBlock x:Name="HomeShortcutText" Text="Ctrl + Alt + G" FontSize="11.5" Foreground="{DynamicResource PrimaryTextBrush}" FontWeight="Medium" />
                         </Border>
                     </StackPanel>
@@ -271,16 +268,16 @@
                 </Grid>
             </Button>
             <Button Grid.Column="2" Classes="support-card" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.Name="Recent Activity: open History" Click="OnRecentActivityClick">
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" VerticalAlignment="Top">
-                    <Viewbox Grid.Column="0" Width="22" Height="22" Stretch="Uniform" VerticalAlignment="Top" Margin="0,2,0,0">
+                <Grid Classes="support-card-layout" ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Top">
+                    <Viewbox Grid.Column="0" Classes="support-icon-box" Stretch="Uniform" VerticalAlignment="Top" Margin="0,2,0,0">
                         <Canvas Width="24" Height="24">
                             <Path Classes="support-icon" Width="24" Height="24" Stretch="None" Data="{StaticResource IconHistoryRewind}" />
                         </Canvas>
                     </Viewbox>
                     <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Top">
-                        <TextBlock Text="Recent Activity" FontSize="15" FontWeight="SemiBold" />
-                        <TextBlock Text="View sessions in History." FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
-                        <TextBlock Text="No sessions yet" Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
+                        <TextBlock Classes="support-title" Text="Recent Activity" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Classes="support-subtitle" Text="View sessions in History." Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="HomeRecentHint" Text="No sessions yet" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" TextWrapping="Wrap" />
                     </StackPanel>
                     <Viewbox Grid.Column="2" Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Top" Margin="0,12,0,0">
                         <Canvas Width="24" Height="24">
@@ -609,6 +606,119 @@
             <Setter Property="StrokeThickness" Value="2" />
             <Setter Property="StrokeLineCap" Value="Round" />
             <Setter Property="StrokeJoin" Value="Round" />
+        </Style>
+
+        <!-- Base sizing rules for Home elements so compact styles override cleanly without local-attribute precedence -->
+        <Style Selector="Viewbox#HeroMark">
+            <Setter Property="Width" Value="89.6" />
+            <Setter Property="Height" Value="52" />
+        </Style>
+        <Style Selector="TextBlock#HeroTitle">
+            <Setter Property="FontSize" Value="34" />
+            <Setter Property="Margin" Value="0,14,0,0" />
+        </Style>
+        <Style Selector="TextBlock#HeroSubtitle">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Margin" Value="0,8,0,0" />
+        </Style>
+        <Style Selector="TextBlock#HeroCaption">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+        </Style>
+        <Style Selector="Button#StartSessionButton">
+            <Setter Property="Width" Value="332" />
+            <Setter Property="Height" Value="56" />
+            <Setter Property="CornerRadius" Value="28" />
+            <Setter Property="Margin" Value="0,20,0,0" />
+        </Style>
+        <Style Selector="Grid#HeroDisclaimerSlot">
+            <Setter Property="Margin" Value="0,12,0,0" />
+        </Style>
+        <Style Selector="Grid#SupportCardsGrid">
+            <Setter Property="Margin" Value="0,28,0,0" />
+            <Setter Property="ColumnSpacing" Value="16" />
+        </Style>
+        <Style Selector="Grid.support-card-layout">
+            <Setter Property="ColumnSpacing" Value="14" />
+        </Style>
+        <Style Selector="Viewbox.support-icon-box">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+        </Style>
+        <Style Selector="TextBlock.support-title">
+            <Setter Property="FontSize" Value="15" />
+        </Style>
+        <Style Selector="TextBlock.support-subtitle">
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style Selector="Border#HomeShortcutKeycap">
+            <Setter Property="Margin" Value="0,8,0,0" />
+        </Style>
+        <Style Selector="TextBlock#HomeRecentHint">
+            <Setter Property="Margin" Value="0,6,0,0" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+
+        <!-- Compact breakpoint adjustments (< 880 wide or < 500 tall): keep all 3 cards + hero visible inside 768x432 -->
+        <Style Selector="views|HomeView.compact Viewbox#HeroMark">
+            <Setter Property="Width" Value="56" />
+            <Setter Property="Height" Value="32.5" />
+        </Style>
+        <Style Selector="views|HomeView.compact TextBlock#HeroTitle">
+            <Setter Property="FontSize" Value="26" />
+            <Setter Property="Margin" Value="0,8,0,0" />
+        </Style>
+        <Style Selector="views|HomeView.compact TextBlock#HeroSubtitle">
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+        </Style>
+        <Style Selector="views|HomeView.compact TextBlock#HeroCaption">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+        <Style Selector="views|HomeView.compact Button#StartSessionButton">
+            <Setter Property="Width" Value="296" />
+            <Setter Property="Height" Value="46" />
+            <Setter Property="CornerRadius" Value="23" />
+            <Setter Property="Margin" Value="0,12,0,0" />
+        </Style>
+        <Style Selector="views|HomeView.compact Grid#HeroDisclaimerSlot">
+            <Setter Property="Margin" Value="0,8,0,0" />
+        </Style>
+        <Style Selector="views|HomeView.compact Grid#SupportCardsGrid">
+            <Setter Property="Margin" Value="0,14,0,0" />
+            <Setter Property="ColumnSpacing" Value="10" />
+        </Style>
+        <Style Selector="views|HomeView.compact Button.support-card">
+            <Setter Property="Padding" Value="14,12" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <Style Selector="views|HomeView.compact Button.support-card:focus-visible">
+            <Setter Property="Padding" Value="13.5,11.5" />
+        </Style>
+        <Style Selector="views|HomeView.compact Grid.support-card-layout">
+            <Setter Property="ColumnSpacing" Value="10" />
+        </Style>
+        <Style Selector="views|HomeView.compact Viewbox.support-icon-box">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+        </Style>
+        <Style Selector="views|HomeView.compact TextBlock.support-title">
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style Selector="views|HomeView.compact TextBlock.support-subtitle">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="views|HomeView.compact Border#HomeShortcutKeycap">
+            <Setter Property="Margin" Value="0,5,0,0" />
+            <Setter Property="Padding" Value="9,3" />
+        </Style>
+        <Style Selector="views|HomeView.compact TextBlock#HomeRecentHint">
+            <Setter Property="Margin" Value="0,4,0,0" />
+            <Setter Property="FontSize" Value="11.5" />
+        </Style>
+        <Style Selector="views|HomeView.compact Border.state-switcher-frame">
+            <Setter Property="Width" Value="312" />
         </Style>
     </UserControl.Styles>
 </UserControl>

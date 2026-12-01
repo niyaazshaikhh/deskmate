@@ -55,6 +55,7 @@ This is the proposed design for the first DeskMate application, written for prod
 - History stores approved operational metadata for 90 days. It has no user delete/export controls and does not store transcripts, audio, screenshots, or raw model payloads. In `MockUiStateStore`, `SelectedHistorySessionId` defaults to `null` so `HistoryView` displays a full-width list initially and opens the detail timeline inspector on demand upon row selection (closing via `×`, `Escape`, or toggling the active row).
 - API keys are provider-specific secrets. The setup field stays masked; a key is validated before secure storage and is never evaluated as code.
 - Updates are user-initiated/manual. A provider-direct BYOK design with no DeskMate model relay is confirmed for the MVP. The owner has decided the MVP will not send analytics, telemetry, crash uploads, or session content to DeskMate maintainers; any future remote collection requires a new explicit decision, clear disclosure, and privacy review.
+- Window resizing delegates strictly to Avalonia/OS `BeginResizeDrag` across the outer hit strips without mutating `Width`/`Height` inside `SizeChanged`; `ResponsiveBreakpoints.Classify` updates `compact` (`< 880` wide or `< 500` tall), `compact-width` (`< 880` wide), and `wide` (`>= 1180` wide) classes only at threshold crossings across `MainWindow` (header + `1160px` max-width content host) and all six primary views.
 
 ### Owner-locked system baseline
 

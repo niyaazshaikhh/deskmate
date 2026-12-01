@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -213,6 +214,7 @@ public partial class HistoryView : UserControl
     private MockUiStateStore? _state;
     private bool _isEmptyMode = true;
     private bool _subscribed;
+    private bool _isCompactWidth;
 
     private Grid? _populatedLayoutGrid;
     private Border? _listCard;
@@ -223,9 +225,39 @@ public partial class HistoryView : UserControl
     private Border? _inspectorHost;
     private readonly Dictionary<string, RowVisualEntry> _rowEntries = new(StringComparer.Ordinal);
 
+    private bool IsCompactWidth =>
+        _isCompactWidth || Classes.Contains("compact-width");
+
     public HistoryView()
     {
         InitializeComponent();
+    }
+
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        // Track width crossing cleanly so resizing across 880px adapts full vs compact rows live.
+        UpdateCompactWidthState(Classes.Contains("compact-width") || e.NewSize.Width < 808d);
+    }
+
+    public void RefreshResponsiveLayout()
+    {
+        var widthFallback = Bounds.Width > 0 && Bounds.Width < 808d;
+        UpdateCompactWidthState(Classes.Contains("compact-width") || widthFallback);
+    }
+
+    private void UpdateCompactWidthState(bool nextCompactWidth)
+    {
+        if (nextCompactWidth == _isCompactWidth)
+        {
+            return;
+        }
+
+        _isCompactWidth = nextCompactWidth;
+        if (!_isEmptyMode && _populatedLayoutGrid is not null)
+        {
+            UpdatePopulatedSelection(_state?.SelectedHistorySessionId);
+        }
     }
 
     public void Initialize(MockUiStateStore state)
@@ -453,7 +485,7 @@ public partial class HistoryView : UserControl
         };
         headerBorder.Classes.Add("history-header-strip");
 
-        // Rows container
+        // Rows container inside independent ScrollViewer so left list scrolls separately from inspector
         var rowsStack = new StackPanel
         {
             Spacing = 6,
@@ -466,6 +498,13 @@ public partial class HistoryView : UserControl
             _rowEntries[record.Id] = entry;
             rowsStack.Children.Add(entry.RowButton);
         }
+
+        var rowsScroller = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = rowsStack
+        };
 
         // Bottom footer strip
         _listFooterHintText = new TextBlock
@@ -482,6 +521,7 @@ public partial class HistoryView : UserControl
             Text = HistoryViewLogic.RetentionFooterCopy,
             FontSize = 12,
             TextAlignment = TextAlignment.Right,
+            TextWrapping = TextWrapping.Wrap,
             VerticalAlignment = VerticalAlignment.Center
         };
         _listFooterRetentionText.Classes.Add("history-tertiary-text");
@@ -504,11 +544,11 @@ public partial class HistoryView : UserControl
         footerBorder.Classes.Add("history-footer-strip");
 
         Grid.SetRow(headerBorder, 0);
-        Grid.SetRow(rowsStack, 1);
+        Grid.SetRow(rowsScroller, 1);
         Grid.SetRow(footerBorder, 2);
 
         listShell.Children.Add(headerBorder);
-        listShell.Children.Add(rowsStack);
+        listShell.Children.Add(rowsScroller);
         listShell.Children.Add(footerBorder);
 
         _listCard = new Border
@@ -791,14 +831,16 @@ public partial class HistoryView : UserControl
         }
 
         var inspectorOpen = selectedRecord is not null;
+        var compactWidth = IsCompactWidth;
+        var useCompactRows = inspectorOpen || compactWidth;
 
         _populatedLayoutGrid.ColumnDefinitions = inspectorOpen
-            ? new ColumnDefinitions("1*,1.15*")
+            ? new ColumnDefinitions(compactWidth ? "0.92*,1.25*" : "1*,1.15*")
             : new ColumnDefinitions("*,0");
-        _populatedLayoutGrid.ColumnSpacing = inspectorOpen ? 16 : 0;
+        _populatedLayoutGrid.ColumnSpacing = inspectorOpen ? (compactWidth ? 12 : 16) : 0;
 
-        _fullListHeaderRow.IsVisible = !inspectorOpen;
-        _compactListHeaderRow.IsVisible = inspectorOpen;
+        _fullListHeaderRow.IsVisible = !useCompactRows;
+        _compactListHeaderRow.IsVisible = useCompactRows;
 
         if (_listFooterHintText is not null)
         {
@@ -809,8 +851,9 @@ public partial class HistoryView : UserControl
 
         if (_listFooterRetentionText is not null)
         {
-            // Shown in the full-width list footer; moves cleanly to the inspector footer in split mode.
-            _listFooterRetentionText.IsVisible = !inspectorOpen;
+            // Shown in the full-width list footer; moves cleanly to the inspector footer in split mode
+            // and yields cleanly in compact width so left hint text never crowds or wraps awkwardly.
+            _listFooterRetentionText.IsVisible = !inspectorOpen && !compactWidth;
         }
 
         foreach (var entry in _rowEntries.Values)
@@ -818,8 +861,8 @@ public partial class HistoryView : UserControl
             var isSelected = selectedRecord is not null
                 && StringComparer.Ordinal.Equals(entry.Record.Id, selectedRecord.Id);
 
-            entry.FullContent.IsVisible = !inspectorOpen;
-            entry.CompactContent.IsVisible = inspectorOpen;
+            entry.FullContent.IsVisible = !useCompactRows;
+            entry.CompactContent.IsVisible = useCompactRows;
             entry.RowButton.Classes.Set("selected", isSelected);
 
             BindBrush(
@@ -996,6 +1039,13 @@ public partial class HistoryView : UserControl
 
         bodyStack.Children.Add(timelineStack);
 
+        var bodyScroller = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = bodyStack
+        };
+
         // 3. Retention footer pinned neatly at bottom of the inspector
         var footerText = new TextBlock
         {
@@ -1013,10 +1063,10 @@ public partial class HistoryView : UserControl
         footerBorder.Classes.Add("history-footer-strip");
 
         Grid.SetRow(headerBorder, 0);
-        Grid.SetRow(bodyStack, 1);
+        Grid.SetRow(bodyScroller, 1);
         Grid.SetRow(footerBorder, 2);
         shell.Children.Add(headerBorder);
-        shell.Children.Add(bodyStack);
+        shell.Children.Add(bodyScroller);
         shell.Children.Add(footerBorder);
 
         return shell;
