@@ -52,11 +52,7 @@ public partial class MainWindow : Window
         ConfigureScreenBounds();
         UpdateNavigationOffset(Width);
 
-        var version = typeof(MainWindow).Assembly.GetName().Version;
-        var versionText = version is null
-            ? string.Empty
-            : $"v{version.Major}.{version.Minor}.{Math.Max(version.Build, 0)}";
-        VersionText.Text = versionText;
+        var versionText = AboutView.FormatAssemblyVersion(typeof(MainWindow).Assembly.GetName().Version);
         _aboutView.Initialize(versionText);
     }
 
@@ -461,7 +457,7 @@ public readonly record struct WindowResizeBounds(double Width, double Height);
 public static class WindowSizing
 {
     public const double AspectRatio = 16d / 9d;
-    public const double DefaultOccupancy = 0.6d;
+    public const double DefaultOccupancy = 0.75d;
 
     public static WindowLaunchBounds CalculateInitialBounds(
         double workAreaX,

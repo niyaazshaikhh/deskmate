@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:DeskMate.App.Controls"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
@@ -53,6 +54,7 @@
 
                 <StackPanel Grid.Column="2"
                             Orientation="Horizontal"
+                            Spacing="4"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Center"
                             Margin="0,4,16,0">
@@ -61,14 +63,14 @@
                             AutomationProperties.Name="Minimize window"
                             TabIndex="6"
                             Click="OnMinimizeClick">
-                        <Path Classes="shell-icon" Data="{StaticResource IconMinimize}" />
+                        <controls:LucideIcon Classes="shell-icon" Width="16" Height="16" IconData="{StaticResource IconMinimize}" />
                     </Button>
                     <Button Classes="window-control close-control"
                             ToolTip.Tip="Close"
                             AutomationProperties.Name="Close window"
                             TabIndex="7"
                             Click="OnCloseClick">
-                        <Path Classes="shell-icon" Data="{StaticResource IconClose}" />
+                        <controls:LucideIcon Classes="shell-icon" Width="16" Height="16" IconData="{StaticResource IconClose}" />
                     </Button>
                 </StackPanel>
                 <Border Grid.ColumnSpan="3"
@@ -83,18 +85,10 @@
                           Grid.Row="1"
                           HorizontalScrollBarVisibility="Disabled"
                           VerticalScrollBarVisibility="Auto">
-                <Grid RowDefinitions="*,Auto"
-                      MinHeight="{Binding Viewport.Height, ElementName=PageScrollViewer}">
+                <Grid MinHeight="{Binding Viewport.Height, ElementName=PageScrollViewer}">
                     <ContentControl x:Name="PageContent"
-                                    Grid.Row="0"
                                     Margin="36,20,36,20"
                                     VerticalAlignment="Center" />
-                    <TextBlock x:Name="VersionText"
-                               Grid.Row="1"
-                               Margin="36,0,36,24"
-                               HorizontalAlignment="Right"
-                               FontSize="{DynamicResource FontSizeMetadata}"
-                               Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
                 </Grid>
             </ScrollViewer>
         </Grid>
@@ -145,8 +139,8 @@
             <Setter Property="BorderThickness" Value="2" />
         </Style>
         <Style Selector="Button.window-control">
-            <Setter Property="Width" Value="40" />
-            <Setter Property="Height" Value="36" />
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="BorderThickness" Value="0" />
@@ -166,9 +160,6 @@
         <Style Selector="Button.close-control:pointerover">
             <Setter Property="Background" Value="#C0392B" />
             <Setter Property="Foreground" Value="#FFFFFF" />
-        </Style>
-        <Style Selector="Button.close-control:pointerover Path.shell-icon">
-            <Setter Property="Stroke" Value="#FFFFFF" />
         </Style>
     </Window.Styles>
 </Window>
