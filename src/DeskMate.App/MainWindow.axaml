@@ -17,7 +17,6 @@
         CanMaximize="False"
         WindowDecorations="None"
         Background="Transparent"
-        Opened="OnWindowOpened"
         SizeChanged="OnWindowSizeChanged">
     <Grid>
       <Border Margin="14" Background="Transparent" BoxShadow="0 10 32 0 #40000000">
@@ -29,22 +28,25 @@
         <Grid RowDefinitions="56,*">
             <Grid x:Name="Header"
                   Grid.Row="0"
-                  ColumnDefinitions="Auto,*,Auto"
+                  Height="56"
+                  Background="Transparent"
+                  ColumnDefinitions="*,Auto,*"
                   PointerPressed="OnHeaderPointerPressed">
                 <TextBlock Grid.Column="0"
                            Text="DeskMate"
-                           Margin="27,0,0,0"
-                           FontSize="17"
+                           Margin="36,0,0,0"
+                           FontSize="16"
                            FontWeight="SemiBold"
-                           VerticalAlignment="Center" />
+                           HorizontalAlignment="Left"
+                           VerticalAlignment="Center"
+                           IsHitTestVisible="False" />
 
                 <StackPanel x:Name="NavigationTabs"
                             Grid.Column="1"
                             Orientation="Horizontal"
                             Spacing="6"
                             HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            Margin="0,4,0,0">
+                            VerticalAlignment="Center">
                     <Button x:Name="HomeTab" Classes="nav-tab active" Content="Home" Tag="Home" TabIndex="0" Click="OnNavigationTabClick" />
                     <Button x:Name="ModelTab" Classes="nav-tab" Content="Model" Tag="Model" TabIndex="1" Click="OnNavigationTabClick" />
                     <Button x:Name="CaptureTab" Classes="nav-tab" Content="Capture" Tag="Capture" TabIndex="2" Click="OnNavigationTabClick" />
@@ -58,25 +60,39 @@
                             Spacing="4"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Center"
-                            Margin="0,4,16,0">
+                            Margin="0,0,28,0">
                     <Button Classes="window-control"
                             ToolTip.Tip="Minimize"
                             AutomationProperties.Name="Minimize window"
                             TabIndex="6"
                             Click="OnMinimizeClick">
-                        <controls:LucideIcon Classes="shell-icon" Width="16" Height="16" IconData="{StaticResource IconMinimize}" />
+                        <controls:LucideIcon Classes="shell-icon"
+                                             Width="16"
+                                             Height="16"
+                                             HorizontalAlignment="Center"
+                                             VerticalAlignment="Center"
+                                             Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                             IsHitTestVisible="False"
+                                             IconData="{StaticResource IconMinimize}" />
                     </Button>
                     <Button Classes="window-control close-control"
                             ToolTip.Tip="Close"
                             AutomationProperties.Name="Close window"
                             TabIndex="7"
                             Click="OnCloseClick">
-                        <controls:LucideIcon Classes="shell-icon" Width="16" Height="16" IconData="{StaticResource IconClose}" />
+                        <controls:LucideIcon Classes="shell-icon"
+                                             Width="16"
+                                             Height="16"
+                                             HorizontalAlignment="Center"
+                                             VerticalAlignment="Center"
+                                             Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                             IsHitTestVisible="False"
+                                             IconData="{StaticResource IconClose}" />
                     </Button>
                 </StackPanel>
                 <Border Grid.ColumnSpan="3"
                         Height="1"
-                        Margin="23,0"
+                        Margin="36,0"
                         VerticalAlignment="Bottom"
                         Background="{DynamicResource BorderBrush}"
                         IsHitTestVisible="False" />
@@ -123,48 +139,133 @@
         </Style>
         <Style Selector="Button.nav-tab">
             <Setter Property="Width" Value="74" />
-            <Setter Property="Height" Value="36" />
+            <Setter Property="MinWidth" Value="74" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="MinHeight" Value="34" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="CornerRadius" Value="18" />
-            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="17" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
             <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="Regular" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+        </Style>
+        <Style Selector="Button.nav-tab /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.nav-tab:pointerover">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.nav-tab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.nav-tab:pressed">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.nav-tab:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         </Style>
         <Style Selector="Button.nav-tab.active">
             <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
-        <Style Selector="Button.nav-tab:focus">
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="BorderThickness" Value="2" />
+        <Style Selector="Button.nav-tab.active /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         </Style>
+        <Style Selector="Button.nav-tab.active:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.nav-tab.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.nav-tab:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.nav-tab:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+
         <Style Selector="Button.window-control">
             <Setter Property="Width" Value="32" />
             <Setter Property="Height" Value="32" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
-            <Setter Property="FontSize" Value="20" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+        </Style>
+        <Style Selector="Button.window-control /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
         </Style>
         <Style Selector="Button.window-control:pointerover">
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         </Style>
-        <Style Selector="Button.window-control:focus">
+        <Style Selector="Button.window-control:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.window-control:pressed">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.window-control:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.window-control:focus-visible">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.window-control:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
         </Style>
         <Style Selector="Button.close-control:pointerover">
             <Setter Property="Background" Value="#C0392B" />
             <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="#C0392B" />
+        </Style>
+        <Style Selector="Button.close-control:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#C0392B" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="#C0392B" />
+        </Style>
+        <Style Selector="Button.close-control:pressed">
+            <Setter Property="Background" Value="#A93226" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="#A93226" />
+        </Style>
+        <Style Selector="Button.close-control:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#A93226" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="#A93226" />
         </Style>
     </Window.Styles>
 </Window>

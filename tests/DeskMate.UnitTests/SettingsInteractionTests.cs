@@ -250,4 +250,22 @@ public sealed class SettingsInteractionTests
             SessionOverlayWindow.SessionOpacityChanged -= Handler;
         }
     }
+
+    [Theory]
+    [InlineData(0d, true, 10)]
+    [InlineData(4.2d, true, 10)]
+    [InlineData(9.9d, true, 10)]
+    [InlineData(10d, false, 10)]
+    [InlineData(50d, false, 50)]
+    [InlineData(100d, false, 100)]
+    public void OpacitySlider_VisualZeroToHundredScaleCoercesBelowTenBackToTen(
+        double sliderValue,
+        bool expectedCoerced,
+        int expectedPercent)
+    {
+        var coerced = OpacityPreviewLogic.ShouldCoerceSliderValue(sliderValue, out var percent);
+
+        Assert.Equal(expectedCoerced, coerced);
+        Assert.Equal(expectedPercent, percent);
+    }
 }

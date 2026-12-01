@@ -204,9 +204,10 @@
             <!-- Row 1, Col 0: Keyboard shortcut -->
             <Border Grid.Row="1" Grid.Column="0" Classes="content-card settings-card">
                 <Grid ColumnDefinitions="20,*"
-                      RowDefinitions="Auto,Auto,Auto,Auto"
+                      RowDefinitions="Auto,38,Auto"
                       ColumnSpacing="12"
-                      RowSpacing="8">
+                      RowSpacing="8"
+                      VerticalAlignment="Center">
                     <controls:LucideIcon Grid.Row="0" Grid.Column="0"
                                          Width="20" Height="20"
                                          IconData="{StaticResource IconKeyboard}"
@@ -218,81 +219,101 @@
                                FontWeight="SemiBold"
                                VerticalAlignment="Center" />
 
-                    <Grid x:Name="ShortcutCurrentPanel"
-                          Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
-                          ColumnDefinitions="*,Auto"
-                          VerticalAlignment="Center">
-                        <Border Grid.Column="0"
-                                Classes="shortcut-keycap"
-                                Width="180"
-                                Height="34"
-                                CornerRadius="9"
-                                Padding="0"
-                                HorizontalAlignment="Left"
-                                VerticalAlignment="Center">
-                            <TextBlock x:Name="ShortcutReadout"
-                                       Text="Ctrl + Alt + G"
-                                       FontSize="12.5"
-                                       FontWeight="SemiBold"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" />
-                        </Border>
-                        <Button x:Name="ShortcutEditButton"
-                                Grid.Column="1"
-                                Classes="phase-secondary compact-action"
-                                Width="104"
-                                Height="34"
-                                CornerRadius="17"
-                                Padding="0"
-                                FontSize="12"
-                                FontWeight="SemiBold"
-                                HorizontalAlignment="Right"
-                                HorizontalContentAlignment="Center"
-                                VerticalContentAlignment="Center"
-                                Content="Edit"
-                                Click="OnEditShortcutClick"
-                                AutomationProperties.Name="Edit session shortcut (mock only)" />
-                    </Grid>
-
-                    <StackPanel x:Name="ShortcutRecordingPanel"
-                                Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
-                                IsVisible="False"
-                                Spacing="5">
-                        <TextBlock Text="Recording shortcut" FontSize="13" FontWeight="SemiBold" />
-                        <TextBlock Text="Ctrl + Alt are ready; press one additional key (or Esc to cancel)."
-                                   FontSize="11"
-                                   Foreground="{DynamicResource SecondaryTextBrush}"
-                                   TextWrapping="Wrap" />
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <TextBox x:Name="ShortcutCaptureBox"
-                                     Classes="form-input shortcut-recording-readout"
-                                     Text="Ctrl + Alt + [Press a key]"
-                                     IsReadOnly="True"
-                                     CaretBrush="Transparent"
-                                     AutomationProperties.Name="Shortcut recording field. Press one letter or number key." />
-                            <Button Grid.Column="1"
+                    <!-- Fixed 38px stage prevents card height shift between Resting and Recording states -->
+                    <Grid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Height="38">
+                        <Grid x:Name="ShortcutCurrentPanel"
+                              Classes="shortcut-stage"
+                              ColumnDefinitions="*,Auto"
+                              VerticalAlignment="Center"
+                              Opacity="1">
+                            <Border Grid.Column="0"
+                                    Classes="shortcut-keycap"
+                                    Width="180"
+                                    Height="34"
+                                    CornerRadius="9"
+                                    Padding="0"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Center">
+                                <TextBlock x:Name="ShortcutReadout"
+                                           Text="Ctrl + Alt + G"
+                                           FontSize="12.5"
+                                           FontWeight="SemiBold"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" />
+                            </Border>
+                            <Button x:Name="ShortcutEditButton"
+                                    Grid.Column="1"
                                     Classes="phase-secondary compact-action"
-                                    Width="88"
+                                    Width="104"
                                     Height="34"
                                     CornerRadius="17"
                                     Padding="0"
-                                    Content="Cancel"
-                                    Click="OnCancelShortcutRecordingClick"
-                                    AutomationProperties.Name="Cancel shortcut recording" />
+                                    FontSize="12"
+                                    FontWeight="SemiBold"
+                                    HorizontalAlignment="Right"
+                                    HorizontalContentAlignment="Center"
+                                    VerticalContentAlignment="Center"
+                                    Content="Edit"
+                                    Click="OnEditShortcutClick"
+                                    AutomationProperties.Name="Edit session shortcut (mock only)" />
                         </Grid>
-                    </StackPanel>
 
-                    <TextBlock Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
-                               Text="Ctrl + Alt + one key · applies immediately if available"
-                               FontSize="10.5"
-                               Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
-                               TextWrapping="Wrap" />
-                    <TextBlock x:Name="ShortcutFeedback"
-                               Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2"
-                               Classes="shortcut-feedback"
-                               FontSize="11"
-                               IsVisible="False"
-                               TextWrapping="Wrap" />
+                        <StackPanel x:Name="ShortcutRecordingPanel"
+                                    Classes="shortcut-stage"
+                                    IsVisible="False"
+                                    Opacity="0"
+                                    Height="38"
+                                    VerticalAlignment="Center">
+                            <Grid Height="38">
+                                <Border CornerRadius="11"
+                                        Background="{DynamicResource MutedSurfaceBrush}" />
+                                <Rectangle RadiusX="11"
+                                           RadiusY="11"
+                                           Stroke="{DynamicResource AccentBrush}"
+                                           StrokeThickness="1.4"
+                                           StrokeDashArray="4,3"
+                                           IsHitTestVisible="False" />
+                                <TextBox x:Name="ShortcutCaptureBox"
+                                         Classes="shortcut-recording-readout"
+                                         Height="38"
+                                         Text="Ctrl + Alt + [key]"
+                                         IsReadOnly="True"
+                                         CaretBrush="Transparent"
+                                         AutomationProperties.Name="Shortcut recording field. Press one letter or number key." />
+                            </Grid>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Single compact status row prevents vertical grid shift -->
+                    <Grid Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" MinHeight="16">
+                        <TextBlock x:Name="ShortcutRestingHint"
+                                   Text="Ctrl + Alt + one key · applies immediately if available"
+                                   FontSize="10.5"
+                                   Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
+                        <StackPanel x:Name="ShortcutRecordingHint"
+                                    Orientation="Horizontal"
+                                    Spacing="6"
+                                    IsVisible="False"
+                                    VerticalAlignment="Center">
+                            <Ellipse Width="6"
+                                     Height="6"
+                                     Fill="{DynamicResource AccentBrush}"
+                                     VerticalAlignment="Center" />
+                            <TextBlock Text="Recording ends after one key · Esc to cancel"
+                                       FontSize="10.5"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock x:Name="ShortcutFeedback"
+                                   Classes="shortcut-feedback"
+                                   FontSize="10.5"
+                                   IsVisible="False"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
+                    </Grid>
                 </Grid>
             </Border>
 
@@ -453,9 +474,9 @@
                                TextWrapping="Wrap" />
                     <Slider x:Name="OpacitySlider"
                             Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
-                            Classes="phase-slider"
+                            Classes="phase-slider opacity-floor"
                             Margin="0,4,0,0"
-                            Minimum="10"
+                            Minimum="0"
                             Maximum="100"
                             Value="100"
                             TickFrequency="1"
@@ -488,21 +509,42 @@
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
             <Setter Property="CornerRadius" Value="9" />
         </Style>
+        <Style Selector="Control.shortcut-stage">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
+                </Transitions>
+            </Setter>
+        </Style>
         <Style Selector="TextBox.shortcut-recording-readout">
-            <Setter Property="MinHeight" Value="34" />
-            <Setter Property="Height" Value="34" />
-            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="Height" Value="38" />
+            <Setter Property="Padding" Value="12,0" />
             <Setter Property="FontSize" Value="12.5" />
             <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="11" />
             <Setter Property="TextAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="BorderThickness" Value="1.5" />
-            <Setter Property="CornerRadius" Value="9" />
             <Setter Property="Cursor" Value="Arrow" />
         </Style>
-        <Style Selector="TextBox.shortcut-recording-readout:focus">
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Style Selector="TextBox.shortcut-recording-readout /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="TextBox.shortcut-recording-readout:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="TextBox.shortcut-recording-readout:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
         </Style>
         <Style Selector="TextBlock.shortcut-feedback">
             <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />

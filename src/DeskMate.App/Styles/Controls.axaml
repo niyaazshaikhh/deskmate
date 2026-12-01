@@ -674,6 +674,96 @@
         <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
         <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
     </Style>
+    <Style Selector="Slider.phase-slider.opacity-floor">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="PART_FocusBorder"
+                        CornerRadius="6"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        Background="Transparent">
+                    <Grid>
+                        <!-- Visual 10% floor boundary (0–10% zone tint + 10% stop tick aligned to 8px thumb half-width) -->
+                        <Grid Margin="8,0" ColumnDefinitions="1*,9*" VerticalAlignment="Center" IsHitTestVisible="False">
+                            <Border Grid.Column="0"
+                                    Height="3"
+                                    CornerRadius="1.5,0,0,1.5"
+                                    Background="{DynamicResource AccessibleTertiaryTextBrush}"
+                                    Opacity="0.45"
+                                    VerticalAlignment="Center" />
+                            <Border Grid.Column="0"
+                                    Width="2"
+                                    Height="10"
+                                    CornerRadius="1"
+                                    Margin="0,0,-1,0"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    Background="{DynamicResource SecondaryTextBrush}"
+                                    Opacity="0.85" />
+                        </Grid>
+                        <Track x:Name="PART_Track"
+                               Minimum="{TemplateBinding Minimum}"
+                               Maximum="{TemplateBinding Maximum}"
+                               Value="{TemplateBinding Value, Mode=TwoWay}"
+                               IsDirectionReversed="{TemplateBinding IsDirectionReversed}"
+                               Orientation="{TemplateBinding Orientation}">
+                            <Track.DecreaseButton>
+                                <RepeatButton Name="PART_DecreaseButton"
+                                              Background="{TemplateBinding Foreground}"
+                                              HorizontalAlignment="Stretch"
+                                              VerticalAlignment="Center"
+                                              Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate>
+                                            <Border Background="Transparent" Height="20" VerticalAlignment="Center">
+                                                <Border Background="{TemplateBinding Background}"
+                                                        Height="3"
+                                                        CornerRadius="1.5"
+                                                        VerticalAlignment="Center" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.DecreaseButton>
+                            <Track.IncreaseButton>
+                                <RepeatButton Name="PART_IncreaseButton"
+                                              Background="{TemplateBinding Background}"
+                                              HorizontalAlignment="Stretch"
+                                              VerticalAlignment="Center"
+                                              Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate>
+                                            <Border Background="Transparent" Height="20" VerticalAlignment="Center">
+                                                <Border Background="{TemplateBinding Background}"
+                                                        Height="3"
+                                                        CornerRadius="1.5"
+                                                        VerticalAlignment="Center" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.IncreaseButton>
+                            <Thumb x:Name="PART_Thumb"
+                                   Width="16"
+                                   Height="16"
+                                   VerticalAlignment="Center">
+                                <Thumb.Template>
+                                    <ControlTemplate>
+                                        <Border Width="16"
+                                                Height="16"
+                                                CornerRadius="8"
+                                                Background="{DynamicResource CardSurfaceBrush}"
+                                                BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Slider}}"
+                                                BorderThickness="2" />
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Track>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
 
     <Style Selector="controls|LucideIcon.shell-icon">
         <Setter Property="Width" Value="24" />

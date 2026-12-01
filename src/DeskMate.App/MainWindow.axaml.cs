@@ -50,7 +50,6 @@ public partial class MainWindow : Window
         UpdateNavigationAccessibility("Home");
 
         ConfigureScreenBounds();
-        UpdateNavigationOffset(Width);
 
         var versionText = AboutView.FormatAssemblyVersion(typeof(MainWindow).Assembly.GetName().Version);
         _aboutView.Initialize(versionText);
@@ -423,7 +422,6 @@ public partial class MainWindow : Window
         var heightChange = Math.Abs(e.NewSize.Height - e.PreviousSize.Height);
         if (widthChange < 0.01 && heightChange < 0.01)
         {
-            UpdateNavigationOffset(e.NewSize.Width);
             return;
         }
 
@@ -443,19 +441,6 @@ public partial class MainWindow : Window
         {
             _adjustingAspectRatio = false;
         }
-
-        UpdateNavigationOffset(ClientSize.Width);
-    }
-
-    private void OnWindowOpened(object? sender, EventArgs e)
-    {
-        UpdateNavigationOffset(ClientSize.Width);
-    }
-
-    private void UpdateNavigationOffset(double clientWidth)
-    {
-        var offset = Math.Min(54d, Math.Max(0d, (clientWidth - MinWidth) / 2d));
-        NavigationTabs.RenderTransform = new TranslateTransform(offset, 0);
     }
 }
 

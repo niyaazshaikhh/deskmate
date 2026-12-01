@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Primitives;
@@ -6,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using DeskMate.Application;
 using DeskMate.Domain;
 using DeskMate.App.Views.Dialogs;
@@ -20,6 +22,7 @@ public partial class SettingsView : UserControl
     private Window _owner = null!;
     private bool _initializing;
     private bool _recordingShortcut;
+    private bool _captureHasFocus;
     private bool _adjustingOpacity;
     private InputElement? _tunnelKeyTarget;
     private SessionOverlayWindow? _previewOverlay;
@@ -31,9 +34,18 @@ public partial class SettingsView : UserControl
         DetachedFromVisualTree += (_, _) =>
         {
             _recordingShortcut = false;
-            DetachShortcutKeyHandler();
+            _captureHasFocus = false;
+            DetachShortcutHandlers();
             CloseTemporaryOpacityPreview();
         };
+        ShortcutCaptureBox.GotFocus += (_, _) =>
+        {
+            if (_recordingShortcut)
+            {
+                _captureHasFocus = true;
+            }
+        };
+        ShortcutCaptureBox.LostFocus += OnShortcutCaptureLostFocus;
         _previewTimer.Tick += OnPreviewTimeout;
         OpacitySlider.AddHandler(PointerPressedEvent, OnOpacityPointerPressed, RoutingStrategies.Tunnel);
         OpacitySlider.AddHandler(PointerReleasedEvent, OnOpacityPointerReleased, RoutingStrategies.Tunnel);
@@ -216,24 +228,36 @@ public partial class SettingsView : UserControl
     private void OnEditShortcutClick(object? sender, RoutedEventArgs e)
     {
         _recordingShortcut = true;
+        _captureHasFocus = false;
         ShortcutFeedback.IsVisible = false;
         ShortcutFeedback.Classes.Remove("success");
         ShortcutFeedback.Classes.Remove("warning");
-        ShortcutCurrentPanel.IsVisible = false;
+        ShortcutRestingHint.IsVisible = false;
+        ShortcutRecordingHint.IsVisible = true;
+        ShortcutCurrentPanel.IsHitTestVisible = false;
+        ShortcutCurrentPanel.Opacity = 0;
+        ShortcutCaptureBox.Text = "Ctrl + Alt + [key]";
         ShortcutRecordingPanel.IsVisible = true;
-        ShortcutCaptureBox.Text = "Ctrl + Alt + [Press a key]";
-        AttachShortcutKeyHandler();
-        Dispatcher.UIThread.Post(() => ShortcutCaptureBox.Focus());
+        ShortcutRecordingPanel.Opacity = 1;
+        AttachShortcutHandlers();
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_recordingShortcut)
+            {
+                ShortcutCaptureBox.Focus();
+            }
+        });
     }
 
-    private void AttachShortcutKeyHandler()
+    private void AttachShortcutHandlers()
     {
-        DetachShortcutKeyHandler();
+        DetachShortcutHandlers();
         _tunnelKeyTarget = (_owner as InputElement) ?? this;
         _tunnelKeyTarget.AddHandler(KeyDownEvent, OnShortcutCaptureKeyDown, RoutingStrategies.Tunnel);
+        _tunnelKeyTarget.AddHandler(PointerPressedEvent, OnShortcutOutsidePointerPressed, RoutingStrategies.Tunnel);
     }
 
-    private void DetachShortcutKeyHandler()
+    private void DetachShortcutHandlers()
     {
         if (_tunnelKeyTarget is null)
         {
@@ -241,7 +265,47 @@ public partial class SettingsView : UserControl
         }
 
         _tunnelKeyTarget.RemoveHandler(KeyDownEvent, OnShortcutCaptureKeyDown);
+        _tunnelKeyTarget.RemoveHandler(PointerPressedEvent, OnShortcutOutsidePointerPressed);
         _tunnelKeyTarget = null;
+    }
+
+    private void OnShortcutOutsidePointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!_recordingShortcut)
+        {
+            return;
+        }
+
+        if (IsInsideControl(e.Source as Visual, ShortcutCaptureBox))
+        {
+            ShortcutCaptureBox.Focus();
+            return;
+        }
+
+        StopShortcutRecording("Recording cancelled. The current shortcut is unchanged.", focusEditButton: false);
+    }
+
+    private void OnShortcutCaptureLostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (!_recordingShortcut || !_captureHasFocus)
+        {
+            return;
+        }
+
+        StopShortcutRecording("Recording cancelled. The current shortcut is unchanged.", focusEditButton: false);
+    }
+
+    private static bool IsInsideControl(Visual? source, Visual target)
+    {
+        for (var current = source; current is not null; current = Avalonia.VisualTree.VisualExtensions.GetVisualParent(current))
+        {
+            if (ReferenceEquals(current, target))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void OnShortcutCaptureKeyDown(object? sender, KeyEventArgs e)
@@ -278,16 +342,19 @@ public partial class SettingsView : UserControl
             });
     }
 
-    private void OnCancelShortcutRecordingClick(object? sender, RoutedEventArgs e)
-        => StopShortcutRecording("Recording cancelled. The current shortcut is unchanged.");
-
-    private void StopShortcutRecording(string message, string? feedbackClass = null)
+    private void StopShortcutRecording(string message, string? feedbackClass = null, bool focusEditButton = true)
     {
         _recordingShortcut = false;
-        DetachShortcutKeyHandler();
+        _captureHasFocus = false;
+        DetachShortcutHandlers();
+        ShortcutRecordingPanel.Opacity = 0;
         ShortcutRecordingPanel.IsVisible = false;
-        ShortcutCurrentPanel.IsVisible = true;
+        ShortcutCurrentPanel.IsHitTestVisible = true;
+        ShortcutCurrentPanel.Opacity = 1;
+        ShortcutRecordingHint.IsVisible = false;
+        ShortcutRestingHint.IsVisible = false;
         ShortcutFeedback.Text = message;
+        ToolTip.SetTip(ShortcutFeedback, message);
         ShortcutFeedback.Classes.Remove("success");
         ShortcutFeedback.Classes.Remove("warning");
         if (feedbackClass is not null)
@@ -296,7 +363,10 @@ public partial class SettingsView : UserControl
         }
 
         ShortcutFeedback.IsVisible = true;
-        ShortcutEditButton.Focus();
+        if (focusEditButton)
+        {
+            ShortcutEditButton.Focus();
+        }
     }
 
     private async void OnSetupApiClick(object? sender, RoutedEventArgs e)
@@ -318,7 +388,12 @@ public partial class SettingsView : UserControl
             return;
         }
 
-        var percent = OpacityPreviewLogic.ClampPercent(e.NewValue);
+        if (OpacityPreviewLogic.ShouldCoerceSliderValue(e.NewValue, out var percent))
+        {
+            OpacitySlider.Value = percent;
+            return;
+        }
+
         _state.SetSessionIconOpacity(percent);
         OpacityValueText.Text = $"{percent}%";
         UpdateFloatingOpacityPreview(percent, startAdjustmentPreview: true);
@@ -333,7 +408,13 @@ public partial class SettingsView : UserControl
 
         _adjustingOpacity = true;
         _previewTimer.Stop();
-        UpdateFloatingOpacityPreview(CurrentOpacityPercent(), startAdjustmentPreview: true);
+        var percent = CurrentOpacityPercent();
+        if (Math.Abs(OpacitySlider.Value - percent) > double.Epsilon)
+        {
+            OpacitySlider.Value = percent;
+        }
+
+        UpdateFloatingOpacityPreview(percent, startAdjustmentPreview: true);
     }
 
     private void OnOpacityPointerReleased(object? sender, PointerReleasedEventArgs e) => EndPointerOpacityAdjustment();
@@ -357,7 +438,30 @@ public partial class SettingsView : UserControl
 
     private void OnOpacityKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End)
+        if (e.Key == Key.Home)
+        {
+            e.Handled = true;
+            if (Math.Abs(OpacitySlider.Value - OpacityPercent.Minimum) > double.Epsilon)
+            {
+                OpacitySlider.Value = OpacityPercent.Minimum;
+            }
+            else
+            {
+                UpdateFloatingOpacityPreview(OpacityPercent.Minimum, startAdjustmentPreview: true);
+            }
+
+            return;
+        }
+
+        if (e.Key is Key.Left or Key.Down or Key.PageDown && OpacitySlider.Value <= OpacityPercent.Minimum)
+        {
+            e.Handled = true;
+            OpacitySlider.Value = OpacityPercent.Minimum;
+            UpdateFloatingOpacityPreview(OpacityPercent.Minimum, startAdjustmentPreview: true);
+            return;
+        }
+
+        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.End)
         {
             UpdateFloatingOpacityPreview(CurrentOpacityPercent(), startAdjustmentPreview: true);
         }
@@ -460,6 +564,12 @@ public static class OpacityPreviewLogic
     public static int ClampPercent(double value) => double.IsNaN(value) || double.IsInfinity(value)
         ? OpacityPercent.Maximum
         : Math.Clamp((int)Math.Round(value), OpacityPercent.Minimum, OpacityPercent.Maximum);
+
+    public static bool ShouldCoerceSliderValue(double rawSliderValue, out int clampedPercent)
+    {
+        clampedPercent = ClampPercent(rawSliderValue);
+        return Math.Abs(rawSliderValue - clampedPercent) > double.Epsilon;
+    }
 
     public static OpacityPreviewAction Evaluate(
         bool hasActiveSessionOverlay,
