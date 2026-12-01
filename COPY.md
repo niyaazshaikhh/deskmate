@@ -65,7 +65,7 @@
 <a id="copy-close-behavior"></a>
 ### General close-button behavior
 
-- Settings offers **Hide to tray** (default) and **Close the application**. During Active, Hide to tray hides only the window; sharing, the session timer, assistant response generation, tray status, and the floating icon continue. Reopening restores the same session. **Close the application** stops/cancels session work, releases resources, and exits DeskMate. Tray **Exit DeskMate** does the same regardless of the preference. **Minimize** never stops a session.
+- Settings offers **Hide to tray** (pre-selected default) and **Close the application** as clean single-line options without a literal `"Default"` label in the dropdown list. During Active, Hide to tray hides only the window; sharing, the session timer, assistant response generation, tray status, and the floating icon continue. Reopening restores the same session. **Close the application** stops/cancels session work, releases resources, and exits DeskMate. Tray **Exit DeskMate** does the same regardless of the preference. **Minimize** never stops a session.
 
 <a id="copy-shortcut-setting"></a>
 ### Keyboard shortcut setting

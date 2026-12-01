@@ -262,16 +262,18 @@
         <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="BoxShadow" Value="0 8 24 0 #2E000000" />
     </Style>
     <Style Selector="ComboBox:pointerover">
-        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="Background" Value="{DynamicResource HoverCardSurfaceBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource HoverCardBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="ComboBox:pointerover /template/ Border#Background">
-        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+        <Setter Property="Background" Value="{DynamicResource HoverCardSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource HoverCardBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="ComboBox:pointerover /template/ Border#HighlightBackground">
@@ -285,14 +287,14 @@
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     </Style>
     <Style Selector="ComboBox:pressed">
-        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SelectedCardBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="ComboBox:pressed /template/ Border#Background">
-        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SelectedCardBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="ComboBox:pressed /template/ Border#HighlightBackground">
@@ -302,7 +304,18 @@
     <Style Selector="ComboBox:pressed /template/ ContentPresenter#ContentPresenter">
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     </Style>
+    <Style Selector="ComboBox:focus">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="ComboBox:focus /template/ Border#HighlightBackground">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ComboBox:focus /template/ ContentPresenter#ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
     <Style Selector="ComboBox:focus-visible">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         <Setter Property="BorderThickness" Value="1" />
     </Style>
@@ -310,14 +323,21 @@
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         <Setter Property="BorderThickness" Value="1" />
     </Style>
+    <Style Selector="ComboBox:focus-visible /template/ Border#HighlightBackground">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ComboBox:focus-visible /template/ ContentPresenter#ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
     <Style Selector="ComboBox:dropdownopen">
-        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="ComboBox:dropdownopen /template/ Border#Background">
-        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         <Setter Property="BorderThickness" Value="1" />
     </Style>
@@ -373,49 +393,51 @@
         <Setter Property="Padding" Value="10,8" />
         <Setter Property="Margin" Value="4,2" />
         <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="ComboBoxItem /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     </Style>
     <Style Selector="ComboBoxItem:pointerover">
-        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="Background" Value="{DynamicResource HoverCardSurfaceBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     </Style>
     <Style Selector="ComboBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="Background" Value="{DynamicResource HoverCardSurfaceBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     </Style>
     <Style Selector="ComboBoxItem:pressed">
-        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     </Style>
     <Style Selector="ComboBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     </Style>
     <Style Selector="ComboBoxItem:selected">
-        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     </Style>
     <Style Selector="ComboBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     </Style>
     <Style Selector="ComboBoxItem:selected:pointerover">
-        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     </Style>
     <Style Selector="ComboBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     </Style>
     <Style Selector="ComboBoxItem:selected:pressed">
-        <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     </Style>
     <Style Selector="ComboBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     </Style>
     <Style Selector="ComboBoxItem:disabled">

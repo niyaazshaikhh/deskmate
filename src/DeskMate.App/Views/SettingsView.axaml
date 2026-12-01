@@ -65,29 +65,8 @@
                           VerticalAlignment="Center"
                           AutomationProperties.Name="Close button behavior"
                           SelectionChanged="OnCloseBehaviorSelectionChanged">
-                    <ComboBoxItem Tag="HideToTray" HorizontalContentAlignment="Stretch">
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="28" HorizontalAlignment="Stretch" Background="Transparent">
-                            <TextBlock Grid.Column="0"
-                                       Text="Hide to tray"
-                                       FontSize="12.5"
-                                       FontWeight="SemiBold"
-                                       HorizontalAlignment="Left"
-                                       VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1"
-                                       Text="Default"
-                                       FontSize="11.5"
-                                       Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
-                                       HorizontalAlignment="Left"
-                                       VerticalAlignment="Center" />
-                        </Grid>
-                    </ComboBoxItem>
-                    <ComboBoxItem Tag="CloseApplication" HorizontalContentAlignment="Stretch">
-                        <TextBlock Text="Close the application"
-                                   FontSize="12.5"
-                                   FontWeight="Medium"
-                                   HorizontalAlignment="Left"
-                                   VerticalAlignment="Center" />
-                    </ComboBoxItem>
+                    <ComboBoxItem Tag="HideToTray" Content="Hide to tray" />
+                    <ComboBoxItem Tag="CloseApplication" Content="Close the application" />
                 </ComboBox>
             </Grid>
         </Border>
@@ -145,6 +124,7 @@
                                     <TextBlock Text="{Binding Label}"
                                                FontSize="12"
                                                FontWeight="Medium"
+                                               Foreground="{DynamicResource PrimaryTextBrush}"
                                                VerticalAlignment="Center" />
                                 </StackPanel>
                             </DataTemplate>
