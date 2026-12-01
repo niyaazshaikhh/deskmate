@@ -39,6 +39,24 @@ Keep this file limited to open actions, aligned with the active phase in [`DEVEL
 - [ ] Before Linux implementation: complete the Ubuntu Wayland/X11 matrix, `.deb` toolchain/delivery, GNOME 46 shortcut approach, and screen-capture path in `ARCHITECTURE.md`.
 - [ ] Keep Phase 4 and Phase 5 work stopped until explicit UI-lock approval is recorded in `DEVELOPMENT_GUIDE.md`; approval to review this package is not approval to start functional work.
 
+## Phase 4 / Phase 5 — Planned $0 update & provider registry work
+
+**Separated from UI-lock pre-work:** These items are authorized only after the UI-lock gate and the phase named below. Blueprint specifications live in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md), [`API.md`](API.md), [`DESIGN.md`](DESIGN.md), and [`COPY.md`](COPY.md).
+
+### Phase 4 — Distribution foundation
+
+- [ ] Set up the SemVer-tagged GitHub Actions release workflow, `latest.json` static deployment, x64/ARM64 asset hashing, and GitHub Releases publishing described in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md).
+- [ ] Implement `IUpdateCheckService` in `DeskMate.Application` and wire manual `AboutView` click states, ETag caching, SemVer handling, release notes, and verified-download behavior.
+- [ ] Apply to SignPath Foundation before public 1.0 and record signing/status evidence and the unsigned-SmartScreen caveat before release.
+
+### Phase 5 — Modular provider registry
+
+- [ ] Create the public `deskmate-providers` registry repository and GitHub Actions schema/HTTPS/terms/hash compatibility pipeline, publishing verified `index.json` to a static host.
+- [ ] Add the reviewed built-in protocol adapters and implement `IModelCatalogService` merging built-in, installed, and remote providers into existing catalog types from [`API.md`](API.md).
+- [ ] Add `ModelView` Download, progress, Installed, Update available, Remove, safe active-default fallback, offline cache, Manual Refresh/ETag, and capability-pill states in [`DESIGN.md`](DESIGN.md).
+- [ ] Add offline cache, SHA-256 verification, credential isolation, active-provider removal fallback, and refresh-failure tests.
+- [ ] Check legal language in [`TERMS.md`](TERMS.md) before enabling community-contributed provider manifests for users; add no internal links or developer notes to `TERMS.md`.
+
 ## Future contributor backlog — post-MVP personalization
 
 These items are ideas for a future, opt-in personalization feature. They are not part of the MVP, current UI lock, or an authorization to begin implementation. Revisit the product/privacy design and obtain owner approval before scheduling them in a numbered phase.

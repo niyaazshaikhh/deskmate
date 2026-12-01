@@ -246,6 +246,31 @@ Copy review found no new user-facing copy/legal approval. `TERMS.md` remains a d
 
 Review the shell and all screens at 100%, 125%, and 150% display scaling; check minimum-size layout, keyboard traversal, focus visibility, contrast, icon names, and reduced-motion behavior. Compare the six app pages together and all installer step/state samples together to catch spacing, icon, and footer drift. Review both unchecked/accepted consent states, provider-disclosure cancel/confirm paths, **Set up API key**, **Session icon** (`Opacity 10–100%`, `Size 75–150%`, `White`/`Black`), and the overlay's drag bounds, caption-control usability, capture exclusion, and accessible in-app/tray status. Record the user review and explicit UI-lock decision in DEVELOPMENT_GUIDE.md.
 
+## Planned UI States — Updates & Remote Provider Registry
+
+**Status: Planned (Phase 4/5 Blueprint).** These states are specifications only and must not be implied to work in `v0.1.0`. Cross-links: [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md), [`API.md`](API.md), [`COPY.md`](COPY.md).
+
+### `AboutView` manual update states
+
+- **Idle:** Show **Check for updates** in the existing Updates card. Updates remain user-initiated.
+- **Checking:** Keep the card in-window, disable and relabel the button through the existing subtle progress treatment, and use a lightweight indeterminate state from `MotionTokens`; do not block navigation or show an OS toast.
+- **Up to date:** Replace the transient feedback with calm “DeskMate is up to date” copy.
+- **Update available:** Show a compact new-version badge and release notes link beside the update action. Keep download/run installation as an explicit separate choice; never silently download or launch.
+- **Offline/error:** Show a calm in-card error state with **Retry**. The existing no-OS-toast policy applies.
+
+Use existing 70–160ms `MotionTokens` and reduced-motion behavior; feedback stays in `AboutView` or the existing `ToastOverlay`, not in Windows notifications.
+
+### `ModelView` remote registry
+
+Distinguish providers clearly:
+
+- **Installed / Ready:** Show provider/model status and capability pills consistent with current Model cards.
+- **Available to download:** Show a subtle Download icon action and `Download` text; a lightweight inline progress state appears while downloading and verifying.
+- **Update available:** Show an update badge when remote `manifestVersion` is newer than the installed provider manifest.
+- **Remove:** Provide a Remove provider action. If removing the provider containing the active default model, require an explicit safe fallback choice or preserve a current model until the user chooses a replacement; never silently remove the active default.
+
+On startup, load `registry-cache.json` and installed providers immediately for an offline-first view. Do not block UI rendering while a refresh fails or is pending. Respect the cache `ETag` during Manual Refresh and show `Offline — showing cached providers` calmly and non-intrusively if refresh fails. Capability pills retain the existing card visual language and come only from validated catalog metadata.
+
 ## UI mock data
 
 Keep the current populated History SVG rows visibly fictional and consistent with approved record fields: start timestamp/time zone, duration, model, capture source, and operational event timeline. Keep the empty-state sample empty. Model choices come from the developer-maintained catalog; API key illustrations remain masked and contain no usable credential. Phase 2 may add deterministic synthetic session/error examples only. Do not use real user activity, transcripts, captured screen content, audio, or secrets.

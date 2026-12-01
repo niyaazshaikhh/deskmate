@@ -83,6 +83,79 @@ API-key setup is optional in the installer: an empty field plus **Skip & Continu
 - Redact credentials and provider auth headers from SDK/network exceptions. Do not log request bodies, response bodies, prompts, image/audio payloads, or raw event streams.
 - The local process must access the selected key during use; OS storage does not protect it from the local machine owner, same-user malware, or a compromised DeskMate build.
 
+## Modular Provider Registry & Plugin Architecture (Planned)
+
+**Status: Planned (Phase 4/5 Blueprint).** Registry downloads and provider/runtime integration are not implemented in `v0.1.0`.
+
+### Git-backed registry workflow
+
+The future public `deskmate-providers` repository accepts PRs that add or update provider manifests. GitHub Actions must validate JSON schema, HTTPS-only endpoint fields, required `termsUrl`, manifest hash compatibility, and protocol-adapter conformance before merge. On merge, CI generates `index.json` with exact SHA-256 digests and publishes it to Cloudflare/GitHub Pages. The app remains a passive consumer and does not execute registry content.
+
+### Tier 1 — Declarative JSON Provider Manifests
+
+Tier 1 is the default and recommended model. DeskMate ships a small audited set of protocol adapters such as `openai-compatible`, `anthropic-messages`, `google-gemini`, and `ollama-local`. Downloaded providers are pure JSON data: they execute zero arbitrary code, cover most current model/provider integration needs, download in kilobytes, and do not need recompilation across `.NET` upgrades. JSON manifests select a reviewed protocol adapter; they do not add executable endpoints or providers outside the maintained adapter contract.
+
+Remote catalog `index.json` example:
+
+```json
+{
+  "schemaVersion": 1,
+  "generatedAtUtc": "2027-01-31T12:00:00Z",
+  "providers": [
+    {
+      "id": "example-provider-a",
+      "displayName": "Example Provider A",
+      "manifestVersion": "1.2.0",
+      "minAppVersion": "1.0.0",
+      "protocolAdapter": "openai-compatible",
+      "manifestUrl": "https://providers.example.test/providers/example-provider-a.json",
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "termsUrl": "https://provider.example.test/terms",
+      "modelCount": 2,
+      "capabilities": ["Text", "Vision", "Streaming"]
+    }
+  ]
+}
+```
+
+Individual provider manifest example:
+
+```json
+{
+  "id": "example-provider-a",
+  "displayName": "Example Provider A",
+  "protocolAdapter": "openai-compatible",
+  "baseUrl": "https://api.example-provider.test/v1",
+  "authHeader": "Authorization",
+  "authScheme": "Bearer",
+  "termsUrl": "https://provider.example.test/terms",
+  "models": [
+    {
+      "id": "example-a-guided",
+      "displayName": "Aster Guided",
+      "description": "For complex, multi-step tasks where additional reasoning can help.",
+      "capabilities": ["Text", "Vision", "Streaming", "Extended reasoning"],
+      "supportedExtendedThinkingLevels": ["Low", "Medium", "High"],
+      "defaultExtendedThinkingLevel": "Low"
+    }
+  ]
+}
+```
+
+The manifest maps into `ProviderCatalogEntry` and `ModelCatalogEntry` after validation. Its `models[]` and capability fields correspond to the existing stable model/provider IDs and `SupportedExtendedThinkingLevels` / `DefaultExtendedThinkingLevel` model properties.
+
+Manifests declare only how to invoke an audited protocol adapter and fixed URL. API keys are entered by the user and stored strictly in the OS Credential Store; they never enter a manifest, `settings.json`, cache, or SQLite. Every manifest requires a valid `termsUrl` and disclosure metadata. New providers must continue to supply `ProviderDisclosureDialog` with recipient, source/modalities, tier/region assumptions, data use, and terms/billing links rather than bypassing existing consent.
+
+### Tier 2 — Deferred Compiled `.NET` DLL Plugins
+
+Compiled DLL plugins are deferred and high-risk. .NET `AssemblyLoadContext` does not provide a security sandbox: loaded code executes with the full privileges of the DeskMate process and could read screenshots, memory, files, or credentials. DLL plugins for non-standard protocols require all three guardrails below:
+
+1. Reject pre-compiled `.dll` uploads in PRs; contributors submit reviewed source, and GitHub Actions compiles the reviewed revision.
+2. Verify the pinned SHA-256 digest before loading any compiled artifact.
+3. Show an explicit third-party executable trust warning and require enabling before a plugin can load.
+
+Even when these controls are present, Tier 2 is not an MVP feature and needs a separate security design.
+
 ## Gemini reference notes
 
 Use Google's official [Gemini API reference](https://aistudio.google.com/api-reference), [Gemini Live API](https://aistudio.google.com/docs/live-api), [Gemini 3.8 Live](https://aistudio.google.com/docs/models/gemini-3.8-live), and [Gemini 3.8 Live Extended Thinking](https://aistudio.google.com/docs/models/gemini-3.8-live-extended-thinking) only when implementing/reviewing the Gemini adapter. Re-check model identity, API version, SDK, media format, token behavior, tier eligibility, terms, and pricing at that time. Keep Gemini-specific Live/WebSocket reasoning behavior inside the Gemini adapter; it is not a shared application assumption.

@@ -151,6 +151,29 @@ These messages are UI proposals; Phase 3 uses only deterministic mock failures. 
 | `SESSION_CAPTURE_SOURCE_LOST` | The selected window closed or capture stopped. | “Capture stopped because the selected source is unavailable. Your session is paused.” | **Choose Source** or **Stop Session**; confirm a changed source before resuming. |
 | `SESSION_RECOVERY_CANCELLED` | The user cancelled source selection or a retry while Interrupted. | “Recovery was cancelled. Your session is still paused.” | Keep the existing session and paused active time; let the user retry, choose a source, or stop. |
 
+### Planned copy: Updates & Remote Provider Registry
+
+**Status: Planned (Phase 4/5 Blueprint).** These strings are reserved for future implementation; they do not imply live update or provider-registry behavior.
+
+Update states:
+
+- `Checking for updates...`
+- `DeskMate is up to date`
+- `Update available (vX.Y.Z)`
+- `Couldn't check for updates. Check your internet connection and try again.`
+
+Model registry actions:
+
+- `Download`
+- `Downloading...`
+- `Installed`
+- `Update available`
+- `Remove provider`
+- `Verification failed — package did not match expected checksum`
+- `Offline — showing cached providers`
+
+All update and registry feedback stays strictly in-window as card status or in `ToastOverlay`. Do not create Windows OS toast notifications.
+
 <a id="copy-installer-finish"></a>
 ### Installer finish
 
