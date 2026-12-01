@@ -3,7 +3,7 @@
 
 > [Overview](README.md) · [File index](PROJECT_MAP.md) · [Canonical rules](DeskMate_Context.md) · [Active phase](DEVELOPMENT_GUIDE.md)
 >
-> **Baseline:** `v0.1.0` · Phase 1 — UI foundation (in progress) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
+> **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
 
 
 ## 1) Project Name
@@ -267,7 +267,7 @@ Use Regular for body text, Medium or Semibold for controls and section headings,
 
 ## Default Window Behavior
 - The primary app window uses the **16:9** ratio of the approved 960×540 design frame. Preserve that ratio during resize; resizing one dimension adjusts the other proportionally.
-- Open centered on the active display at approximately 60% of the usable work area, fitting inside that envelope while preserving 16:9. Do not stretch the UI to fill displays with a different aspect ratio.
+- Open centered on the active display at approximately 75% of the usable work area, fitting inside that envelope while preserving 16:9 (about 1120×630 logical pixels on a 1494×840 usable work area). Clamp to the display work area and the runtime minimum; do not stretch the UI to fill displays with a different aspect ratio.
 - Do not provide a maximize button or open full-screen. The visible title/header controls are **Minimize** and **Close** only; the text-only DeskMate name stays at the left, primary navigation stays centered, and these controls stay at the right.
 - Minimize sends the window to the Windows taskbar. Close follows the saved **Close button behavior** preference defined in Section 11.
 - Keep content responsive within the 16:9 window. Exact runtime minimum and maximum dimensions remain to be validated against supported displays and UI scaling before Phase 1 approval.

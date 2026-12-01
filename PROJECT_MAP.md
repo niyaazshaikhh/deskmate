@@ -2,9 +2,9 @@
 
 > [Overview](README.md) · [File index](PROJECT_MAP.md) · [Canonical rules](DeskMate_Context.md) · [Active phase](DEVELOPMENT_GUIDE.md)
 >
-> **Baseline:** `v0.1.0` · Phase 1 — UI foundation (Awaiting user review) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
+> **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
 
-This is the navigation index for the current DeskMate working tree. Use it to find source, requirements, UI references, brand assets, and fonts. It records locations and authority; it does not override product decisions or the active phase. The tree below is what exists today; the current Phase 1 scaffold and future module layout are described in [`ARCHITECTURE.md`](ARCHITECTURE.md#source-layout-phase-1-scaffold).
+This is the navigation index for the current DeskMate working tree. Use it to find source, requirements, UI references, brand assets, and fonts. It records locations and authority; it does not override product decisions or the active phase. The tree below is what exists today; the current Avalonia UI shell and future module layout are described in [`ARCHITECTURE.md`](ARCHITECTURE.md#source-layout-phase-1-scaffold).
 
 ## Start here
 
@@ -40,7 +40,7 @@ D:/Projects/deskmate/
 ├── ARCHITECTURE.md                   System design, component/data flows, security, trade-offs, and portability checklists
 ├── CHANGELOG.md                      Notable project changes
 ├── CONTRIBUTING.md                   Contributor workflow
-├── DeskMate.sln                       Phase 1 solution (App, Domain, Application, UnitTests)
+├── DeskMate.sln                       Current solution (App, Domain, Application, UnitTests)
 ├── COPY.md                           UI copy and interaction-state copy deck
 ├── DESIGN.md                         UI/resource inventory and design specification
 ├── DeskMate_Context.md               Canonical product requirements and phase plan
@@ -57,7 +57,7 @@ D:/Projects/deskmate/
 ├── live_desktop.py                   User-tested prototype; audit before reuse
 ├── src/
 │   ├── DeskMate.App/                  Avalonia UI shell, styles, icons, and bundled assets
-│   │   ├── Styles/Controls.axaml      Reusable Phase 1 control/form/card state styles
+│   │   ├── Styles/Controls.axaml      Reusable control/form/card state styles
 │   │   ├── Styles/Icons.axaml         Static Lucide-style shell/UI Geometry resources
 │   │   ├── Assets/
 │   │   │   ├── Brand/                 Exact supplied black/white/taskbar SVG mark copies
@@ -66,8 +66,10 @@ D:/Projects/deskmate/
 │   │   └── packages.Release.lock.json Release graph, without diagnostics tooling
 │   ├── DeskMate.Domain/               Platform-independent domain project (empty foundation)
 │   │   └── packages.lock.json         NuGet lock file
-│   └── DeskMate.Application/          Application layer referencing Domain (empty foundation)
-│       └── packages.lock.json         NuGet lock file
+│   ├── DeskMate.Application/          Application layer referencing Domain; mock state, navigation history
+│   │   └── packages.lock.json         NuGet lock file
+│   └── DeskMate.App/Controls/         Shared Avalonia controls
+│       └── LucideIcon.cs              Lucide-style icon binding control
 ├── tests/
 │   └── DeskMate.UnitTests/            xUnit v3 version and pure 16:9 sizing tests
 │       ├── VersionSourceTests.cs       Single-source version binding test

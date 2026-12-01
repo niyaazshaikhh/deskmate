@@ -6,7 +6,7 @@ Keep this file limited to open actions, aligned with the active phase in [`DEVEL
 
 > **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
 
-## Phase 1 — UI foundation
+## Phase 1 and 3 — UI foundation, states, and review
 
 - [ ] Manually review Tab/Shift+Tab traversal, focus appearance, minimum-size fit, and 100%/125%/150% scaling on a 1280×720 display. Source order and sizing math are explicit/tested, but GUI behavior remains unverified because the Windows automation bridges could not connect.
 - [ ] Decide and package the native app/window icon. The supplied black, white, and taskbar SVG marks are in `src/DeskMate.App/Assets/Brand/` and linked as Avalonia assets, but `MainWindow.Icon` is unset and no ICO resource is included.

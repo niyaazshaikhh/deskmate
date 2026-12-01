@@ -2,7 +2,7 @@
 
 > [Overview](README.md) · [File index](PROJECT_MAP.md) · [Canonical rules](DeskMate_Context.md) · [Active phase](DEVELOPMENT_GUIDE.md)
 
-> **Baseline:** `v0.1.0` · Phase 1 — UI foundation (in progress) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
+> **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
 
 Provider/API implementation is **not started** and remains prohibited before the UI lock gate in [Section 19 of `DeskMate_Context.md`](DeskMate_Context.md#19-phase-by-phase-build-rule). This document records provider-neutral requirements and integration review gates. The architecture boundary is defined in [`ARCHITECTURE.md`](ARCHITECTURE.md#system-design-at-a-glance); phase readiness and authorization are tracked in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md#phase-readiness-artifacts).
 

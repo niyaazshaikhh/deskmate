@@ -1,7 +1,7 @@
 # DeskMate Terms & Conditions (Draft)
 
 <!-- Navigation: [Overview](README.md) · [File index](PROJECT_MAP.md) · [Canonical rules](DeskMate_Context.md) · [Active phase](DEVELOPMENT_GUIDE.md) -->
-<!-- Project baseline: v0.1.0; Phase 1 — UI foundation (in progress); owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 is complete; live_desktop.py remains a user-tested prototype only, not the production application. -->
+<!-- Project baseline: v0.1.0; Phase 3 — UI states and accessibility (Awaiting user review; mock-only); owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 is complete; live_desktop.py remains a user-tested prototype only, not the production application. -->
 
 > **Draft for product and UI review — not approved legal terms.** The maintainer's legal name, contact address, governing law, effective date, and jurisdiction-specific consumer terms are not yet supplied. Review this document with a qualified lawyer for every intended release region, and verify every privacy/security statement against the shipped build before publication.
 

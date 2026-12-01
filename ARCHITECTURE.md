@@ -6,7 +6,7 @@
 
 The intended architecture is described in [Sections 6 and 13–16 of `DeskMate_Context.md`](DeskMate_Context.md#13-cross-platform-strategy). This file records verified repository structure and implementation decisions; it must not be treated as evidence that planned code already exists. Provider interfaces and catalog policy are in [`API.md`](API.md); phase gates and authorized next work are in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md).
 
-> **Baseline:** `v0.1.0` · Phase 1 — UI foundation (in progress) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved. Provider contracts are in [`API.md`](API.md); phase gates are in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md).
+> **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved. Provider contracts are in [`API.md`](API.md); phase gates are in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md).
 
 ## Current status
 

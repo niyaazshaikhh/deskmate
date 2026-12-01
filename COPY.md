@@ -4,7 +4,7 @@
 > [Overview](README.md) · [File index](PROJECT_MAP.md) · [Canonical rules](DeskMate_Context.md) · [Active phase](DEVELOPMENT_GUIDE.md)
 
 
-> **Baseline:** `v0.1.0` · Phase 1 — UI foundation (in progress) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
+> **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
 
 **Status:** Skeleton; copy is not yet approved. Use [`DeskMate_Context.md`](DeskMate_Context.md) for product rules and [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md) for the phase gate. Screen assets link to their copy sections through the [`DESIGN.md` crosswalk](DESIGN.md#screen-to-copy-crosswalk). Do not treat placeholder labels as final copy.
 

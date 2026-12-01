@@ -167,12 +167,12 @@ The owner approved the existing UI palette and Inter typography on 2026-11-30. P
 
 ## Window specification
 
-Known requirements from [Section 9 of DeskMate_Context.md](DeskMate_Context.md#9-window-and-layout-rules): a 960×540 (16:9) design frame; preserve 16:9 when sizing or resizing; center within roughly 60% of the usable work area; no maximize button; only Minimize and Close controls; never open full screen. The left-title/center-navigation/right-controls composition is owner-locked.
+Known requirements from [Section 9 of DeskMate_Context.md](DeskMate_Context.md#9-window-and-layout-rules): a 960×540 (16:9) design frame; preserve 16:9 when sizing or resizing; center within roughly 75% of the usable work area; no maximize button; only Minimize and Close controls; never open full screen. The larger 75% default is an owner-requested window-size update for pre-UI-lock review. The left-title/center-navigation/right-controls composition is owner-locked.
 
 | Property | Value | Status |
 |---|---|---|
 | Design bounds | 960×540 logical design coordinates on the reference canvas (16:9) | Owner-locked visual frame; not yet a runtime minimum |
-| Initial size | Centered at approximately 60% of primary usable work area, clamped to 768×432 minimum and monitor maximum, preserving 16:9 | Pure `WindowSizing.CalculateInitialBounds` helper; uses physical work-area pixels and screen scaling to calculate Avalonia logical bounds and centered pixel position |
+| Initial size | Centered at approximately 75% of primary usable work area (about 1120×630 logical on a 1494×840 usable work area), clamped to 768×432 minimum and monitor maximum, preserving 16:9 | Pure `WindowSizing.CalculateInitialBounds` helper; uses physical work-area pixels and screen scaling to calculate Avalonia logical bounds and centered pixel position |
 | Minimum size | **768×432 logical pixels** (16:9) | Runtime `MinWidth`/`MinHeight`; at 1280×720 physical, this becomes 768×432 at 100%, 960×540 at 125%, and 1152×648 at 150% |
 | Maximum size | Dynamic maximum: `MaxWidth = min(workAreaWidth / scale, (workAreaHeight / scale) × 16/9)`; `MaxHeight = MaxWidth × 9/16` | Derived from primary `Screen.WorkingArea`; resize clamping prevents exceeding it. Full-screen and maximize are disabled |
 | Resize behavior | Width-driven or height-driven changes preserve 16:9 and clamp to runtime bounds; nav group shifts inward below the 960×540 design width | Pure `WindowSizing.PreserveAspectRatio` helper is used by the Avalonia `SizeChanged` handler |
@@ -234,7 +234,7 @@ The 16:9 shell values are covered by the existing `WindowSizing` unit cases. Ove
 
 #### Verification limits and remaining review
 
-Debug and Release locked builds passed with zero warnings/errors, and the requested `dotnet test DeskMate.sln -p:RestoreLockedMode=true` passed all 46 tests. The requested native-window traversal/render check could not run: the Windows Computer Use bridge failed to connect twice before returning a window list. The 1280×720/100–150% matrix above is therefore source/layout and sizing-math evidence, not a screenshot-based confirmation of zero clipping or collision. The connecting indeterminate indicator remains paired with the visible “Connecting…” text. Avalonia 12.2's public `IPlatformSettings` API does not expose a reduced-motion preference, so dynamic OS preference switching remains an open platform/accessibility decision; nonessential app-authored control transitions are disabled unconditionally.
+Debug and Release locked builds passed with zero warnings/errors, and the requested `dotnet test DeskMate.sln -p:RestoreLockedMode=true` passed all 52 tests. The requested native-window traversal/render check could not run: the Windows Computer Use bridge failed to connect twice before returning a window list. The 1280×720/100–150% matrix above is therefore source/layout and sizing-math evidence, not a screenshot-based confirmation of zero clipping or collision. The connecting indeterminate indicator remains paired with the visible “Connecting…” text. Avalonia 12.2's public `IPlatformSettings` API does not expose a reduced-motion preference, so dynamic OS preference switching remains an open platform/accessibility decision; nonessential app-authored control transitions are disabled unconditionally.
 
 Copy review found no new user-facing copy/legal approval. `TERMS.md` remains a draft requiring legal review, the owner/contact/governing-law/effective-date fields remain open, and provider eligibility/policy copy remains fictional. The UI-lock gate is still awaiting owner review.
 
