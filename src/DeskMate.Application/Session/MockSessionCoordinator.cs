@@ -46,8 +46,21 @@ public sealed class MockSessionCoordinator
     private static readonly ConcurrentDictionary<string, long> ProviderCredentialRevisions = new(StringComparer.Ordinal);
     private readonly ActiveTimeTracker _activeTime = new();
     private readonly HashSet<string> _acknowledgedContexts = new(StringComparer.Ordinal);
+    private MockUiStateStore? _stateStore;
     private bool _recoveryFlow;
     private bool _hasBeenActive;
+
+    public MockSessionCoordinator()
+    {
+    }
+
+    public MockSessionCoordinator(MockUiStateStore? stateStore)
+    {
+        _stateStore = stateStore;
+    }
+
+    public void BindStateStore(MockUiStateStore stateStore) =>
+        _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
 
     public SessionState State { get; private set; } = SessionState.Idle;
     public SessionFailureCode? Failure { get; private set; }
@@ -64,7 +77,14 @@ public sealed class MockSessionCoordinator
     public TimeSpan ActiveElapsed(DateTimeOffset nowUtc) => _activeTime.ElapsedAt(nowUtc);
 
     /// <summary>Invalidates prior disclosure receipts after a provider mock key is successfully saved.</summary>
-    public static void NotifyProviderCredentialSaved(string? providerId)
+    public static void NotifyProviderCredentialSaved(string? providerId) =>
+        InvalidateProviderCredentialRevision(providerId);
+
+    /// <summary>Invalidates prior disclosure receipts after a provider mock key is removed.</summary>
+    public static void NotifyProviderCredentialRemoved(string? providerId) =>
+        InvalidateProviderCredentialRevision(providerId);
+
+    private static void InvalidateProviderCredentialRevision(string? providerId)
     {
         if (!string.IsNullOrWhiteSpace(providerId))
         {
@@ -428,6 +448,8 @@ public sealed class MockSessionCoordinator
         var model = MockModelCatalog.FindModel(SelectedModelId!)
             ?? throw new InvalidOperationException("The selected model is not in the mock catalog.");
         var provider = MockModelCatalog.Providers.First(item => item.Models.Any(candidate => candidate.Id == model.Id));
+        var revision = (_stateStore?.GetProviderCredentialRevision(provider.Id) ?? 0)
+            + ProviderCredentialRevisions.GetValueOrDefault(provider.Id);
         return new ProviderDisclosureContext(
             provider.Id,
             provider.DisplayName,
@@ -437,7 +459,7 @@ public sealed class MockSessionCoordinator
             microphoneEnabled,
             "Unverified",
             "https://example.com/",
-            ProviderCredentialRevisions.GetValueOrDefault(provider.Id),
+            revision,
             MockPolicyContextVersion);
     }
 

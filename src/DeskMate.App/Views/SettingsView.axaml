@@ -394,53 +394,43 @@
                 </Grid>
             </Border>
 
-            <!-- Row 2, Col 0: Provider API key -->
-            <Border Grid.Row="2" Grid.Column="0" Classes="content-card settings-card">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <Grid Grid.Column="0"
-                          ColumnDefinitions="20,*"
-                          RowDefinitions="Auto,Auto,Auto"
-                          ColumnSpacing="12"
-                          RowSpacing="4"
-                          VerticalAlignment="Center">
-                        <controls:LucideIcon Grid.Row="0" Grid.Column="0"
-                                             Width="20" Height="20"
-                                             IconData="{StaticResource IconKey}"
-                                             Foreground="{DynamicResource PrimaryTextBrush}"
-                                             VerticalAlignment="Center" />
-                        <TextBlock Grid.Row="0" Grid.Column="1"
-                                   Text="Provider API key"
+            <!-- Row 2, Col 0: Set up API key -->
+            <Button x:Name="SettingsApiSetupButton"
+                    Grid.Row="2" Grid.Column="0"
+                    Classes="settings-action-card"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch"
+                    Click="OnSetupApiClick"
+                    AutomationProperties.Name="Set up API key. View, edit, or add keys securely. No keys configured.">
+                <Grid ColumnDefinitions="20,*,Auto"
+                      ColumnSpacing="12"
+                      VerticalAlignment="Center">
+                    <controls:LucideIcon Grid.Column="0"
+                                         Width="20" Height="20"
+                                         IconData="{StaticResource IconKey}"
+                                         Foreground="{DynamicResource PrimaryTextBrush}"
+                                         VerticalAlignment="Top"
+                                         Margin="0,2,0,0"
+                                         IsHitTestVisible="False" />
+                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Text="Set up API key"
                                    FontSize="15"
                                    FontWeight="SemiBold"
-                                   VerticalAlignment="Center" />
-                        <TextBlock Grid.Row="1" Grid.Column="1"
-                                   Text="Add or replace a key securely"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                        <TextBlock x:Name="ApiKeyCardStatusText"
+                                   Text="View, edit, or add keys securely · No keys configured"
                                    FontSize="12"
                                    Foreground="{DynamicResource SecondaryTextBrush}"
                                    TextWrapping="Wrap" />
-                        <TextBlock x:Name="ApiKeyFeedback"
-                                   Grid.Row="2" Grid.Column="1"
-                                   FontSize="11"
-                                   Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
-                                   IsVisible="False"
-                                   TextWrapping="Wrap" />
-                    </Grid>
-
-                    <Button x:Name="SettingsApiSetupButton"
-                            Grid.Column="1"
-                            Classes="phase-primary compact-action"
-                            Width="134"
-                            Height="34"
-                            CornerRadius="17"
-                            Padding="14,0"
-                            FontSize="12"
-                            FontWeight="SemiBold"
-                            VerticalAlignment="Center"
-                            Content="Setup for API"
-                            Click="OnSetupApiClick"
-                            AutomationProperties.Name="Open Setup for API dialog" />
+                    </StackPanel>
+                    <controls:LucideIcon Grid.Column="2"
+                                         Width="16" Height="16"
+                                         IconData="{StaticResource IconChevronRight}"
+                                         Foreground="{DynamicResource TertiaryTextBrush}"
+                                         VerticalAlignment="Center"
+                                         IsHitTestVisible="False" />
                 </Grid>
-            </Border>
+            </Button>
 
             <!-- Row 2, Col 1: Session icon opacity -->
             <Border Grid.Row="2" Grid.Column="1" Classes="content-card settings-card">
@@ -504,6 +494,78 @@
         <Style Selector="Border.settings-card">
             <Setter Property="Padding" Value="20,16" />
             <Setter Property="CornerRadius" Value="16" />
+        </Style>
+        <Style Selector="Button.settings-action-card">
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Padding" Value="20,16" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="PART_Border"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter x:Name="PART_ContentPresenter"
+                                          Background="Transparent"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.settings-action-card /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.settings-action-card:pointerover">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.settings-action-card:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.settings-action-card:pressed">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.settings-action-card:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.settings-action-card:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.settings-action-card:disabled">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
         </Style>
         <Style Selector="Border.shortcut-keycap">
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />

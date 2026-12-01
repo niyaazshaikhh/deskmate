@@ -54,6 +54,7 @@ public partial class HomeView : UserControl
         _sharedState.SettingsChanged -= OnSharedSettingsChanged;
         _sharedState = sharedState;
         _sharedState.SettingsChanged += OnSharedSettingsChanged;
+        _session.BindStateStore(_sharedState);
         ApplySharedSettings(_sharedState.Settings);
     }
 
@@ -120,8 +121,13 @@ public partial class HomeView : UserControl
     }
     private string? SelectedMockProviderId => ResolveProviderId(SelectedMockModelId);
     private CaptureSource MockSource => (MockSourceSelector.SelectedItem as ComboBoxItem)?.Tag is CaptureSource source ? source : CaptureSource.Window;
-    private bool MockCredentialAvailable => MockCredentialToggle.IsChecked == true || MockCredentialAvailability.IsConfigured(SelectedMockProviderId);
+    private bool MockCredentialAvailable => IsCredentialAvailable(SelectedMockProviderId);
     private bool MockMicrophoneEnabled => MockMicrophoneToggle.IsChecked == true;
+
+    private bool IsCredentialAvailable(string? providerId) =>
+        MockCredentialToggle.IsChecked == true ||
+        _sharedState.HasConfiguredCredential(providerId) ||
+        MockCredentialAvailability.IsConfigured(providerId);
 
     private void OnSessionCapsuleClick(object? sender, RoutedEventArgs e)
     {
@@ -145,8 +151,7 @@ public partial class HomeView : UserControl
         _selectedSource = captureSource;
         var modelId = EffectiveSelectedModelId;
         var providerId = ResolveProviderId(modelId);
-        var credentialAvailable = !forceMissingCredential &&
-            (MockCredentialToggle.IsChecked == true || MockCredentialAvailability.IsConfigured(providerId));
+        var credentialAvailable = !forceMissingCredential && IsCredentialAvailable(providerId);
         var outcome = _session.BeginPreflight(
             modelId,
             credentialAvailable,
@@ -157,9 +162,10 @@ public partial class HomeView : UserControl
         switch (outcome)
         {
             case SessionPreflightOutcome.ApiSetupRequired:
-                _stateSwitcherMessage = "Preflight stayed Idle. Open Settings → Setup for API; this mock does not save credentials.";
+                _stateSwitcherMessage = "Preflight stayed Idle. Open Set up API key; this mock does not connect or store real credentials.";
+                RenderSessionState();
                 await OpenSettingsApiSetupAsync(providerId);
-                break;
+                return;
             case SessionPreflightOutcome.ModelSelectionRequired:
                 _stateSwitcherMessage = "Preflight stayed Idle. Choose a default model before continuing.";
                 _navigate("Model");
@@ -386,9 +392,9 @@ public partial class HomeView : UserControl
         switch (action)
         {
             case "setup-api":
-                _stateSwitcherMessage = "Open Settings → Setup for API. Key setup remains a mock and cannot create a credential.";
-                await OpenSettingsApiSetupAsync();
-                break;
+                _stateSwitcherMessage = "Opened Set up API key. Key setup remains a mock and cannot create a real credential.";
+                await OpenSettingsApiSetupAsync(ResolveProviderId(EffectiveSelectedModelId));
+                return;
             case "model":
                 _navigate("Model");
                 break;
@@ -422,13 +428,28 @@ public partial class HomeView : UserControl
 
     private async Task OpenSettingsApiSetupAsync(string? preferredProviderId = null)
     {
-        var owner = TopLevel.GetTopLevel(this) as Window;
-        _navigate("Settings");
-        if (owner is not null)
+        if (TopLevel.GetTopLevel(this) is not Window owner)
         {
-            await new ApiKeySetupDialog(MockModelCatalog.Providers, preferredProviderId).ShowDialog<bool>(owner);
-            owner.FindControl<Button>("SettingsApiSetupButton")?.Focus();
+            return;
         }
+
+        var saved = await new ApiKeySetupDialog(_sharedState, preferredProviderId, startInAddMode: true).ShowDialog<bool>(owner);
+        var activeProviderId = preferredProviderId ?? ResolveProviderId(EffectiveSelectedModelId);
+        if (saved && IsCredentialAvailable(activeProviderId))
+        {
+            if (_session.State == SessionState.Idle && _session.Failure == SessionFailureCode.CredentialRequired)
+            {
+                _session.ClearIdleFailure();
+            }
+
+            _stateSwitcherMessage = "Mock provider key configured. Select Start Session to continue.";
+            RenderSessionState();
+            StartSessionButton.Focus();
+            return;
+        }
+
+        RenderSessionState();
+        (_firstRecoveryAction ?? StartSessionButton).Focus();
     }
 
     private void BeginMockConnectionAfterTransition()
@@ -447,7 +468,7 @@ public partial class HomeView : UserControl
                 "IconKey",
                 "Set up a provider key",
                 "A provider credential is required before a session can start. This mock stays in Idle and does not open a source picker or contact a provider.",
-                new[] { ("Setup for API", "setup-api", false) }),
+                new[] { ("Set up API key", "setup-api", false) }),
             SessionFailureCode.ModelRequired => (
                 "IconModel",
                 "Choose a model first",

@@ -156,6 +156,85 @@ public sealed class SessionStateMachineTests
     }
 
     [Fact]
+    public void RemovingProviderMockApiKey_InvalidatesOnlyThatProvidersDisclosureAcknowledgement()
+    {
+        var coordinator = CreateAtSourceSelection();
+
+        Assert.True(coordinator.ChooseSource(CaptureSource.Window, microphoneEnabled: false));
+        coordinator.ConfirmDisclosure();
+        coordinator.CompleteMockConnection(StartUtc.AddSeconds(1));
+        coordinator.BeginStopping(StartUtc.AddSeconds(2));
+        coordinator.CompleteStopping();
+
+        _ = coordinator.BeginPreflight("example-b-guided", true, CaptureSource.Window, false, StartUtc.AddSeconds(3));
+        Assert.True(coordinator.ChooseSource(CaptureSource.Window, microphoneEnabled: false));
+        coordinator.ConfirmDisclosure();
+        coordinator.CompleteMockConnection(StartUtc.AddSeconds(4));
+        coordinator.BeginStopping(StartUtc.AddSeconds(5));
+        coordinator.CompleteStopping();
+
+        MockSessionCoordinator.NotifyProviderCredentialRemoved("example-provider-b");
+
+        _ = coordinator.BeginPreflight("example-a-guided", true, CaptureSource.Window, false, StartUtc.AddSeconds(6));
+        Assert.False(coordinator.ChooseSource(CaptureSource.Window, microphoneEnabled: false));
+        coordinator.CancelDisclosure();
+
+        _ = coordinator.BeginPreflight("example-b-guided", true, CaptureSource.Window, false, StartUtc.AddSeconds(7));
+        Assert.True(coordinator.ChooseSource(CaptureSource.Window, microphoneEnabled: false));
+    }
+
+    [Fact]
+    public void StoreCredentialReplaceAndRemove_InvalidateTargetDisclosureAndTriggerPreflightSetup()
+    {
+        var store = new DeskMate.Application.MockUiStateStore();
+        store.SaveMockProviderCredential("example-provider-a");
+        store.SaveMockProviderCredential("example-provider-b");
+
+        var coordinator = new MockSessionCoordinator(store);
+
+        Assert.Equal(
+            SessionPreflightOutcome.SourceSelectionRequired,
+            coordinator.BeginPreflight("example-a-guided", store.HasConfiguredCredential("example-provider-a"), CaptureSource.Window, false, StartUtc));
+        Assert.True(coordinator.ChooseSource(CaptureSource.Window, false));
+        coordinator.ConfirmDisclosure();
+        coordinator.CompleteMockConnection(StartUtc.AddSeconds(1));
+        coordinator.BeginStopping(StartUtc.AddSeconds(2));
+        coordinator.CompleteStopping();
+
+        Assert.Equal(
+            SessionPreflightOutcome.SourceSelectionRequired,
+            coordinator.BeginPreflight("example-b-guided", store.HasConfiguredCredential("example-provider-b"), CaptureSource.Window, false, StartUtc.AddSeconds(3)));
+        Assert.True(coordinator.ChooseSource(CaptureSource.Window, false));
+        coordinator.ConfirmDisclosure();
+        coordinator.CompleteMockConnection(StartUtc.AddSeconds(4));
+        coordinator.BeginStopping(StartUtc.AddSeconds(5));
+        coordinator.CompleteStopping();
+
+        store.SaveMockProviderCredential("example-provider-a");
+
+        _ = coordinator.BeginPreflight("example-a-guided", store.HasConfiguredCredential("example-provider-a"), CaptureSource.Window, false, StartUtc.AddSeconds(6));
+        Assert.True(coordinator.ChooseSource(CaptureSource.Window, false));
+        coordinator.CancelDisclosure();
+
+        _ = coordinator.BeginPreflight("example-b-guided", store.HasConfiguredCredential("example-provider-b"), CaptureSource.Window, false, StartUtc.AddSeconds(7));
+        Assert.False(coordinator.ChooseSource(CaptureSource.Window, false));
+        coordinator.CancelDisclosure();
+
+        Assert.True(store.RemoveMockProviderCredential("example-provider-b"));
+        Assert.Equal(
+            SessionPreflightOutcome.ApiSetupRequired,
+            coordinator.BeginPreflight("example-b-guided", store.HasConfiguredCredential("example-provider-b"), CaptureSource.Window, false, StartUtc.AddSeconds(8)));
+        Assert.Equal(SessionState.Idle, coordinator.State);
+        Assert.Equal(SessionFailureCode.CredentialRequired, coordinator.Failure);
+
+        store.SaveMockProviderCredential("example-provider-b");
+        Assert.Equal(
+            SessionPreflightOutcome.SourceSelectionRequired,
+            coordinator.BeginPreflight("example-b-guided", store.HasConfiguredCredential("example-provider-b"), CaptureSource.Window, false, StartUtc.AddSeconds(9)));
+        Assert.True(coordinator.ChooseSource(CaptureSource.Window, false));
+    }
+
+    [Fact]
     public void ConnectionFailureBeforeActive_ReturnsToIdleWithoutStartingTimer()
     {
         var coordinator = CreateAtSourceSelection();

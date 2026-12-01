@@ -3,12 +3,29 @@ using DeskMate.Domain;
 namespace DeskMate.Application;
 
 /// <summary>
-/// In-memory Phase 2 state shared by Model, Capture, and Settings. It does not persist preferences,
-/// register shortcuts, connect to providers, or capture content.
+/// Non-secret metadata describing a provider credential configured in mock storage.
+/// Never stores, exposes, or derives from raw API key characters or length.
+/// </summary>
+public sealed record ConfiguredProviderCredential(
+    string ProviderId,
+    string ProviderDisplayName,
+    long Revision,
+    string MaskedPlaceholder = ConfiguredProviderCredential.FixedMaskPlaceholder,
+    string StatusLabel = ConfiguredProviderCredential.DefaultStatusLabel)
+{
+    public const string FixedMaskPlaceholder = "••••••••";
+    public const string DefaultStatusLabel = "Configured · Stored in OS credential store";
+}
+
+/// <summary>
+/// In-memory Phase 2/3 state shared by Home, Model, Capture, History, and Settings. It does not persist
+/// preferences, register shortcuts, store real credentials, connect to providers, or capture content.
 /// </summary>
 public sealed class MockUiStateStore
 {
     private readonly object _sync = new();
+    private readonly Dictionary<string, ConfiguredProviderCredential> _configuredCredentials = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, long> _providerCredentialRevisions = new(StringComparer.Ordinal);
     private AppSettings _settings = AppSettings.Defaults;
 
     public AppSettings Settings
@@ -24,6 +41,129 @@ public sealed class MockUiStateStore
 
     public IReadOnlyList<ProviderCatalogEntry> Providers => MockModelCatalog.Providers;
     public IReadOnlyList<HistoryRecord> History => HistoryRetention.RetainRecent(MockHistory.Records, MockHistory.SnapshotUtc);
+
+    public IReadOnlyList<ConfiguredProviderCredential> ConfiguredCredentials
+    {
+        get
+        {
+            lock (_sync)
+            {
+                var ordered = new List<ConfiguredProviderCredential>();
+                foreach (var provider in MockModelCatalog.Providers)
+                {
+                    if (_configuredCredentials.TryGetValue(provider.Id, out var entry))
+                    {
+                        ordered.Add(entry);
+                    }
+                }
+
+                return ordered;
+            }
+        }
+    }
+
+    public event Action<AppSettings>? SettingsChanged;
+    public event Action? CredentialsChanged;
+
+    public bool HasConfiguredCredential(string? providerId)
+    {
+        if (string.IsNullOrWhiteSpace(providerId))
+        {
+            return false;
+        }
+
+        lock (_sync)
+        {
+            return _configuredCredentials.ContainsKey(providerId);
+        }
+    }
+
+    public ConfiguredProviderCredential? FindConfiguredCredential(string? providerId)
+    {
+        if (string.IsNullOrWhiteSpace(providerId))
+        {
+            return null;
+        }
+
+        lock (_sync)
+        {
+            return _configuredCredentials.TryGetValue(providerId, out var entry) ? entry : null;
+        }
+    }
+
+    public long GetProviderCredentialRevision(string? providerId)
+    {
+        if (string.IsNullOrWhiteSpace(providerId))
+        {
+            return 0;
+        }
+
+        lock (_sync)
+        {
+            return _providerCredentialRevisions.GetValueOrDefault(providerId);
+        }
+    }
+
+    public IReadOnlyList<ProviderCatalogEntry> GetUnconfiguredProviders()
+    {
+        lock (_sync)
+        {
+            return MockModelCatalog.Providers
+                .Where(provider => !_configuredCredentials.ContainsKey(provider.Id))
+                .ToArray();
+        }
+    }
+
+    /// <summary>
+    /// Records non-secret configuration metadata for a reviewed catalog provider after mock format
+    /// checks pass, leaving unrelated providers untouched and advancing only this provider's revision.
+    /// </summary>
+    public ConfiguredProviderCredential SaveMockProviderCredential(string providerId)
+    {
+        var provider = MockModelCatalog.Providers.FirstOrDefault(item => StringComparer.Ordinal.Equals(item.Id, providerId))
+            ?? throw new ArgumentException("The provider is not in the reviewed mock catalog.", nameof(providerId));
+
+        ConfiguredProviderCredential saved;
+        lock (_sync)
+        {
+            var nextRevision = _providerCredentialRevisions.GetValueOrDefault(provider.Id) + 1;
+            _providerCredentialRevisions[provider.Id] = nextRevision;
+            saved = new ConfiguredProviderCredential(provider.Id, provider.DisplayName, nextRevision);
+            _configuredCredentials[provider.Id] = saved;
+        }
+
+        CredentialsChanged?.Invoke();
+        return saved;
+    }
+
+    /// <summary>
+    /// Removes only the specified provider's local mock credential and advances its revision so any
+    /// prior disclosure acknowledgements require re-confirmation on the next session.
+    /// </summary>
+    public bool RemoveMockProviderCredential(string? providerId)
+    {
+        if (string.IsNullOrWhiteSpace(providerId))
+        {
+            return false;
+        }
+
+        bool removed;
+        lock (_sync)
+        {
+            removed = _configuredCredentials.Remove(providerId);
+            if (removed)
+            {
+                _providerCredentialRevisions[providerId] = _providerCredentialRevisions.GetValueOrDefault(providerId) + 1;
+            }
+        }
+
+        if (removed)
+        {
+            CredentialsChanged?.Invoke();
+        }
+
+        return removed;
+    }
 
     public void SelectModelFromModelPage(string modelId, ExtendedThinkingLevel? thinkingLevel = null) =>
         SetDefaultModelFromSettings(modelId, thinkingLevel);
@@ -61,8 +201,6 @@ public sealed class MockUiStateStore
     public void SetCloseBehavior(CloseBehavior behavior) => Update(settings => settings with { CloseBehavior = behavior });
 
     public void SetShortcut(SessionShortcut shortcut) => Update(settings => settings with { Shortcut = shortcut });
-
-    public event Action<AppSettings>? SettingsChanged;
 
     public void SetSessionIconOpacity(int percent) =>
         Update(settings => settings with { SessionIconOpacity = new OpacityPercent(percent) });

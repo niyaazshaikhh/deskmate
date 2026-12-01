@@ -2,10 +2,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:DeskMate.App.Controls"
         x:Class="DeskMate.App.Views.Dialogs.ApiKeySetupDialog"
-        Title="Set up API"
-        Width="504"
-        Height="624"
-        MinHeight="444"
+        Title="Set up API key"
+        Width="540"
+        Height="600"
+        MinHeight="430"
         CanResize="False"
         CanMaximize="False"
         WindowDecorations="None"
@@ -19,102 +19,421 @@
             Background="{DynamicResource WindowSurfaceBrush}"
             BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="1"
-            CornerRadius="18"
+            CornerRadius="16"
             Padding="22">
-        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
-            <Grid Grid.Row="0" ColumnDefinitions="24,*,36" ColumnSpacing="10" PointerPressed="OnHeaderPointerPressed">
-                <controls:LucideIcon Classes="api-title-icon" IconData="{StaticResource IconKey}" VerticalAlignment="Center" />
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="14">
+            <Grid Grid.Row="0"
+                  ColumnDefinitions="22,*,34"
+                  ColumnSpacing="12"
+                  Background="Transparent"
+                  PointerPressed="OnHeaderPointerPressed">
+                <controls:LucideIcon Grid.Column="0"
+                                     Width="22"
+                                     Height="22"
+                                     IconData="{StaticResource IconKey}"
+                                     Foreground="{DynamicResource PrimaryTextBrush}"
+                                     VerticalAlignment="Top"
+                                     Margin="0,3,0,0"
+                                     IsHitTestVisible="False" />
                 <StackPanel Grid.Column="1" Spacing="4">
-                    <TextBlock Text="Set up API" FontSize="21" FontWeight="SemiBold" />
-                    <TextBlock Text="Add or replace a provider key for DeskMate."
-                               FontSize="13"
+                    <TextBlock x:Name="DialogTitleText"
+                               Text="Set up API key"
+                               FontSize="20"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                    <TextBlock x:Name="DialogSubtitleText"
+                               Text="Manage API keys for reviewed providers. Stored keys are never shown."
+                               FontSize="12.5"
                                Foreground="{DynamicResource SecondaryTextBrush}"
                                TextWrapping="Wrap" />
                 </StackPanel>
-                <Button x:Name="CloseButton" Grid.Column="2" Classes="api-close-button" VerticalAlignment="Center" ToolTip.Tip="Close setup" AutomationProperties.Name="Close API key setup dialog" Click="OnCloseClick">
-                    <controls:LucideIcon Classes="api-close-icon" IconData="{StaticResource IconClose}" />
+                <Button x:Name="CloseButton"
+                        Grid.Column="2"
+                        Classes="api-close-button"
+                        VerticalAlignment="Top"
+                        ToolTip.Tip="Close"
+                        AutomationProperties.Name="Close Set up API key dialog"
+                        Click="OnCloseClick">
+                    <controls:LucideIcon Width="16"
+                                         Height="16"
+                                         IconData="{StaticResource IconClose}"
+                                         Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                         IsHitTestVisible="False" />
                 </Button>
             </Grid>
 
-            <ScrollViewer x:Name="ApiSetupContentScroll" Grid.Row="1" Focusable="True" IsTabStop="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Provider and API key setup fields">
-                <StackPanel Spacing="14">
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="Provider" FontSize="13" FontWeight="Medium" />
-                        <ComboBox x:Name="ProviderSelector" Classes="form-select" AutomationProperties.Name="Provider" />
-                        <TextBlock Text="Fictional provider examples for this mock. No provider is connected." FontSize="11" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" TextWrapping="Wrap" />
-                    </StackPanel>
-
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="API key" FontSize="13" FontWeight="Medium" />
-                        <TextBox x:Name="ApiKeyInput" Classes="form-input" PasswordChar="●" MinHeight="42" PlaceholderText="Enter API key" AutomationProperties.Name="API key (masked)" />
-                        <TextBlock Text="The key stays masked. Mock format checks never contact a provider or store the key." FontSize="11" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" TextWrapping="Wrap" />
-                    </StackPanel>
-
-                    <Border Background="{DynamicResource MutedSurfaceBrush}" CornerRadius="12" Padding="12">
-                        <Grid ColumnDefinitions="22,*" ColumnSpacing="9">
-                            <controls:LucideIcon Classes="api-secure-icon" IconData="{StaticResource IconShieldCheck}" VerticalAlignment="Top" />
-                            <StackPanel Grid.Column="1" Spacing="4">
-                                <TextBlock Text="Secure credential storage" FontSize="13" FontWeight="SemiBold" />
-                                <TextBlock Text="The intended storage location is your operating system’s secure credential store. Keys are not written to app settings or logs. This mock does not save keys."
+            <ScrollViewer x:Name="ApiSetupContentScroll"
+                          Grid.Row="1"
+                          Focusable="True"
+                          IsTabStop="True"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          AutomationProperties.Name="Provider API key manager content">
+                <StackPanel Spacing="0">
+                    <!-- List View (primary manager view) -->
+                    <StackPanel x:Name="ListViewPanel" Spacing="14">
+                        <Border x:Name="ListFeedbackBanner"
+                                Classes="dialog-feedback-banner"
+                                CornerRadius="12"
+                                Padding="12"
+                                IsVisible="False">
+                            <Grid ColumnDefinitions="18,*" ColumnSpacing="10">
+                                <controls:LucideIcon x:Name="ListFeedbackIcon"
+                                                     Grid.Column="0"
+                                                     Width="18"
+                                                     Height="18"
+                                                     IconData="{StaticResource IconCheckCircle}"
+                                                     Foreground="{DynamicResource SuccessBrush}"
+                                                     VerticalAlignment="Top"
+                                                     Margin="0,1,0,0" />
+                                <TextBlock x:Name="ListFeedbackText"
+                                           Grid.Column="1"
                                            FontSize="12"
-                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                           Foreground="{DynamicResource PrimaryTextBrush}"
                                            TextWrapping="Wrap" />
+                            </Grid>
+                        </Border>
+
+                        <Border x:Name="EmptyStatePanel"
+                                Background="{DynamicResource MutedSurfaceBrush}"
+                                BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="14"
+                                Padding="24,26"
+                                IsVisible="False">
+                            <StackPanel Spacing="10" HorizontalAlignment="Center">
+                                <controls:LucideIcon Width="26"
+                                                     Height="26"
+                                                     IconData="{StaticResource IconKey}"
+                                                     Foreground="{DynamicResource SecondaryTextBrush}"
+                                                     HorizontalAlignment="Center" />
+                                <TextBlock Text="No API keys configured yet"
+                                           FontSize="15"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                           HorizontalAlignment="Center" />
+                                <TextBlock Text="Add a key for one of the reviewed providers shipped with DeskMate. Stored keys are masked and never shown again."
+                                           FontSize="12.5"
+                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                           TextAlignment="Center"
+                                           TextWrapping="Wrap"
+                                           MaxWidth="360" />
+                                <Button x:Name="EmptyAddApiKeyButton"
+                                        Classes="phase-primary dialog-pill-button"
+                                        Content="Add API key"
+                                        Margin="0,4,0,0"
+                                        HorizontalAlignment="Center"
+                                        Click="OnAddApiKeyClick"
+                                        AutomationProperties.Name="Add API key" />
                             </StackPanel>
-                        </Grid>
-                    </Border>
+                        </Border>
 
-                    <TextBlock Text="The selected provider would receive the key for validation; any possible charge would be shown first. This mock sends nothing."
-                               FontSize="12"
-                               Foreground="{DynamicResource SecondaryTextBrush}"
-                               TextWrapping="Wrap" />
+                        <StackPanel x:Name="ConfiguredKeysPanel" Spacing="10">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Grid.Column="0"
+                                           Text="Configured providers"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                           VerticalAlignment="Center" />
+                                <Border Grid.Column="1"
+                                        Height="22"
+                                        CornerRadius="11"
+                                        Background="{DynamicResource MutedSurfaceBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}"
+                                        BorderThickness="1"
+                                        Padding="10,0">
+                                    <TextBlock x:Name="ConfiguredCountText"
+                                               Text="0 configured"
+                                               FontSize="11"
+                                               FontWeight="Medium"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               VerticalAlignment="Center" />
+                                </Border>
+                            </Grid>
 
-                    <TextBlock x:Name="SaveFeedback" Classes="api-validation-message" IsVisible="False" FontSize="12" TextWrapping="Wrap" />
+                            <StackPanel x:Name="ConfiguredProvidersList" Spacing="10" />
+
+                            <TextBlock Text="Removing a key clears only DeskMate's local reference and requires fresh session disclosure. Complete key revocation directly in your provider's dashboard."
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
+                                       TextWrapping="Wrap" />
+
+                            <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,4,0,0">
+                                <Button x:Name="AddApiKeyButton"
+                                        Classes="phase-primary dialog-pill-button"
+                                        Content="Add API key"
+                                        Click="OnAddApiKeyClick"
+                                        AutomationProperties.Name="Add API key" />
+                                <TextBlock x:Name="AllProvidersConfiguredHint"
+                                           Text="All reviewed providers have keys configured. Use Edit to replace a key."
+                                           FontSize="11.5"
+                                           Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
+                                           VerticalAlignment="Center"
+                                           TextWrapping="Wrap"
+                                           MaxWidth="320"
+                                           IsVisible="False" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Add / Edit Form View (in-place switch) -->
+                    <StackPanel x:Name="FormViewPanel" Spacing="14" IsVisible="False">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Provider"
+                                       FontSize="13"
+                                       FontWeight="Medium"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ComboBox x:Name="ProviderSelector"
+                                      Classes="form-select"
+                                      HorizontalAlignment="Stretch"
+                                      AutomationProperties.Name="Provider" />
+                            <TextBlock x:Name="ProviderHelperText"
+                                       Text="Fictional provider examples for this mock. No provider is connected."
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock x:Name="ApiKeyFieldLabel"
+                                       Text="API key"
+                                       FontSize="13"
+                                       FontWeight="Medium"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <TextBox x:Name="ApiKeyInput"
+                                     Classes="form-input"
+                                     PasswordChar="●"
+                                     MinHeight="42"
+                                     PlaceholderText="Enter API key"
+                                     AutomationProperties.Name="API key (masked)" />
+                            <TextBlock Text="The key stays masked and cannot be revealed after saving. Mock format checks never contact a provider."
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <Border Background="{DynamicResource MutedSurfaceBrush}"
+                                BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="12"
+                                Padding="12">
+                            <Grid ColumnDefinitions="22,*" ColumnSpacing="10">
+                                <controls:LucideIcon Grid.Column="0"
+                                                     Width="22"
+                                                     Height="22"
+                                                     IconData="{StaticResource IconShieldCheck}"
+                                                     Foreground="{DynamicResource SuccessBrush}"
+                                                     VerticalAlignment="Top" />
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="Secure credential storage"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock Text="DeskMate stores this key in your operating system's secure credential store. It is not written to app settings or logs."
+                                               FontSize="12"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               TextWrapping="Wrap" />
+                                    <TextBlock Text="Mock preview: no real credential vault entry or network request is made."
+                                               FontSize="11"
+                                               Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <TextBlock Text="The selected provider receives the key for validation; any possible charge is shown first."
+                                   FontSize="12"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextWrapping="Wrap" />
+
+                        <TextBlock x:Name="SaveFeedback"
+                                   Classes="api-validation-message"
+                                   IsVisible="False"
+                                   FontSize="12"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
 
-            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,2,0,0">
-                <Button Classes="phase-secondary api-footer-button" Content="Cancel" Click="OnCancelClick" AutomationProperties.Name="Cancel API setup" />
-                <Button x:Name="SaveButton" Classes="phase-primary api-footer-button" Content="Save API Key" Click="OnSaveClick" AutomationProperties.Name="Save API key (mock only)" />
-            </StackPanel>
+            <Grid Grid.Row="2" Margin="0,2,0,0">
+                <Grid x:Name="ListFooterPanel">
+                    <Button x:Name="DoneButton"
+                            Classes="phase-secondary dialog-footer-button"
+                            HorizontalAlignment="Right"
+                            Content="Done"
+                            Click="OnDoneClick"
+                            AutomationProperties.Name="Done managing API keys" />
+                </Grid>
+
+                <Grid x:Name="FormFooterPanel" ColumnDefinitions="Auto,*,Auto" IsVisible="False">
+                    <Button x:Name="FormBackButton"
+                            Grid.Column="0"
+                            Classes="phase-secondary dialog-footer-button"
+                            Content="← Back"
+                            Click="OnFormBackClick"
+                            AutomationProperties.Name="Back to API key list" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="FormCancelButton"
+                                Classes="phase-secondary dialog-footer-button"
+                                Content="Cancel"
+                                Click="OnCancelClick"
+                                AutomationProperties.Name="Cancel API key setup" />
+                        <Button x:Name="SaveButton"
+                                Classes="phase-primary dialog-footer-button"
+                                Content="Save"
+                                Click="OnSaveClick"
+                                AutomationProperties.Name="Save API key (mock only)" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
         </Grid>
     </Border>
 
     <Window.Styles>
+        <Style Selector="Border.dialog-feedback-banner">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
         <Style Selector="Button.api-close-button">
-            <Setter Property="Width" Value="36" />
-            <Setter Property="Height" Value="36" />
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+        </Style>
+        <Style Selector="Button.api-close-button /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
         </Style>
         <Style Selector="Button.api-close-button:pointerover">
             <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         </Style>
-        <Style Selector="Button.api-close-button:focus">
+        <Style Selector="Button.api-close-button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.api-close-button:pressed">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.api-close-button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.api-close-button:focus-visible">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderThickness" Value="1" />
         </Style>
-        <Style Selector="controls|LucideIcon.api-title-icon, controls|LucideIcon.api-secure-icon">
-            <Setter Property="Width" Value="24" />
-            <Setter Property="Height" Value="24" />
-            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+        <Style Selector="Button.api-close-button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
         </Style>
-        <Style Selector="controls|LucideIcon.api-secure-icon">
-            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+
+        <Style Selector="Button.dialog-pill-button">
+            <Setter Property="MinWidth" Value="116" />
+            <Setter Property="Height" Value="38" />
+            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="CornerRadius" Value="19" />
+            <Setter Property="Padding" Value="18,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
-        <Style Selector="controls|LucideIcon.api-close-icon">
-            <Setter Property="Width" Value="20" />
-            <Setter Property="Height" Value="20" />
-            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+        <Style Selector="Button.dialog-footer-button">
+            <Setter Property="MinWidth" Value="94" />
+            <Setter Property="Height" Value="38" />
+            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="CornerRadius" Value="19" />
+            <Setter Property="Padding" Value="18,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Medium" />
         </Style>
-        <Style Selector="Button.api-footer-button">
-            <Setter Property="MinWidth" Value="98" />
-            <Setter Property="Height" Value="40" />
-            <Setter Property="CornerRadius" Value="20" />
+        <Style Selector="Button.dialog-row-action">
+            <Setter Property="MinWidth" Value="64" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Padding" Value="14,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
         </Style>
+        <Style Selector="Button.dialog-danger-action">
+            <Setter Property="MinWidth" Value="74" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Padding" Value="14,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="PART_Border"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter x:Name="PART_ContentPresenter"
+                                          Background="Transparent"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.dialog-danger-action /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.dialog-danger-action:pointerover">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.dialog-danger-action:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.dialog-danger-action:pressed">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.dialog-danger-action:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.dialog-danger-action:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+
         <Style Selector="TextBlock.api-validation-message">
             <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
         </Style>

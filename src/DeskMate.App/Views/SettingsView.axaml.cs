@@ -37,6 +37,10 @@ public partial class SettingsView : UserControl
             _captureHasFocus = false;
             DetachShortcutHandlers();
             CloseTemporaryOpacityPreview();
+            if (_state is not null)
+            {
+                _state.CredentialsChanged -= OnCredentialsChanged;
+            }
         };
         ShortcutCaptureBox.GotFocus += (_, _) =>
         {
@@ -54,13 +58,31 @@ public partial class SettingsView : UserControl
 
     public void Initialize(MockUiStateStore state, Window owner)
     {
+        if (_state is not null)
+        {
+            _state.CredentialsChanged -= OnCredentialsChanged;
+        }
+
         _state = state;
+        _state.CredentialsChanged += OnCredentialsChanged;
         _owner = owner;
         _initializing = true;
         PopulateModelOptions();
         PopulateCaptureOptions();
         ApplyState();
         _initializing = false;
+    }
+
+    private void OnCredentialsChanged()
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            UpdateApiKeyCardSummary();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(UpdateApiKeyCardSummary);
+        }
     }
 
     public void FocusKeyboardShortcutEdit()
@@ -114,6 +136,7 @@ public partial class SettingsView : UserControl
         OpacitySlider.Value = opacityPercent;
         OpacityValueText.Text = $"{opacityPercent}%";
         UpdateFloatingOpacityPreview(opacityPercent, startAdjustmentPreview: false);
+        UpdateApiKeyCardSummary();
     }
 
     private async void OnModelSelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -371,15 +394,30 @@ public partial class SettingsView : UserControl
 
     private async void OnSetupApiClick(object? sender, RoutedEventArgs e)
     {
-        var dialog = new ApiKeySetupDialog(_state.Providers);
-        if (await dialog.ShowDialog<bool>(_owner))
-        {
-            ApiKeyFeedback.Text = "Mock format accepted. No key was sent or stored; provider availability is simulated for this preview.";
-            ApiKeyFeedback.IsVisible = true;
-        }
-
+        var dialog = new ApiKeySetupDialog(_state);
+        await dialog.ShowDialog<bool>(_owner);
+        UpdateApiKeyCardSummary();
         SettingsApiSetupButton.Focus();
     }
+
+    private void UpdateApiKeyCardSummary()
+    {
+        if (_state is null)
+        {
+            return;
+        }
+
+        var statusText = FormatApiKeyCardStatus(_state.ConfiguredCredentials.Count);
+        ApiKeyCardStatusText.Text = statusText;
+        AutomationProperties.SetName(SettingsApiSetupButton, $"Set up API key. {statusText}");
+    }
+
+    public static string FormatApiKeyCardStatus(int configuredProviderCount) => configuredProviderCount switch
+    {
+        <= 0 => "View, edit, or add keys securely · No keys configured",
+        1 => "View, edit, or add keys securely · 1 provider configured",
+        _ => $"View, edit, or add keys securely · {configuredProviderCount} providers configured"
+    };
 
     private void OnOpacityValueChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
