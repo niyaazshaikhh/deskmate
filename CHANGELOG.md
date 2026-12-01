@@ -2,6 +2,8 @@
 
 
 > [Overview](README.md) · [File index](PROJECT_MAP.md) · [Canonical rules](DeskMate_Context.md) · [Active phase](DEVELOPMENT_GUIDE.md)
+>
+> **Related docs:** [Development guide](DEVELOPMENT_GUIDE.md) · [Roadmap](ROADMAP.md) · [Tasks](TODO.md) · [Design](DESIGN.md) · [Contributing](CONTRIBUTING.md)
 
 
 All notable project changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow the DeskMate rules in [CONTRIBUTING.md](CONTRIBUTING.md#versioning-and-release-workflow), based on [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Project progress and phase approvals are tracked in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md); planned milestones and open actions are tracked in [`ROADMAP.md`](ROADMAP.md) and [`TODO.md`](TODO.md). Historical entries are kept as written for their original dates.

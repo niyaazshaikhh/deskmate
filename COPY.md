@@ -2,6 +2,8 @@
 
 
 > [Overview](README.md) · [File index](PROJECT_MAP.md) · [Canonical rules](DeskMate_Context.md) · [Active phase](DEVELOPMENT_GUIDE.md)
+>
+> **Related docs:** [Design](DESIGN.md) · [UI context](RESOURCES/UI/deskmate_ui_context.md) · [Draft Terms](TERMS.md) · [API contracts](API.md) · [Architecture](ARCHITECTURE.md) · [Tasks](TODO.md)
 
 
 > **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
@@ -131,7 +133,7 @@
 <a id="copy-errors-status"></a>
 ### Errors, empty/loading states, and in-app status messages
 
-Create approved copy for each case in [`DeskMate_Context.md`](DeskMate_Context.md#11-standard-app-expectations). Each error needs a plain-language cause and a useful recovery action. Do not include secrets or private screen contents in copy, logs, or status messages. OS desktop push notifications are out of the MVP; DeskMate uses lightweight, non-blocking in-window confirmation toasts inside `MainWindow` for user-initiated preference changes (`"Default model updated"`, `"Default capture mode updated"`, `"Shortcut updated to …"`, `"API key saved"`, `"API key removed"`, `"Session icon settings updated"`) and an active-session close guard (`"End active session and exit?"` — `"A session is currently active. Closing DeskMate will end the session."` with **Cancel** / **End session & exit**) when exiting via `Close the application` during an Active or Connecting session.
+Create approved copy for each case in [`DeskMate_Context.md`](DeskMate_Context.md#11-standard-app-expectations). Each error needs a plain-language cause and a useful recovery action. Do not include secrets or private screen contents in copy, logs, or status messages. OS desktop / Windows Action Center push notifications remain out of the MVP (and [`DeskMate_Context.md`](DeskMate_Context.md#11-standard-app-expectations) prohibits OS notification permissions/services); distinct from OS notifications, DeskMate uses lightweight, non-blocking in-window confirmation toasts (`ToastOverlay`, ~2.4s) inside `MainWindow` for user-initiated preference changes (`"Default model updated"`, `"Default capture mode updated"`, `"Shortcut updated to …"`, `"API key saved"`, `"API key removed"`, `"Session icon settings updated"`) and an active-session close guard (`"End active session and exit?"` — `"A session is currently active. Closing DeskMate will end the session."` with **Cancel** / **End session & exit**) when exiting via `Close the application` during an Active or Connecting session.
 
 #### Session error catalog
 
@@ -153,7 +155,7 @@ These messages are UI proposals; Phase 3 uses only deterministic mock failures. 
 
 - One **Finish** action completes the installer, closes setup, and launches the installed application to Home for the first time.
 - The installed app's Close behavior is owner-confirmed: default X hides to tray and preserves the running process, shortcut, and any active session; selecting **Close the application** in Settings makes X stop/cancel work, release resources, and exit. Tray **Exit DeskMate** always stops/cancels work and exits. Installer-cancel consequences remain to be decided before wiring. Do not add separate Launch, Exit, or Help buttons to the current mock.
-- About and support destinations use clearly marked example.com placeholders until owner URLs are supplied; replace them before public release.
+- About, HomeView, provider-disclosure, and support destinations currently use clearly marked `https://example.com/` placeholders in [`AboutView.axaml`](src/DeskMate.App/Views/AboutView.axaml), [`ProviderDisclosureDialog.axaml`](src/DeskMate.App/Views/Dialogs/ProviderDisclosureDialog.axaml), and [`MockSessionCoordinator.cs`](src/DeskMate.Application/Session/MockSessionCoordinator.cs) until owner and reviewed provider URLs are supplied; replace all three locations before public release.
 
 ## Review record
 

@@ -1,10 +1,12 @@
 # DeskMate API and Provider Notes
 
 > [Overview](README.md) · [File index](PROJECT_MAP.md) · [Canonical rules](DeskMate_Context.md) · [Active phase](DEVELOPMENT_GUIDE.md)
+>
+> **Related docs:** [Architecture](ARCHITECTURE.md) · [Copy deck](COPY.md) · [Draft Terms](TERMS.md) · [UI context](RESOURCES/UI/deskmate_ui_context.md) · [Tasks](TODO.md)
 
 > **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
 
-Provider/API implementation is **not started** and remains prohibited before the UI lock gate in [Section 19 of `DeskMate_Context.md`](DeskMate_Context.md#19-phase-by-phase-build-rule). This document records provider-neutral requirements and integration review gates. The architecture boundary is defined in [`ARCHITECTURE.md`](ARCHITECTURE.md#system-design-at-a-glance); phase readiness and authorization are tracked in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md#phase-readiness-artifacts).
+Provider/API implementation is **not started**; see [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md) for phase authorization and [`TERMS.md`](TERMS.md) for the separate installer legal-draft boundary. and remains prohibited before the UI lock gate in [Section 19 of `DeskMate_Context.md`](DeskMate_Context.md#19-phase-by-phase-build-rule). This document records provider-neutral requirements and integration review gates. The architecture boundary is defined in [`ARCHITECTURE.md`](ARCHITECTURE.md#system-design-at-a-glance); phase readiness and authorization are tracked in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md#phase-readiness-artifacts).
 
 ## Provider-neutral BYOK boundary
 
@@ -72,7 +74,7 @@ If the app cannot verify the user's provider billing/data-use tier, do not silen
 
 API-key setup is optional in the installer: an empty field plus **Skip & Continue** continues without a provider request. Settings → **Set up API key** opens a multi-provider credential manager popup showing only non-secret configured provider status and masked placeholders (never raw keys or reveal controls), with **Add API key**, **Edit** (provider-locked key replacement), and **Remove** (local removal with a reminder that key revocation happens at the provider; invalidates that provider's disclosure receipts). A populated installer field and the popup's Add/Edit form share one validation/storage workflow; do not fork their security behavior. A missing credential blocks session preflight before source selection, permissions, media, or History creation, and routes the user to **Set up API key**.
 
-- Store separate credentials per provider/account using the OS credential store. Store only provider ID and a non-secret credential reference in settings/history.
+- Store separate credentials per provider/account using the OS credential store. Store only provider ID and a non-secret credential reference in settings/history. Note: Phase 3 mock state tracks credential revision increments in both `MockUiStateStore` (`_providerCredentialRevisions`) and `MockSessionCoordinator` (`ProviderCredentialRevisions`); during Phase 4 implementation, unify disclosure receipt invalidation behind the single persisted credential/receipt service boundary.
 - Mask keys at entry and afterwards. Never persist keys in source, SQLite, ordinary settings, environment files, URLs, logs, crash reports, screenshots, telemetry, or sample data.
 - Validate using the selected provider's fixed adapter/host and a minimal request that sends no screen, audio, user prompt, or personal data. Never use `eval`, shell execution, a script engine, or arbitrary endpoint supplied by the user.
 - Do not validate a key until the user has selected **I Accept** on the current DeskMate T&C revision, which records both Terms acceptance and the 18+ confirmation. Key validation is still a provider request; disclose any possible charge before sending it, and never send session content as part of validation.

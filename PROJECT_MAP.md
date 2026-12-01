@@ -2,6 +2,8 @@
 
 > [Overview](README.md) · [File index](PROJECT_MAP.md) · [Canonical rules](DeskMate_Context.md) · [Active phase](DEVELOPMENT_GUIDE.md)
 >
+> **Related docs:** [README](README.md) · [Development guide](DEVELOPMENT_GUIDE.md) · [Design](DESIGN.md) · [Architecture](ARCHITECTURE.md) · [API contracts](API.md) · [Tasks](TODO.md)
+>
 > **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
 
 This is the navigation index for the current DeskMate working tree. Use it to find source, requirements, UI references, brand assets, and fonts. It records locations and authority; it does not override product decisions or the active phase. The tree below is what exists today; the current Avalonia UI shell and future module layout are described in [`ARCHITECTURE.md`](ARCHITECTURE.md#source-layout-phase-1-scaffold).

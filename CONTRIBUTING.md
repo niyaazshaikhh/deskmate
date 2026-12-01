@@ -1,6 +1,8 @@
 # Contributing to DeskMate
 
 > [Overview](README.md) · [File index](PROJECT_MAP.md) · [Canonical rules](DeskMate_Context.md) · [Active phase](DEVELOPMENT_GUIDE.md)
+>
+> **Related docs:** [Agent rules](AGENTS.md) · [Architecture](ARCHITECTURE.md) · [Design](DESIGN.md) · [Roadmap](ROADMAP.md) · [TODO](TODO.md) · [Changelog](CHANGELOG.md)
 
 > **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
 
@@ -52,7 +54,7 @@ Every pull request—whether it refines a mockup, strengthens a Windows/Linux ad
 
 ## Current repository and implementation rules
 
-The current working tree includes the root .NET 10/Avalonia UI-shell solution, central package/version configuration, `src/DeskMate.App`, `src/DeskMate.Domain`, `src/DeskMate.Application`, a dependency-light `tests/DeskMate.UnitTests` placeholder, resources, and the user-tested Python prototype. The current scaffold and planned modules are mapped in [`ARCHITECTURE.md`](ARCHITECTURE.md#source-layout-phase-1-scaffold). Work only in the authorized active phase.
+The current working tree includes the root .NET 10/Avalonia UI-shell solution, central package/version configuration, `src/DeskMate.App` (shell, views, dialogs, installer/overlay/tray previews, UX policies, packaged `.ico`/`.png` taskbar icons, bundled `TERMS.md`), `src/DeskMate.Domain`, `src/DeskMate.Application`, 156 unit tests across 10 files in `tests/DeskMate.UnitTests` (`Avalonia.Headless` UI render tests are not yet added), resources, and the user-tested Python prototype. The current scaffold and planned modules are mapped in [`ARCHITECTURE.md`](ARCHITECTURE.md#source-layout-phase-1-scaffold). Work only in the authorized active phase.
 
 - Keep all required project/product guides at the repository root. Keep `RESOURCES/` as the source/reference library; package only selected runtime assets under `src/DeskMate.App/Assets/` after review.
 - Use a modular .NET solution with a small composition root, provider-neutral domain and application layers, isolated provider/platform adapters, a storage boundary, and a shared Avalonia UI. Avoid a generic catch-all project and cross-layer imports.
@@ -64,7 +66,7 @@ The current working tree includes the root .NET 10/Avalonia UI-shell solution, c
 - Keep supplied static icon vectors and attribution in resources; do not add a runtime icon package. Use the documented Lucide-style SVG set and verify each shipped asset's exact source/license and required notice.
 - Keep secrets out of source, sample data, logs, and diagnostics. Do not use the prototype's environment-variable credential path as the production storage design.
 
-The current Phase 1 scope is UI shell only. Keep provider, storage, capture, audio, shortcut, tray, credential, and other native integrations out until the complete UI has passed the explicit lock gate. Obtain owner approval and record license/architecture evidence before adding any package or asset.
+Through Phases 1–3 (currently **Phase 3 — Awaiting user review; mock-only**), keep provider, storage, capture, audio, shortcut, tray, credential, and other native integrations out until the complete UI has passed the explicit lock gate. Obtain owner approval and record license/architecture evidence before adding any package or asset.
 
 ## Versioning and release workflow
 
@@ -95,11 +97,11 @@ Root `Directory.Build.props` reads the repository version instead of duplicating
 
 The snippet uses MSBuild's supported `System.IO.File::ReadAllText` property function and a string `Trim()` call; see Microsoft's [MSBuild property functions](https://learn.microsoft.com/en-us/visualstudio/msbuild/property-functions) and [directory-based build customization](https://learn.microsoft.com/en-us/visualstudio/msbuild/customize-by-directory).
 
-The future About screen, tray tooltip, and `--version` output must read the generated assembly/build version; display it with a `v` prefix while file/product metadata remains `0.1.0`. The installer and all architecture-specific packages must use the same build property. `Version`, `AssemblyVersion`, and `FileVersion` currently resolve to `0.1.0`; About, tray, CLI, and packaging surfaces are not implemented yet.
+The future tray tooltip, CLI `--version` output, and About screen must read the generated assembly/build version; display it with a `v` prefix while file/product metadata remains `0.1.0`. The installer and all architecture-specific packages must use the same build property. `Version`, `AssemblyVersion`, and `FileVersion` currently resolve to `0.1.0`; [`AboutView`](src/DeskMate.App/Views/AboutView.axaml.cs) already reads that assembly version in mock mode, while real tray, CLI, and packaging surfaces remain unimplemented.
 
 ### Release checklist
 
-1. Confirm the release is authorized by the active phase and all UI-lock, provider, privacy/legal, licensing, architecture, and release-readiness gates are closed. The repository is currently in Phase 1 with a buildable UI-shell solution; no installer project or distributable release executable exists.
+1. Confirm the release is authorized by the active phase and all UI-lock, provider, privacy/legal, licensing, architecture, and release-readiness gates are closed. The repository is currently at Phase 3 (Awaiting user review; mock-only) with a buildable Avalonia UI solution and 156 passing unit tests; no installer package or distributable release executable exists.
 2. Choose the next plain numeric version using the rules above. Update the root `VERSION`, keeping the value unprefixed, and update all release notes in the same commit.
 3. Move completed changes from `[Unreleased]` into `CHANGELOG.md` under `## [X.Y.Z] - YYYY-MM-DD`; group entries under Keep a Changelog headings such as Added, Changed, Deprecated, Removed, Fixed, and Security. Keep the `[Unreleased]` section for later work. The initial repository baseline is documented as `[0.1.0] - 2026-11-30`; that record does not mean a binary was released.
 4. Check that About/tray/CLI display uses the generated version and that assembly, executable, package, installer, and release notes all agree. Never add a second hardcoded version constant outside the explicitly documented missing/invalid `VERSION` fallback in the Python prototype.

@@ -2,6 +2,8 @@
 
 
 > [Overview](README.md) · [File index](PROJECT_MAP.md) · [Canonical rules](DeskMate_Context.md) · [Active phase](DEVELOPMENT_GUIDE.md)
+>
+> **Related docs:** [Design](DESIGN.md) · [Copy deck](COPY.md) · [API contracts](API.md) · [Draft Terms](TERMS.md) · [Tasks](TODO.md) · [Roadmap](ROADMAP.md)
 
 
 The intended architecture is described in [Sections 6 and 13–16 of `DeskMate_Context.md`](DeskMate_Context.md#13-cross-platform-strategy). This file records verified repository structure and implementation decisions; it must not be treated as evidence that planned code already exists. Provider interfaces and catalog policy are in [`API.md`](API.md); phase gates and authorized next work are in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md).

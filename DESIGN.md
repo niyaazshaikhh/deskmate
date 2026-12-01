@@ -2,6 +2,8 @@
 
 
 > [Overview](README.md) · [File index](PROJECT_MAP.md) · [Canonical rules](DeskMate_Context.md) · [Active phase](DEVELOPMENT_GUIDE.md)
+>
+> **Related docs:** [UI context](RESOURCES/UI/deskmate_ui_context.md) · [Copy deck](COPY.md) · [Architecture](ARCHITECTURE.md) · [API contracts](API.md) · [TODO](TODO.md) · [Roadmap](ROADMAP.md)
 
 
 This document records the proposed and evolving design system; it does not imply UI lock or runtime implementation. Product direction is defined in [Section 8 of `DeskMate_Context.md`](DeskMate_Context.md#8-ui-brand-direction); supplied screen notes are in [`RESOURCES/UI/deskmate_ui_context.md`](RESOURCES/UI/deskmate_ui_context.md).
@@ -164,7 +166,7 @@ The owner approved the existing UI palette and Inter typography on 2026-11-30. P
 | Font weights | Regular body; Medium controls; Semibold section/title; Bold hero | Supplied family and current samples |
 | Spacing | 4px base; 4, 8, 12, 16, 24, 32, 48px steps | Proposed normalized scale from sample spacing |
 | Corner radii | 8px compact controls; 12px nested panels; 16px cards; 18px app window; 24px setup feature surface; pill radius for primary actions | Existing sample geometry; normalize by component role |
-| Motion | 120ms control feedback; 160ms page/dialog transition; reduced-motion disables nonessential movement | Proposal; not represented in static references |
+| Motion | `ToastOverlay` uses a 160ms opacity transition and `.shortcut-stage` uses a 120ms opacity transition; reduced-motion behavior is pending a product/API decision | Current mock implementation; not represented in static references |
 | Icon source | Lucide v1.81.0 static shell subset, 24px canvas, 2px stroke, round caps/joins; ISC and Feather-derived MIT notices are retained. Supplied DeskMate marks remain separate. | Static Geometry resources and styles; no runtime icon package is required |
 
 ## Window specification
@@ -190,7 +192,7 @@ The shell applies the 18px window radius, 1px `#D7DDE7` Light / `#3B414C` Dark b
 
 - `src/DeskMate.App/Assets/Brand/DeskMateIconBlack.svg`, `DeskMateIconWhite.svg`, and `DeskMateTaskbarMark.svg` are exact copies of the three supplied `RESOURCES/` marks. `DeskMate.App.csproj` links the original supplied files into the Avalonia resource assembly at matching `Assets/Brand/*` URIs; no conversion or SVG/icon runtime package is used.
 - `src/DeskMate.App/Styles/Icons.axaml` contains the static Lucide v1.81.0 geometry subset on a 24px canvas with 2px round strokes. ISC and Feather-derived MIT notices are retained in `src/DeskMate.App/Assets/Icons/LUCIDE-LICENSE.txt` and copied to app output.
-- The main window currently has no `Window.Icon` assignment or packaged ICO. The SVG marks are present as Avalonia resources, but they are not a native window/taskbar icon. Assigning one requires an ICO resource and project inclusion; that change was outside the Phase 1C file allowlist and remains open for review.
+- `src/DeskMate.App/Assets/Brand/DeskMateTaskbarIcon.ico` (`ApplicationIcon` + `AvaloniaResource`) and `src/DeskMate.App/Assets/Brand/DeskMateTaskbarIcon256.png` (`AvaloniaResource`) are packaged in [`DeskMate.App.csproj`](src/DeskMate.App/DeskMate.App.csproj) and applied via [`DeskMateWindowIcon.Apply`](src/DeskMate.App/MainWindow.axaml.cs) across `MainWindow`, dialogs, previews, `InstallerWindow`, and `SessionOverlayWindow`. Desktop visual verification of the native taskbar/titlebar icon remains part of UI-lock review.
 
 ## Accessibility and UI review plan
 
@@ -236,7 +238,9 @@ The 16:9 shell values are covered by the existing `WindowSizing` unit cases. Ove
 
 #### Verification limits and remaining review
 
-Debug and Release locked builds passed with zero warnings/errors, and the requested `dotnet test DeskMate.sln -p:RestoreLockedMode=true` passed all 52 tests. The requested native-window traversal/render check could not run: the Windows Computer Use bridge failed to connect twice before returning a window list. The 1280×720/100–150% matrix above is therefore source/layout and sizing-math evidence, not a screenshot-based confirmation of zero clipping or collision. The connecting indeterminate indicator remains paired with the visible “Connecting…” text. Avalonia 12.2's public `IPlatformSettings` API does not expose a reduced-motion preference, so dynamic OS preference switching remains an open platform/accessibility decision; nonessential app-authored control transitions are disabled unconditionally.
+Debug and Release locked builds pass cleanly, and `dotnet test DeskMate.sln -c Release -p:RestoreLockedMode=true --no-build` passes all 156 unit tests across 10 files in `tests/DeskMate.UnitTests/` (with 0 `Avalonia.Headless` UI render tests implemented yet). The requested native-window traversal/render check could not run: the Windows Computer Use bridge failed to connect twice before returning a window list. The 1280×720/100–150% matrix above is therefore source/layout and sizing-math evidence, not a screenshot-based confirmation of zero clipping or collision. The connecting indeterminate indicator remains paired with the visible “Connecting…” text. `Styles/Controls.axaml` disables control transitions globally (`Transitions="{x:Null}"`), retaining two brief feedback exceptions (`ToastOverlay` `Opacity` `0.16s` in [`MainWindow.axaml`](src/DeskMate.App/MainWindow.axaml) and `Control.shortcut-stage` `Opacity` `0.12s` in [`SettingsView.axaml`](src/DeskMate.App/Views/SettingsView.axaml)). Because Avalonia 12.2's public `IPlatformSettings` API does not expose a reduced-motion preference, dynamic OS preference switching and whether to keep or gate those two fade transitions remain open accessibility decisions.
+
+Known pre-UI-lock polish/cleanup items tracked in [`TODO.md`](TODO.md) and [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md#open-decision-queue): `HomeView`'s mock state switcher (`StateSwitcherToggle` / `InitializeMockStateSwitcher`) is not yet `#if DEBUG`-gated; `InstallerWindow.axaml`'s title-bar DeskMate mark uses hardcoded `#000000`/`#FFFFFF` path fills (reducing Dark-mode contrast); `InstallerWindow.axaml` and `TrayMenuPreviewWindow.axaml` rely on the global `App.axaml` `Window` style for `UseLayoutRounding="True"` rather than setting it explicitly; and `https://example.com/` placeholders remain in `AboutView.axaml`, `ProviderDisclosureDialog.axaml`, and `MockSessionCoordinator.cs`.
 
 Copy review found no new user-facing copy/legal approval. `TERMS.md` remains a draft requiring legal review, the owner/contact/governing-law/effective-date fields remain open, and provider eligibility/policy copy remains fictional. The UI-lock gate is still awaiting owner review.
 
