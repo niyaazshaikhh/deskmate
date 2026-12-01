@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using DeskMate.App;
+using DeskMate.App.Motion;
 using DeskMate.Application;
 using DeskMate.Application.Session;
 using DeskMate.Domain;
@@ -24,6 +25,7 @@ public partial class ApiKeySetupDialog : Window
     private bool _openedDirectlyInAddForm;
     private bool _hasAnyCredentialChange;
     private bool _isValidating;
+    private bool _allowClose;
 
     public ApiKeySetupDialog()
         : this(new MockUiStateStore(), preferredProviderId: null, startInAddMode: false, syncLegacyAvailability: false)
@@ -438,7 +440,7 @@ public partial class ApiKeySetupDialog : Window
 
         if (_openedDirectlyInAddForm)
         {
-            Close(true);
+            BeginClose(true);
             return;
         }
 
@@ -449,12 +451,19 @@ public partial class ApiKeySetupDialog : Window
         DoneButton.Focus();
     }
 
+    private void BeginClose(bool result) =>
+        _ = WindowMotion.CloseDialogWithResultAsync(
+            this,
+            result,
+            () => _allowClose = true,
+            () => (Owner as MainWindow)?.SetModalDimOverlayVisible(false));
+
     private void OnCancelClick(object? sender, RoutedEventArgs e)
     {
         CancelPendingValidation();
         if (_openedDirectlyInAddForm)
         {
-            Close(_hasAnyCredentialChange);
+            BeginClose(_hasAnyCredentialChange);
             return;
         }
 
@@ -465,13 +474,13 @@ public partial class ApiKeySetupDialog : Window
     private void OnDoneClick(object? sender, RoutedEventArgs e)
     {
         CancelPendingValidation();
-        Close(_hasAnyCredentialChange);
+        BeginClose(_hasAnyCredentialChange);
     }
 
     private void OnCloseClick(object? sender, RoutedEventArgs e)
     {
         CancelPendingValidation();
-        Close(_hasAnyCredentialChange);
+        BeginClose(_hasAnyCredentialChange);
     }
 
     private void ShowValidationError(string message)
@@ -523,8 +532,23 @@ public partial class ApiKeySetupDialog : Window
         }
     }
 
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        var isAppOrOsShutdown = e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown;
+        if (!_allowClose && !isAppOrOsShutdown && !MotionPolicy.ShouldSuppressTransitions())
+        {
+            e.Cancel = true;
+            CancelPendingValidation();
+            BeginClose(_hasAnyCredentialChange);
+            return;
+        }
+
+        base.OnClosing(e);
+    }
+
     private void OnDialogClosed(object? sender, EventArgs e)
     {
+        WindowMotion.CancelInFlight(Content as Visual ?? this);
         CancelPendingValidation();
         ApiKeyInput.Clear();
         if (Owner is MainWindow mainWindow)
@@ -540,10 +564,16 @@ public partial class ApiKeySetupDialog : Window
     private void OnDialogOpened(object? sender, EventArgs e)
     {
         ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
+        MotionPolicy.ApplyTo(this);
         if (Owner is MainWindow mainWindow)
         {
             mainWindow.SetModalDimOverlayVisible(true);
         }
+
+        _ = WindowMotion.AnimateEnterAsync(
+            Content as Visual ?? this,
+            MotionTokens.DialogEnter,
+            MotionTokens.DialogEnterFromTransform);
 
         if (FormViewPanel.IsVisible)
         {
@@ -586,7 +616,7 @@ public partial class ApiKeySetupDialog : Window
             return;
         }
 
-        Close(_hasAnyCredentialChange);
+        BeginClose(_hasAnyCredentialChange);
     }
 
     private IBrush FindBrush(string key) =>

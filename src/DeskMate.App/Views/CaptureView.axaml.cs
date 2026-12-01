@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using DeskMate.App.Motion;
 using DeskMate.App.Views.Overlay;
 using DeskMate.Application;
 using DeskMate.Domain;
@@ -57,16 +58,28 @@ public partial class CaptureView : UserControl
 {
     private MockUiStateStore _state = null!;
     private MainWindow? _ownerWindow;
+    private DesktopShellActionHandler? _subscribedShellActions;
+    private bool _suppressMotion;
 
     public CaptureView()
     {
         InitializeComponent();
+        _suppressMotion = MotionPolicy.ShouldSuppressTransitions();
         DetachedFromVisualTree += (_, _) =>
         {
             if (_state is not null)
             {
                 _state.SettingsChanged -= OnSharedSettingsChanged;
             }
+
+            if (_subscribedShellActions is not null)
+            {
+                _subscribedShellActions.SessionStateChanged -= OnShellSessionStateChanged;
+                _subscribedShellActions = null;
+            }
+
+            CaptureStatusDot.Classes.Remove("active-pulse");
+            CaptureStatusDot.Opacity = 1d;
         };
     }
 
@@ -77,9 +90,22 @@ public partial class CaptureView : UserControl
             _state.SettingsChanged -= OnSharedSettingsChanged;
         }
 
+        if (_subscribedShellActions is not null)
+        {
+            _subscribedShellActions.SessionStateChanged -= OnShellSessionStateChanged;
+            _subscribedShellActions = null;
+        }
+
         _state = state;
         _ownerWindow = ownerWindow;
+        _suppressMotion = MotionPolicy.ShouldSuppressTransitions();
         _state.SettingsChanged += OnSharedSettingsChanged;
+        if (_ownerWindow?.ShellActions is { } shellActions)
+        {
+            _subscribedShellActions = shellActions;
+            _subscribedShellActions.SessionStateChanged += OnShellSessionStateChanged;
+        }
+
         UpdateSelection();
         UpdateCaptureStatus();
     }
@@ -87,6 +113,7 @@ public partial class CaptureView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        _suppressMotion = MotionPolicy.ShouldSuppressTransitions();
         if (_state is not null)
         {
             _state.SettingsChanged -= OnSharedSettingsChanged;
@@ -94,7 +121,36 @@ public partial class CaptureView : UserControl
             UpdateSelection();
         }
 
+        if (_ownerWindow?.ShellActions is { } shellActions)
+        {
+            if (_subscribedShellActions is not null)
+            {
+                _subscribedShellActions.SessionStateChanged -= OnShellSessionStateChanged;
+            }
+
+            _subscribedShellActions = shellActions;
+            _subscribedShellActions.SessionStateChanged += OnShellSessionStateChanged;
+        }
+
         UpdateCaptureStatus();
+    }
+
+    public void ApplyReducedMotion(bool suppressTransitions)
+    {
+        _suppressMotion = suppressTransitions;
+        UpdateCaptureStatus();
+    }
+
+    private void OnShellSessionStateChanged(object? sender, EventArgs e)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            UpdateCaptureStatus();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(UpdateCaptureStatus);
+        }
     }
 
     private void OnSharedSettingsChanged(AppSettings _)
@@ -170,6 +226,13 @@ public partial class CaptureView : UserControl
             TextBlock.ForegroundProperty,
             this.GetResourceObservable(status.IsActive ? "PrimaryTextBrush" : "SecondaryTextBrush"));
         AutomationProperties.SetName(CaptureStatusPill, $"Capture status: {status.Label}");
+
+        var pulseActive = status.IsActive && IsVisible && !_suppressMotion;
+        CaptureStatusDot.Classes.Set("active-pulse", pulseActive);
+        if (!pulseActive)
+        {
+            CaptureStatusDot.Opacity = 1d;
+        }
     }
 
     private void UpdateSelection()

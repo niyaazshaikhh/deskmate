@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Automation;
@@ -6,14 +7,17 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Media.Transformation;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using DeskMate.App.Motion;
 using DeskMate.Application;
 using DeskMate.Domain;
 using DeskMate.App.Views;
 using DeskMate.App.Views.Dialogs;
 using DeskMate.App.Views.Installer;
+using DeskMate.App.Views.Overlay;
 using DeskMate.App.Views.Previews;
 using System.Diagnostics;
 
@@ -29,17 +33,23 @@ public partial class MainWindow : Window
     private readonly SingleModalGate _modalGate = new();
     private readonly DesktopShellActionHandler _shellActions;
     private CancellationTokenSource? _toastCts;
+    private CancellationTokenSource? _modalDimCts;
     private ResponsiveState _responsiveState;
+    private WindowState _lastWindowState = WindowState.Normal;
     private bool _isShellInitialized;
+    private bool _hasAnimatedInitialOpen;
+    private bool _modalDimTargetVisible;
     private bool _exitConfirmed;
     private bool _forceApplicationShutdown;
     private bool _isExitConfirmationInProgress;
+    private bool _allowAnimatedHide;
+    private bool _allowAnimatedClose;
     private bool _isWindowClosed;
 
     internal MockUiStateStore SharedStateStore => _mockState;
     public DesktopShellActionHandler ShellActions => _shellActions;
 
-    public bool IsModalOpen => _modalGate.IsOpen || ModalDimOverlay.IsVisible;
+    public bool IsModalOpen => _modalGate.IsOpen || _modalDimTargetVisible;
 
     public MainWindow() : this(new MockUiStateStore())
     {
@@ -55,10 +65,17 @@ public partial class MainWindow : Window
         _navigationHistory.Navigate("Home");
         AddHandler(KeyDownEvent, OnNavigationKeyDown, RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, OnNavigationPointerPressed, RoutingStrategies.Tunnel);
-        Activated += (_, _) => Classes.Set("window-inactive", false);
+        Activated += (_, _) =>
+        {
+            Classes.Set("window-inactive", false);
+            ApplyReducedMotionPreference();
+        };
         Deactivated += (_, _) => Classes.Set("window-inactive", true);
         Opened += OnMainWindowOpened;
         PositionChanged += OnMainWindowPositionChanged;
+        PropertyChanged += OnMainWindowPropertyChanged;
+        PageContent.PageTransition = new SubtleSectionTransition();
+        ApplyReducedMotionPreference();
 
 #if DEBUG
         AddHandler(KeyDownEvent, OnMockPreviewKeyDown, RoutingStrategies.Tunnel);
@@ -140,6 +157,37 @@ public partial class MainWindow : Window
         EnsureWithinCurrentWorkArea();
         Classes.Set("window-inactive", !IsActive);
         PersistMainWindowPlacementIfNormal();
+        _lastWindowState = WindowState;
+        if (!_hasAnimatedInitialOpen)
+        {
+            _hasAnimatedInitialOpen = true;
+            _ = WindowMotion.AnimateEnterAsync(
+                ShellVisualRoot,
+                MotionTokens.WindowEnter,
+                MotionTokens.WindowEnterFromTransform);
+        }
+    }
+
+    private void OnMainWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property != WindowStateProperty || e.NewValue is not WindowState newState)
+        {
+            return;
+        }
+
+        var previousState = _lastWindowState;
+        _lastWindowState = newState;
+        if (!_isWindowClosed &&
+            previousState == WindowState.Minimized &&
+            newState != WindowState.Minimized &&
+            IsVisible)
+        {
+            WindowMotion.ResetIdentity(ShellVisualRoot);
+            _ = WindowMotion.AnimateEnterAsync(
+                ShellVisualRoot,
+                MotionTokens.WindowEnter,
+                MotionTokens.WindowEnterFromTransform);
+        }
     }
 
     private void OnMainWindowPositionChanged(object? sender, PixelPointEventArgs e) =>
@@ -536,13 +584,30 @@ public partial class MainWindow : Window
     {
         var view = new CaptureView();
         view.Initialize(_mockState, this);
+        view.ApplyReducedMotion(Classes.Contains(MotionPolicy.ReducedMotionClass));
         return view;
+    }
+
+    private void ApplyReducedMotionPreference()
+    {
+        var suppressTransitions = MotionPolicy.ApplyTo(this);
+        if (PageContent.Content is SettingsView activeSettings)
+        {
+            activeSettings.ApplyReducedMotion(suppressTransitions);
+        }
+        else if (PageContent.Content is CaptureView activeCapture)
+        {
+            activeCapture.ApplyReducedMotion(suppressTransitions);
+        }
+
+        SessionOverlayWindow.SyncReducedMotionOnOpenOverlays();
     }
 
     private Control CreateSettingsView()
     {
         var view = new SettingsView();
         view.Initialize(_mockState, this);
+        view.ApplyReducedMotion(Classes.Contains(MotionPolicy.ReducedMotionClass));
         return view;
     }
 
@@ -569,9 +634,24 @@ public partial class MainWindow : Window
         };
     }
 
-    private void OnMinimizeClick(object? sender, RoutedEventArgs e)
+    private async void OnMinimizeClick(object? sender, RoutedEventArgs e)
     {
+        if (_isWindowClosed || WindowState == WindowState.Minimized || WindowMotion.IsExitRunning(ShellVisualRoot))
+        {
+            return;
+        }
+
+        var completed = await WindowMotion.AnimateExitAsync(
+            ShellVisualRoot,
+            MotionTokens.WindowExit,
+            MotionTokens.WindowMinimizeToTransform);
+        if (!completed || _isWindowClosed)
+        {
+            return;
+        }
+
         WindowState = WindowState.Minimized;
+        WindowMotion.ResetIdentity(ShellVisualRoot);
     }
 
     private void OnHomeSessionStateChanged(object? sender, EventArgs e) =>
@@ -580,6 +660,62 @@ public partial class MainWindow : Window
     private void OnCloseClick(object? sender, RoutedEventArgs e)
     {
         Close();
+    }
+
+    private async Task AnimateHideToTrayAsync()
+    {
+        if (_isWindowClosed || WindowMotion.IsExitRunning(ShellVisualRoot))
+        {
+            return;
+        }
+
+        var completed = await WindowMotion.AnimateExitAsync(
+            ShellVisualRoot,
+            MotionTokens.ExitFast,
+            MotionTokens.WindowCloseToTransform);
+        if (!completed || _isWindowClosed)
+        {
+            return;
+        }
+
+        _allowAnimatedHide = true;
+        try
+        {
+            Hide();
+            WindowMotion.ResetIdentity(ShellVisualRoot);
+        }
+        finally
+        {
+            _allowAnimatedHide = false;
+        }
+    }
+
+    private async Task AnimateFinalCloseAsync()
+    {
+        if (_isWindowClosed || WindowMotion.IsExitRunning(ShellVisualRoot))
+        {
+            return;
+        }
+
+        CancelPendingToast();
+        var completed = await WindowMotion.AnimateExitAsync(
+            ShellVisualRoot,
+            MotionTokens.ExitFast,
+            MotionTokens.WindowCloseToTransform);
+        if (!completed || _isWindowClosed)
+        {
+            return;
+        }
+
+        _allowAnimatedClose = true;
+        try
+        {
+            Close();
+        }
+        finally
+        {
+            _allowAnimatedClose = false;
+        }
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)
@@ -606,8 +742,24 @@ public partial class MainWindow : Window
 
             case MainWindowCloseDisposition.HideToBackground:
                 e.Cancel = true;
-                Hide();
+                if (_allowAnimatedHide || MotionPolicy.ShouldSuppressTransitions())
+                {
+                    Hide();
+                    WindowMotion.ResetIdentity(ShellVisualRoot);
+                }
+                else
+                {
+                    _ = AnimateHideToTrayAsync();
+                }
+
                 return;
+        }
+
+        if (!isAppOrOsShutdown && !_allowAnimatedClose && !MotionPolicy.ShouldSuppressTransitions())
+        {
+            e.Cancel = true;
+            _ = AnimateFinalCloseAsync();
+            return;
         }
 
         if (PageContent.Content is SettingsView currentSettingsView)
@@ -619,6 +771,7 @@ public partial class MainWindow : Window
         if (!e.Cancel)
         {
             PersistMainWindowPlacementIfNormal();
+            CancelPendingModalDim();
             CancelPendingToast();
             _homeView.DisposeSessionOnWindowClose();
             _shellActions.RunRegisteredCleanupHooksOnce();
@@ -631,6 +784,8 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _isWindowClosed = true;
+        WindowMotion.CancelInFlight(ShellVisualRoot);
+        PropertyChanged -= OnMainWindowPropertyChanged;
         PositionChanged -= OnMainWindowPositionChanged;
         _homeView.SessionStateChanged -= OnHomeSessionStateChanged;
         if (Avalonia.Application.Current is App deskMateApp &&
@@ -649,18 +804,31 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (!IsVisible)
+        var wasHidden = !IsVisible;
+        var wasMinimized = WindowState == WindowState.Minimized;
+        WindowMotion.CancelInFlight(ShellVisualRoot);
+        WindowMotion.ResetIdentity(ShellVisualRoot);
+
+        if (wasHidden)
         {
             Show();
         }
 
-        if (WindowState == WindowState.Minimized)
+        if (wasMinimized)
         {
             WindowState = WindowState.Normal;
         }
 
         EnsureWithinCurrentWorkArea();
         Activate();
+        if (wasHidden && !wasMinimized)
+        {
+            _ = WindowMotion.AnimateEnterAsync(
+                ShellVisualRoot,
+                MotionTokens.WindowEnter,
+                MotionTokens.WindowEnterFromTransform);
+        }
+
         var activeOwnedDialog = OwnedWindows.LastOrDefault(owned => owned.IsVisible);
         activeOwnedDialog?.Activate();
     }
@@ -847,19 +1015,45 @@ public partial class MainWindow : Window
         CancelPendingToast();
         var cts = new CancellationTokenSource();
         _toastCts = cts;
+        var suppressMotion = Classes.Contains(MotionPolicy.ReducedMotionClass) || MotionPolicy.ShouldSuppressTransitions();
 
         ToastTextBlock.Text = message;
+        ToastOverlay.RenderTransform = suppressMotion
+            ? null
+            : TransformOperations.Parse("translateY(6px)");
+        ToastOverlay.Opacity = suppressMotion ? 1d : 0d;
         ToastOverlay.IsVisible = true;
-        ToastOverlay.Opacity = 1;
+        if (suppressMotion)
+        {
+            ToastOverlay.Opacity = 1d;
+            ToastOverlay.RenderTransform = null;
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!cts.IsCancellationRequested && ToastOverlay.IsVisible)
+                {
+                    ToastOverlay.Opacity = 1d;
+                    ToastOverlay.RenderTransform = TransformOperations.Identity;
+                }
+            }, DispatcherPriority.Render);
+        }
 
         try
         {
             await Task.Delay(2400, cts.Token);
             ToastOverlay.Opacity = 0;
-            await Task.Delay(180, cts.Token);
+            if (!suppressMotion)
+            {
+                ToastOverlay.RenderTransform = TransformOperations.Parse("translateY(6px)");
+                await Task.Delay(MotionTokens.ToastFade, cts.Token);
+            }
+
             if (!cts.IsCancellationRequested)
             {
                 ToastOverlay.IsVisible = false;
+                ToastOverlay.RenderTransform = suppressMotion ? null : TransformOperations.Parse("translateY(6px)");
             }
         }
         catch (OperationCanceledException)
@@ -914,7 +1108,109 @@ public partial class MainWindow : Window
         }
     }
 
-    public void SetModalDimOverlayVisible(bool visible) => ModalDimOverlay.IsVisible = visible;
+    public void SetModalDimOverlayVisible(bool visible)
+    {
+        _modalDimTargetVisible = visible;
+        CancelPendingModalDim();
+
+        var suppress = Classes.Contains(MotionPolicy.ReducedMotionClass) || MotionPolicy.ShouldSuppressTransitions();
+        if (suppress)
+        {
+            ModalDimOverlay.Transitions = null;
+            ModalDimOverlay.Opacity = visible ? 1d : 0d;
+            ModalDimOverlay.IsVisible = visible;
+            return;
+        }
+
+        if (visible)
+        {
+            ModalDimOverlay.Transitions = null;
+            if (!ModalDimOverlay.IsVisible)
+            {
+                ModalDimOverlay.Opacity = 0d;
+                ModalDimOverlay.IsVisible = true;
+            }
+
+            ModalDimOverlay.Transitions = new Transitions
+            {
+                new DoubleTransition
+                {
+                    Property = Visual.OpacityProperty,
+                    Duration = MotionTokens.DimEnter,
+                    Easing = MotionTokens.EnterEasing
+                }
+            };
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_modalDimTargetVisible && !_isWindowClosed)
+                {
+                    ModalDimOverlay.Opacity = 1d;
+                }
+            }, DispatcherPriority.Render);
+            return;
+        }
+
+        if (!ModalDimOverlay.IsVisible)
+        {
+            ModalDimOverlay.Transitions = null;
+            ModalDimOverlay.Opacity = 0d;
+            return;
+        }
+
+        _ = FadeOutModalDimAsync();
+    }
+
+    private async Task FadeOutModalDimAsync()
+    {
+        var cts = new CancellationTokenSource();
+        _modalDimCts = cts;
+        ModalDimOverlay.Transitions = new Transitions
+        {
+            new DoubleTransition
+            {
+                Property = Visual.OpacityProperty,
+                Duration = MotionTokens.ExitFast,
+                Easing = MotionTokens.ExitEasing
+            }
+        };
+        ModalDimOverlay.Opacity = 0d;
+
+        try
+        {
+            await Task.Delay(MotionTokens.ExitFast, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            if (ReferenceEquals(_modalDimCts, cts))
+            {
+                _modalDimCts = null;
+            }
+
+            cts.Dispose();
+        }
+
+        if (!_modalDimTargetVisible && !_isWindowClosed)
+        {
+            ModalDimOverlay.Transitions = null;
+            ModalDimOverlay.IsVisible = false;
+        }
+    }
+
+    private void CancelPendingModalDim()
+    {
+        if (_modalDimCts is null)
+        {
+            return;
+        }
+
+        _modalDimCts.Cancel();
+        _modalDimCts.Dispose();
+        _modalDimCts = null;
+    }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {

@@ -1,15 +1,19 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Automation;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using DeskMate.App;
 using DeskMate.App.Controls;
+using DeskMate.App.Motion;
 using DeskMate.Domain;
 
 namespace DeskMate.App.Views.Dialogs;
 
 public partial class ThinkingLevelDialog : Window
 {
+    private bool _allowClose;
+
     public ExtendedThinkingLevel SelectedLevel { get; private set; }
 
     public ThinkingLevelDialog() : this(ExtendedThinkingLevel.Low)
@@ -26,15 +30,22 @@ public partial class ThinkingLevelDialog : Window
         SetSelection(initialLevel);
     }
 
+    private void BeginClose(ExtendedThinkingLevel? result) =>
+        _ = WindowMotion.CloseDialogWithResultAsync(
+            this,
+            result,
+            () => _allowClose = true,
+            () => (Owner as MainWindow)?.SetModalDimOverlayVisible(false));
+
     private void OnLowClick(object? sender, RoutedEventArgs e) => SetSelection(ExtendedThinkingLevel.Low);
 
     private void OnMediumClick(object? sender, RoutedEventArgs e) => SetSelection(ExtendedThinkingLevel.Medium);
 
     private void OnHighClick(object? sender, RoutedEventArgs e) => SetSelection(ExtendedThinkingLevel.High);
 
-    private void OnApplyClick(object? sender, RoutedEventArgs e) => Close((ExtendedThinkingLevel?)SelectedLevel);
+    private void OnApplyClick(object? sender, RoutedEventArgs e) => BeginClose(SelectedLevel);
 
-    private void OnCancelClick(object? sender, RoutedEventArgs e) => Close(null);
+    private void OnCancelClick(object? sender, RoutedEventArgs e) => BeginClose(null);
 
     private void SetSelection(ExtendedThinkingLevel level)
     {
@@ -51,10 +62,16 @@ public partial class ThinkingLevelDialog : Window
     private void OnDialogOpened(object? sender, EventArgs e)
     {
         ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
+        MotionPolicy.ApplyTo(this);
         if (Owner is MainWindow mainWindow)
         {
             mainWindow.SetModalDimOverlayVisible(true);
         }
+
+        _ = WindowMotion.AnimateEnterAsync(
+            Content as Visual ?? this,
+            MotionTokens.DialogEnter,
+            MotionTokens.DialogEnterFromTransform);
 
         (SelectedLevel switch
         {
@@ -64,8 +81,22 @@ public partial class ThinkingLevelDialog : Window
         }).Focus(NavigationMethod.Unspecified, KeyModifiers.None);
     }
 
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        var isAppOrOsShutdown = e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown;
+        if (!_allowClose && !isAppOrOsShutdown && !MotionPolicy.ShouldSuppressTransitions())
+        {
+            e.Cancel = true;
+            BeginClose(null);
+            return;
+        }
+
+        base.OnClosing(e);
+    }
+
     private void OnDialogClosed(object? sender, EventArgs e)
     {
+        WindowMotion.CancelInFlight(Content as Visual ?? this);
         if (Owner is MainWindow mainWindow)
         {
             mainWindow.SetModalDimOverlayVisible(false);
@@ -85,7 +116,7 @@ public partial class ThinkingLevelDialog : Window
         if (e.Key == Key.Escape)
         {
             e.Handled = true;
-            Close(null);
+            BeginClose(null);
         }
     }
 

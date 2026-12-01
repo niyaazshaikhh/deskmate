@@ -528,9 +528,12 @@
         <Style Selector="Control.shortcut-stage">
             <Setter Property="Transitions">
                 <Transitions>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
                 </Transitions>
             </Setter>
+        </Style>
+        <Style Selector="views|SettingsView.reduced-motion Control.shortcut-stage">
+            <Setter Property="Transitions" Value="{x:Null}" />
         </Style>
         <Style Selector="TextBox.shortcut-recording-readout">
             <Setter Property="MinHeight" Value="38" />

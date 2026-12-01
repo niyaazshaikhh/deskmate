@@ -9,6 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using DeskMate.App.Controls;
+using DeskMate.App.Motion;
 using DeskMate.Application;
 using DeskMate.Domain;
 
@@ -215,6 +216,7 @@ public partial class HistoryView : UserControl
     private bool _isEmptyMode = true;
     private bool _subscribed;
     private bool _isCompactWidth;
+    private string? _lastAnimatedInspectorSessionId;
 
     private Grid? _populatedLayoutGrid;
     private Border? _listCard;
@@ -925,11 +927,18 @@ public partial class HistoryView : UserControl
 
         if (selectedRecord is not null)
         {
-            _inspectorHost.Child = BuildDetailCard(selectedRecord);
+            var detailCard = BuildDetailCard(selectedRecord);
+            _inspectorHost.Child = detailCard;
             _inspectorHost.IsVisible = true;
+            if (!StringComparer.Ordinal.Equals(_lastAnimatedInspectorSessionId, selectedRecord.Id))
+            {
+                _lastAnimatedInspectorSessionId = selectedRecord.Id;
+                WindowMotion.AnimatePanelEnter(detailCard, MotionTokens.PanelEnter, MotionTokens.PanelEnterFromTransform);
+            }
         }
         else
         {
+            _lastAnimatedInspectorSessionId = null;
             _inspectorHost.IsVisible = false;
             _inspectorHost.Child = null;
         }

@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using DeskMate.App;
+using DeskMate.App.Motion;
 using DeskMate.App.Views.Dialogs;
 using DeskMate.App.Views.Overlay;
 using DeskMate.Application;
@@ -31,6 +32,8 @@ public partial class HomeView : UserControl
     private SessionOverlayWindow? _sessionOverlay;
     private Button? _firstRecoveryAction;
     private CaptureSource _selectedSource = CaptureSource.Window;
+    private SessionFailureCode? _lastRenderedRecoveryFailure;
+    private SessionState _lastRenderedRecoveryState = SessionState.Idle;
     private string? _stateSwitcherMessage;
 
     public SessionState CurrentSessionState => _session.State;
@@ -646,7 +649,13 @@ public partial class HomeView : UserControl
 
     private void OnToggleStateSwitcherClick(object? sender, RoutedEventArgs e)
     {
-        StateSwitcherPanel.IsVisible = !StateSwitcherPanel.IsVisible;
+        var opening = !StateSwitcherPanel.IsVisible;
+        StateSwitcherPanel.IsVisible = opening;
+        if (opening)
+        {
+            WindowMotion.AnimatePanelEnter(StateSwitcherPanel, MotionTokens.PanelEnter, MotionTokens.PanelEnterFromTransform);
+        }
+
         StateSwitcherToggle.Content = StateSwitcherPanel.IsVisible ? "Close mock states" : "Mock states";
         Avalonia.Automation.AutomationProperties.SetName(
             StateSwitcherToggle,
@@ -789,6 +798,12 @@ public partial class HomeView : UserControl
     private void RenderSessionState()
     {
         var state = _session.State;
+        var wasSourceVisible = SourceSelectionPanel.IsVisible;
+        var wasGuidanceVisible = SessionGuidancePanel.IsVisible;
+        var wasDisclosureVisible = InlineDisclosurePanel.IsVisible;
+        var wasRecoveryVisible = RecoveryCardHost.IsVisible;
+        var previousFailure = _lastRenderedRecoveryFailure;
+        var previousState = _lastRenderedRecoveryState;
         SynchronizeOverlay(state == SessionState.Active);
         StartSessionButton.IsVisible = state is SessionState.Idle or SessionState.SelectingSource or SessionState.Disclosure or
             SessionState.Connecting or SessionState.Active or SessionState.Stopping;
@@ -809,6 +824,8 @@ public partial class HomeView : UserControl
         InlineDisclosurePanel.IsVisible = state == SessionState.Disclosure && !_session.RequiresFullDisclosure;
         RecoveryCardHost.Content = _session.Failure is null ? null : BuildRecoveryCard();
         RecoveryCardHost.IsVisible = _session.Failure is not null;
+        _lastRenderedRecoveryFailure = _session.Failure;
+        _lastRenderedRecoveryState = state;
         UpdateFlowPanelsHostVisibility();
         ActiveTimerText.Text = FormatElapsed(_session.ActiveElapsed(DateTimeOffset.UtcNow));
         if (_session.CurrentDisclosure is { } activeContext && state == SessionState.Active)
@@ -832,6 +849,25 @@ public partial class HomeView : UserControl
         {
             _selectedSource = _session.SelectedSource;
             UpdateSourceSelection();
+            if (!wasSourceVisible)
+            {
+                WindowMotion.AnimatePanelEnter(SourceSelectionPanel, MotionTokens.PanelEnter, MotionTokens.PanelEnterFromTransform);
+            }
+        }
+
+        if (InlineDisclosurePanel.IsVisible && !wasDisclosureVisible)
+        {
+            WindowMotion.AnimatePanelEnter(InlineDisclosurePanel, MotionTokens.PanelEnter, MotionTokens.PanelEnterFromTransform);
+        }
+
+        if (SessionGuidancePanel.IsVisible && !wasGuidanceVisible)
+        {
+            WindowMotion.AnimatePanelEnter(SessionGuidancePanel, MotionTokens.PanelEnter, MotionTokens.PanelEnterFromTransform);
+        }
+
+        if (RecoveryCardHost.IsVisible && RecoveryCardHost.Content is Visual recoveryVisual && (!wasRecoveryVisible || previousFailure != _session.Failure || previousState != state))
+        {
+            WindowMotion.AnimatePanelEnter(recoveryVisual, MotionTokens.PanelEnter, MotionTokens.PanelEnterFromTransform);
         }
 
         var stateMessage = _stateSwitcherMessage ?? _session.Notice;
@@ -849,13 +885,22 @@ public partial class HomeView : UserControl
 
     private void SynchronizeOverlay(bool active)
     {
+        var wasUnavailableVisible = OverlayUnavailableNotice.IsVisible;
         var unavailable = active && MockOverlayUnavailableToggle.IsChecked == true;
         OverlayUnavailableNotice.IsVisible = unavailable;
+        if (unavailable && !wasUnavailableVisible)
+        {
+            WindowMotion.AnimatePanelEnter(OverlayUnavailableNotice, MotionTokens.PanelEnter, MotionTokens.PanelEnterFromTransform);
+        }
         UpdateFlowPanelsHostVisibility();
         if (!active || unavailable)
         {
-            _sessionOverlay?.Close();
+            var closingOverlay = _sessionOverlay;
             _sessionOverlay = null;
+            if (closingOverlay is not null)
+            {
+                _ = closingOverlay.CloseWithMotionAsync();
+            }
             return;
         }
 

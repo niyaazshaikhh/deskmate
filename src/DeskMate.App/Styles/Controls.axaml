@@ -1,9 +1,72 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:DeskMate.App.Controls">
-    <!-- Immediate state changes keep UI feedback reduced-motion-safe; no control transition is required for status. -->
-    <Style Selector="Control">
+    <!-- Opt-in GPU-composited micro-interactions (70-120ms) and reduced-motion suppression rules. -->
+    <Style Selector="Button">
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.11" Easing="CubicEaseOut" />
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.11" Easing="CubicEaseOut" />
+                <BrushTransition Property="Foreground" Duration="0:0:0.11" Easing="CubicEaseOut" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.07" Easing="CubicEaseOut" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Button:pressed">
+        <Setter Property="RenderTransform" Value="scale(0.98)" />
+    </Style>
+    <Style Selector="Button.support-card:pressed, Button.settings-action-card:pressed, Button.history-row:pressed, Button.thinking-option:pressed">
+        <Setter Property="RenderTransform" Value="scale(0.99)" />
+    </Style>
+    <Style Selector="Button /template/ ContentPresenter#PART_ContentPresenter, ComboBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.11" Easing="CubicEaseOut" />
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.11" Easing="CubicEaseOut" />
+                <BrushTransition Property="Foreground" Duration="0:0:0.11" Easing="CubicEaseOut" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Button /template/ Border#PART_Border, Border.source-card, Border.model-card, ComboBox /template/ Border#Background, TextBox.form-input /template/ Border#PART_BorderElement, MenuItem.overlay-menu-item /template/ Border#PART_LayoutRoot">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.12" Easing="CubicEaseOut" />
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.12" Easing="CubicEaseOut" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="ScrollBar /template/ Thumb Border">
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Border.active-pulse, Ellipse.active-pulse">
+        <Style.Animations>
+            <Animation Duration="0:0:1.8"
+                       IterationCount="INFINITE"
+                       PlaybackDirection="Alternate"
+                       Easing="SineEaseInOut">
+                <KeyFrame Cue="0%">
+                    <Setter Property="Opacity" Value="1.0" />
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="Opacity" Value="0.48" />
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
+    <Style Selector="Window.reduced-motion :is(Control), .reduced-motion :is(Control)">
         <Setter Property="Transitions" Value="{x:Null}" />
+    </Style>
+    <Style Selector="Window.reduced-motion Button /template/ ContentPresenter#PART_ContentPresenter, Window.reduced-motion Button /template/ Border#PART_Border, Window.reduced-motion ComboBox /template/ Border#Background, Window.reduced-motion ComboBoxItem /template/ ContentPresenter#PART_ContentPresenter, Window.reduced-motion TextBox /template/ Border#PART_BorderElement, Window.reduced-motion MenuItem.overlay-menu-item /template/ Border#PART_LayoutRoot, Window.reduced-motion ScrollBar /template/ Thumb Border, ContextMenu.reduced-motion MenuItem.overlay-menu-item /template/ Border#PART_LayoutRoot">
+        <Setter Property="Transitions" Value="{x:Null}" />
+    </Style>
+    <Style Selector="Window.reduced-motion Button:pressed">
+        <Setter Property="RenderTransform" Value="scale(1)" />
     </Style>
 
     <Style Selector="Button.phase-primary">

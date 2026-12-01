@@ -1,9 +1,11 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using DeskMate.App.Motion;
 using DeskMate.App.Views.Overlay;
 using DeskMate.Application;
 using DeskMate.Domain;
@@ -20,6 +22,7 @@ public partial class SessionIconSettingsDialog : Window
     private bool _adjustingControl;
     private bool _draggingPreview;
     private bool _contextMenuOpen;
+    private bool _allowClose;
 
     public bool HasChanges { get; private set; }
 
@@ -331,7 +334,7 @@ public partial class SessionIconSettingsDialog : Window
             _previewOverlay.ContextMenuOpened -= OnPreviewContextMenuOpened;
             _previewOverlay.ContextMenuClosed -= OnPreviewContextMenuClosed;
             _previewOverlay.Closed -= OnPreviewOverlayClosed;
-            _previewOverlay.Close();
+            _ = _previewOverlay.CloseWithMotionAsync();
             _previewOverlay = null;
         }
     }
@@ -398,9 +401,19 @@ public partial class SessionIconSettingsDialog : Window
         }
     }
 
-    private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
+    private void BeginClose() =>
+        _ = WindowMotion.CloseDialogAsync(
+            this,
+            () => _allowClose = true,
+            () =>
+            {
+                CloseTemporaryPreview();
+                (Owner as MainWindow)?.SetModalDimOverlayVisible(false);
+            });
 
-    private void OnDoneClick(object? sender, RoutedEventArgs e) => Close();
+    private void OnCloseClick(object? sender, RoutedEventArgs e) => BeginClose();
+
+    private void OnDoneClick(object? sender, RoutedEventArgs e) => BeginClose();
 
     private void OnHeaderPointerPressed(object? sender, PointerPressedEventArgs e)
     {
@@ -413,16 +426,35 @@ public partial class SessionIconSettingsDialog : Window
     private void OnDialogOpened(object? sender, EventArgs e)
     {
         ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
+        MotionPolicy.ApplyTo(this);
         if (Owner is MainWindow mainWindow)
         {
             mainWindow.SetModalDimOverlayVisible(true);
         }
 
+        _ = WindowMotion.AnimateEnterAsync(
+            Content as Visual ?? this,
+            MotionTokens.DialogEnter,
+            MotionTokens.DialogEnterFromTransform);
         OpacitySlider.Focus(NavigationMethod.Unspecified, KeyModifiers.None);
+    }
+
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        var isAppOrOsShutdown = e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown;
+        if (!_allowClose && !isAppOrOsShutdown && !MotionPolicy.ShouldSuppressTransitions())
+        {
+            e.Cancel = true;
+            BeginClose();
+            return;
+        }
+
+        base.OnClosing(e);
     }
 
     private void OnDialogClosed(object? sender, EventArgs e)
     {
+        WindowMotion.CancelInFlight(Content as Visual ?? this);
         CloseTemporaryPreview();
         _previewTimer.Tick -= OnPreviewTimeout;
         if (Owner is MainWindow mainWindow)
@@ -436,7 +468,7 @@ public partial class SessionIconSettingsDialog : Window
         if (e.Key == Key.Escape)
         {
             e.Handled = true;
-            Close();
+            BeginClose();
         }
     }
 }

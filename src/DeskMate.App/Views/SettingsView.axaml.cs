@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using DeskMate.App.Motion;
 using DeskMate.Application;
 using DeskMate.Domain;
 using DeskMate.App.Views.Dialogs;
@@ -28,6 +29,8 @@ public partial class SettingsView : UserControl
     public SettingsView()
     {
         InitializeComponent();
+        MotionPolicy.ApplyTo(this);
+        AttachedToVisualTree += (_, _) => MotionPolicy.ApplyTo(this);
         DetachedFromVisualTree += (_, _) =>
         {
             _recordingShortcut = false;
@@ -67,7 +70,11 @@ public partial class SettingsView : UserControl
         PopulateCaptureOptions();
         ApplyState();
         _initializing = false;
+        ApplyReducedMotion(MotionPolicy.ShouldSuppressTransitions());
     }
+
+    public void ApplyReducedMotion(bool suppressTransitions) =>
+        MotionPolicy.ApplyTo(this, suppressTransitions);
 
     private void OnSettingsChanged(AppSettings _)
     {

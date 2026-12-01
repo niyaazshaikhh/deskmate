@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using DeskMate.App.Motion;
 using DeskMate.Application;
 using DeskMate.Domain;
 
@@ -68,6 +69,8 @@ public partial class SessionOverlayWindow : Window
     private readonly DesktopShellActionHandler? _shellActions;
     private OverlayAppearanceState _currentAppearance;
     private bool _dragging;
+    private bool _isClosing;
+    private bool _isClosed;
 
     public bool IsTemporaryPreview { get; }
 
@@ -81,9 +84,9 @@ public partial class SessionOverlayWindow : Window
     public event EventHandler? ContextMenuClosed;
 
     public static bool HasActiveSessionOverlay =>
-        OpenOverlays.Any(window => !window.IsTemporaryPreview && window.IsVisible) ||
+        OpenOverlays.Any(window => !window.IsTemporaryPreview && !window._isClosing && window.IsVisible) ||
         (Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop &&
-         desktop.Windows.OfType<SessionOverlayWindow>().Any(window => !window.IsTemporaryPreview && window.IsVisible));
+         desktop.Windows.OfType<SessionOverlayWindow>().Any(window => !window.IsTemporaryPreview && !window._isClosing && window.IsVisible));
 
     public SessionOverlayWindow() : this(null)
     {
@@ -595,6 +598,77 @@ public partial class SessionOverlayWindow : Window
         {
             OpenOverlays.Add(this);
         }
+
+        MotionPolicy.ApplyTo(this);
+        SyncActiveDotPulse();
+        _ = WindowMotion.AnimateEnterAsync(
+            OverlayTile,
+            MotionTokens.OverlayEnter,
+            MotionTokens.OverlayEnterFromTransform);
+    }
+
+    /// <summary>Refreshes reduced-motion state and status dot pulse on all open overlays.</summary>
+    public static void SyncReducedMotionOnOpenOverlays()
+    {
+        var suppress = MotionPolicy.ShouldSuppressTransitions();
+        foreach (var overlay in OpenOverlays)
+        {
+            MotionPolicy.ApplyTo(overlay, suppress);
+            overlay.SyncActiveDotPulse(suppress);
+        }
+    }
+
+    private void SyncActiveDotPulse(bool? reducedMotionOverride = null)
+    {
+        var suppress = reducedMotionOverride ?? MotionPolicy.ShouldSuppressTransitions();
+        var shouldPulse = !_isClosing && !_isClosed && !IsTemporaryPreview && !suppress;
+        StatusDot.Classes.Set("active-pulse", shouldPulse);
+        if (!shouldPulse)
+        {
+            StatusDot.Opacity = 1d;
+        }
+    }
+
+    /// <summary>
+    /// Plays the <c>95ms</c> reverse scale and fade before closing the overlay window.
+    /// Safe against repeated calls; closes synchronously under reduced motion or headless test hosts.
+    /// </summary>
+    public async Task CloseWithMotionAsync()
+    {
+        if (_isClosed || _isClosing)
+        {
+            return;
+        }
+
+        _isClosing = true;
+        OpenOverlays.Remove(this);
+        SyncActiveDotPulse(reducedMotionOverride: true);
+        OverlayContextMenu.Close();
+
+        var effectiveDuration = MotionPolicy.ResolveDuration(MotionTokens.OverlayExit);
+        if (effectiveDuration <= TimeSpan.Zero)
+        {
+            Close();
+            return;
+        }
+
+        OverlayTile.IsHitTestVisible = false;
+        try
+        {
+            await WindowMotion.AnimateExitAsync(
+                OverlayTile,
+                effectiveDuration,
+                MotionTokens.OverlayExitToTransform,
+                toOpacity: 0d,
+                reducedMotionOverride: false);
+        }
+        finally
+        {
+            if (!_isClosed)
+            {
+                Close();
+            }
+        }
     }
 
     private void OnReferenceWindowClosed(object? sender, EventArgs e) => Close();
@@ -603,7 +677,11 @@ public partial class SessionOverlayWindow : Window
 
     private void OnOverlayClosed(object? sender, EventArgs e)
     {
+        _isClosing = true;
+        _isClosed = true;
         OpenOverlays.Remove(this);
+        StatusDot.Classes.Remove("active-pulse");
+        WindowMotion.CancelInFlight(OverlayTile);
         if (_dragging)
         {
             _dragging = false;

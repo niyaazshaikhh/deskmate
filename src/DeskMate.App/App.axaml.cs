@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using DeskMate.App.Motion;
 using DeskMate.Application;
 
 namespace DeskMate.App;
@@ -21,6 +22,8 @@ public partial class App : Avalonia.Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        MotionPolicy.RegisterGlobalPopupMotion();
+
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var preferencesStore = new JsonFileUserPreferencesStore();
