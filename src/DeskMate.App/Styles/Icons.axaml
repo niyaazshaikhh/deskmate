@@ -3,8 +3,8 @@
     <!-- Static Lucide v1.81.0 paths use a 24px canvas and a shared 2px rounded stroke. -->
     <Geometry x:Key="IconMinimize">M5 12 H19</Geometry>
     <Geometry x:Key="IconClose">M18 6 6 18M6 6l12 12</Geometry>
-    <Geometry x:Key="IconWindow">M3 5h18v14H3zM8 9h8M8 13h8M8 17h5</Geometry>
-    <Geometry x:Key="IconMonitor">M3 4h18v13H3zM8 21h8M12 17v4</Geometry>
+    <Geometry x:Key="IconWindow">M4 3h16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM2 9h20M5.5 6h.01M9 6h.01M12.5 6h.01</Geometry>
+    <Geometry x:Key="IconMonitor">M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 21h8M12 17v4</Geometry>
     <Geometry x:Key="IconHistory">M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l4 2</Geometry>
     <Geometry x:Key="IconClock">M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 6v6l4 2</Geometry>
     <Geometry x:Key="IconSettings">M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42</Geometry>

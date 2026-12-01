@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Automation;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using DeskMate.Application;
 using DeskMate.Domain;
@@ -21,13 +22,33 @@ public partial class CaptureView : UserControl
         UpdateSelection();
     }
 
-    private void OnWindowSourceClick(object? sender, RoutedEventArgs e)
+    private void OnWindowCardPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            SelectWindowSource();
+        }
+    }
+
+    private void OnFullScreenCardPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            SelectFullScreenSource();
+        }
+    }
+
+    private void OnWindowSourceClick(object? sender, RoutedEventArgs e) => SelectWindowSource();
+
+    private void OnFullScreenSourceClick(object? sender, RoutedEventArgs e) => SelectFullScreenSource();
+
+    private void SelectWindowSource()
     {
         _state.SelectCaptureSourceFromCapturePage(CaptureSource.Window);
         UpdateSelection();
     }
 
-    private void OnFullScreenSourceClick(object? sender, RoutedEventArgs e)
+    private void SelectFullScreenSource()
     {
         _state.SelectCaptureSourceFromCapturePage(CaptureSource.FullScreen);
         UpdateSelection();
@@ -40,13 +61,24 @@ public partial class CaptureView : UserControl
         SetSelected(FullScreenCard, !windowSelected);
         WindowDefaultBadge.IsVisible = windowSelected;
         FullScreenDefaultBadge.IsVisible = !windowSelected;
+        WindowCheckIcon.IsVisible = windowSelected;
+        FullScreenCheckIcon.IsVisible = !windowSelected;
         WindowSelectLabel.Text = windowSelected ? "Default" : "Set as default";
         FullScreenSelectLabel.Text = windowSelected ? "Set as default" : "Default";
-        AutomationProperties.SetName(WindowCard, windowSelected ? "Capture a Window, selected as the default source" : "Set Capture a Window as the default source");
-        AutomationProperties.SetName(FullScreenCard, windowSelected ? "Set Capture full Screen as the default source" : "Capture full Screen, selected as the default source");
+
+        var windowName = windowSelected
+            ? "Capture a Window, selected as the default source"
+            : "Set Capture a Window as the default source";
+        var fullScreenName = windowSelected
+            ? "Set Capture full Screen as the default source"
+            : "Capture full Screen, selected as the default source";
+        AutomationProperties.SetName(WindowCard, windowName);
+        AutomationProperties.SetName(WindowActionButton, windowName);
+        AutomationProperties.SetName(FullScreenCard, fullScreenName);
+        AutomationProperties.SetName(FullScreenActionButton, fullScreenName);
     }
 
-    private static void SetSelected(Button card, bool selected)
+    private static void SetSelected(Border card, bool selected)
     {
         card.Classes.Remove("selected");
         if (selected)
