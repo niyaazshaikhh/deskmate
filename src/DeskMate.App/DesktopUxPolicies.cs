@@ -1,8 +1,20 @@
 using Avalonia.Input;
+using Avalonia.Styling;
 using DeskMate.Domain;
 using DeskMate.Domain.Session;
 
 namespace DeskMate.App;
+
+/// <summary>Maps persisted domain theme choices cleanly onto Avalonia theme variants.</summary>
+public static class ThemeVariantPolicy
+{
+    public static ThemeVariant ToAvaloniaVariant(AppearanceTheme theme) => theme switch
+    {
+        AppearanceTheme.Light => ThemeVariant.Light,
+        AppearanceTheme.Dark => ThemeVariant.Dark,
+        _ => ThemeVariant.Default
+    };
+}
 
 public enum EscapeLayerAction
 {

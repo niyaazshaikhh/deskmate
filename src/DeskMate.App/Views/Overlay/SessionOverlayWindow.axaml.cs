@@ -161,9 +161,19 @@ public partial class SessionOverlayWindow : Window
         }
 
         var display = CreateDisplayBounds(screen);
-        Position = CanFitOverlay(display, initialAppearance.SizePercent)
-            ? ResolveInitialPosition(savedPosition, display, initialAppearance.SizePercent)
-            : savedPosition ?? new PixelPoint(display.WorkAreaX, display.WorkAreaY);
+        if (CanFitOverlay(display, initialAppearance.SizePercent))
+        {
+            var resolvedPosition = ResolveInitialPosition(savedPosition, display, initialAppearance.SizePercent);
+            Position = resolvedPosition;
+            if (savedPosition is { } previousSaved && previousSaved != resolvedPosition)
+            {
+                _stateStore?.SetSessionOverlayPosition(resolvedPosition.X, resolvedPosition.Y);
+            }
+        }
+        else
+        {
+            Position = savedPosition ?? new PixelPoint(display.WorkAreaX, display.WorkAreaY);
+        }
     }
 
     /// <summary>Computes proportional tile, corner radius, mark, and status-dot metrics for a size percentage.</summary>
@@ -281,17 +291,22 @@ public partial class SessionOverlayWindow : Window
             sizePixels);
     }
 
-    /// <summary>Resolves the initial overlay position, reusing saved coordinates or defaulting below caption controls.</summary>
+    /// <summary>Resolves the initial overlay position, reusing and clamping saved coordinates or defaulting below caption controls.</summary>
     public static PixelPoint ResolveInitialPosition(
         PixelPoint? savedPosition,
         OverlayDisplayBounds display,
         int sizePercent = OverlaySizePercent.Default)
     {
+        if (savedPosition is { } saved)
+        {
+            return ClampToDisplay(saved, display, sizePercent);
+        }
+
         var scale = NormalizeScale(display.Scaling);
         var sizePixels = ToPixels(CalculateScaledDimensions(sizePercent).TileSize, scale);
-        var x = savedPosition?.X ?? display.WorkAreaX + display.WorkAreaWidth - sizePixels - ToPixels(24, scale);
-        var y = savedPosition?.Y ?? display.WorkAreaY + ToPixels(88, scale);
-        return ClampPosition(x, y, display.WorkAreaX, display.WorkAreaY, display.WorkAreaWidth, display.WorkAreaHeight, sizePixels, sizePixels);
+        var x = display.WorkAreaX + display.WorkAreaWidth - sizePixels - ToPixels(24, scale);
+        var y = display.WorkAreaY + ToPixels(88, scale);
+        return ClampToDisplay(new PixelPoint(x, y), display, sizePercent);
     }
 
     public static PixelPoint ResolveInitialPosition(MockUiStateStore? stateStore, OverlayDisplayBounds display) =>

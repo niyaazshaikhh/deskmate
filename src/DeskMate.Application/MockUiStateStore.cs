@@ -27,12 +27,29 @@ public readonly record struct OverlayPosition(int X, int Y);
 public sealed class MockUiStateStore
 {
     private readonly object _sync = new();
+    private readonly IUserPreferencesStore _preferencesStore;
     private readonly Dictionary<string, ConfiguredProviderCredential> _configuredCredentials = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _providerCredentialRevisions = new(StringComparer.Ordinal);
     private AppSettings _settings = AppSettings.Defaults;
     private OverlayPosition? _sessionOverlayPosition;
+    private WindowPlacement? _mainWindowPlacement;
     private string? _selectedHistorySessionId;
 
+    public MockUiStateStore() : this(NullUserPreferencesStore.Instance)
+    {
+    }
+
+    public MockUiStateStore(IUserPreferencesStore preferencesStore)
+    {
+        _preferencesStore = preferencesStore ?? throw new ArgumentNullException(nameof(preferencesStore));
+        var persisted = _preferencesStore.Load();
+        if (persisted is not null)
+        {
+            _settings = persisted.Settings;
+            _sessionOverlayPosition = persisted.SessionOverlayPosition;
+            _mainWindowPlacement = persisted.MainWindowPlacement;
+        }
+    }
     public AppSettings Settings
     {
         get
@@ -51,6 +68,17 @@ public sealed class MockUiStateStore
             lock (_sync)
             {
                 return _sessionOverlayPosition;
+            }
+        }
+    }
+
+    public WindowPlacement? MainWindowPlacement
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _mainWindowPlacement;
             }
         }
     }
@@ -81,6 +109,7 @@ public sealed class MockUiStateStore
     public event Action<AppSettings>? SettingsChanged;
     public event Action? CredentialsChanged;
     public event Action<OverlayPosition>? SessionOverlayPositionChanged;
+    public event Action<WindowPlacement>? MainWindowPlacementChanged;
     public event Action<string?>? SelectedHistorySessionChanged;
 
     public string? SelectedHistorySessionId
@@ -171,6 +200,7 @@ public sealed class MockUiStateStore
     public bool SetSessionOverlayPosition(int x, int y)
     {
         var next = new OverlayPosition(x, y);
+        PersistedUserState snapshot;
         lock (_sync)
         {
             if (_sessionOverlayPosition == next)
@@ -179,11 +209,44 @@ public sealed class MockUiStateStore
             }
 
             _sessionOverlayPosition = next;
+            snapshot = CreatePersistedStateLocked();
         }
 
+        _preferencesStore.Save(snapshot);
         SessionOverlayPositionChanged?.Invoke(next);
         return true;
     }
+
+    /// <summary>
+    /// Records the normal main-window placement bounds for persistence across runs, returning false
+    /// when dimensions are invalid or unchanged.
+    /// </summary>
+    public bool SetMainWindowPlacement(int x, int y, double width, double height)
+    {
+        if (!double.IsFinite(width) || !double.IsFinite(height) || width <= 0 || height <= 0)
+        {
+            return false;
+        }
+
+        var next = new WindowPlacement(x, y, Math.Round(width, 2), Math.Round(height, 2));
+        PersistedUserState snapshot;
+        lock (_sync)
+        {
+            if (_mainWindowPlacement == next)
+            {
+                return false;
+            }
+
+            _mainWindowPlacement = next;
+            snapshot = CreatePersistedStateLocked();
+        }
+
+        _preferencesStore.Save(snapshot);
+        MainWindowPlacementChanged?.Invoke(next);
+        return true;
+    }
+
+    public void FlushPreferences() => _preferencesStore.Flush();
 
     public bool HasConfiguredCredential(string? providerId)
     {
@@ -334,10 +397,19 @@ public sealed class MockUiStateStore
     private void Update(Func<AppSettings, AppSettings> update)
     {
         AppSettings updated;
+        PersistedUserState snapshot;
+        bool changed;
         lock (_sync)
         {
             updated = update(_settings);
+            changed = _settings != updated;
             _settings = updated;
+            snapshot = CreatePersistedStateLocked();
+        }
+
+        if (changed)
+        {
+            _preferencesStore.Save(snapshot);
         }
 
         SettingsChanged?.Invoke(updated);
@@ -346,6 +418,7 @@ public sealed class MockUiStateStore
     private void UpdateIfChanged(Func<AppSettings, AppSettings> update)
     {
         AppSettings updated;
+        PersistedUserState snapshot;
         lock (_sync)
         {
             updated = update(_settings);
@@ -355,8 +428,19 @@ public sealed class MockUiStateStore
             }
 
             _settings = updated;
+            snapshot = CreatePersistedStateLocked();
         }
 
+        _preferencesStore.Save(snapshot);
         SettingsChanged?.Invoke(updated);
     }
+
+    private PersistedUserState CreatePersistedStateLocked() =>
+        new()
+        {
+            SchemaVersion = PersistedUserState.CurrentSchemaVersion,
+            Settings = _settings,
+            SessionOverlayPosition = _sessionOverlayPosition,
+            MainWindowPlacement = _mainWindowPlacement
+        };
 }

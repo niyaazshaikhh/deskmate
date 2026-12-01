@@ -21,7 +21,7 @@ namespace DeskMate.App;
 
 public partial class MainWindow : Window
 {
-    private readonly MockUiStateStore _mockState = new();
+    private readonly MockUiStateStore _mockState;
     private readonly HomeView _homeView;
     private readonly HistoryView _historyView;
     private readonly AboutView _aboutView;
@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     private readonly DesktopShellActionHandler _shellActions;
     private CancellationTokenSource? _toastCts;
     private ResponsiveState _responsiveState;
+    private bool _isShellInitialized;
     private bool _exitConfirmed;
     private bool _forceApplicationShutdown;
     private bool _isExitConfirmationInProgress;
@@ -40,8 +41,13 @@ public partial class MainWindow : Window
 
     public bool IsModalOpen => _modalGate.IsOpen || ModalDimOverlay.IsVisible;
 
-    public MainWindow()
+    public MainWindow() : this(new MockUiStateStore())
     {
+    }
+
+    public MainWindow(MockUiStateStore sharedState)
+    {
+        _mockState = sharedState ?? throw new ArgumentNullException(nameof(sharedState));
         InitializeComponent();
         DeskMateWindowIcon.Apply(this);
         KeyboardNavigation.SetTabNavigation(Header, KeyboardNavigationMode.Local);
@@ -52,6 +58,7 @@ public partial class MainWindow : Window
         Activated += (_, _) => Classes.Set("window-inactive", false);
         Deactivated += (_, _) => Classes.Set("window-inactive", true);
         Opened += OnMainWindowOpened;
+        PositionChanged += OnMainWindowPositionChanged;
 
 #if DEBUG
         AddHandler(KeyDownEvent, OnMockPreviewKeyDown, RoutingStrategies.Tunnel);
@@ -82,6 +89,7 @@ public partial class MainWindow : Window
 
         _mockState.SettingsChanged += OnSharedSettingsChanged;
         ApplySettingsToShell(_mockState.Settings);
+        _isShellInitialized = true;
     }
 
     private void OnSharedSettingsChanged(AppSettings settings)
@@ -131,6 +139,45 @@ public partial class MainWindow : Window
     {
         EnsureWithinCurrentWorkArea();
         Classes.Set("window-inactive", !IsActive);
+        PersistMainWindowPlacementIfNormal();
+    }
+
+    private void OnMainWindowPositionChanged(object? sender, PixelPointEventArgs e) =>
+        PersistMainWindowPlacementIfNormal();
+
+    private void PersistMainWindowPlacementIfNormal()
+    {
+        if (!_isShellInitialized || _isWindowClosed || _forceApplicationShutdown || !IsVisible)
+        {
+            return;
+        }
+
+        var screen = Screens.ScreenFromWindow(this) ?? Screens.ScreenFromPoint(Position);
+        if (screen is null)
+        {
+            return;
+        }
+
+        var logicalWidth = Bounds.Width > 0 ? Bounds.Width : Width;
+        var logicalHeight = Bounds.Height > 0 ? Bounds.Height : Height;
+        var workArea = screen.WorkingArea;
+        if (!WindowSizing.ShouldPersistPlacement(
+                Position.X,
+                Position.Y,
+                logicalWidth,
+                logicalHeight,
+                WindowState,
+                IsVisible,
+                workArea.X,
+                workArea.Y,
+                workArea.Width,
+                workArea.Height,
+                screen.Scaling))
+        {
+            return;
+        }
+
+        _mockState.SetMainWindowPlacement(Position.X, Position.Y, logicalWidth, logicalHeight);
     }
 
     private void EnsureWithinCurrentWorkArea()
@@ -164,7 +211,17 @@ public partial class MainWindow : Window
 
     private void ConfigureScreenBounds()
     {
-        var screen = Screens.Primary;
+        var savedPlacement = _mockState.MainWindowPlacement;
+        var screen = savedPlacement is { } saved
+            ? Screens.ScreenFromPoint(new PixelPoint(saved.X, saved.Y))
+              ?? Screens.ScreenFromBounds(new PixelRect(
+                  saved.X,
+                  saved.Y,
+                  Math.Max(1, (int)Math.Round(saved.Width)),
+                  Math.Max(1, (int)Math.Round(saved.Height))))
+              ?? Screens.Primary
+            : Screens.Primary;
+
         if (screen is null || screen.WorkingArea.Width <= 0 || screen.WorkingArea.Height <= 0)
         {
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -176,14 +233,24 @@ public partial class MainWindow : Window
         WindowLaunchBounds bounds;
         try
         {
-            bounds = WindowSizing.CalculateInitialBounds(
-                workArea.X,
-                workArea.Y,
-                workArea.Width,
-                workArea.Height,
-                scale,
-                MinWidth,
-                MinHeight);
+            bounds = savedPlacement is { } placement
+                ? WindowSizing.RestorePlacement(
+                    placement,
+                    workArea.X,
+                    workArea.Y,
+                    workArea.Width,
+                    workArea.Height,
+                    scale,
+                    MinWidth,
+                    MinHeight)
+                : WindowSizing.CalculateInitialBounds(
+                    workArea.X,
+                    workArea.Y,
+                    workArea.Width,
+                    workArea.Height,
+                    scale,
+                    MinWidth,
+                    MinHeight);
         }
         catch (ArgumentOutOfRangeException)
         {
@@ -192,7 +259,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Allow smooth unrestricted resizing within the usable display work area while opening 16:9 centered.
+        // Allow smooth unrestricted resizing within the usable display work area while opening centered or restored.
         MaxWidth = Math.Max(MinWidth, workArea.Width / scale);
         MaxHeight = Math.Max(MinHeight, workArea.Height / scale);
         Width = bounds.Width;
@@ -551,9 +618,11 @@ public partial class MainWindow : Window
         base.OnClosing(e);
         if (!e.Cancel)
         {
+            PersistMainWindowPlacementIfNormal();
             CancelPendingToast();
             _homeView.DisposeSessionOnWindowClose();
             _shellActions.RunRegisteredCleanupHooksOnce();
+            _mockState.FlushPreferences();
             _mockState.SettingsChanged -= OnSharedSettingsChanged;
             Views.Overlay.SessionOverlayWindow.CloseAllOpenOverlays();
         }
@@ -562,6 +631,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _isWindowClosed = true;
+        PositionChanged -= OnMainWindowPositionChanged;
         _homeView.SessionStateChanged -= OnHomeSessionStateChanged;
         if (Avalonia.Application.Current is App deskMateApp &&
             ReferenceEquals(deskMateApp.ShellActions, _shellActions))
@@ -617,12 +687,14 @@ public partial class MainWindow : Window
 
         public void FinalizeSessionForShutdown()
         {
+            owner.PersistMainWindowPlacementIfNormal();
             if (owner.PageContent.Content is SettingsView currentSettingsView)
             {
                 currentSettingsView.CloseTemporaryOpacityPreview();
             }
 
             owner._homeView.ForceEndSessionOnExit();
+            owner._mockState.FlushPreferences();
         }
 
         public void CloseAllWindowsAndShutdown()
@@ -849,6 +921,7 @@ public partial class MainWindow : Window
         base.OnSizeChanged(e);
         // Never mutate Width/Height here: fighting native OS DWM resize causes jagged stutter.
         UpdateResponsiveState(e.NewSize.Width, e.NewSize.Height);
+        PersistMainWindowPlacementIfNormal();
     }
 
     private void UpdateResponsiveState(double width, double height)
@@ -1036,5 +1109,89 @@ public static class WindowSizing
         return new PixelPoint(
             Math.Clamp(x, workAreaX, maxX),
             Math.Clamp(y, workAreaY, maxY));
+    }
+
+    public static WindowLaunchBounds RestorePlacement(
+        DeskMate.Application.WindowPlacement saved,
+        double workAreaX,
+        double workAreaY,
+        double workAreaWidthPixels,
+        double workAreaHeightPixels,
+        double scalingFactor,
+        double minWidth,
+        double minHeight)
+    {
+        if (!double.IsFinite(workAreaX) || !double.IsFinite(workAreaY) ||
+            !double.IsFinite(workAreaWidthPixels) || !double.IsFinite(workAreaHeightPixels) ||
+            !double.IsFinite(scalingFactor) || !double.IsFinite(minWidth) || !double.IsFinite(minHeight) ||
+            workAreaWidthPixels <= 0 || workAreaHeightPixels <= 0 ||
+            scalingFactor <= 0 || minWidth <= 0 || minHeight <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(workAreaWidthPixels), "Work area and minimum bounds must be finite and positive.");
+        }
+
+        var availableWidth = workAreaWidthPixels / scalingFactor;
+        var availableHeight = workAreaHeightPixels / scalingFactor;
+        var maxWidth = Math.Max(minWidth, availableWidth);
+        var maxHeight = Math.Max(minHeight, availableHeight);
+
+        var clampedWidth = double.IsFinite(saved.Width) && saved.Width > 0
+            ? Math.Clamp(saved.Width, minWidth, maxWidth)
+            : minWidth;
+        var clampedHeight = double.IsFinite(saved.Height) && saved.Height > 0
+            ? Math.Clamp(saved.Height, minHeight, maxHeight)
+            : minHeight;
+
+        var clampedPos = ClampPositionToWorkArea(
+            saved.X,
+            saved.Y,
+            clampedWidth,
+            clampedHeight,
+            (int)Math.Round(workAreaX),
+            (int)Math.Round(workAreaY),
+            (int)Math.Round(workAreaWidthPixels),
+            (int)Math.Round(workAreaHeightPixels),
+            scalingFactor);
+
+        return new WindowLaunchBounds(clampedWidth, clampedHeight, maxWidth, maxHeight, clampedPos.X, clampedPos.Y);
+    }
+
+    public static bool ShouldPersistPlacement(
+        int x,
+        int y,
+        double logicalWidth,
+        double logicalHeight,
+        WindowState state,
+        bool isVisible,
+        int workAreaX,
+        int workAreaY,
+        int workAreaWidthPixels,
+        int workAreaHeightPixels,
+        double scalingFactor)
+    {
+        if (!isVisible ||
+            state != WindowState.Normal ||
+            !double.IsFinite(logicalWidth) ||
+            !double.IsFinite(logicalHeight) ||
+            logicalWidth <= 0 ||
+            logicalHeight <= 0 ||
+            workAreaWidthPixels <= 0 ||
+            workAreaHeightPixels <= 0)
+        {
+            return false;
+        }
+
+        var scale = double.IsFinite(scalingFactor) && scalingFactor > 0 ? scalingFactor : 1d;
+        var widthPx = Math.Max(1, (int)Math.Round(logicalWidth * scale));
+        var heightPx = Math.Max(1, (int)Math.Round(logicalHeight * scale));
+        var windowRight = (long)x + widthPx;
+        var windowBottom = (long)y + heightPx;
+        var areaRight = (long)workAreaX + workAreaWidthPixels;
+        var areaBottom = (long)workAreaY + workAreaHeightPixels;
+
+        return windowRight > workAreaX &&
+               x < areaRight &&
+               windowBottom > workAreaY &&
+               y < areaBottom;
     }
 }

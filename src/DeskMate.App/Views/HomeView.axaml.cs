@@ -604,15 +604,13 @@ public partial class HomeView : UserControl
         heading.Children.Add(headingText);
         content.Children.Add(heading);
 
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 10 };
         foreach (var (label, action, primary) in actions)
         {
             var button = new Button
             {
                 Content = label,
-                MinHeight = 36,
-                MinWidth = 102,
-                Classes = { primary ? "phase-primary" : "phase-secondary" }
+                Classes = { primary ? "phase-primary" : "phase-secondary", "card-action" }
             };
             Avalonia.Automation.AutomationProperties.SetName(button, label);
             button.Click += (_, _) => OnRecoveryPrimaryClick(action);
@@ -794,6 +792,7 @@ public partial class HomeView : UserControl
         SynchronizeOverlay(state == SessionState.Active);
         StartSessionButton.IsVisible = state is SessionState.Idle or SessionState.SelectingSource or SessionState.Disclosure or
             SessionState.Connecting or SessionState.Active or SessionState.Stopping;
+        StartSessionButton.IsEnabled = !HomeViewLogic.ShouldSubdueHeroStartButton(state);
         IdleSessionContent.IsVisible = state is SessionState.Idle or SessionState.SelectingSource or SessionState.Disclosure;
         ConnectingSessionContent.IsVisible = state is SessionState.Connecting or SessionState.Stopping;
         ConnectingProgress.IsVisible = state == SessionState.Connecting;
@@ -899,4 +898,11 @@ public partial class HomeView : UserControl
         var totalHours = (int)elapsed.TotalHours;
         return $"{totalHours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00}";
     }
+}
+
+/// <summary>Pure view-state helpers for HomeView CTA hierarchy and card presentation.</summary>
+public static class HomeViewLogic
+{
+    public static bool ShouldSubdueHeroStartButton(SessionState state) =>
+        state is SessionState.SelectingSource or SessionState.Disclosure or SessionState.ReselectingSource;
 }

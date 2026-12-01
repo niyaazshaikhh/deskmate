@@ -1,0 +1,358 @@
+using System.Text.Json;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Styling;
+using DeskMate.App;
+using DeskMate.App.Views;
+using DeskMate.App.Views.Overlay;
+using DeskMate.Application;
+using DeskMate.Domain;
+using DeskMate.Domain.Session;
+using Xunit;
+
+namespace DeskMate.UnitTests;
+
+public sealed class UserPreferencesPersistenceTests
+{
+    private static string CreateTempSettingsPath(out string directory)
+    {
+        directory = Path.Combine(Path.GetTempPath(), "DeskMateTests_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        return Path.Combine(directory, "settings.json");
+    }
+
+    private static void SafeDeleteDirectory(string directory)
+    {
+        try
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+        catch
+        {
+            // Ignore transient cleanup lock in temp folder.
+        }
+    }
+
+    [Fact]
+    public void RoundTripSaveAndReload_PersistsAllAppSettingsOverlayAndWindowPlacement()
+    {
+        var filePath = CreateTempSettingsPath(out var tempDir);
+        try
+        {
+            using (var jsonStore = new JsonFileUserPreferencesStore(filePath, TimeSpan.FromMilliseconds(250)))
+            {
+                var firstStore = new MockUiStateStore(jsonStore);
+                firstStore.SelectModelFromModelPage("example-a-guided", ExtendedThinkingLevel.High);
+                firstStore.SetDefaultCaptureSourceFromSettings(CaptureSource.FullScreen);
+                firstStore.SetTheme(AppearanceTheme.Dark);
+                firstStore.SetCloseBehavior(CloseBehavior.CloseApplication);
+                firstStore.SetShortcut(new SessionShortcut('k'));
+                firstStore.SetSessionIconOpacity(42);
+                firstStore.SetSessionIconSize(130);
+                firstStore.SetSessionIconColor(OverlayIconColor.Black);
+                firstStore.SetSessionOverlayPosition(1180, 112);
+                firstStore.SetMainWindowPlacement(180, 96, 1120, 630);
+                firstStore.SaveMockProviderCredential("example-provider-a");
+
+                firstStore.FlushPreferences();
+            }
+
+            Assert.True(File.Exists(filePath));
+            Assert.False(File.Exists(filePath + ".tmp"));
+
+            var rawJson = File.ReadAllText(filePath);
+            Assert.DoesNotContain("provider", rawJson, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("credential", rawJson, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("apiKey", rawJson, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("example-provider-a", rawJson, StringComparison.OrdinalIgnoreCase);
+
+            using (var reloadJsonStore = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero))
+            {
+                var reloaded = new MockUiStateStore(reloadJsonStore);
+                Assert.Equal("example-a-guided", reloaded.Settings.SelectedModelId);
+                Assert.Equal(ExtendedThinkingLevel.High, reloaded.Settings.ExtendedThinkingLevel);
+                Assert.Equal(CaptureSource.FullScreen, reloaded.Settings.CaptureSource);
+                Assert.Equal(AppearanceTheme.Dark, reloaded.Settings.Theme);
+                Assert.Equal(CloseBehavior.CloseApplication, reloaded.Settings.CloseBehavior);
+                Assert.Equal('K', reloaded.Settings.Shortcut.Key);
+                Assert.Equal(42, reloaded.Settings.SessionIconOpacity.Value);
+                Assert.Equal(130, reloaded.Settings.SessionIconSize.Value);
+                Assert.Equal(OverlayIconColor.Black, reloaded.Settings.SessionIconColor);
+                Assert.Equal(new OverlayPosition(1180, 112), reloaded.SessionOverlayPosition);
+                Assert.Equal(new WindowPlacement(180, 96, 1120, 630), reloaded.MainWindowPlacement);
+                Assert.Empty(reloaded.ConfiguredCredentials);
+            }
+        }
+        finally
+        {
+            SafeDeleteDirectory(tempDir);
+        }
+    }
+
+    [Fact]
+    public void CorruptOrTruncatedJson_BacksUpCorruptFileAndFallsBackToDefaults()
+    {
+        var filePath = CreateTempSettingsPath(out var tempDir);
+        try
+        {
+            var corruptPayload = "{ \"SchemaVersion\": 1, \"Theme\": \"Dark\", ";
+            File.WriteAllText(filePath, corruptPayload);
+
+            using var jsonStore = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero);
+            var store = new MockUiStateStore(jsonStore);
+
+            Assert.Equal(AppSettings.Defaults, store.Settings);
+            Assert.Null(store.SessionOverlayPosition);
+            Assert.Null(store.MainWindowPlacement);
+            Assert.True(File.Exists(filePath + ".corrupt"));
+            Assert.Equal(corruptPayload, File.ReadAllText(filePath + ".corrupt"));
+        }
+        finally
+        {
+            SafeDeleteDirectory(tempDir);
+        }
+    }
+
+    [Fact]
+    public void MissingFile_ReturnsNullAndBootsWithDefaults()
+    {
+        var filePath = CreateTempSettingsPath(out var tempDir);
+        try
+        {
+            Assert.False(File.Exists(filePath));
+            using var jsonStore = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero);
+            var store = new MockUiStateStore(jsonStore);
+
+            Assert.Equal(AppSettings.Defaults, store.Settings);
+            Assert.Null(store.SessionOverlayPosition);
+            Assert.Null(store.MainWindowPlacement);
+        }
+        finally
+        {
+            SafeDeleteDirectory(tempDir);
+        }
+    }
+
+    [Fact]
+    public void InvalidOrOutOfRangeFields_AreSanitizedViaDomainValidators()
+    {
+        var filePath = CreateTempSettingsPath(out var tempDir);
+        try
+        {
+            var json = """
+            {
+              "SchemaVersion": 1,
+              "SelectedModelId": "unknown-removed-model",
+              "ExtendedThinkingLevel": "Extreme",
+              "CaptureSource": "NoSuchCapture",
+              "Theme": "NeonPurple",
+              "CloseBehavior": "StayForever",
+              "ShortcutKey": "Ctrl+Space",
+              "SessionIconOpacity": 2,
+              "SessionIconSize": 999,
+              "SessionIconColor": "Red",
+              "MainWindowPlacement": { "X": 100, "Y": 100, "Width": -50, "Height": 0 }
+            }
+            """;
+            File.WriteAllText(filePath, json);
+
+            using var jsonStore = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero);
+            var store = new MockUiStateStore(jsonStore);
+
+            Assert.Null(store.Settings.SelectedModelId);
+            Assert.Null(store.Settings.ExtendedThinkingLevel);
+            Assert.Equal(CaptureSource.Window, store.Settings.CaptureSource);
+            Assert.Equal(AppearanceTheme.System, store.Settings.Theme);
+            Assert.Equal(CloseBehavior.HideToTray, store.Settings.CloseBehavior);
+            Assert.Equal('G', store.Settings.Shortcut.Key);
+            Assert.Equal(OpacityPercent.Minimum, store.Settings.SessionIconOpacity.Value);
+            Assert.Equal(OverlaySizePercent.Maximum, store.Settings.SessionIconSize.Value);
+            Assert.Equal(OverlayIconColor.White, store.Settings.SessionIconColor);
+            Assert.Null(store.MainWindowPlacement);
+        }
+        finally
+        {
+            SafeDeleteDirectory(tempDir);
+        }
+    }
+
+    [Fact]
+    public void KnownModelWithUnsupportedOrNonThinkingLevel_NormalizesToCatalogRule()
+    {
+        var filePath = CreateTempSettingsPath(out var tempDir);
+        try
+        {
+            File.WriteAllText(
+                filePath,
+                """
+                {
+                  "SchemaVersion": 1,
+                  "SelectedModelId": "example-b-guided",
+                  "ExtendedThinkingLevel": "High"
+                }
+                """);
+
+            using var nonThinkingJson = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero);
+            var nonThinkingStore = new MockUiStateStore(nonThinkingJson);
+            Assert.Equal("example-b-guided", nonThinkingStore.Settings.SelectedModelId);
+            Assert.Null(nonThinkingStore.Settings.ExtendedThinkingLevel);
+
+            File.WriteAllText(
+                filePath,
+                """
+                {
+                  "SchemaVersion": 1,
+                  "SelectedModelId": "example-a-guided",
+                  "ExtendedThinkingLevel": "Bogus"
+                }
+                """);
+
+            using var adjustableJson = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero);
+            var adjustableStore = new MockUiStateStore(adjustableJson);
+            Assert.Equal("example-a-guided", adjustableStore.Settings.SelectedModelId);
+            Assert.Equal(ExtendedThinkingLevel.Low, adjustableStore.Settings.ExtendedThinkingLevel);
+        }
+        finally
+        {
+            SafeDeleteDirectory(tempDir);
+        }
+    }
+
+    [Fact]
+    public void DebouncedSave_CoalescesAndWritesImmediatelyOnFlush()
+    {
+        var filePath = CreateTempSettingsPath(out var tempDir);
+        try
+        {
+            using var jsonStore = new JsonFileUserPreferencesStore(filePath, TimeSpan.FromSeconds(10));
+            var store = new MockUiStateStore(jsonStore);
+
+            store.SetSessionIconOpacity(55);
+            store.SetSessionIconOpacity(72);
+            store.SetSessionIconSize(125);
+            store.SetTheme(AppearanceTheme.Light);
+
+            // Long debounce hasn't fired yet; Flush writes final coalesced snapshot immediately and atomically.
+            Assert.False(File.Exists(filePath));
+            store.FlushPreferences();
+
+            Assert.True(File.Exists(filePath));
+            Assert.False(File.Exists(filePath + ".tmp"));
+
+            using var doc = JsonDocument.Parse(File.ReadAllText(filePath));
+            Assert.Equal(72, doc.RootElement.GetProperty("SessionIconOpacity").GetInt32());
+            Assert.Equal(125, doc.RootElement.GetProperty("SessionIconSize").GetInt32());
+            Assert.Equal("Light", doc.RootElement.GetProperty("Theme").GetString());
+        }
+        finally
+        {
+            SafeDeleteDirectory(tempDir);
+        }
+    }
+
+    [Fact]
+    public void OffScreenAndDisconnectedMonitorPlacement_ClampsOverlayAndMainWindowToWorkingArea()
+    {
+        var primaryDisplay = new OverlayDisplayBounds(0, 0, 1920, 1040, 1.0d);
+
+        // Restored overlay from a disconnected right-hand monitor clamps cleanly inside primary work area.
+        var clampedOverlay = SessionOverlayWindow.ResolveInitialPosition(
+            new PixelPoint(3200, 1500),
+            primaryDisplay,
+            sizePercent: 125); // 70px
+        Assert.Equal(new PixelPoint(1920 - 70, 1040 - 70), clampedOverlay);
+
+        // Restored main window larger than work area and on a disconnected monitor clamps size & position cleanly.
+        var restored = WindowSizing.RestorePlacement(
+            new WindowPlacement(3000, -400, 2600, 1500),
+            workAreaX: 0,
+            workAreaY: 0,
+            workAreaWidthPixels: 1920,
+            workAreaHeightPixels: 1040,
+            scalingFactor: 1.0d,
+            minWidth: 768,
+            minHeight: 432);
+
+        Assert.Equal(1920, restored.Width);
+        Assert.Equal(1040, restored.Height);
+        Assert.Equal(0, restored.PositionX);
+        Assert.Equal(0, restored.PositionY);
+
+        // Smaller-than-minimum saved size clamps up to minimum 768x432.
+        var enlarged = WindowSizing.RestorePlacement(
+            new WindowPlacement(50, 60, 400, 200),
+            workAreaX: 0,
+            workAreaY: 0,
+            workAreaWidthPixels: 1920,
+            workAreaHeightPixels: 1040,
+            scalingFactor: 1.0d,
+            minWidth: 768,
+            minHeight: 432);
+        Assert.Equal(768, enlarged.Width);
+        Assert.Equal(432, enlarged.Height);
+        Assert.Equal(50, enlarged.PositionX);
+        Assert.Equal(60, enlarged.PositionY);
+    }
+
+    [Theory]
+    [InlineData(-32000, -32000, 960, 540, WindowState.Minimized, true, false)]
+    [InlineData(200, 100, 960, 540, WindowState.Minimized, true, false)]
+    [InlineData(200, 100, 960, 540, WindowState.Normal, false, false)]
+    [InlineData(2500, 100, 960, 540, WindowState.Normal, true, false)]
+    [InlineData(-1200, 100, 960, 540, WindowState.Normal, true, false)]
+    [InlineData(200, 100, 960, 540, WindowState.Normal, true, true)]
+    public void ShouldPersistPlacement_RejectsMinimizedHiddenAndOffScreenBounds(
+        int x,
+        int y,
+        double width,
+        double height,
+        WindowState state,
+        bool isVisible,
+        bool expected)
+    {
+        var actual = WindowSizing.ShouldPersistPlacement(
+            x,
+            y,
+            width,
+            height,
+            state,
+            isVisible,
+            workAreaX: 0,
+            workAreaY: 0,
+            workAreaWidthPixels: 1920,
+            workAreaHeightPixels: 1040,
+            scalingFactor: 1.0d);
+
+        Assert.Equal(expected, actual);
+    }
+
+    [Theory]
+    [InlineData(SessionState.Idle, false)]
+    [InlineData(SessionState.Preflight, false)]
+    [InlineData(SessionState.SelectingSource, true)]
+    [InlineData(SessionState.Disclosure, true)]
+    [InlineData(SessionState.ReselectingSource, true)]
+    [InlineData(SessionState.Connecting, false)]
+    [InlineData(SessionState.Active, false)]
+    [InlineData(SessionState.Interrupted, false)]
+    [InlineData(SessionState.Stopping, false)]
+    public void HomeViewLogic_SubduesHeroStartButtonOnlyDuringPendingInlineCards(
+        SessionState state,
+        bool expectedSubdued)
+    {
+        Assert.Equal(expectedSubdued, HomeViewLogic.ShouldSubdueHeroStartButton(state));
+    }
+
+    [Theory]
+    [InlineData(AppearanceTheme.System, nameof(ThemeVariant.Default))]
+    [InlineData(AppearanceTheme.Light, nameof(ThemeVariant.Light))]
+    [InlineData(AppearanceTheme.Dark, nameof(ThemeVariant.Dark))]
+    public void ThemeVariantPolicy_MapsAllAppearanceThemes(AppearanceTheme theme, string expectedVariantKey)
+    {
+        var mapped = ThemeVariantPolicy.ToAvaloniaVariant(theme);
+        Assert.Equal(expectedVariantKey, mapped.Key.ToString());
+    }
+}

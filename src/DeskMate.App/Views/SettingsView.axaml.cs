@@ -265,12 +265,7 @@ public partial class SettingsView : UserControl
         ApplyThemeChoice(theme);
         if (Avalonia.Application.Current is { } application)
         {
-            application.RequestedThemeVariant = theme switch
-            {
-                AppearanceTheme.Light => ThemeVariant.Light,
-                AppearanceTheme.Dark => ThemeVariant.Dark,
-                _ => ThemeVariant.Default
-            };
+            application.RequestedThemeVariant = ThemeVariantPolicy.ToAvaloniaVariant(theme);
         }
     }
 

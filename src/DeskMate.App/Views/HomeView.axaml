@@ -36,19 +36,19 @@
                     <!-- State 1: Idle -->
                     <Grid x:Name="IdleSessionContent" ColumnDefinitions="36,*,84" IsVisible="True">
                         <Path Grid.Column="0"
+                              Classes="hero-start-icon"
                               Width="14"
                               Height="14"
                               Stretch="Uniform"
                               HorizontalAlignment="Left"
                               VerticalAlignment="Center"
-                              Fill="{DynamicResource PrimaryActionTextBrush}"
                               Data="{StaticResource IconPlay}" />
                         <TextBlock Grid.Column="0"
                                    Grid.ColumnSpan="3"
+                                   Classes="hero-start-label"
                                    Text="Start Session"
                                    FontSize="16"
                                    FontWeight="SemiBold"
-                                   Foreground="{DynamicResource PrimaryActionTextBrush}"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center" />
                     </Grid>
@@ -191,9 +191,9 @@
                     <Button x:Name="FullScreenSourceButton" Classes="source-choice" Content="Capture full Screen" Click="OnFullScreenSourceClick" />
                 </StackPanel>
                 <TextBlock x:Name="SourceSelectionDetails" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                    <Button x:Name="CancelSourceButton" Classes="phase-secondary session-action" Content="Cancel" Click="OnCancelSourceClick" />
-                    <Button Classes="phase-primary session-action" Content="Continue" Click="OnContinueSourceClick" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                    <Button x:Name="CancelSourceButton" Classes="phase-secondary card-action" Content="Cancel" Click="OnCancelSourceClick" />
+                    <Button Classes="phase-primary card-action" Content="Continue" Click="OnContinueSourceClick" />
                 </StackPanel>
             </StackPanel>
         </Border>
@@ -206,9 +206,9 @@
                            FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
                 <Button x:Name="InlineTermsLink" Classes="text-link" Content="Provider terms and data-use policy (placeholder) ↗" Click="OnTermsPlaceholderClick" />
                 <TextBlock x:Name="InlineTermsLinkStatus" FontSize="11" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" IsVisible="False" />
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                    <Button x:Name="CancelInlineDisclosureButton" Classes="phase-secondary session-action" Content="Cancel" Click="OnCancelDisclosureClick" />
-                    <Button Classes="phase-primary session-action" Content="Confirm &amp; Start Session" Click="OnInlineConfirmClick" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                    <Button x:Name="CancelInlineDisclosureButton" Classes="phase-secondary card-action" Content="Cancel" Click="OnCancelDisclosureClick" />
+                    <Button Classes="phase-primary card-action" Content="Confirm &amp; Start Session" Click="OnInlineConfirmClick" />
                 </StackPanel>
             </StackPanel>
         </Border>
@@ -371,6 +371,21 @@
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="FocusAdorner" Value="{x:Null}" />
         </Style>
+        <Style Selector="Button#StartSessionButton Path.hero-start-icon">
+            <Setter Property="Fill" Value="{DynamicResource PrimaryActionTextBrush}" />
+        </Style>
+        <Style Selector="Button#StartSessionButton TextBlock.hero-start-label">
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
+        </Style>
+        <Style Selector="Button#StartSessionButton:disabled">
+            <Setter Property="Cursor" Value="Arrow" />
+        </Style>
+        <Style Selector="Button#StartSessionButton:disabled Path.hero-start-icon">
+            <Setter Property="Fill" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
+        </Style>
+        <Style Selector="Button#StartSessionButton:disabled TextBlock.hero-start-label">
+            <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
+        </Style>
         <Style Selector="Button.home-start.connecting">
             <Setter Property="Cursor" Value="Arrow" />
         </Style>
@@ -484,10 +499,6 @@
             <Setter Property="StrokeThickness" Value="1.8" />
             <Setter Property="StrokeLineCap" Value="Round" />
             <Setter Property="StrokeJoin" Value="Round" />
-        </Style>
-        <Style Selector="Button.session-action">
-            <Setter Property="MinWidth" Value="102" />
-            <Setter Property="MinHeight" Value="38" />
         </Style>
         <Style Selector="Button.source-choice">
             <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />

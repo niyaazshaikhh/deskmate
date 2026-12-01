@@ -18,6 +18,7 @@ Keep this file limited to open actions, aligned with the active phase in [`DEVEL
 - [ ] Add `Avalonia.Headless` UI render and interaction tests to verify XAML bindings, Light/Dark themes, dialogs, and responsive layouts alongside the 156 unit tests in [`tests/DeskMate.UnitTests/`](tests/DeskMate.UnitTests/).
 
 - [x] Implement themed right-click `ContextMenu` on [`SessionOverlayWindow`](src/DeskMate.App/Views/Overlay/SessionOverlayWindow.axaml) (**Open DeskMate**, **Stop Session**, separator, **Close DeskMate**) backed by [`DesktopShellActionHandler`](src/DeskMate.App/DesktopShellActionHandler.cs) (completed in Phase 3; documented in [`DESIGN.md`](DESIGN.md) and [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md#edit-and-progress-log)).
+- [x] Persist local UI preferences, `SessionOverlayPosition`, and `MainWindowPlacement` via [`JsonFileUserPreferencesStore`](src/DeskMate.Application/UserPreferencesPersistence.cs) (`%LocalAppData%\DeskMate\settings.json`, zero credentials/transcripts, `WorkingArea` restore/clamp, zero-flash theme boot) and unify [`HomeView`](src/DeskMate.App/Views/HomeView.axaml) inline card `Button.card-action` geometry + subdued hero CTA hierarchy (completed in Phase 3; documented in [`DESIGN.md`](DESIGN.md) and [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md#edit-and-progress-log)). Phase 4 SQLite History storage and OS Credential Store remain gated below.
 
 ## Phase gates and later work
 
