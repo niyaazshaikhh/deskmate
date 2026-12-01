@@ -186,4 +186,68 @@ public sealed class SettingsInteractionTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => SessionOverlayWindow.ClampPosition(0, 0, 0, 0, 40, 40, 64, 64));
     }
+
+    [Theory]
+    [InlineData(-20d, 10)]
+    [InlineData(0d, 10)]
+    [InlineData(9.4d, 10)]
+    [InlineData(10d, 10)]
+    [InlineData(54.6d, 55)]
+    [InlineData(100d, 100)]
+    [InlineData(140d, 100)]
+    [InlineData(double.NaN, 100)]
+    public void OpacityPreview_ClampsRangeBetweenMinimumTenAndHundred(double rawValue, int expectedPercent)
+    {
+        Assert.Equal(expectedPercent, OpacityPreviewLogic.ClampPercent(rawValue));
+    }
+
+    [Fact]
+    public void OpacityPreview_EvaluatesIdleAndActiveFloatingLifecycleCleanly()
+    {
+        Assert.Equal(
+            OpacityPreviewAction.HideTemporaryPreview,
+            OpacityPreviewLogic.Evaluate(hasActiveSessionOverlay: false, isAdjustingTrigger: false, pointerPressed: false));
+
+        Assert.Equal(
+            OpacityPreviewAction.ShowTemporaryPreviewHoldOpen,
+            OpacityPreviewLogic.Evaluate(hasActiveSessionOverlay: false, isAdjustingTrigger: true, pointerPressed: true));
+
+        Assert.Equal(
+            OpacityPreviewAction.ShowTemporaryPreviewAndScheduleHide,
+            OpacityPreviewLogic.Evaluate(hasActiveSessionOverlay: false, isAdjustingTrigger: true, pointerPressed: false));
+
+        Assert.Equal(
+            OpacityPreviewAction.UpdateActiveOverlayOnly,
+            OpacityPreviewLogic.Evaluate(hasActiveSessionOverlay: true, isAdjustingTrigger: true, pointerPressed: true));
+
+        Assert.Equal(
+            OpacityPreviewAction.UpdateActiveOverlayOnly,
+            OpacityPreviewLogic.Evaluate(hasActiveSessionOverlay: true, isAdjustingTrigger: false, pointerPressed: false));
+    }
+
+    [Fact]
+    public void OpacityPreview_BroadcastsClampedOpacityUpdatesAcrossStoreAndOverlay()
+    {
+        var store = new DeskMate.Application.MockUiStateStore();
+        double? observedOpacity = null;
+        void Handler(double opacity) => observedOpacity = opacity;
+        SessionOverlayWindow.SessionOpacityChanged += Handler;
+        try
+        {
+            var clamped = OpacityPreviewLogic.ClampPercent(4d);
+            store.SetSessionIconOpacity(clamped);
+            SessionOverlayWindow.SetSessionOpacity(clamped);
+
+            Assert.Equal(10, store.Settings.SessionIconOpacity.Value);
+            Assert.Equal(0.1d, observedOpacity);
+
+            SessionOverlayWindow.SetSessionOpacity(65);
+            Assert.Equal(0.65d, observedOpacity);
+        }
+        finally
+        {
+            SessionOverlayWindow.SetSessionOpacity(100);
+            SessionOverlayWindow.SessionOpacityChanged -= Handler;
+        }
+    }
 }

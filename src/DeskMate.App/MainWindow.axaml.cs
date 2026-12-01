@@ -155,6 +155,12 @@ public partial class MainWindow : Window
 
         UpdateNavigationAccessibility(tabName);
 
+        if (PageContent.Content is SettingsView currentSettingsView &&
+            !StringComparer.Ordinal.Equals(tabName, "Settings"))
+        {
+            currentSettingsView.CloseTemporaryOpacityPreview();
+        }
+
         PageContent.Content = tabName switch
         {
             "Home" => _homeView,
@@ -358,6 +364,16 @@ public partial class MainWindow : Window
     private void OnCloseClick(object? sender, RoutedEventArgs e)
     {
         Close();
+    }
+
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        if (PageContent.Content is SettingsView currentSettingsView)
+        {
+            currentSettingsView.CloseTemporaryOpacityPreview();
+        }
+
+        base.OnClosing(e);
     }
 
     private void OnHeaderPointerPressed(object? sender, PointerPressedEventArgs e)

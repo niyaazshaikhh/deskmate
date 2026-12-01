@@ -18,42 +18,75 @@
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
+    <Style Selector="Button.phase-primary /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource PrimaryActionBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
     <Style Selector="Button.phase-primary:pointerover">
         <Setter Property="Background" Value="{DynamicResource PrimaryActionHoverBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionHoverBrush}" />
-    </Style>
-    <Style Selector="Button.phase-primary:pointerover /template/ Border#PART_Border">
-        <Setter Property="Background" Value="{DynamicResource PrimaryActionHoverBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="Button.phase-primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource PrimaryActionHoverBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionHoverBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="Button.phase-primary:pressed">
         <Setter Property="Background" Value="{DynamicResource PrimaryActionPressedBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionPressedBrush}" />
-    </Style>
-    <Style Selector="Button.phase-primary:pressed /template/ Border#PART_Border">
-        <Setter Property="Background" Value="{DynamicResource PrimaryActionPressedBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="Button.phase-primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource PrimaryActionPressedBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionPressedBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="Button.phase-primary:focus-visible">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.phase-primary:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="Button.phase-primary:disabled">
         <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.phase-primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="Button.phase-primary.selected">
         <Setter Property="Background" Value="{DynamicResource PrimaryActionHoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionHoverBrush}" />
+    </Style>
+    <Style Selector="Button.phase-primary.selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource PrimaryActionHoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionHoverBrush}" />
+    </Style>
+    <Style Selector="Button.phase-primary.selected:pointerover">
+        <Setter Property="Background" Value="{DynamicResource PrimaryActionPressedBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionPressedBrush}" />
+    </Style>
+    <Style Selector="Button.phase-primary.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource PrimaryActionPressedBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionPressedBrush}" />
     </Style>
 
     <Style Selector="Button.phase-secondary">
@@ -68,26 +101,75 @@
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
+    <Style Selector="Button.phase-secondary /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
     <Style Selector="Button.phase-secondary:pointerover">
         <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.phase-secondary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="Button.phase-secondary:pressed">
         <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.phase-secondary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="Button.phase-secondary:focus-visible">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.phase-secondary:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="Button.phase-secondary:disabled">
         <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.phase-secondary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="Button.phase-secondary.selected">
         <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    </Style>
+    <Style Selector="Button.phase-secondary.selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    </Style>
+    <Style Selector="Button.phase-secondary.selected:pointerover">
+        <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+    </Style>
+    <Style Selector="Button.phase-secondary.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
     </Style>
 
     <Style Selector="Border.content-card">
@@ -116,15 +198,125 @@
     </Style>
     <Style Selector="TextBox.form-input:pointerover">
         <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="TextBox.form-input:focus">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="TextBox.form-input:disabled">
         <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
+    <Style Selector="ComboBox">
+        <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ComboBox /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ComboBox /template/ Border#HighlightBackground">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="ComboBox /template/ ContentPresenter#ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="ComboBox /template/ TextBlock#PlaceholderTextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    </Style>
+    <Style Selector="ComboBox /template/ Border#PopupBorder">
+        <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="12" />
+    </Style>
+    <Style Selector="ComboBox:pointerover">
+        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ComboBox:pointerover /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ComboBox:pointerover /template/ Border#HighlightBackground">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ComboBox:pointerover /template/ ContentPresenter#ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="ComboBox:pointerover /template/ TextBlock#PlaceholderTextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="ComboBox:pressed">
+        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ComboBox:pressed /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ComboBox:pressed /template/ Border#HighlightBackground">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ComboBox:pressed /template/ ContentPresenter#ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="ComboBox:focus-visible">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ComboBox:focus-visible /template/ Border#Background">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ComboBox:dropdownopen">
+        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ComboBox:dropdownopen /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ComboBox:dropdownopen /template/ Border#HighlightBackground">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ComboBox:dropdownopen /template/ ContentPresenter#ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="ComboBox:disabled">
+        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ComboBox:disabled /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ComboBox:disabled /template/ ContentPresenter#ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
     </Style>
 
     <Style Selector="ComboBox.form-select">
@@ -136,23 +328,6 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="8" />
     </Style>
-    <Style Selector="ComboBox.form-select:pointerover">
-        <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
-    </Style>
-    <Style Selector="ComboBox.form-select:focus-visible">
-        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="BorderThickness" Value="2" />
-    </Style>
-    <Style Selector="ComboBox.form-select:dropdownopen">
-        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-    </Style>
-    <Style Selector="ComboBox.form-select:disabled">
-        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
-    </Style>
-
     <Style Selector="ComboBox.settings-select">
         <Setter Property="Height" Value="40" />
         <Setter Property="Padding" Value="14,0,12,0" />
@@ -165,20 +340,67 @@
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
-    <Style Selector="ComboBox.settings-select:pointerover">
-        <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+
+    <Style Selector="ComboBoxItem">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="10,8" />
+        <Setter Property="Margin" Value="4,2" />
+        <Setter Property="CornerRadius" Value="8" />
     </Style>
-    <Style Selector="ComboBox.settings-select:focus-visible">
-        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="BorderThickness" Value="2" />
+    <Style Selector="ComboBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     </Style>
-    <Style Selector="ComboBox.settings-select:dropdownopen">
-        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-    </Style>
-    <Style Selector="ComboBox.settings-select:disabled">
+    <Style Selector="ComboBoxItem:pointerover">
         <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="ComboBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="ComboBoxItem:pressed">
+        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="ComboBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="ComboBoxItem:selected">
+        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="ComboBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="ComboBoxItem:selected:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="ComboBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="ComboBoxItem:selected:pressed">
+        <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="ComboBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="ComboBoxItem:disabled">
+        <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    </Style>
+    <Style Selector="ComboBoxItem:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
     </Style>
 
     <Style Selector="ToggleButton.segment-pill">
@@ -190,22 +412,44 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="10" />
     </Style>
+    <Style Selector="ToggleButton.segment-pill /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    </Style>
     <Style Selector="ToggleButton.segment-pill:pointerover">
         <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.segment-pill:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     </Style>
     <Style Selector="ToggleButton.segment-pill:pressed">
         <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.segment-pill:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     </Style>
     <Style Selector="ToggleButton.segment-pill:focus-visible">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="ToggleButton.segment-pill:checked">
         <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    <Style Selector="ToggleButton.segment-pill:checked /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
     <Style Selector="ToggleButton.segment-pill:disabled">
+        <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.segment-pill:disabled /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
     </Style>
@@ -227,7 +471,7 @@
         <Setter Property="Margin" Value="0" />
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="CornerRadius" Value="18" />
-        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="BorderThickness" Value="1" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
@@ -242,6 +486,8 @@
                         CornerRadius="{TemplateBinding CornerRadius}"
                         Padding="{TemplateBinding Padding}">
                     <ContentPresenter x:Name="PART_ContentPresenter"
+                                      Background="Transparent"
+                                      Foreground="{TemplateBinding Foreground}"
                                       Content="{TemplateBinding Content}"
                                       ContentTemplate="{TemplateBinding ContentTemplate}"
                                       HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -250,34 +496,88 @@
             </ControlTemplate>
         </Setter>
     </Style>
+    <Style Selector="Button.theme-segment /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
     <Style Selector="Button.theme-segment:pointerover">
         <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.theme-segment:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
     <Style Selector="Button.theme-segment:pressed">
         <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.theme-segment:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
     <Style Selector="Button.theme-segment:focus-visible">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="Button.theme-segment.selected">
         <Setter Property="Background" Value="{DynamicResource PrimaryActionBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
         <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.theme-segment.selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
     <Style Selector="Button.theme-segment.selected:pointerover">
         <Setter Property="Background" Value="{DynamicResource PrimaryActionHoverBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.theme-segment.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
     <Style Selector="Button.theme-segment.selected:pressed">
         <Setter Property="Background" Value="{DynamicResource PrimaryActionPressedBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.theme-segment.selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
     <Style Selector="Button.theme-segment:disabled">
         <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.theme-segment:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
 
     <Style Selector="Slider.phase-slider">

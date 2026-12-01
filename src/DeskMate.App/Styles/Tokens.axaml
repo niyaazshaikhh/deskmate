@@ -25,6 +25,81 @@
             <SolidColorBrush x:Key="WarningBrush" Color="#A65A00" />
             <SolidColorBrush x:Key="WarningOnBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="ErrorBrush" Color="#C0392B" />
+
+            <!-- Fluent2 Button, ToggleButton, ComboBox, and ComboBoxItem overrides (Light) -->
+            <SolidColorBrush x:Key="ButtonBackground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#F1F3F7" />
+            <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#E7E8EC" />
+            <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#F1F3F7" />
+            <SolidColorBrush x:Key="ButtonForeground" Color="#17181B" />
+            <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#17181B" />
+            <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#17181B" />
+            <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#696E78" />
+            <SolidColorBrush x:Key="ButtonBorderBrush" Color="#E0E4EC" />
+            <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#C8CEDB" />
+            <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#B6BECE" />
+            <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#E0E4EC" />
+
+            <SolidColorBrush x:Key="ToggleButtonBackground" Color="#00FFFFFF" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#F1F3F7" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#E7E8EC" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundDisabled" Color="#F1F3F7" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#E7E8EC" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#DDE0E6" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#D2D6DE" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedDisabled" Color="#F1F3F7" />
+            <SolidColorBrush x:Key="ToggleButtonForeground" Color="#616570" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="#17181B" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundPressed" Color="#17181B" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundDisabled" Color="#696E78" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#17181B" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#17181B" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#17181B" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedDisabled" Color="#696E78" />
+
+            <SolidColorBrush x:Key="ComboBoxBackground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#F1F3F7" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#E7E8EC" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#F1F3F7" />
+            <SolidColorBrush x:Key="ComboBoxForeground" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxForegroundPointerOver" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxForegroundFocused" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxForegroundFocusedPressed" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxForegroundDisabled" Color="#696E78" />
+            <SolidColorBrush x:Key="ComboBoxPlaceHolderForeground" Color="#616570" />
+            <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundFocusedPressed" Color="#616570" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#E0E4EC" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#616570" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#3478D4" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#E0E4EC" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushFocused" Color="#3478D4" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushUnfocused" Color="#E0E4EC" />
+            <SolidColorBrush x:Key="ComboBoxDropDownGlyphForeground" Color="#616570" />
+            <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundPointerOver" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocused" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocusedPressed" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundDisabled" Color="#696E78" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#E0E4EC" />
+
+            <SolidColorBrush x:Key="ComboBoxItemBackground" Color="#00FFFFFF" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="#F1F3F7" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundPressed" Color="#E7E8EC" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#E7E8EC" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#DDE0E6" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPressed" Color="#D2D6DE" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundDisabled" Color="#00FFFFFF" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedDisabled" Color="#F1F3F7" />
+            <SolidColorBrush x:Key="ComboBoxItemForeground" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundPointerOver" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundPressed" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPointerOver" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPressed" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundDisabled" Color="#696E78" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedDisabled" Color="#696E78" />
+            <SolidColorBrush x:Key="ComboBoxItemPillFill" Color="#111214" />
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="Light">
@@ -50,6 +125,81 @@
             <SolidColorBrush x:Key="WarningBrush" Color="#A65A00" />
             <SolidColorBrush x:Key="WarningOnBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="ErrorBrush" Color="#C0392B" />
+
+            <!-- Fluent2 Button, ToggleButton, ComboBox, and ComboBoxItem overrides (Light) -->
+            <SolidColorBrush x:Key="ButtonBackground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#F1F3F7" />
+            <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#E7E8EC" />
+            <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#F1F3F7" />
+            <SolidColorBrush x:Key="ButtonForeground" Color="#17181B" />
+            <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#17181B" />
+            <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#17181B" />
+            <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#696E78" />
+            <SolidColorBrush x:Key="ButtonBorderBrush" Color="#E0E4EC" />
+            <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#C8CEDB" />
+            <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#B6BECE" />
+            <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#E0E4EC" />
+
+            <SolidColorBrush x:Key="ToggleButtonBackground" Color="#00FFFFFF" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#F1F3F7" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#E7E8EC" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundDisabled" Color="#F1F3F7" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#E7E8EC" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#DDE0E6" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#D2D6DE" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedDisabled" Color="#F1F3F7" />
+            <SolidColorBrush x:Key="ToggleButtonForeground" Color="#616570" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="#17181B" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundPressed" Color="#17181B" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundDisabled" Color="#696E78" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#17181B" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#17181B" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#17181B" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedDisabled" Color="#696E78" />
+
+            <SolidColorBrush x:Key="ComboBoxBackground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#F1F3F7" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#E7E8EC" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#F1F3F7" />
+            <SolidColorBrush x:Key="ComboBoxForeground" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxForegroundPointerOver" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxForegroundFocused" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxForegroundFocusedPressed" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxForegroundDisabled" Color="#696E78" />
+            <SolidColorBrush x:Key="ComboBoxPlaceHolderForeground" Color="#616570" />
+            <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundFocusedPressed" Color="#616570" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#E0E4EC" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#616570" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#3478D4" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#E0E4EC" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushFocused" Color="#3478D4" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushUnfocused" Color="#E0E4EC" />
+            <SolidColorBrush x:Key="ComboBoxDropDownGlyphForeground" Color="#616570" />
+            <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundPointerOver" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocused" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocusedPressed" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundDisabled" Color="#696E78" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#E0E4EC" />
+
+            <SolidColorBrush x:Key="ComboBoxItemBackground" Color="#00FFFFFF" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="#F1F3F7" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundPressed" Color="#E7E8EC" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#E7E8EC" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#DDE0E6" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPressed" Color="#D2D6DE" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundDisabled" Color="#00FFFFFF" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedDisabled" Color="#F1F3F7" />
+            <SolidColorBrush x:Key="ComboBoxItemForeground" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundPointerOver" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundPressed" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPointerOver" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPressed" Color="#17181B" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundDisabled" Color="#696E78" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedDisabled" Color="#696E78" />
+            <SolidColorBrush x:Key="ComboBoxItemPillFill" Color="#111214" />
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="Dark">
@@ -72,6 +222,81 @@
             <SolidColorBrush x:Key="WarningBrush" Color="#F0B45A" />
             <SolidColorBrush x:Key="WarningOnBrush" Color="#17191E" />
             <SolidColorBrush x:Key="ErrorBrush" Color="#F07870" />
+
+            <!-- Fluent2 Button, ToggleButton, ComboBox, and ComboBoxItem overrides (Dark) -->
+            <SolidColorBrush x:Key="ButtonBackground" Color="#202329" />
+            <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#2B303A" />
+            <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#343943" />
+            <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#252932" />
+            <SolidColorBrush x:Key="ButtonForeground" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#9299A5" />
+            <SolidColorBrush x:Key="ButtonBorderBrush" Color="#3B414C" />
+            <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#525A68" />
+            <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#687283" />
+            <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#3B414C" />
+
+            <SolidColorBrush x:Key="ToggleButtonBackground" Color="#00000000" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#2B303A" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#343943" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundDisabled" Color="#252932" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#343943" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#3D434F" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#474E5C" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedDisabled" Color="#252932" />
+            <SolidColorBrush x:Key="ToggleButtonForeground" Color="#B5BAC5" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundPressed" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundDisabled" Color="#9299A5" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedDisabled" Color="#9299A5" />
+
+            <SolidColorBrush x:Key="ComboBoxBackground" Color="#202329" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="#202329" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#2B303A" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#343943" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#252932" />
+            <SolidColorBrush x:Key="ComboBoxForeground" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ComboBoxForegroundPointerOver" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ComboBoxForegroundFocused" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ComboBoxForegroundFocusedPressed" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ComboBoxForegroundDisabled" Color="#9299A5" />
+            <SolidColorBrush x:Key="ComboBoxPlaceHolderForeground" Color="#B5BAC5" />
+            <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundFocusedPressed" Color="#B5BAC5" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#3B414C" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#9299A5" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#6FA8F2" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#3B414C" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushFocused" Color="#6FA8F2" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushUnfocused" Color="#3B414C" />
+            <SolidColorBrush x:Key="ComboBoxDropDownGlyphForeground" Color="#B5BAC5" />
+            <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundPointerOver" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocused" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocusedPressed" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundDisabled" Color="#9299A5" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#202329" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#3B414C" />
+
+            <SolidColorBrush x:Key="ComboBoxItemBackground" Color="#00000000" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="#2B303A" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundPressed" Color="#343943" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#343943" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#3D434F" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPressed" Color="#474E5C" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundDisabled" Color="#00000000" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedDisabled" Color="#252932" />
+            <SolidColorBrush x:Key="ComboBoxItemForeground" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundPointerOver" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundPressed" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPointerOver" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPressed" Color="#F1F2F5" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundDisabled" Color="#9299A5" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedDisabled" Color="#9299A5" />
+            <SolidColorBrush x:Key="ComboBoxItemPillFill" Color="#F1F2F5" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 

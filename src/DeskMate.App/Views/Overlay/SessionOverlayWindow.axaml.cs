@@ -1,5 +1,7 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Platform;
 using Avalonia.Interactivity;
@@ -18,16 +20,31 @@ public partial class SessionOverlayWindow : Window
     private Point _lastPointerPosition;
     private double _scale = 1d;
 
+    public bool IsTemporaryPreview { get; }
+
     public static event Action<double>? SessionOpacityChanged;
+
+    public static bool HasActiveSessionOverlay =>
+        Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop &&
+        desktop.Windows.OfType<SessionOverlayWindow>().Any(window => !window.IsTemporaryPreview && window.IsVisible);
 
     public SessionOverlayWindow() : this(null)
     {
     }
 
-    public SessionOverlayWindow(Window? owner)
+    public SessionOverlayWindow(Window? owner, bool isTemporaryPreview = false)
     {
         _owner = owner;
+        IsTemporaryPreview = isTemporaryPreview;
         InitializeComponent();
+        OverlayTile.IsHitTestVisible = !isTemporaryPreview;
+        if (isTemporaryPreview)
+        {
+            AutomationProperties.SetName(
+                OverlayTile,
+                "DeskMate session overlay preview. Temporary preview while adjusting opacity.");
+        }
+
         Opacity = _sessionOpacity;
         Closed += OnOverlayClosed;
         SessionOpacityChanged += OnSessionOpacityChanged;
@@ -143,7 +160,11 @@ public partial class SessionOverlayWindow : Window
 
     private void OnOverlayClosed(object? sender, EventArgs e)
     {
-        _lastPosition = Position;
+        if (!IsTemporaryPreview)
+        {
+            _lastPosition = Position;
+        }
+
         SessionOpacityChanged -= OnSessionOpacityChanged;
     }
 

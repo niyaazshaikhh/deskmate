@@ -22,7 +22,8 @@ public partial class SettingsView : UserControl
     private bool _recordingShortcut;
     private bool _adjustingOpacity;
     private InputElement? _tunnelKeyTarget;
-    private readonly DispatcherTimer _previewTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
+    private SessionOverlayWindow? _previewOverlay;
+    private readonly DispatcherTimer _previewTimer = new() { Interval = TimeSpan.FromMilliseconds(1200) };
 
     public SettingsView()
     {
@@ -31,6 +32,7 @@ public partial class SettingsView : UserControl
         {
             _recordingShortcut = false;
             DetachShortcutKeyHandler();
+            CloseTemporaryOpacityPreview();
         };
         _previewTimer.Tick += OnPreviewTimeout;
         OpacitySlider.AddHandler(PointerPressedEvent, OnOpacityPointerPressed, RoutingStrategies.Tunnel);
@@ -99,7 +101,7 @@ public partial class SettingsView : UserControl
         SessionOverlayWindow.SetSessionOpacity(opacityPercent);
         OpacitySlider.Value = opacityPercent;
         OpacityValueText.Text = $"{opacityPercent}%";
-        UpdateOpacityPreview(opacityPercent, previewActive: IsMockSessionActive());
+        UpdateFloatingOpacityPreview(opacityPercent, startAdjustmentPreview: false);
     }
 
     private async void OnModelSelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -316,17 +318,22 @@ public partial class SettingsView : UserControl
             return;
         }
 
-        var percent = Math.Clamp((int)Math.Round(e.NewValue), OpacityPercent.Minimum, OpacityPercent.Maximum);
+        var percent = OpacityPreviewLogic.ClampPercent(e.NewValue);
         _state.SetSessionIconOpacity(percent);
-        SessionOverlayWindow.SetSessionOpacity(percent);
         OpacityValueText.Text = $"{percent}%";
-        ShowTemporaryPreview(percent);
+        UpdateFloatingOpacityPreview(percent, startAdjustmentPreview: true);
     }
 
     private void OnOpacityPointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        if (!e.GetCurrentPoint(OpacitySlider).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
         _adjustingOpacity = true;
-        ShowTemporaryPreview(CurrentOpacityPercent(), keepOpenWhileDragging: true);
+        _previewTimer.Stop();
+        UpdateFloatingOpacityPreview(CurrentOpacityPercent(), startAdjustmentPreview: true);
     }
 
     private void OnOpacityPointerReleased(object? sender, PointerReleasedEventArgs e) => EndPointerOpacityAdjustment();
@@ -341,27 +348,89 @@ public partial class SettingsView : UserControl
         }
 
         _adjustingOpacity = false;
-        ShowTemporaryPreview(CurrentOpacityPercent());
-    }
-
-    private void OnOpacityKeyDown(object? sender, KeyEventArgs e) => ShowTemporaryPreview(CurrentOpacityPercent());
-
-    private int CurrentOpacityPercent() =>
-        Math.Clamp((int)Math.Round(OpacitySlider.Value), OpacityPercent.Minimum, OpacityPercent.Maximum);
-
-    private void UpdateOpacityPreview(int percent, bool previewActive)
-    {
-        SessionIconPreview.Opacity = previewActive ? percent / 100d : 1d;
-    }
-
-    private void ShowTemporaryPreview(int percent, bool keepOpenWhileDragging = false)
-    {
-        UpdateOpacityPreview(percent, previewActive: true);
-        _previewTimer.Stop();
-        if (!keepOpenWhileDragging && !_adjustingOpacity)
+        if (!IsMockSessionActive())
         {
+            _previewTimer.Stop();
             _previewTimer.Start();
         }
+    }
+
+    private void OnOpacityKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End)
+        {
+            UpdateFloatingOpacityPreview(CurrentOpacityPercent(), startAdjustmentPreview: true);
+        }
+    }
+
+    public void CloseTemporaryOpacityPreview()
+    {
+        _adjustingOpacity = false;
+        ClosePreviewWindowOnly();
+    }
+
+    private int CurrentOpacityPercent() => OpacityPreviewLogic.ClampPercent(OpacitySlider.Value);
+
+    private void UpdateFloatingOpacityPreview(int percent, bool startAdjustmentPreview)
+    {
+        SessionOverlayWindow.SetSessionOpacity(percent);
+        var hasActiveSessionOverlay = IsMockSessionActive();
+        switch (OpacityPreviewLogic.Evaluate(hasActiveSessionOverlay, startAdjustmentPreview, _adjustingOpacity))
+        {
+            case OpacityPreviewAction.UpdateActiveOverlayOnly:
+                ClosePreviewWindowOnly();
+                break;
+            case OpacityPreviewAction.ShowTemporaryPreviewHoldOpen:
+                _previewTimer.Stop();
+                EnsurePreviewOverlayVisible();
+                break;
+            case OpacityPreviewAction.ShowTemporaryPreviewAndScheduleHide:
+                EnsurePreviewOverlayVisible();
+                _previewTimer.Stop();
+                _previewTimer.Start();
+                break;
+            case OpacityPreviewAction.HideTemporaryPreview:
+                CloseTemporaryOpacityPreview();
+                break;
+        }
+    }
+
+    private void EnsurePreviewOverlayVisible()
+    {
+        if (_owner is null || !_owner.IsVisible)
+        {
+            return;
+        }
+
+        if (_previewOverlay is { IsVisible: true })
+        {
+            return;
+        }
+
+        _previewOverlay = new SessionOverlayWindow(_owner, isTemporaryPreview: true);
+        _previewOverlay.Closed += OnPreviewOverlayClosed;
+        _previewOverlay.Show(_owner);
+    }
+
+    private void ClosePreviewWindowOnly()
+    {
+        _previewTimer.Stop();
+        if (_previewOverlay is not null)
+        {
+            _previewOverlay.Closed -= OnPreviewOverlayClosed;
+            _previewOverlay.Close();
+            _previewOverlay = null;
+        }
+    }
+
+    private void OnPreviewOverlayClosed(object? sender, EventArgs e)
+    {
+        if (sender is SessionOverlayWindow closedWindow)
+        {
+            closedWindow.Closed -= OnPreviewOverlayClosed;
+        }
+
+        _previewOverlay = null;
     }
 
     private void OnPreviewTimeout(object? sender, EventArgs e)
@@ -369,13 +438,48 @@ public partial class SettingsView : UserControl
         _previewTimer.Stop();
         if (!_adjustingOpacity)
         {
-            UpdateOpacityPreview(CurrentOpacityPercent(), previewActive: IsMockSessionActive());
+            ClosePreviewWindowOnly();
         }
     }
 
-    private static bool IsMockSessionActive() =>
-        Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop &&
-        desktop.Windows.OfType<SessionOverlayWindow>().Any(window => window.IsVisible);
+    private static bool IsMockSessionActive() => SessionOverlayWindow.HasActiveSessionOverlay;
+}
+
+public enum OpacityPreviewAction
+{
+    None,
+    ShowTemporaryPreviewHoldOpen,
+    ShowTemporaryPreviewAndScheduleHide,
+    UpdateActiveOverlayOnly,
+    HideTemporaryPreview
+}
+
+/// <summary>Pure decision rules for floating opacity preview visibility and range clamping.</summary>
+public static class OpacityPreviewLogic
+{
+    public static int ClampPercent(double value) => double.IsNaN(value) || double.IsInfinity(value)
+        ? OpacityPercent.Maximum
+        : Math.Clamp((int)Math.Round(value), OpacityPercent.Minimum, OpacityPercent.Maximum);
+
+    public static OpacityPreviewAction Evaluate(
+        bool hasActiveSessionOverlay,
+        bool isAdjustingTrigger,
+        bool pointerPressed)
+    {
+        if (hasActiveSessionOverlay)
+        {
+            return OpacityPreviewAction.UpdateActiveOverlayOnly;
+        }
+
+        if (!isAdjustingTrigger)
+        {
+            return OpacityPreviewAction.HideTemporaryPreview;
+        }
+
+        return pointerPressed
+            ? OpacityPreviewAction.ShowTemporaryPreviewHoldOpen
+            : OpacityPreviewAction.ShowTemporaryPreviewAndScheduleHide;
+    }
 }
 
 public sealed record SettingsModelOption(string Id, string Label);
