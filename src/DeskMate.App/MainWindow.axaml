@@ -112,10 +112,10 @@
       <Border Tag="South" Height="6" Margin="14,0" VerticalAlignment="Bottom" Background="Transparent" Cursor="SizeNorthSouth" PointerPressed="OnResizeZonePointerPressed" />
       <Border Tag="West" Width="6" Margin="0,14" HorizontalAlignment="Left" Background="Transparent" Cursor="SizeWestEast" PointerPressed="OnResizeZonePointerPressed" />
       <Border Tag="East" Width="6" Margin="0,14" HorizontalAlignment="Right" Background="Transparent" Cursor="SizeWestEast" PointerPressed="OnResizeZonePointerPressed" />
-      <Border Tag="NorthWest" Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent" Cursor="SizeNorthWestSouthEast" PointerPressed="OnResizeZonePointerPressed" />
-      <Border Tag="NorthEast" Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Top" Background="Transparent" Cursor="SizeNorthEastSouthWest" PointerPressed="OnResizeZonePointerPressed" />
-      <Border Tag="SouthWest" Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Bottom" Background="Transparent" Cursor="SizeNorthEastSouthWest" PointerPressed="OnResizeZonePointerPressed" />
-      <Border Tag="SouthEast" Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="Transparent" Cursor="SizeNorthWestSouthEast" PointerPressed="OnResizeZonePointerPressed" />
+      <Border Tag="NorthWest" Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent" Cursor="TopLeftCorner" PointerPressed="OnResizeZonePointerPressed" />
+      <Border Tag="NorthEast" Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Top" Background="Transparent" Cursor="TopRightCorner" PointerPressed="OnResizeZonePointerPressed" />
+      <Border Tag="SouthWest" Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomLeftCorner" PointerPressed="OnResizeZonePointerPressed" />
+      <Border Tag="SouthEast" Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomRightCorner" PointerPressed="OnResizeZonePointerPressed" />
     </Grid>
 
     <Window.Styles>
