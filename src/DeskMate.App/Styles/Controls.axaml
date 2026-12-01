@@ -412,27 +412,7 @@
         </Setter>
     </Style>
     <Style Selector="ProgressBar.capsule-progress:indeterminate /template/ Border#PART_IndeterminateBar">
-        <Style.Animations>
-            <Animation Duration="0:0:1.4" IterationCount="INFINITE">
-                <KeyFrame Cue="0%">
-                    <Setter Property="RenderTransform" Value="translate(-96px, 0px)" />
-                </KeyFrame>
-                <KeyFrame Cue="100%">
-                    <Setter Property="RenderTransform" Value="translate(288px, 0px)" />
-                </KeyFrame>
-            </Animation>
-        </Style.Animations>
     </Style>
     <Style Selector="Viewbox.capsule-spinner.spinning">
-        <Style.Animations>
-            <Animation Duration="0:0:0.9" IterationCount="INFINITE">
-                <KeyFrame Cue="0%">
-                    <Setter Property="RenderTransform" Value="rotate(0deg)" />
-                </KeyFrame>
-                <KeyFrame Cue="100%">
-                    <Setter Property="RenderTransform" Value="rotate(360deg)" />
-                </KeyFrame>
-            </Animation>
-        </Style.Animations>
     </Style>
 </Styles>

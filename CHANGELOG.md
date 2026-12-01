@@ -23,6 +23,7 @@ All notable project changes are documented here. The format follows [Keep a Chan
 
 ### Changed
 
+- Fixed an Avalonia startup crash caused by unsupported `RenderTransform` keyframe animations in reusable progress/spinner styles. Removed those animations while retaining static markup; `dotnet run` now launches the app, the project builds cleanly, and all 52 tests pass.
 - Audited and recorded Phase 1 runtime bounds, startup sizing/resizing math, applied tokens, Avalonia custom chrome, keyboard/accessibility declarations, and packaged SVG/Lucide assets. Debug/Release locked builds pass with 0 warnings/errors and all 10 tests pass. Phase 1 is Awaiting user review; live keyboard/focus/DPI review and native `Window.Icon` assignment remain open. Phase 2 has not started.
 - Finalized Phase 1 shell sizing with primary-work-area startup placement, dynamic maximum bounds, a 768×432 logical minimum, 16:9 resizing, and responsive navigation positioning. Added explicit Tab/Shift+Tab order and visible focus borders; updated runtime-bound/accessibility records. Debug/Release locked builds and tests pass; native GUI keyboard/scaling review remains pending.
 - Configured separate Debug and Release lock files for the App so `AvaloniaUI.DiagnosticsSupport` remains Debug-only, and updated the startup hook to the package's `AttachDeveloperTools()` API. Both configurations restore in locked mode and build cleanly; the Release dependency manifest contains no diagnostics package.
