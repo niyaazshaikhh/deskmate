@@ -478,6 +478,13 @@ public partial class InstallerWindow : Window
 
     private static string LoadDraftTerms()
     {
+        var bundledTerms = Path.Combine(AppContext.BaseDirectory, "TERMS.md");
+        if (File.Exists(bundledTerms))
+        {
+            return File.ReadAllText(bundledTerms);
+        }
+
+#if DEBUG
         var current = new DirectoryInfo(Directory.GetCurrentDirectory());
         while (current is not null)
         {
@@ -501,6 +508,7 @@ public partial class InstallerWindow : Window
 
             current = current.Parent;
         }
+#endif
 
         return "Draft TERMS.md could not be found. Keep this setup preview in the repository source tree so the current full Terms draft can be reviewed.";
     }

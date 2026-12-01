@@ -6,7 +6,7 @@ namespace DeskMate.UnitTests;
 public sealed class WindowSizingTests
 {
     [Theory]
-    [InlineData(1d, 768d, 432d)]
+    [InlineData(1d, 960d, 540d)]
     [InlineData(1.25d, 960d, 540d)]
     [InlineData(1.5d, 1152d, 648d)]
     public void InitialBounds_Fit1280By720AtCommonScaling(double scale, double expectedPhysicalWidth, double expectedPhysicalHeight)
@@ -31,21 +31,21 @@ public sealed class WindowSizingTests
     }
 
     [Fact]
-    public void InitialBounds_UsesSixtyPercentOfLargeUsableAreaAndCentersIt()
+    public void InitialBounds_UsesSeventyFivePercentOfStandardUsableAreaAndCentersIt()
     {
         var bounds = WindowSizing.CalculateInitialBounds(
             workAreaX: 100,
             workAreaY: 50,
-            workAreaWidthPixels: 1920,
-            workAreaHeightPixels: 1080,
+            workAreaWidthPixels: 1494,
+            workAreaHeightPixels: 840,
             scalingFactor: 1,
             minWidth: 768,
             minHeight: 432);
 
-        Assert.Equal(1152d, bounds.Width);
-        Assert.Equal(648d, bounds.Height);
-        Assert.Equal(484, bounds.PositionX);
-        Assert.Equal(266, bounds.PositionY);
+        Assert.Equal(1120d, bounds.Width);
+        Assert.Equal(630d, bounds.Height);
+        Assert.Equal(287, bounds.PositionX);
+        Assert.Equal(155, bounds.PositionY);
         Assert.True(bounds.Width < bounds.MaxWidth);
         Assert.True(bounds.Height < bounds.MaxHeight);
     }

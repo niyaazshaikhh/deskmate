@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="..\..\TERMS.md" Link="TERMS.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <AvaloniaResource Include="..\..\RESOURCES\new-deskmate-app-icon-black-svg.svg" Link="Assets\Brand\DeskMateIconBlack.svg" />
     <AvaloniaResource Include="..\..\RESOURCES\new-deskmate-app-icon-white-svg.svg" Link="Assets\Brand\DeskMateIconWhite.svg" />
     <AvaloniaResource Include="..\..\RESOURCES\new-deskmate-app-taskbar-icon-svg.svg" Link="Assets\Brand\DeskMateTaskbarMark.svg" />
