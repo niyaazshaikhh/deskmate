@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.Media.Transformation;
 using DeskMate.App;
 using DeskMate.App.Motion;
@@ -288,5 +289,13 @@ public sealed class MotionTests
         Assert.True((updatedStyle & 0x00020000u) == 0x00020000u); // WS_MINIMIZEBOX intact
         Assert.True((updatedStyle & 0x00040000u) == 0x00040000u); // WS_THICKFRAME preserved
         Assert.False((updatedStyle & 0x00080000u) != 0); // WS_SYSMENU kept off so OS caption buttons never appear
+    }
+
+    [Theory]
+    [InlineData("#3B414C", 0x004C413Bu)]
+    [InlineData("#D7DDE7", 0x00E7DDD7u)]
+    public void NativeWindowsChrome_ToColorRef_PacksThemeBorderColorsInBgrOrder(string rgb, uint colorRef)
+    {
+        Assert.Equal(colorRef, NativeWindowsChrome.ToColorRef(Color.Parse(rgb)));
     }
 }

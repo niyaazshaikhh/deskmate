@@ -48,6 +48,8 @@ public sealed class HeadlessUiSmokeTests
 
             var lightFrame = window.CaptureRenderedFrame();
             Assert.NotNull(lightFrame);
+            Assert.Equal(WindowTransparencyLevel.None, Assert.Single(window.TransparencyLevelHint));
+            Assert.Equal(Color.Parse("#F3F5F8"), Assert.IsAssignableFrom<ISolidColorBrush>(window.Background).Color);
             Assert.True(window.TryFindResource("WindowSurfaceBrush", window.ActualThemeVariant, out var lightWindowResource));
             Assert.IsAssignableFrom<LinearGradientBrush>(lightWindowResource);
             var lightSurface = ResolveBrushColor(window, "CardSurfaceBrush");
@@ -58,6 +60,7 @@ public sealed class HeadlessUiSmokeTests
 
             var darkFrame = window.CaptureRenderedFrame();
             Assert.NotNull(darkFrame);
+            Assert.Equal(Color.Parse("#17191E"), Assert.IsAssignableFrom<ISolidColorBrush>(window.Background).Color);
             Assert.True(window.TryFindResource("WindowSurfaceBrush", window.ActualThemeVariant, out var darkWindowResource));
             Assert.IsAssignableFrom<ISolidColorBrush>(darkWindowResource);
             var darkSurface = ResolveBrushColor(window, "CardSurfaceBrush");

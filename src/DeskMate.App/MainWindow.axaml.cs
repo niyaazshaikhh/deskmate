@@ -25,7 +25,6 @@ using DeskMate.App.Views.Installer;
 using DeskMate.App.Views.Overlay;
 using DeskMate.App.Views.Previews;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 
 namespace DeskMate.App;
 
@@ -92,6 +91,7 @@ public partial class MainWindow : Window
         Activated += OnMainWindowActivated;
         Deactivated += OnMainWindowDeactivated;
         Opened += OnMainWindowOpened;
+        ActualThemeVariantChanged += OnMainWindowThemeChanged;
         PositionChanged += OnMainWindowPositionChanged;
         PropertyChanged += OnMainWindowPropertyChanged;
         ApplyReducedMotionPreference();
@@ -117,6 +117,7 @@ public partial class MainWindow : Window
         UpdateNavigationAccessibility("Home");
 
         ConfigureScreenBounds();
+        NativeWindowsChrome.PrepareInitialClientSize(this);
 
         var versionText = AboutView.FormatAssemblyVersion(typeof(MainWindow).Assembly.GetName().Version);
         _aboutView.Initialize(versionText, _services.UpdateCheckService, this);
@@ -307,12 +308,15 @@ public partial class MainWindow : Window
 
     private void OnMainWindowOpened(object? sender, EventArgs e)
     {
-        NativeWindowsChrome.ApplyRoundedCorners(this);
+        NativeWindowsChrome.ApplyDwmAttributes(this);
         EnsureWithinCurrentWorkArea();
         Classes.Set("window-inactive", !IsActive);
         PersistMainWindowPlacementIfNormal();
         UpdateShellForegroundState();
     }
+
+    private void OnMainWindowThemeChanged(object? sender, EventArgs e) =>
+        NativeWindowsChrome.ApplyDwmAttributes(this);
 
     private void OnMainWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
@@ -930,6 +934,7 @@ public partial class MainWindow : Window
         Activated -= OnMainWindowActivated;
         Deactivated -= OnMainWindowDeactivated;
         Opened -= OnMainWindowOpened;
+        ActualThemeVariantChanged -= OnMainWindowThemeChanged;
         PositionChanged -= OnMainWindowPositionChanged;
         PropertyChanged -= OnMainWindowPropertyChanged;
         RemoveHandler(KeyDownEvent, OnNavigationKeyDown);
@@ -1290,32 +1295,6 @@ public partial class MainWindow : Window
         if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && e.Source is not Button)
         {
             BeginMoveDrag(e);
-        }
-    }
-
-    private void OnResizeZonePointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || sender is not Border { Tag: string edgeName })
-        {
-            return;
-        }
-
-        var edge = edgeName switch
-        {
-            "North" => WindowEdge.North,
-            "South" => WindowEdge.South,
-            "East" => WindowEdge.East,
-            "West" => WindowEdge.West,
-            "NorthWest" => WindowEdge.NorthWest,
-            "NorthEast" => WindowEdge.NorthEast,
-            "SouthWest" => WindowEdge.SouthWest,
-            "SouthEast" => WindowEdge.SouthEast,
-            _ => (WindowEdge?)null
-        };
-        if (edge is { } resizeEdge)
-        {
-            e.Handled = true;
-            BeginResizeDrag(resizeEdge, e);
         }
     }
 
@@ -1716,52 +1695,4 @@ public static class WindowSizing
                windowBottom > workAreaY &&
                y < areaBottom;
     }
-}
-
-/// <summary>
-/// Configures native Windows DWM taskbar/caption/minimize styles and rounded corners for the borderless extended-client main shell.
-/// </summary>
-public static class NativeWindowsChrome
-{
-    private const uint WsMinimizeBox = 0x00020000u;
-    private const uint WsSysMenu = 0x00080000u;
-    private const uint WsCaption = 0x00C00000u;
-    private const uint DwmwaWindowCornerPreference = 33u;
-    private const int DwmwcpRound = 2;
-
-    public static void Configure(Window window)
-    {
-        ArgumentNullException.ThrowIfNull(window);
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
-        // Preserve WS_CAPTION | WS_MINIMIZEBOX for native DWM open/minimize/taskbar animations while keeping WS_SYSMENU unset so OS caption buttons never appear.
-        Win32Properties.AddWindowStylesCallback(window, ApplyTaskbarChromeStyles);
-    }
-
-    public static void ApplyRoundedCorners(Window window)
-    {
-        ArgumentNullException.ThrowIfNull(window);
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
-        var hwnd = window.TryGetPlatformHandle()?.Handle ?? 0;
-        if (hwnd == 0)
-        {
-            return;
-        }
-
-        var preference = DwmwcpRound;
-        _ = DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, ref preference, sizeof(int));
-    }
-
-    public static (uint style, uint exStyle) ApplyTaskbarChromeStyles(uint style, uint exStyle) =>
-        ((style | WsCaption | WsMinimizeBox) & ~WsSysMenu, exStyle);
-
-    [DllImport("dwmapi.dll", ExactSpelling = true)]
-    private static extern int DwmSetWindowAttribute(nint hwnd, uint dwAttribute, ref int pvAttribute, int cbAttribute);
 }

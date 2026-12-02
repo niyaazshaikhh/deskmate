@@ -3,8 +3,10 @@
     <ResourceDictionary.ThemeDictionaries>
         <!-- The default values match the locked Light palette for platforms that do not report a variant. -->
         <ResourceDictionary x:Key="Default">
+            <Color x:Key="WindowBackgroundColor">#F3F5F8</Color>
+            <SolidColorBrush x:Key="WindowBackgroundBrush" Color="{StaticResource WindowBackgroundColor}" />
             <LinearGradientBrush x:Key="WindowSurfaceBrush" StartPoint="0%,0%" EndPoint="0%,100%">
-                <GradientStop Color="#F3F5F8" Offset="0" />
+                <GradientStop Color="{StaticResource WindowBackgroundColor}" Offset="0" />
                 <GradientStop Color="#ECEFF4" Offset="1" />
             </LinearGradientBrush>
             <SolidColorBrush x:Key="CardSurfaceBrush" Color="#FAFBFD" />
@@ -134,8 +136,10 @@
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="Light">
+            <Color x:Key="WindowBackgroundColor">#F3F5F8</Color>
+            <SolidColorBrush x:Key="WindowBackgroundBrush" Color="{StaticResource WindowBackgroundColor}" />
             <LinearGradientBrush x:Key="WindowSurfaceBrush" StartPoint="0%,0%" EndPoint="0%,100%">
-                <GradientStop Color="#F3F5F8" Offset="0" />
+                <GradientStop Color="{StaticResource WindowBackgroundColor}" Offset="0" />
                 <GradientStop Color="#ECEFF4" Offset="1" />
             </LinearGradientBrush>
             <SolidColorBrush x:Key="CardSurfaceBrush" Color="#FAFBFD" />
@@ -265,7 +269,9 @@
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="Dark">
-            <SolidColorBrush x:Key="WindowSurfaceBrush" Color="#17191E" />
+            <Color x:Key="WindowBackgroundColor">#17191E</Color>
+            <SolidColorBrush x:Key="WindowBackgroundBrush" Color="{StaticResource WindowBackgroundColor}" />
+            <SolidColorBrush x:Key="WindowSurfaceBrush" Color="{StaticResource WindowBackgroundColor}" />
             <SolidColorBrush x:Key="CardSurfaceBrush" Color="#202329" />
             <SolidColorBrush x:Key="MutedSurfaceBrush" Color="#252932" />
             <SolidColorBrush x:Key="SelectedNavigationBrush" Color="#343943" />

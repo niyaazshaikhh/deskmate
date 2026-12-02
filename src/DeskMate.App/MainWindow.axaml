@@ -19,11 +19,9 @@
         WindowDecorations="BorderOnly"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="0"
-        Background="{DynamicResource WindowSurfaceBrush}">
-    <Grid>
-      <Grid x:Name="ShellVisualRoot">
-       <Border x:Name="WindowFrame"
-               Background="{DynamicResource WindowSurfaceBrush}">
+        TransparencyLevelHint="None"
+        Background="{DynamicResource WindowBackgroundBrush}">
+    <Grid x:Name="ShellVisualRoot" Background="{DynamicResource WindowSurfaceBrush}">
         <Grid RowDefinitions="56,*">
             <Grid x:Name="Header"
                   Grid.Row="0"
@@ -143,23 +141,12 @@
                 </StackPanel>
             </Border>
         </Grid>
-       </Border>
 
-       <Border x:Name="ModalDimOverlay"
-               Background="#52000000"
-               Opacity="0"
-               IsVisible="False"
-               IsHitTestVisible="False" />
-      </Grid>
-
-      <Border Tag="North" Height="10" Margin="16,0" VerticalAlignment="Top" Background="Transparent" Cursor="SizeNorthSouth" PointerPressed="OnResizeZonePointerPressed" />
-      <Border Tag="South" Height="10" Margin="16,0" VerticalAlignment="Bottom" Background="Transparent" Cursor="SizeNorthSouth" PointerPressed="OnResizeZonePointerPressed" />
-      <Border Tag="West" Width="10" Margin="0,16" HorizontalAlignment="Left" Background="Transparent" Cursor="SizeWestEast" PointerPressed="OnResizeZonePointerPressed" />
-      <Border Tag="East" Width="10" Margin="0,16" HorizontalAlignment="Right" Background="Transparent" Cursor="SizeWestEast" PointerPressed="OnResizeZonePointerPressed" />
-      <Border Tag="NorthWest" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent" Cursor="TopLeftCorner" PointerPressed="OnResizeZonePointerPressed" />
-      <Border Tag="NorthEast" Width="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Top" Background="Transparent" Cursor="TopRightCorner" PointerPressed="OnResizeZonePointerPressed" />
-      <Border Tag="SouthWest" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomLeftCorner" PointerPressed="OnResizeZonePointerPressed" />
-      <Border Tag="SouthEast" Width="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomRightCorner" PointerPressed="OnResizeZonePointerPressed" />
+        <Border x:Name="ModalDimOverlay"
+                Background="#52000000"
+                Opacity="0"
+                IsVisible="False"
+                IsHitTestVisible="False" />
     </Grid>
 
     <Window.Styles>
