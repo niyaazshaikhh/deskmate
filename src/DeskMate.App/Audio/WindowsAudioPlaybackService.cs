@@ -5,13 +5,22 @@ using NAudio.Wave;
 namespace DeskMate.App.Audio;
 
 #pragma warning disable CS0618 // Milestone 5 uses the WasapiOut API from the pinned package.
-public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
+internal sealed class WindowsAudioPlaybackService : IAudioPlaybackService
 {
     private readonly object _gate = new();
+    private readonly WindowsAudioDeviceWatcher _watcher;
     private MMDevice? _device;
     private WasapiOut? _player;
     private BufferedWaveProvider? _buffer;
+    private string? _endpointId;
+    private bool _voiceCallMode;
     private bool _disposed;
+
+    internal WindowsAudioPlaybackService(WindowsAudioDeviceWatcher watcher)
+    {
+        _watcher = watcher;
+        _watcher.Changed += OnDefaultChanged;
+    }
 
     public bool IsSupported => OperatingSystem.IsWindows();
     public bool IsPlaying
@@ -21,6 +30,17 @@ public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
             lock (_gate)
             {
                 return _player?.PlaybackState == PlaybackState.Playing;
+            }
+        }
+    }
+
+    public bool IsActivelyPlayingAudio
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _player?.PlaybackState == PlaybackState.Playing && _buffer?.BufferedBytes > 0;
             }
         }
     }
@@ -36,24 +56,82 @@ public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             StopCore();
-            try
+            _watcher.EnsureStarted();
+            CreateBuffer(sampleRate, bitsPerSample, channels);
+            Rebind();
+        }
+    }
+
+    public void SetVoiceCallMode(bool micActive)
+    {
+        lock (_gate)
+        {
+            if (_voiceCallMode != micActive)
             {
-                using var devices = new MMDeviceEnumerator();
-                _device = devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Console);
-                _player = new WasapiOut(_device, AudioClientShareMode.Shared, useEventSync: true, latency: 80);
-                _buffer = new BufferedWaveProvider(new WaveFormat(sampleRate, bitsPerSample, channels), TimeSpan.FromSeconds(10))
-                {
-                    ReadFully = true,
-                    DiscardOnBufferOverflow = true
-                };
-                _player.Init(_buffer);
-                _player.PlaybackStopped += OnPlaybackStopped;
-                _player.Play();
+                _voiceCallMode = micActive;
+                Rebind();
             }
-            catch (Exception error) when (error is not OutOfMemoryException)
+        }
+    }
+
+    private void CreateBuffer(int sampleRate, int bitsPerSample, int channels) =>
+        _buffer = new BufferedWaveProvider(new WaveFormat(sampleRate, bitsPerSample, channels), TimeSpan.FromSeconds(10))
+        {
+            ReadFully = true,
+            DiscardOnBufferOverflow = true
+        };
+
+    private void OnDefaultChanged(object? sender, EventArgs e)
+    {
+        lock (_gate)
+        {
+            Rebind();
+        }
+    }
+
+    private void Rebind()
+    {
+        if (_buffer is not { } buffer)
+        {
+            return;
+        }
+
+        MMDevice? candidate = null;
+        var replacing = false;
+        try
+        {
+            candidate = WindowsAudioDeviceWatcher.ResolveDefault(DataFlow.Render, _voiceCallMode);
+            var endpointId = candidate?.ID;
+            if (!AudioEndpointRolePolicy.RequiresRebind(_endpointId, endpointId))
             {
-                StopCore();
+                return;
             }
+
+            replacing = true;
+            ReleasePlayer();
+            if (candidate is null)
+            {
+                return;
+            }
+
+            _device = candidate;
+            candidate = null;
+            _player = new WasapiOut(_device, AudioClientShareMode.Shared, useEventSync: true, latency: 80);
+            _player.Init(buffer);
+            _player.PlaybackStopped += OnPlaybackStopped;
+            _player.Play();
+            _endpointId = endpointId;
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            if (replacing)
+            {
+                ReleasePlayer();
+            }
+        }
+        finally
+        {
+            candidate?.Dispose();
         }
     }
 
@@ -70,7 +148,11 @@ public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
             {
                 if (ReferenceEquals(sender, _player))
                 {
-                    StopCore();
+                    ReleasePlayer();
+                    if (args.Exception.HResult == WindowsAudioDeviceWatcher.DeviceInvalidated)
+                    {
+                        _watcher.RefreshSoon();
+                    }
                 }
             }
         });
@@ -85,14 +167,21 @@ public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
 
         lock (_gate)
         {
-            if (_buffer is not { } buffer || _player?.PlaybackState != PlaybackState.Playing)
+            if (_buffer is not { } buffer)
             {
                 return;
             }
 
             if (sampleRate != buffer.WaveFormat.SampleRate)
             {
-                Start(sampleRate, buffer.WaveFormat.BitsPerSample, buffer.WaveFormat.Channels);
+                if (buffer.BufferedBytes != 0)
+                {
+                    return;
+                }
+
+                ReleasePlayer();
+                CreateBuffer(sampleRate, buffer.WaveFormat.BitsPerSample, buffer.WaveFormat.Channels);
+                Rebind();
             }
 
             if (_buffer is { } current)
@@ -118,7 +207,7 @@ public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
                 }
                 catch (Exception error) when (error is not OutOfMemoryException)
                 {
-                    StopCore();
+                    ReleasePlayer();
                 }
             }
         }
@@ -136,6 +225,13 @@ public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
     {
         _buffer?.ClearBuffer();
         _buffer = null;
+        _voiceCallMode = false;
+        ReleasePlayer();
+    }
+
+    private void ReleasePlayer()
+    {
+        _endpointId = null;
         try
         {
             if (_player is { } player)
@@ -161,6 +257,7 @@ public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
         lock (_gate)
         {
             _disposed = true;
+            _watcher.Changed -= OnDefaultChanged;
             StopCore();
         }
     }

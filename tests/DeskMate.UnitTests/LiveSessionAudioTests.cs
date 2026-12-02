@@ -30,8 +30,11 @@ public sealed class LiveSessionAudioTests
         {
             Assert.True(playback.IsPlaying);
             provider.Publish(new ModelAudioChunkEvent(new byte[] { 1, 2 }, 24000));
+            provider.Publish(new ModelTurnCompletedEvent());
+            provider.Publish(new ModelInteractionStatusEvent(ModelInteractionStatus.Idle));
             await WaitForReceiveAsync(live, provider, "one");
             Assert.Equal(2, playback.BufferedBytes);
+            Assert.Equal(0, playback.ClearCount);
             Assert.True(live.TrySendPrompt("text question"));
             Assert.Equal(0, playback.BufferedBytes);
             Assert.Equal("text question", await provider.Text.Reader.ReadAsync(Token).AsTask().WaitAsync(Timeout, Token));
@@ -77,6 +80,7 @@ public sealed class LiveSessionAudioTests
             live.SetMicrophoneEnabled(true);
             Assert.True(live.GetAudioSnapshot().MicrophoneEnabled);
             Assert.True(microphone.IsCapturing);
+            Assert.True(playback.VoiceCallMode);
             byte[] borrowedBuffer = [1, 2];
             microphone.Publish(borrowedBuffer);
             borrowedBuffer[0] = 99;
@@ -86,6 +90,7 @@ public sealed class LiveSessionAudioTests
 
             live.SetMicrophoneEnabled(false);
             Assert.False(microphone.IsCapturing);
+            Assert.False(playback.VoiceCallMode);
             microphone.Publish(new byte[] { 3, 4 });
             Assert.False(provider.Audio.Reader.TryRead(out _));
 
@@ -96,6 +101,37 @@ public sealed class LiveSessionAudioTests
             Assert.False(playback.IsPlaying);
             Assert.False(live.GetAudioSnapshot().MicrophoneEnabled);
             Assert.False(live.GetAudioSnapshot().CanEnableMicrophone);
+        }
+        finally
+        {
+            await live.StopAsync();
+        }
+    }
+
+    [Fact]
+    public async Task PlaybackSuppressesEchoWhileTheMicrophoneStaysOpenAndNewPromptResetsTheGate()
+    {
+        await using var screen = new MockScreenCaptureService(new CaptureScopeGuard());
+        using var playback = new MockAudioPlaybackService();
+        using var microphone = new MockAudioCaptureService();
+        var provider = new AudioTestClient();
+        var live = new LiveModelSession(provider, "Test provider", playback, microphone);
+        await StartAsync(screen);
+        live.StartForwarding(screen);
+        try
+        {
+            live.SetMicrophoneEnabled(true);
+            provider.Publish(new ModelAudioChunkEvent(new byte[] { 1, 2 }, 24000));
+            await WaitForReceiveAsync(live, provider, "playing");
+            microphone.Publish(new byte[] { 3, 4 });
+            Assert.True(microphone.IsCapturing);
+            Assert.True(playback.VoiceCallMode);
+
+            Assert.True(live.TrySendPrompt("new question"));
+            microphone.Publish(new byte[] { 5, 6 });
+            var sent = await provider.Audio.Reader.ReadAsync(Token).AsTask().WaitAsync(Timeout, Token);
+            Assert.Equal(new byte[] { 5, 6 }, sent.Bytes);
+            Assert.Equal(1, microphone.StartAttempts);
         }
         finally
         {

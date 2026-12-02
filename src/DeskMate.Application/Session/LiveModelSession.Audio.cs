@@ -12,6 +12,7 @@ public sealed partial class LiveModelSession
     private const string MicrophoneMime = "audio/pcm;rate=16000";
     private const int MaxMicrophoneChunkBytes = IAudioCaptureService.DefaultSampleRate * sizeof(short) / 10;
     private const string DefaultMicrophoneFailure = "Microphone unavailable. Check your device and Windows microphone privacy settings.";
+    private readonly EchoSuppressionGate _echoGate = new();
     private Channel<MicrophoneChunk>? _microphoneChunks;
     private MicrophoneRun? _microphone;
     private Task _sendMicrophone = Task.CompletedTask;
@@ -53,6 +54,10 @@ public sealed partial class LiveModelSession
                     {
                         StopMicrophone(error ?? DefaultMicrophoneFailure);
                     }
+                    else
+                    {
+                        TryPlaybackOperation(static playback => playback.SetVoiceCallMode(true));
+                    }
                 }
                 catch (Exception error) when (error is not OutOfMemoryException)
                 {
@@ -84,7 +89,7 @@ public sealed partial class LiveModelSession
 
     private void OnMicrophoneChunk(object? sender, ReadOnlyMemory<byte> bytes)
     {
-        if (Volatile.Read(ref _microphone) is { } run && !run.Token.IsCancellationRequested &&
+        if (Volatile.Read(ref _microphone) is { } run && !run.Token.IsCancellationRequested && !ShouldSuppressMicrophone() &&
             bytes.Length is > 0 and <= MaxMicrophoneChunkBytes && (bytes.Length & 1) == 0)
         {
             _microphoneChunks?.Writer.TryWrite(new(run, bytes.ToArray()));
@@ -95,7 +100,8 @@ public sealed partial class LiveModelSession
     {
         await foreach (var chunk in _microphoneChunks!.Reader.ReadAllAsync().ConfigureAwait(false))
         {
-            if (!ReferenceEquals(Volatile.Read(ref _microphone), chunk.Run) || chunk.Run.Token.IsCancellationRequested)
+            if (!ReferenceEquals(Volatile.Read(ref _microphone), chunk.Run) || chunk.Run.Token.IsCancellationRequested ||
+                ShouldSuppressMicrophone())
             {
                 continue;
             }
@@ -114,6 +120,8 @@ public sealed partial class LiveModelSession
             }
         }
     }
+
+    private bool ShouldSuppressMicrophone() => _echoGate.ShouldSuppress(_audioPlayback?.IsActivelyPlayingAudio == true);
 
     private void OnMicrophoneError(object? sender, string message)
     {
@@ -159,6 +167,10 @@ public sealed partial class LiveModelSession
         finally
         {
             while (_microphoneChunks?.Reader.TryRead(out _) == true) { }
+            if (_audioStarted)
+            {
+                TryPlaybackOperation(static playback => playback.SetVoiceCallMode(false));
+            }
         }
     }
 
@@ -189,14 +201,22 @@ public sealed partial class LiveModelSession
         }
 
         TryPlaybackOperation(static playback => playback.Stop());
+        _echoGate.Reset();
     }
 
     private void PlayAudio(ModelAudioChunkEvent audio)
     {
-        if (_audioStarted && !_playbackFailed && _audioPlayback?.IsPlaying == true)
+        if (_audioStarted && !_playbackFailed && _audioPlayback is not null)
         {
             try
             {
+                if (_audioPlayback.IsPlaying && audio.PcmBytes.Length >= sizeof(short))
+                {
+                    // WASAPI can consume a short packet before the next buffer-depth observation.
+                    _echoGate.ShouldSuppress(true);
+                    while (_microphoneChunks?.Reader.TryRead(out _) == true) { }
+                }
+
                 _audioPlayback.EnqueuePcm(audio.PcmBytes.Span, audio.SampleRateHz);
             }
             catch (Exception error) when (error is not OutOfMemoryException)
@@ -209,7 +229,7 @@ public sealed partial class LiveModelSession
 
     private void ClearPlayback()
     {
-        if (_audioStarted && _audioPlayback?.IsPlaying == true)
+        if (_audioStarted)
         {
             TryPlaybackOperation(static playback => playback.ClearBuffer());
         }

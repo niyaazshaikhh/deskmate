@@ -4,7 +4,9 @@ public interface IAudioPlaybackService : IDisposable
 {
     bool IsSupported { get; }
     bool IsPlaying { get; }
+    bool IsActivelyPlayingAudio { get; }
     void Start(int sampleRate = 24000, int bitsPerSample = 16, int channels = 1);
+    void SetVoiceCallMode(bool micActive);
     void EnqueuePcm(ReadOnlySpan<byte> pcmBytes, int sampleRate = 24000);
     void ClearBuffer();
     void Stop();
@@ -27,10 +29,13 @@ public sealed class MockAudioPlaybackService(bool isSupported = true) : IAudioPl
 {
     public bool IsSupported => isSupported;
     public bool IsPlaying { get; private set; }
+    public bool IsActivelyPlayingAudio => IsPlaying && BufferedBytes > 0;
+    public bool VoiceCallMode { get; private set; }
     public int BufferedBytes { get; private set; }
     public int ClearCount { get; private set; }
 
     public void Start(int sampleRate = 24000, int bitsPerSample = 16, int channels = 1) => IsPlaying = IsSupported;
+    public void SetVoiceCallMode(bool micActive) => VoiceCallMode = micActive;
 
     public void EnqueuePcm(ReadOnlySpan<byte> pcmBytes, int sampleRate = 24000)
     {
@@ -50,6 +55,7 @@ public sealed class MockAudioPlaybackService(bool isSupported = true) : IAudioPl
     {
         ClearBuffer();
         IsPlaying = false;
+        VoiceCallMode = false;
     }
 
     public void Dispose() => Stop();

@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using DeskMate.Application.Audio;
 using NAudio.CoreAudioApi;
 using NAudio.Dsp;
@@ -7,12 +6,20 @@ using NAudio.Wave;
 namespace DeskMate.App.Audio;
 
 #pragma warning disable CS0618 // Milestone 5 uses the WasapiCapture API from the pinned package.
-public sealed class WindowsAudioCaptureService : IAudioCaptureService
+internal sealed class WindowsAudioCaptureService : IAudioCaptureService
 {
     private const string DeviceUnavailable = "Microphone unavailable. Check your device and Windows microphone privacy settings.";
     private readonly object _gate = new();
+    private readonly WindowsAudioDeviceWatcher _watcher;
     private Recording? _recording;
+    private bool _enabled;
     private bool _disposed;
+
+    internal WindowsAudioCaptureService(WindowsAudioDeviceWatcher watcher)
+    {
+        _watcher = watcher;
+        _watcher.Changed += OnDefaultChanged;
+    }
 
     public bool IsSupported => OperatingSystem.IsWindows();
     public bool IsCapturing => Volatile.Read(ref _recording)?.Capture.CaptureState is CaptureState.Starting or CaptureState.Capturing;
@@ -31,35 +38,76 @@ public sealed class WindowsAudioCaptureService : IAudioCaptureService
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            StopCore();
-            MMDevice? device = null;
-            WasapiCapture? capture = null;
-            try
-            {
-                device = WasapiCapture.GetDefaultCaptureDevice();
-                capture = new WasapiCapture(device, useEventSync: false, audioBufferMillisecondsLength: 40);
-                var recording = new Recording(device, capture, targetSampleRate, Publish);
-                capture.DataAvailable += OnAudioAvailable;
-                capture.RecordingStopped += OnRecordingStopped;
-                Volatile.Write(ref _recording, recording);
-                capture.StartRecording();
-                return true;
-            }
-            catch (Exception error) when (error is not OutOfMemoryException)
-            {
-                if (_recording is not null)
-                {
-                    StopCore();
-                }
-                else
-                {
-                    try { capture?.Dispose(); }
-                    finally { device?.Dispose(); }
-                }
+            _enabled = true;
+            _watcher.EnsureStarted();
+            errorMessage = Rebind(recovering: false);
+            _enabled = errorMessage is null;
+            return _enabled;
+        }
+    }
 
-                errorMessage = DescribeError(error);
-                return false;
+    private string? Rebind(bool recovering)
+    {
+        MMDevice? candidate = null;
+        WasapiCapture? capture = null;
+        var replacing = false;
+        try
+        {
+            candidate = WindowsAudioDeviceWatcher.ResolveDefault(DataFlow.Capture, voiceCallMode: true);
+            var id = candidate?.ID;
+            if (_recording is { } current && !AudioEndpointRolePolicy.RequiresRebind(current.EndpointId, id))
+            {
+                return null;
             }
+
+            replacing = true;
+            ReleaseRecording();
+            if (candidate is null || id is null)
+            {
+                return recovering ? null : DeviceUnavailable;
+            }
+
+            capture = new WasapiCapture(candidate, useEventSync: false, audioBufferMillisecondsLength: 40);
+            var recording = new Recording(candidate, id, capture, IAudioCaptureService.DefaultSampleRate, Publish);
+            capture.DataAvailable += OnAudioAvailable;
+            capture.RecordingStopped += OnRecordingStopped;
+            Volatile.Write(ref _recording, recording);
+            candidate = null;
+            capture = null;
+            recording.Capture.StartRecording();
+            return null;
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            if (!replacing && IsCapturing)
+            {
+                return null;
+            }
+
+            ReleaseRecording();
+            return recovering && error.HResult == WindowsAudioDeviceWatcher.DeviceInvalidated ? null : DescribeError(error);
+        }
+        finally
+        {
+            DisposeCapture(capture, candidate);
+        }
+    }
+
+    private void OnDefaultChanged(object? sender, EventArgs e)
+    {
+        string? failure = null;
+        lock (_gate)
+        {
+            if (_enabled)
+            {
+                failure = Rebind(recovering: true);
+                _enabled = failure is null;
+            }
+        }
+
+        if (failure is not null)
+        {
+            CaptureError?.Invoke(this, failure);
         }
     }
 
@@ -86,7 +134,14 @@ public sealed class WindowsAudioCaptureService : IAudioCaptureService
                     return;
                 }
 
-                StopCore();
+                ReleaseRecording();
+                if (args.Exception?.HResult == WindowsAudioDeviceWatcher.DeviceInvalidated)
+                {
+                    _watcher.RefreshSoon();
+                    return;
+                }
+
+                _enabled = false;
             }
 
             CaptureError?.Invoke(this, DescribeError(args.Exception));
@@ -94,7 +149,7 @@ public sealed class WindowsAudioCaptureService : IAudioCaptureService
     }
 
     private static string DescribeError(Exception? error) =>
-        error is UnauthorizedAccessException || error is COMException { HResult: unchecked((int)0x80070005) }
+        error is UnauthorizedAccessException || error?.HResult == unchecked((int)0x80070005)
             ? "Windows denied microphone access. Check Windows microphone privacy settings."
             : DeviceUnavailable;
 
@@ -102,11 +157,12 @@ public sealed class WindowsAudioCaptureService : IAudioCaptureService
     {
         lock (_gate)
         {
-            StopCore();
+            _enabled = false;
+            ReleaseRecording();
         }
     }
 
-    private void StopCore()
+    private void ReleaseRecording()
     {
         if (Interlocked.Exchange(ref _recording, null) is not { } recording)
         {
@@ -115,10 +171,15 @@ public sealed class WindowsAudioCaptureService : IAudioCaptureService
 
         recording.Capture.DataAvailable -= OnAudioAvailable;
         recording.Capture.RecordingStopped -= OnRecordingStopped;
+        DisposeCapture(recording.Capture, recording.Device);
+    }
+
+    private static void DisposeCapture(WasapiCapture? capture, MMDevice? device)
+    {
         try
         {
             // Dispose stops recording and joins the capture thread before releasing the audio client.
-            recording.Capture.Dispose();
+            capture?.Dispose();
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
@@ -126,7 +187,7 @@ public sealed class WindowsAudioCaptureService : IAudioCaptureService
         }
         finally
         {
-            recording.Device.Dispose();
+            device?.Dispose();
         }
     }
 
@@ -135,13 +196,16 @@ public sealed class WindowsAudioCaptureService : IAudioCaptureService
         lock (_gate)
         {
             _disposed = true;
-            StopCore();
+            _enabled = false;
+            _watcher.Changed -= OnDefaultChanged;
+            ReleaseRecording();
         }
     }
 
     private sealed class Recording
     {
-        private readonly WdlResampler _resampler = new();
+        private readonly WdlResampler? _resampler;
+        private readonly int _sourceRate;
         private readonly PcmSampleFormat _format;
         private readonly int _channels;
         private readonly int _frameBytes;
@@ -151,10 +215,12 @@ public sealed class WindowsAudioCaptureService : IAudioCaptureService
         private readonly Action<ReadOnlyMemory<byte>> _publish;
         private int _inputFrames;
         private int _chunkBytes;
+        private float? _previousHfpSample;
 
-        public Recording(MMDevice device, WasapiCapture capture, int targetRate, Action<ReadOnlyMemory<byte>> publish)
+        public Recording(MMDevice device, string endpointId, WasapiCapture capture, int targetRate, Action<ReadOnlyMemory<byte>> publish)
         {
             Device = device;
+            EndpointId = endpointId;
             Capture = capture;
             _publish = publish;
             var source = capture.WaveFormat;
@@ -165,16 +231,22 @@ public sealed class WindowsAudioCaptureService : IAudioCaptureService
                 _ => throw new NotSupportedException("The microphone's PCM format is unsupported.")
             };
             _channels = source.Channels;
+            _sourceRate = source.SampleRate;
             _frameBytes = PcmAudioResampler.BytesPerSample(_format) * _channels;
             _input = new float[Math.Max(1, source.SampleRate / 100)];
             _output = new float[targetRate / 100 + 8];
             _chunk = new byte[PcmAudioResampler.Pcm16MonoByteCount(targetRate, 60)];
-            _resampler.SetMode(interp: true, filtercnt: 2, sinc: false);
-            _resampler.SetFeedMode(wantInputDriven: true);
-            _resampler.SetRates(source.SampleRate, targetRate);
+            if (_sourceRate is not (8000 or 16000))
+            {
+                _resampler = new WdlResampler();
+                _resampler.SetMode(interp: true, filtercnt: 2, sinc: false);
+                _resampler.SetFeedMode(wantInputDriven: true);
+                _resampler.SetRates(_sourceRate, targetRate);
+            }
         }
 
         public MMDevice Device { get; }
+        public string EndpointId { get; }
         public WasapiCapture Capture { get; }
 
         public void Convert(ReadOnlySpan<byte> bytes)
@@ -189,10 +261,8 @@ public sealed class WindowsAudioCaptureService : IAudioCaptureService
                     continue;
                 }
 
-                var admitted = _resampler.ResamplePrepare(_inputFrames, 1, out var input);
-                _input.AsSpan(0, admitted).CopyTo(input);
+                var produced = ResampleBlock();
                 _inputFrames = 0;
-                var produced = _resampler.ResampleOut(_output, admitted, _output.Length, 1);
                 var samples = _output.AsSpan(0, produced);
                 while (!samples.IsEmpty)
                 {
@@ -206,6 +276,18 @@ public sealed class WindowsAudioCaptureService : IAudioCaptureService
                     }
                 }
             }
+        }
+
+        private int ResampleBlock()
+        {
+            if (_resampler is null)
+            {
+                return PcmAudioResampler.ResampleHfpTo16Khz(_input, _output, _sourceRate, ref _previousHfpSample);
+            }
+
+            var admitted = _resampler.ResamplePrepare(_inputFrames, 1, out var input);
+            _input.AsSpan(0, admitted).CopyTo(input);
+            return _resampler.ResampleOut(_output, admitted, _output.Length, 1);
         }
     }
 }

@@ -53,6 +53,8 @@ Track open actions and completed baseline checks here. Keep implementation evide
 - [ ] Run the private Debug Gemini smoke test on Windows with an eligible account and non-sensitive content. Check both models, Window and Main capture, prompts, replies, status and stop/retry.
 - [ ] Complete provider eligibility and data-use clearance before bundling a live provider in public Release.
 - [x] Phase 4 Milestone 5. Add bounded Windows voice playback, opt-in microphone capture and Enter-to-send. [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-5--windows-voice-and-prompt-input)
+- [x] Follow Windows audio defaults during live sessions, recover invalidated endpoints, and suppress microphone echo while a reply drains. [Audio routing record](./DEVELOPMENT_GUIDE.md#windows-endpoint-routing-and-playback-echo)
+- [ ] Check physical Bluetooth A2DP and HFP, wired headset and speaker routing during connect, disconnect and mute/unmute. Confirm spoken replies drain fully with the microphone enabled.
 - [ ] Verify microphone privacy denial, explicit opt-in, Windows microphone indicator, immediate mute, device unplug, playback interruption and text fallback with the live Debug provider on supported Windows x64 and ARM64 devices.
 - [ ] Obtain explicit authorization before Milestone 6 live registry and update downloads.
 

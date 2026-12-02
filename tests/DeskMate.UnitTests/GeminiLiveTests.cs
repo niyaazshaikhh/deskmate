@@ -155,6 +155,7 @@ public sealed class GeminiLiveTests
         var transport = new FakeTransport();
         transport.Enqueue("""{"setupComplete":{}}""");
         transport.Enqueue("""{"serverContent":{"interactionStatus":"IN_PROGRESS","outputTranscription":{"text":"Review "},"turnComplete":true}}""", 25);
+        transport.Enqueue("""{"serverContent":{"generationComplete":true}}""");
         transport.Enqueue("""{"serverContent":{"turnComplete":true}}""");
         transport.Enqueue("""{"serverContent":{"interactionStatus":"IDLE"}}""");
         transport.Enqueue("""{"serverContent":{"outputTranscription":{"text":"the selection."},"modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"AQI="}},{"inlineData":{"mimeType":"audio/pcm","data":"AwQ="}},{"inlineData":{"mimeType":"audio/pcm","data":"AQ=="}}]}}}""");

@@ -28,6 +28,7 @@ public sealed class AppServices : IDisposable
     private readonly IDisposable? _preferencesDisposable;
     private readonly SessionWindowWatchdog _windowWatchdog;
     private readonly DispatcherTimer? _historyRetentionTimer;
+    private readonly WindowsAudioDeviceWatcher? _audioDevices;
     private bool _disposed;
     private bool _captureDisposed;
     private bool _audioDisposed;
@@ -78,12 +79,16 @@ public sealed class AppServices : IDisposable
         ScreenCaptureService = screenCaptureService ?? (OperatingSystem.IsWindows()
             ? new WindowsScreenCaptureService(CaptureScopeGuard, WindowPickerService.ValidateWindowIntegrity)
             : new MockScreenCaptureService(CaptureScopeGuard));
-        var useNativeAudio = UsesLiveCapture && OperatingSystem.IsWindows();
-        AudioPlaybackService = audioPlaybackService ?? (useNativeAudio
-            ? new WindowsAudioPlaybackService()
+        if (UsesLiveCapture && OperatingSystem.IsWindows() && (audioPlaybackService is null || audioCaptureService is null))
+        {
+            _audioDevices = new WindowsAudioDeviceWatcher();
+        }
+
+        AudioPlaybackService = audioPlaybackService ?? (_audioDevices is { } playbackDevices
+            ? new WindowsAudioPlaybackService(playbackDevices)
             : new MockAudioPlaybackService(isSupported: false));
-        AudioCaptureService = audioCaptureService ?? (useNativeAudio
-            ? new WindowsAudioCaptureService()
+        AudioCaptureService = audioCaptureService ?? (_audioDevices is { } captureDevices
+            ? new WindowsAudioCaptureService(captureDevices)
             : new MockAudioCaptureService(isSupported: false));
         if (sharedState is null)
         {
@@ -173,7 +178,14 @@ public sealed class AppServices : IDisposable
         }
         finally
         {
-            AudioPlaybackService.Dispose();
+            try
+            {
+                AudioPlaybackService.Dispose();
+            }
+            finally
+            {
+                _audioDevices?.Dispose();
+            }
         }
     }
 

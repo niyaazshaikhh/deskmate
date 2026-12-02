@@ -102,6 +102,7 @@ public sealed partial class LiveModelSession(IModelSessionClient client, string 
             _reply.Clear();
             _status = ModelInteractionStatus.Listening;
             ClearPlayback();
+            _echoGate.Reset();
             _prompt = Task.Run(() => SendPromptAsync(text));
             return true;
         }

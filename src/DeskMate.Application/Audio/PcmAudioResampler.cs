@@ -63,5 +63,28 @@ public static class PcmAudioResampler
         return samples * sizeof(short);
     }
 
+    /// <summary>Converts a downmixed HFP block to 16 kHz and preserves interpolation across blocks.</summary>
+    public static int ResampleHfpTo16Khz(ReadOnlySpan<float> source, Span<float> destination, int sourceRate, ref float? previous)
+    {
+        if (sourceRate == 16000)
+        {
+            source.CopyTo(destination);
+            return source.Length;
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNotEqual(sourceRate, 8000);
+        var outputLength = checked(source.Length * 2);
+        var output = destination[..outputLength];
+        for (var index = 0; index < source.Length; index++)
+        {
+            var current = source[index];
+            output[index * 2] = ((previous ?? current) + current) * 0.5f;
+            output[index * 2 + 1] = current;
+            previous = current;
+        }
+
+        return outputLength;
+    }
+
     private static float Normalize(float sample) => float.IsFinite(sample) ? Math.Clamp(sample, -1f, 1f) : 0f;
 }
