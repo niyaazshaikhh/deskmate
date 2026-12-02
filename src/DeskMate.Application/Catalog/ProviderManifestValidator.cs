@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using DeskMate.Application.Providers;
 using DeskMate.Domain;
+using DeskMate.Domain.Updates;
 
 namespace DeskMate.Application.Catalog;
 
@@ -24,7 +25,8 @@ public enum ProviderManifestValidationErrorCode
     InvalidModelField,
     InvalidThinkingConfiguration,
     InvalidModelSetting,
-    ManifestLimitExceeded
+    ManifestLimitExceeded,
+    InvalidAdapterPack
 }
 
 public sealed record ProviderManifestValidationError(
@@ -52,6 +54,7 @@ public sealed partial class ProviderManifestValidator
 {
     public const int SupportedSchemaVersion = 1;
     public const int MaxManifestBytes = 128 * 1024;
+    public const int MaxAdapterPackSignatureBase64Length = 512;
     private const int MaxStringLength = 2048;
     private const int MaxModels = 64;
     private const int MaxIdentifierLength = 64;
@@ -207,7 +210,8 @@ public sealed partial class ProviderManifestValidator
             var displayName = ReadRequiredText(root, "displayName", "$.displayName", errors);
             var manifestVersion = ReadRequiredSemVer(root, "manifestVersion", "$.manifestVersion", errors);
             var minAppVersion = ReadAndCheckMinAppVersion(root, appVersion, errors);
-            var protocolAdapter = ReadAndValidateProtocolAdapter(root, errors);
+            var adapterPack = ReadAndValidateAdapterPack(root, out var hasAdapterPack, errors);
+            var protocolAdapter = ReadAndValidateProtocolAdapter(root, allowUnregisteredAdapter: hasAdapterPack, errors);
             var endpoint = ReadAndValidateEndpoint(root, protocolAdapter, errors);
             var termsUrl = ReadAndValidateHttpsUrl(
                 root,
@@ -237,7 +241,8 @@ public sealed partial class ProviderManifestValidator
                 TermsUrl: termsUrl,
                 Summary: summary,
                 Models: Array.AsReadOnly(models.ToArray()),
-                AdapterOptions: providerAdapterOptions);
+                AdapterOptions: providerAdapterOptions,
+                AdapterPack: adapterPack);
 
             return new ProviderManifestValidationResult(true, manifest, Array.Empty<ProviderManifestValidationError>());
         }
@@ -369,7 +374,10 @@ public sealed partial class ProviderManifestValidator
         return raw;
     }
 
-    private string ReadAndValidateProtocolAdapter(JsonElement root, List<ProviderManifestValidationError> errors)
+    private string ReadAndValidateProtocolAdapter(
+        JsonElement root,
+        bool allowUnregisteredAdapter,
+        List<ProviderManifestValidationError> errors)
     {
         var adapterId = ReadRequiredText(root, "protocolAdapter", "$.protocolAdapter", errors);
         if (adapterId.Length == 0)
@@ -377,7 +385,7 @@ public sealed partial class ProviderManifestValidator
             return string.Empty;
         }
 
-        if (!_adapterRegistry.TryResolve(adapterId, out _))
+        if (!allowUnregisteredAdapter && !_adapterRegistry.TryResolve(adapterId, out _))
         {
             errors.Add(new ProviderManifestValidationError(
                 ProviderManifestValidationErrorCode.UnsupportedProtocolAdapter,
@@ -386,6 +394,139 @@ public sealed partial class ProviderManifestValidator
         }
 
         return adapterId;
+    }
+
+    private static AdapterPackDescriptor? ReadAndValidateAdapterPack(
+        JsonElement root,
+        out bool hasAdapterPack,
+        List<ProviderManifestValidationError> errors)
+    {
+        if (!root.TryGetProperty("adapterPack", out var packProp) || packProp.ValueKind == JsonValueKind.Null)
+        {
+            hasAdapterPack = false;
+            return null;
+        }
+
+        hasAdapterPack = true;
+        if (packProp.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add(new ProviderManifestValidationError(
+                ProviderManifestValidationErrorCode.InvalidAdapterPack,
+                "$.adapterPack",
+                "Field 'adapterPack' must be a JSON object when provided."));
+            return null;
+        }
+
+        var assemblyFile = ReadRequiredText(
+            packProp,
+            "assemblyFile",
+            "$.adapterPack.assemblyFile",
+            errors,
+            ProviderManifestValidationErrorCode.InvalidAdapterPack);
+        if (assemblyFile.Length > 0 && !IsValidAdapterAssemblyFileName(assemblyFile))
+        {
+            errors.Add(new ProviderManifestValidationError(
+                ProviderManifestValidationErrorCode.InvalidAdapterPack,
+                "$.adapterPack.assemblyFile",
+                "Field 'assemblyFile' must be a valid .dll filename without directory separators, drive roots, or traversal segments."));
+        }
+
+        var sha256Raw = ReadRequiredText(
+            packProp,
+            "sha256",
+            "$.adapterPack.sha256",
+            errors,
+            ProviderManifestValidationErrorCode.InvalidAdapterPack);
+        Sha256Digest? digest = null;
+        if (sha256Raw.Length > 0)
+        {
+            if (sha256Raw.Length == 64 && sha256Raw.All(Uri.IsHexDigit))
+            {
+                digest = new Sha256Digest(sha256Raw);
+            }
+            else
+            {
+                errors.Add(new ProviderManifestValidationError(
+                    ProviderManifestValidationErrorCode.InvalidAdapterPack,
+                    "$.adapterPack.sha256",
+                    "Field 'sha256' must contain exactly 64 hexadecimal characters."));
+            }
+        }
+
+        string? signature = null;
+        if (packProp.TryGetProperty("signature", out var sigProp) && sigProp.ValueKind != JsonValueKind.Null)
+        {
+            if (sigProp.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(sigProp.GetString()))
+            {
+                errors.Add(new ProviderManifestValidationError(
+                    ProviderManifestValidationErrorCode.InvalidAdapterPack,
+                    "$.adapterPack.signature",
+                    "Field 'signature' must be a non-empty base64 string when provided."));
+            }
+            else
+            {
+                var trimmedSig = sigProp.GetString()!.Trim();
+                Span<byte> signatureBytes = stackalloc byte[256];
+                if (trimmedSig.Length > MaxAdapterPackSignatureBase64Length ||
+                    !Convert.TryFromBase64String(trimmedSig, signatureBytes, out var decodedLength) ||
+                    decodedLength < 32)
+                {
+                    errors.Add(new ProviderManifestValidationError(
+                        ProviderManifestValidationErrorCode.InvalidAdapterPack,
+                        "$.adapterPack.signature",
+                        "Field 'signature' must be a bounded valid base64 ECDSA P-256 signature."));
+                }
+                else
+                {
+                    signature = trimmedSig;
+                }
+            }
+        }
+
+        string? minContractVersion = null;
+        if (packProp.TryGetProperty("minContractVersion", out var minContractProp) &&
+            minContractProp.ValueKind != JsonValueKind.Null)
+        {
+            if (minContractProp.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(minContractProp.GetString()) ||
+                !TryParseSemVer(minContractProp.GetString()!.Trim(), out _))
+            {
+                errors.Add(new ProviderManifestValidationError(
+                    ProviderManifestValidationErrorCode.InvalidAdapterPack,
+                    "$.adapterPack.minContractVersion",
+                    "Field 'minContractVersion' must use numeric MAJOR.MINOR.PATCH SemVer format when provided."));
+            }
+            else
+            {
+                minContractVersion = minContractProp.GetString()!.Trim();
+            }
+        }
+
+        return digest is null ? null : new AdapterPackDescriptor(assemblyFile, digest, signature, minContractVersion);
+    }
+
+    private static bool IsValidAdapterAssemblyFileName(string assemblyFile)
+    {
+        if (assemblyFile.Length <= 4 ||
+            assemblyFile.Length > 128 ||
+            !assemblyFile.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ||
+            assemblyFile.Contains('/') ||
+            assemblyFile.Contains('\\') ||
+            assemblyFile.Contains(':') ||
+            assemblyFile.Contains("..", StringComparison.Ordinal) ||
+            Path.IsPathRooted(assemblyFile) ||
+            !StringComparer.Ordinal.Equals(Path.GetFileName(assemblyFile), assemblyFile) ||
+            assemblyFile.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            assemblyFile.Any(char.IsControl))
+        {
+            return false;
+        }
+
+        var baseName = Path.GetFileNameWithoutExtension(assemblyFile);
+        return !string.IsNullOrWhiteSpace(baseName) &&
+               baseName[0] != '.' &&
+               baseName[^1] != '.' &&
+               !IsReservedDeviceName(baseName);
     }
 
     private static string ReadAndValidateEndpoint(

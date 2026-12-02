@@ -493,8 +493,11 @@ public partial class HomeView : UserControl
     private bool MockMicrophoneEnabled => IsDebugBuild && MockMicrophoneToggle.IsChecked == true;
 
     private bool IsCredentialAvailable(string? providerId) =>
-        _sharedState.Providers.FirstOrDefault(provider => provider.Id == providerId)?.Origin == ProviderOrigin.LocalTesting
-            ? providerId is not null && _sharedState.TryGetProviderSecret(providerId, out _)
+        _sharedState.Providers.FirstOrDefault(provider => provider.Id == providerId) is
+        {
+            Origin: ProviderOrigin.LocalTesting or ProviderOrigin.External
+        } provider
+            ? provider.Auth?.Mode == ProviderAuthMode.None || _sharedState.TryGetProviderSecret(providerId!, out _)
             : (IsDebugBuild && MockCredentialToggle.IsChecked == true) || _sharedState.HasConfiguredCredential(providerId);
 
     private ProviderCatalogEntry? GetProvider(string? modelId)
@@ -530,7 +533,7 @@ public partial class HomeView : UserControl
         var modelId = EffectiveSelectedModelId;
         var providerId = ResolveProviderId(modelId);
         var credentialAvailable = !forceMissingCredential && IsCredentialAvailable(providerId);
-        var microphoneEnabled = GetProvider(modelId)?.Origin != ProviderOrigin.LocalTesting && MockMicrophoneEnabled;
+        var microphoneEnabled = GetProvider(modelId)?.Origin is not (ProviderOrigin.LocalTesting or ProviderOrigin.External) && MockMicrophoneEnabled;
         var outcome = _session.BeginPreflight(
             modelId,
             credentialAvailable,
@@ -865,9 +868,10 @@ public partial class HomeView : UserControl
 
                 var adapter = _protocolAdapters is { } registry && registry.TryResolve(provider, model, out var resolved)
                     ? resolved : null;
-                if (provider.Origin == ProviderOrigin.LocalTesting && (!_usesLiveCapture || adapter?.IsLive != true))
+                if ((provider.Origin == ProviderOrigin.LocalTesting && (!_usesLiveCapture || adapter?.IsLive != true)) ||
+                    (provider.Origin == ProviderOrigin.External && (adapter is null || (adapter.IsLive && !_usesLiveCapture))))
                 {
-                    _providerFailure = "This local testing provider requires a supported Windows capture source and a reviewed adapter.";
+                    _providerFailure = "This provider requires a supported Windows capture source and a registered adapter.";
                     _session.FailConnection();
                     return;
                 }
@@ -1296,7 +1300,7 @@ public partial class HomeView : UserControl
     private async Task RetryAndResumeAsync()
     {
         var target = _session.SelectedWindowTarget;
-        if (GetProvider(_session.SelectedModelId) is { Origin: ProviderOrigin.LocalTesting } provider)
+        if (GetProvider(_session.SelectedModelId) is { Origin: ProviderOrigin.LocalTesting or ProviderOrigin.External } provider)
         {
             if (!IsCredentialAvailable(provider.Id))
             {

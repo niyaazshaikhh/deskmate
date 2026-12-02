@@ -48,13 +48,31 @@ public sealed class LocalProviderManifestLoader(string directory, ProviderManife
 
     private ProviderCatalogEntry? LoadProvider(string path)
     {
+        var result = TryReadAndValidateManifestFile(_directory, path, validator);
+        if (result is null ||
+            result.Manifest?.AdapterPack is not null ||
+            result.ToCatalogEntry(ProviderOrigin.LocalTesting, ProviderInstallState.Installed) is not { } entry ||
+            !string.Equals(Path.GetFileName(path), ProviderManifestValidator.GetSafeManifestFileName(entry.Id),
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return entry;
+    }
+
+    internal static ProviderManifestValidationResult? TryReadAndValidateManifestFile(
+        string directory,
+        string path,
+        ProviderManifestValidator validator)
+    {
         try
         {
-            LocalStoragePaths.EnsureRegularDirectories(_directory);
+            LocalStoragePaths.EnsureRegularDirectories(directory);
             LocalStoragePaths.EnsureRegularFileIfPresent(path);
             using var stream = File.OpenRead(path);
             LocalStoragePaths.EnsureRegularFileIfPresent(path);
-            LocalStoragePaths.EnsureRegularDirectories(_directory);
+            LocalStoragePaths.EnsureRegularDirectories(directory);
             if (stream.Length is <= 0 or > ProviderManifestValidator.MaxManifestBytes)
             {
                 return null;
@@ -74,14 +92,7 @@ public sealed class LocalProviderManifestLoader(string directory, ProviderManife
             }
 
             var result = validator.ParseAndValidate(StrictUtf8.GetString(utf8));
-            if (result.ToCatalogEntry(ProviderOrigin.LocalTesting, ProviderInstallState.Installed) is not { } entry ||
-                !string.Equals(Path.GetFileName(path), ProviderManifestValidator.GetSafeManifestFileName(entry.Id),
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                return null;
-            }
-
-            return entry;
+            return result.IsValid ? result : null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or DecoderFallbackException)
         {

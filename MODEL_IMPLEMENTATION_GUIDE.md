@@ -2,7 +2,7 @@
 
 > [Overview](./README.md) · [Architecture](./ARCHITECTURE.md) · [API & Registry](./API.md) · [Security](./SECURITY.md) · [Development Guide](./DEVELOPMENT_GUIDE.md) · [Contributing](./CONTRIBUTING.md) · [Tasks](./TODO.md)
 
-DeskMate provides manifest validation, a flat `Model > Installed` list and synchronized model selection. Phase 4 Milestone 1 adds Windows Credential Manager storage. Milestone 4 adds local testing manifest loading and Gemini Live in Debug. Milestone 5 adds Windows voice playback and opt-in microphone capture. Live downloads and public provider integration remain gated. [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-4--debug-only-live-provider)
+DeskMate provides manifest validation, verified collectible external pack loading, a flat `Model > Installed` list and synchronized model selection. Phase 4 Milestone 1 adds Windows Credential Manager storage. Milestone 4 adds Gemini Live in Debug. Milestone 5 adds Windows voice playback and opt-in microphone capture. Milestone 6A decouples `DeskMate.App` from `DeskMate.Providers.GeminiLive` using `ExternalModelPackLoader` and `EcdsaAdapterPackVerifier`. Milestone 6B live remote registry downloads and public provider integration remain gated. [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-6a--decoupled-external-model-pack-loader)
 
 ---
 
@@ -59,6 +59,7 @@ Every provider manifest parses forward-compatibly (unknown future JSON fields ar
 | `termsUrl` | Yes | `string` | Public HTTPS link without URI user info for the official terms shown in the disclosure. |
 | `summary` | Yes | `string` | Concise one-sentence summary shown on cards in `Model > Browse`. |
 | `adapterOptions` | Optional | `object` | Non-secret string/boolean/number key-value flags passed to the provider adapter (`SecretValueForbidden` rejects key/token names). |
+| `adapterPack` | Optional | `object` | Tier 2 compiled adapter descriptor (`assemblyFile` filename-only `.dll`, 64-hex `sha256`, base64 ECDSA P-256 `signature` required in Release, optional SemVer `minContractVersion`). |
 | `models` | Yes | `array` | Non-empty list of unique model objects (`id`, `displayName`, `description`, `capabilities[]`, optional `apiModelPath`, `isRecommended`, `supportedExtendedThinkingLevels`, `defaultExtendedThinkingLevel`, `settingDefinitions[]`, `adapterOptions`). |
 
 Each item in `models[]` maps directly to `ModelCatalogEntry`:
@@ -146,11 +147,11 @@ Keep the manifest within 128 KiB of UTF-8, JSON depth 16, 64 models, and 16 sett
 
 ---
 
-## 3. Path 2 — Custom Protocol Adapter (Planned Phase 5 C# Architecture)
+## 3. Path 2 — Custom Protocol Adapter (Tier 2 Verified Collectible Pack)
 
-**Planned (Phase 4/5).** Choose Path 2 when the provider uses a protocol that no reviewed built-in adapter supports.
+Choose Path 2 when the provider uses a wire protocol that no reviewed built-in adapter supports.
 
-> **Important boundary:** Compiled external `.dll` plugins via `AssemblyLoadContext` remain **deferred and unapproved** for MVP (see [`./API.md#tier-2--deferred-compiled-net-dll-plugins`](./API.md#tier-2--deferred-compiled-net-dll-plugins)). Custom C# adapters ship as reviewed first-party source modules inside official DeskMate releases.
+> **Security boundary:** `AssemblyLoadContext` provides no OS sandbox. Milestone 6A loads external `.dll` adapter packs via [`ExternalModelPackLoader`](./src/DeskMate.Application/Catalog/ExternalModelPackLoader.cs) (`isCollectible: true`, `LoadFromStream`, zero file locks) only after [`EcdsaAdapterPackVerifier`](./src/DeskMate.Application/Catalog/AdapterPackVerifier.cs) verifies SHA-256 and a NIST P-256 ECDSA signature over the in-memory bytes (Release unconditionally rejects unsigned `.dll` packs; see [`./API.md#tier-2--verified-collectible-net-adapter-packs-milestone-6a`](./API.md#tier-2--verified-collectible-net-adapter-packs-milestone-6a)). Remote downloads remain gated for Milestone 6B.
 
 ### Implementation Rules for Custom C# Adapters
 
@@ -268,18 +269,21 @@ Because session orchestration talks strictly to [`IModelProtocolAdapter`](./src/
 
 ## 6. Local Development & Testing Workflow
 
-### Staging Local Provider Manifests (`%LocalAppData%\DeskMate\providers\`)
+### Staging Local Provider Packs (`%LocalAppData%\DeskMate\providers\`)
 
-- **Planned (Phase 4/5).** Storage layout for `RemoteModelCatalogService`:
+- **Active in Milestone 6A:** External Tier 1 JSON manifests and signed Tier 2 `.dll` packs load from `%LocalAppData%\DeskMate\providers\<provider-id>\` (and `#if DEBUG`-only bundled testing packs from `AppContext.BaseDirectory\providers\<provider-id>\`). Live remote HTTP downloads (`registry-cache.json`) remain gated for Milestone 6B:
   ```text
   %LocalAppData%\DeskMate\
   ├── settings.json                     (User preferences & window/overlay placement — non-secret only)
-  ├── registry-cache.json               (Planned: cached remote index.json + HTTP ETag)
+  ├── history.db                        (SQLite operational session history — 90-day retention)
+  ├── registry-cache.json               (Milestone 6B: cached remote index.json + HTTP ETag)
   └── providers\
-      └── <provider-id>.json          (Planned: SHA-256 verified Tier 1 provider manifests)
+      └── <provider-id>\
+          ├── manifest.json             (Validated Tier 1 or Tier 2 provider manifest)
+          └── <AssemblyFile>.dll        (Optional Tier 2 adapter pack; SHA-256 + ECDSA P-256 verified)
   ```
-- **Testing in `v0.1.0` today (Mock-only Phase 3):** Disk loading from `%LocalAppData%\DeskMate\providers\` is intentionally inactive while live networking is gated for Phase 5. To prototype and test a manifest end-to-end against `ModelView`, `SettingsView`, `HomeView`, `ApiKeySetupDialog`, and `MockUiStateStore` locally today:
-  1. Add your candidate `ProviderCatalogEntry` / `ModelCatalogEntry` in a local test fixture (for example in [`MockCatalog.cs`](./src/DeskMate.Domain/MockCatalog.cs) on a local feature branch or directly inside a test constructing `new MockModelCatalogService(...)`).
+- **Testing locally today:** Debug builds stage `DeskMate.Providers.GeminiLive.dll` + `manifest.json` under `$(OutputPath)providers\google-gemini\` (`IsLocalDevPack: true`). To test a custom pack end-to-end against `ModelView`, `SettingsView`, `HomeView`, `ApiKeySetupDialog`, and `MockUiStateStore`:
+  1. Place a Tier 1 `manifest.json` (or signed Tier 2 `manifest.json` + `.dll`) under `%LocalAppData%\DeskMate\providers\<provider-id>\` (or construct `ExternalModelPackLoader` against an isolated temp folder in tests).
   2. Follow the locked restore, build, and Release test commands. [Local verification](./CONTRIBUTING.md#quick-setup--verification)
   3. Launch the desktop app locally and verify all affected surfaces visually in **Light** and **Dark** themes at both `768×432` (compact) and `960×540` (standard):
      - **`Model` > `Installed`**: Your model card renders cleanly in the single flat list without duplicate provider section headers, with `Recommended`, capability badges, and `ExtendedThinkingLevel` pills aligned cleanly.

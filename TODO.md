@@ -6,7 +6,7 @@
 
 Track open actions and completed baseline checks here. Keep implementation evidence in the progress log. [Development guide](./DEVELOPMENT_GUIDE.md) · [Roadmap](./ROADMAP.md)
 
-> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1–5 complete · C#/.NET 10 LTS and Avalonia 12.2 · Windows 11 build 26100+ on an actively serviced release. [Phase record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-2--sqlite-history)
+> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1–6A complete · C#/.NET 10 LTS and Avalonia 12.2 · Windows 11 build 26100+ on an actively serviced release. [Phase record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-6a--decoupled-external-model-pack-loader)
 
 ## Phase 1 and 3 — UI foundation, states, and review
 
@@ -56,7 +56,8 @@ Track open actions and completed baseline checks here. Keep implementation evide
 - [x] Follow Windows audio defaults during live sessions, recover invalidated endpoints, and suppress microphone echo while a reply drains. [Audio routing record](./DEVELOPMENT_GUIDE.md#windows-endpoint-routing-and-playback-echo)
 - [ ] Check physical Bluetooth A2DP and HFP, wired headset and speaker routing during connect, disconnect and mute/unmute. Confirm spoken replies drain fully with the microphone enabled.
 - [ ] Verify microphone privacy denial, explicit opt-in, Windows microphone indicator, immediate mute, device unplug, playback interruption and text fallback with the live Debug provider on supported Windows x64 and ARM64 devices.
-- [ ] Obtain explicit authorization before Milestone 6 live registry and update downloads.
+- [x] Phase 4 Milestone 6A. Decouple `DeskMate.App` from `DeskMate.Providers.GeminiLive` with a SHA-256 and ECDSA P-256 verified collectible `AssemblyLoadContext` external model pack loader supporting Tier 1 JSON manifests and Tier 2 `.dll` packs. [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-6a--decoupled-external-model-pack-loader)
+- [ ] Obtain explicit authorization before Milestone 6B live remote registry downloads and GitHub update checks, and Milestone 6C live overlay frame-exclusion verification and re-enablement.
 
 ## Phase 3 security hardening
 

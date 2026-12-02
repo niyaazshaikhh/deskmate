@@ -247,8 +247,8 @@ public partial class ApiKeySetupDialog : Window
         DialogTitleText.Text = "Set up API key";
         DialogSubtitleText.Text = "Choose a provider and enter a key.";
         ApiKeyFieldLabel.Text = "API key";
-        ProviderHelperText.Text = _state.Providers.Any(provider => provider.Origin == ProviderOrigin.LocalTesting)
-            ? "Use your own API key for a local testing provider. Example providers accept sample keys."
+        ProviderHelperText.Text = _state.Providers.Any(provider => provider.Origin is ProviderOrigin.LocalTesting or ProviderOrigin.External)
+            ? "Use your own API key for a local testing or external provider. Example providers accept sample keys."
             : "Use a sample key with the example providers.";
 
         var unconfigured = _state.GetUnconfiguredProviders();

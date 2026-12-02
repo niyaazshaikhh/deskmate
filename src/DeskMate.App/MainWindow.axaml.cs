@@ -112,6 +112,7 @@ public partial class MainWindow : Window
         _shellActions = new DesktopShellActionHandler(new MainWindowShellHost(this));
         _shellActions.RegisterShutdownCleanup(_services.DisposeScreenCapture);
         _shellActions.RegisterShutdownCleanup(_services.DisposeAudio);
+        _shellActions.RegisterShutdownCleanup(_services.DisposeExternalModelPacks);
         _homeView.SessionStateChanged += OnHomeSessionStateChanged;
         _services.LockedWindowLost += OnLockedWindowLost;
         if (Avalonia.Application.Current is App deskMateApp)

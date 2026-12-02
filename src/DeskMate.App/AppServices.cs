@@ -13,9 +13,6 @@ using DeskMate.Application.Hotkeys;
 using DeskMate.Application.Providers;
 using DeskMate.Application.Session;
 using DeskMate.Application.Updates;
-#if DEBUG
-using DeskMate.Providers.GeminiLive;
-#endif
 
 namespace DeskMate.App;
 
@@ -32,9 +29,11 @@ public sealed class AppServices : IDisposable
     private bool _disposed;
     private bool _captureDisposed;
     private bool _audioDisposed;
+    private bool _packsDisposed;
 
     public IUserPreferencesStore PreferencesStore { get; }
     public IModelCatalogService ModelCatalogService { get; }
+    public IExternalModelPackHost? ExternalModelPackHost { get; }
     public IUpdateCheckService UpdateCheckService { get; }
     public IGlobalHotkeyService GlobalHotkeyService { get; }
     public IWindowPickerService WindowPickerService { get; }
@@ -63,10 +62,25 @@ public sealed class AppServices : IDisposable
         IHistoryRepository? historyRepository = null,
         IScreenCaptureService? screenCaptureService = null,
         IAudioPlaybackService? audioPlaybackService = null,
-        IAudioCaptureService? audioCaptureService = null)
+        IAudioCaptureService? audioCaptureService = null,
+        IExternalModelPackHost? externalModelPackHost = null)
     {
         ProtocolAdapterRegistry = protocolAdapterRegistry ?? CreateDefaultProtocolAdapterRegistry();
-        ModelCatalogService = modelCatalogService ?? CreateDefaultCatalog(ProtocolAdapterRegistry);
+        Func<string, bool> isProviderInUse = providerId => SessionCoordinator?.IsProviderInActiveSession(providerId) == true;
+        if (modelCatalogService is null)
+        {
+            ExternalModelPackHost = externalModelPackHost ?? (preferencesStore is NullUserPreferencesStore
+                ? CreateDebugLocalOnlyPackHost(ProtocolAdapterRegistry, isProviderInUse)
+                : CreateDefaultExternalPackHost(ProtocolAdapterRegistry, isProviderInUse));
+            ModelCatalogService = new MockModelCatalogService(
+                externalPackHost: ExternalModelPackHost,
+                isProviderInUse: isProviderInUse);
+        }
+        else
+        {
+            ExternalModelPackHost = externalModelPackHost;
+            ModelCatalogService = modelCatalogService;
+        }
         PreferencesStore = preferencesStore ?? new JsonFileUserPreferencesStore(
             JsonFileUserPreferencesStore.GetDefaultFilePath(),
             JsonFileUserPreferencesStore.DefaultDebounceDelay,
@@ -157,6 +171,7 @@ public sealed class AppServices : IDisposable
         _windowWatchdog.Dispose();
         DisposeAudio();
         DisposeScreenCapture();
+        DisposeExternalModelPacks();
         CaptureScopeGuard.ReleaseLock();
         GlobalHotkeyService.Dispose();
         SharedState.Dispose();
@@ -209,6 +224,17 @@ public sealed class AppServices : IDisposable
         }
     }
 
+    internal void DisposeExternalModelPacks()
+    {
+        if (_packsDisposed)
+        {
+            return;
+        }
+
+        _packsDisposed = true;
+        ExternalModelPackHost?.Dispose();
+    }
+
     private void OnCaptureTargetClosed(object? sender, EventArgs e)
     {
         var attempt = SessionCoordinator.ConnectionAttempt;
@@ -241,19 +267,43 @@ public sealed class AppServices : IDisposable
     {
         var registry = new ModelProtocolAdapterRegistry();
         registry.Register(new MockProtocolAdapter());
-#if DEBUG
-        registry.Register(new GeminiLiveBidiAdapter());
-#endif
         return registry;
     }
 
-    private static IModelCatalogService CreateDefaultCatalog(IModelProtocolAdapterRegistry registry)
+    private static IExternalModelPackHost CreateDefaultExternalPackHost(
+        IModelProtocolAdapterRegistry registry,
+        Func<string, bool> isProviderInUse)
     {
 #if DEBUG
-        return new MockModelCatalogService(localManifestLoader: new LocalProviderManifestLoader(
-            Path.Combine(AppContext.BaseDirectory, "providers"), new ProviderManifestValidator(registry)));
+        var verifier = new EcdsaAdapterPackVerifier(allowUnsignedLocalDevPacks: true);
+        var debugProvidersDir = Path.Combine(AppContext.BaseDirectory, "providers");
 #else
-        return new MockModelCatalogService();
+        var verifier = new EcdsaAdapterPackVerifier(allowUnsignedLocalDevPacks: false);
+        string? debugProvidersDir = null;
+#endif
+        return new ExternalModelPackLoader(
+            registry,
+            verifier,
+            new ProviderManifestValidator(registry),
+            userProvidersDirectory: ExternalModelPackLoader.GetDefaultUserProvidersDirectory(),
+            debugLocalProvidersDirectory: debugProvidersDir,
+            isProviderInUse: isProviderInUse);
+    }
+
+    private static IExternalModelPackHost? CreateDebugLocalOnlyPackHost(
+        IModelProtocolAdapterRegistry registry,
+        Func<string, bool> isProviderInUse)
+    {
+#if DEBUG
+        return new ExternalModelPackLoader(
+            registry,
+            new EcdsaAdapterPackVerifier(allowUnsignedLocalDevPacks: true),
+            new ProviderManifestValidator(registry),
+            userProvidersDirectory: null,
+            debugLocalProvidersDirectory: Path.Combine(AppContext.BaseDirectory, "providers"),
+            isProviderInUse: isProviderInUse);
+#else
+        return null;
 #endif
     }
 }

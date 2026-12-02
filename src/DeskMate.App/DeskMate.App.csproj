@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
     <SupportedOSPlatformVersion>10.0.26100.0</SupportedOSPlatformVersion>
@@ -10,10 +10,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\DeskMate.Providers.GeminiLive\DeskMate.Providers.GeminiLive.csproj" Condition="'$(Configuration)' == 'Debug'" />
-    <Content Include="..\..\providers\*.json" Link="providers\%(Filename)%(Extension)"
-             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
-             Condition="'$(Configuration)' == 'Debug'" />
+    <ProjectReference Include="..\DeskMate.Providers.GeminiLive\DeskMate.Providers.GeminiLive.csproj"
+                      ReferenceOutputAssembly="false"
+                      Condition="'$(Configuration)' == 'Debug'" />
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent2" />
@@ -39,4 +38,27 @@
     <None Update="Assets\Icons\LUCIDE-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="Assets\Notices\NAUDIO-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <Target Name="StageDebugProviderPacks" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug'">
+    <PropertyGroup>
+      <_GeminiLivePackDir>$(OutputPath)providers\google-gemini\</_GeminiLivePackDir>
+      <_GeminiLiveSourceDll>$(MSBuildThisFileDirectory)..\DeskMate.Providers.GeminiLive\bin\$(Configuration)\net10.0\DeskMate.Providers.GeminiLive.dll</_GeminiLiveSourceDll>
+      <_GeminiLiveSourceManifest>$(MSBuildThisFileDirectory)..\..\providers\google-gemini.json</_GeminiLiveSourceManifest>
+    </PropertyGroup>
+    <MakeDir Directories="$(_GeminiLivePackDir)" />
+    <Copy SourceFiles="$(_GeminiLiveSourceDll)" DestinationFolder="$(_GeminiLivePackDir)" SkipUnchangedFiles="true" />
+    <GetFileHash Files="$(_GeminiLiveSourceDll)" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="_GeminiLiveDllSha256" />
+    </GetFileHash>
+    <PropertyGroup>
+      <_GeminiLiveDllSha256Lower>$(_GeminiLiveDllSha256.ToLowerInvariant())</_GeminiLiveDllSha256Lower>
+      <_GeminiLiveAdapterPackJson>&quot;schemaVersion&quot;: 1, &quot;adapterPack&quot;: { &quot;assemblyFile&quot;: &quot;DeskMate.Providers.GeminiLive.dll&quot;, &quot;sha256&quot;: &quot;$(_GeminiLiveDllSha256Lower)&quot; },</_GeminiLiveAdapterPackJson>
+      <_GeminiLiveManifestWithPack>$([System.IO.File]::ReadAllText('$(_GeminiLiveSourceManifest)').Replace('&quot;schemaVersion&quot;: 1,', '$(_GeminiLiveAdapterPackJson)'))</_GeminiLiveManifestWithPack>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_GeminiLivePackDir)manifest.json"
+                      Lines="$([MSBuild]::Escape($(_GeminiLiveManifestWithPack)))"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true"
+                      Encoding="UTF-8" />
+  </Target>
 </Project>

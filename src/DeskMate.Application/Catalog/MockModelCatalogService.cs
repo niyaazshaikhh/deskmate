@@ -14,6 +14,8 @@ public sealed class MockModelCatalogService : IModelCatalogService
     private readonly List<ProviderCatalogEntry> _builtInProviders;
     private readonly List<ProviderCatalogEntry> _registryProviders;
     private readonly IProviderManifestLoader? _localManifestLoader;
+    private readonly IExternalModelPackHost? _externalPackHost;
+    private readonly Func<string, bool>? _isProviderInUse;
     private IReadOnlyList<ProviderCatalogEntry> _localProviders;
     private readonly HashSet<string> _updatingProviderIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _conflictingProviderIds = new(StringComparer.OrdinalIgnoreCase);
@@ -24,7 +26,9 @@ public sealed class MockModelCatalogService : IModelCatalogService
         TimeSpan? simulatedDelay = null,
         IReadOnlyList<ProviderCatalogEntry>? builtInProviders = null,
         IReadOnlyList<ProviderCatalogEntry>? registryProviders = null,
-        IProviderManifestLoader? localManifestLoader = null)
+        IProviderManifestLoader? localManifestLoader = null,
+        IExternalModelPackHost? externalPackHost = null,
+        Func<string, bool>? isProviderInUse = null)
     {
         _simulatedDelay = simulatedDelay is { } delay && delay > TimeSpan.Zero
             ? delay
@@ -68,7 +72,9 @@ public sealed class MockModelCatalogService : IModelCatalogService
             }
         }
 
-        _localManifestLoader = localManifestLoader;
+        _externalPackHost = externalPackHost ?? localManifestLoader as IExternalModelPackHost;
+        _localManifestLoader = localManifestLoader ?? externalPackHost;
+        _isProviderInUse = isProviderInUse;
         _localProviders = LoadLocalProviders();
     }
 
@@ -124,10 +130,34 @@ public sealed class MockModelCatalogService : IModelCatalogService
         _builtInProviders.Concat(_localProviders).Concat(_registryProviders.Where(provider =>
             provider.IsInstalled || _updatingProviderIds.Contains(provider.Id)));
 
-    private IReadOnlyList<ProviderCatalogEntry> LoadLocalProviders() =>
-        _localManifestLoader?.LoadProviders().Where(provider =>
-            !_builtInProviders.Any(existing => StringComparer.OrdinalIgnoreCase.Equals(existing.Id, provider.Id)) &&
-            !_registryProviders.Any(existing => StringComparer.OrdinalIgnoreCase.Equals(existing.Id, provider.Id))).ToArray() ?? [];
+    private IReadOnlyList<ProviderCatalogEntry> LoadLocalProviders()
+    {
+        if (_localManifestLoader is null)
+        {
+            return [];
+        }
+
+        return FilterNonConflictingLocalProviders(_localManifestLoader.LoadProviders());
+    }
+
+    private IReadOnlyList<ProviderCatalogEntry> FilterNonConflictingLocalProviders(IEnumerable<ProviderCatalogEntry> loaded)
+    {
+        var accepted = new List<ProviderCatalogEntry>();
+        foreach (var provider in loaded)
+        {
+            var conflicts = _builtInProviders.Any(existing => StringComparer.OrdinalIgnoreCase.Equals(existing.Id, provider.Id)) ||
+                            _registryProviders.Any(existing => StringComparer.OrdinalIgnoreCase.Equals(existing.Id, provider.Id));
+            if (conflicts)
+            {
+                _externalPackHost?.UnloadPack(provider.Id);
+                continue;
+            }
+
+            accepted.Add(provider);
+        }
+
+        return accepted.ToArray();
+    }
 
     public void SetOfflineCacheMode(bool isOffline)
     {
@@ -272,7 +302,7 @@ public sealed class MockModelCatalogService : IModelCatalogService
     public Task<bool> RemoveProviderAsync(string providerId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (string.IsNullOrWhiteSpace(providerId))
+        if (string.IsNullOrWhiteSpace(providerId) || _isProviderInUse?.Invoke(providerId) == true)
         {
             return Task.FromResult(false);
         }
@@ -280,16 +310,27 @@ public sealed class MockModelCatalogService : IModelCatalogService
         lock (_sync)
         {
             var index = FindRegistryIndexLocked(providerId);
-            if (index < 0 || !_registryProviders[index].IsInstalled)
+            if (index >= 0 && _registryProviders[index].IsInstalled)
+            {
+                _registryProviders[index] = _registryProviders[index] with
+                {
+                    AvailableVersion = null,
+                    InstallState = ProviderInstallState.Available
+                };
+            }
+            else if (_externalPackHost is not null &&
+                     _localProviders.Any(p =>
+                         StringComparer.OrdinalIgnoreCase.Equals(p.Id, providerId) &&
+                         p.Origin == ProviderOrigin.External) &&
+                     _externalPackHost.RemoveInstalledPack(providerId))
+            {
+                _localProviders = FilterNonConflictingLocalProviders(
+                    _externalPackHost.LoadedPacks.Select(pack => pack.CatalogEntry));
+            }
+            else
             {
                 return Task.FromResult(false);
             }
-
-            _registryProviders[index] = _registryProviders[index] with
-            {
-                AvailableVersion = null,
-                InstallState = ProviderInstallState.Available
-            };
         }
 
         OnCatalogChanged();

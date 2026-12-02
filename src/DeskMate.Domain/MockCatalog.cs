@@ -26,12 +26,13 @@ public sealed record ModelCatalogEntry(
     public string QualifiedId => ProviderId is { } owner ? ProviderModelIdentity.Create(owner, Id) : Id;
 }
 
-/// <summary>Origin distinguishing built-in bundled providers from modular registry providers.</summary>
+/// <summary>Origin distinguishing built-in bundled providers from modular registry and external providers.</summary>
 public enum ProviderOrigin
 {
     BuiltIn,
     Registry,
-    LocalTesting
+    LocalTesting,
+    External
 }
 
 /// <summary>Installation lifecycle state of a catalog provider.</summary>

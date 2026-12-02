@@ -4,9 +4,9 @@
 >
 > **Related docs:** [Contributing](./CONTRIBUTING.md) · [Model guide](./MODEL_IMPLEMENTATION_GUIDE.md) · [Security](./SECURITY.md) · [Architecture](./ARCHITECTURE.md) · [Copy deck](./COPY.md) · [Draft Terms](./TERMS.md) · [UI context](./RESOURCES/UI/deskmate_ui_context.md) · [Tasks](./TODO.md)
 
-> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1–5 complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
+> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1–6A complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
 
-DeskMate implements provider-neutral contracts, manifest validation, local credential storage and Windows capture. Phase 4 Milestone 4 adds Gemini Live for private, eligible Debug testing. Public availability still requires provider clearance. Remote catalog downloads remain gated. [Phase gates](./DEVELOPMENT_GUIDE.md#phase-readiness-artifacts) · [Security controls](./SECURITY.md)
+DeskMate implements provider-neutral contracts, manifest validation, verified collectible external pack loading, local credential storage and Windows capture. Phase 4 Milestone 6A decouples the host binary from `DeskMate.Providers.GeminiLive` using `ExternalModelPackLoader` and `EcdsaAdapterPackVerifier`. Public availability of live providers still requires provider clearance, and Milestone 6B remote HTTP registry downloads remain gated. [Phase gates](./DEVELOPMENT_GUIDE.md#phase-readiness-artifacts) · [Security controls](./SECURITY.md)
 
 ## Provider-neutral BYOK boundary
 
@@ -16,7 +16,7 @@ DeskMate implements provider-neutral contracts, manifest validation, local crede
 - MVP use is direct from DeskMate to the selected provider. DeskMate does not proxy/resell calls, supply model credits, or make provider charges on the user's behalf. A future relay/hosted service is a separate product and requires explicit product, security, privacy, cost, operational, and licensing review.
 - Vision-capable hosted APIs and open-weight models are different integration types. Open-weight support needs a separately reviewed runtime/provider adapter; model weights are not bundled by default and each weight license must be assessed independently.
 
-Gemini Live is a separate source adapter with a [standalone testing manifest](./providers/google-gemini.json). Removing the file from the Debug app output and refreshing the catalog or restarting DeskMate removes its models from the synchronized selection surfaces.
+Gemini Live is a decoupled external `.NET` protocol adapter project with a [standalone testing manifest](./providers/google-gemini.json). Debug builds stage `DeskMate.Providers.GeminiLive.dll` and its SHA-256 manifest under `providers\google-gemini\` (`ReferenceOutputAssembly="false"`) and load it dynamically into a collectible `AssemblyLoadContext`. Release builds exclude it completely and have zero compile-time dependency on `DeskMate.Providers.GeminiLive`.
 
 Architecture and dependency direction are specified in [`ARCHITECTURE.md`](ARCHITECTURE.md#modularity-provider-catalog-and-growth). The implementation phase gate and current authorization are tracked in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md#phase-readiness-artifacts).
 
@@ -173,15 +173,14 @@ Individual provider manifest (`<provider-id>.json`) example:
 - Use `provider-id/model-id` for selection, options, and consent. Bare model IDs remain lookup-compatible only for a unique installed match. Validated manifests map through `ProviderManifest.ToCatalogEntry()`. [Model identity](./src/DeskMate.Domain/Catalog/ProviderModelIdentity.cs) · [Manifest model](./src/DeskMate.Domain/Catalog/ProviderManifestModels.cs)
 - **Planned (Phase 4/5).** Match the provider ID to the trusted index, cap downloads in transit, and use `Sha256Digest` to verify the same bytes that are parsed and activated. Reject unreviewed origins and prevent credential forwarding on cross-origin redirects. Catalog verification and mock install results are separate contracts. [Trust rules](./SECURITY.md#provider-manifests-consent-and-artifacts) · [Catalog contract](./src/DeskMate.Application/Catalog/IModelCatalogService.cs)
 
-### Tier 2 — Deferred Compiled `.NET` DLL Plugins
+### Tier 2 — Verified Collectible `.NET` Adapter Packs (Milestone 6A)
 
-Compiled DLL plugins via `.NET` `AssemblyLoadContext` are deferred and classified **high-risk**: `AssemblyLoadContext` provides **no security sandbox**, meaning any loaded assembly executes with full user-process privileges and could inspect process memory, captured screenshots, files, or stored credentials.
+`AssemblyLoadContext` provides **no security sandbox** — any loaded assembly runs with full user-process privileges. Milestone 6A implements the host-side cryptographic verification and collectible loading boundary ([`IExternalModelPackHost`](./src/DeskMate.Application/Catalog/ExternalModelPackLoader.cs), [`ExternalModelPackLoader`](./src/DeskMate.Application/Catalog/ExternalModelPackLoader.cs), and [`EcdsaAdapterPackVerifier`](./src/DeskMate.Application/Catalog/AdapterPackVerifier.cs)) for local packs under `%LocalAppData%\DeskMate\providers\<providerId>\` (`manifest.json` + optional `<AssemblyFile>.dll`) and `#if DEBUG`-only bundled testing packs under `AppContext.BaseDirectory\providers\<providerId>\`:
 
-If Tier 2 becomes strictly necessary post-MVP for non-standard wire protocols, all three non-negotiable guardrails apply alongside a separate approved security design:
-
-1. **Source-only PRs & CI compilation:** Reject pre-compiled `.dll` uploads in pull requests; compile extensions strictly from human-reviewed source inside GitHub Actions.
-2. **Pinned digest check:** Enforce exact `sha256` verification before loading any compiled DLL artifact.
-3. **Explicit trust gate:** Display an explicit third-party executable trust warning and require deliberate user confirmation before enabling.
+1. **Manifest `adapterPack` contract:** Optional `AdapterPackDescriptor` (`assemblyFile` filename-only `.dll` with no separators or traversal, 64-hex `sha256`, optional base64 ECDSA P-256 `signature`, optional SemVer `minContractVersion`). Manifests declaring `adapterPack` validate cleanly before dynamic registration; the loader then verifies the loaded assembly exports `manifest.ProtocolAdapter`.
+2. **In-memory SHA-256 + ECDSA P-256 verification before load:** The loader enforces an 8 MiB assembly size cap and reparse-point checks on directories/files, reads the `.dll` bytes into memory, verifies constant-time `Sha256Digest` equality and NIST P-256 ECDSA (`HashAlgorithmName.SHA256`) signature against trusted maintainer public keys via `EcdsaAdapterPackVerifier`, and loads from memory via `LoadFromStream` inside a collectible `AssemblyLoadContext(isCollectible: true)` (zero disk file locks).
+3. **Strict Release policy & clean unload:** Release (`!DEBUG`) builds unconditionally reject missing signatures, empty trusted key lists, digest mismatches, or invalid signatures — zero fallback to unsigned `.dll` execution. `#if DEBUG` permits unsigned local testing packs only when `allowUnsignedLocalDevPacks: true` and `isLocalDevPack: true` (flagged with `IsVerifiedSigned == false`). Unloading/removing a pack is blocked while an active session uses that provider; once stopped, `UnloadPack` unregisters its adapter(s) from `IModelProtocolAdapterRegistry` and unloads the collectible `AssemblyLoadContext`.
+4. **Milestone 6B gate:** Remote HTTP registry downloads, CI-built pack distribution, and explicit UI trust prompts remain gated for Milestone 6B.
 
 ## Gemini reference notes
 

@@ -95,6 +95,40 @@ public sealed class MockSessionCoordinator
     public bool HasActiveSession => _hasBeenActive && State is (
         SessionState.Active or SessionState.Interrupted or SessionState.ReselectingSource or
         SessionState.Disclosure or SessionState.Connecting or SessionState.Stopping);
+
+    public string? ActiveProviderId
+    {
+        get
+        {
+            if (State is SessionState.Idle or SessionState.Preflight)
+            {
+                return null;
+            }
+
+            if (CurrentDisclosure?.ProviderId is { Length: > 0 } disclosureProvider)
+            {
+                return disclosureProvider;
+            }
+
+            if (ResolveInstalledModel(SelectedModelId)?.ProviderId is { Length: > 0 } resolvedProvider)
+            {
+                return resolvedProvider;
+            }
+
+            if (SelectedModelId is { } selected && selected.IndexOf('/') is var slashIndex && slashIndex > 0)
+            {
+                return selected[..slashIndex];
+            }
+
+            return null;
+        }
+    }
+
+    public bool IsProviderInActiveSession(string? providerId) =>
+        !string.IsNullOrWhiteSpace(providerId) &&
+        ActiveProviderId is { } activeId &&
+        StringComparer.OrdinalIgnoreCase.Equals(activeId, providerId.Trim());
+
     public bool ActiveTimeIsRunning => _activeTime.IsRunning;
     public TimeSpan ActiveElapsed(DateTimeOffset nowUtc) => _activeTime.ElapsedAt(nowUtc);
 

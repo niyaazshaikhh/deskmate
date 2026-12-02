@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text;
+using DeskMate.Domain.Updates;
 
 namespace DeskMate.Domain;
 
@@ -76,6 +77,13 @@ public sealed record ProviderManifestModel(
             ProviderId: providerId);
 }
 
+/// <summary>Optional Tier 2 compiled protocol adapter pack descriptor declared by a provider manifest.</summary>
+public sealed record AdapterPackDescriptor(
+    string AssemblyFile,
+    Sha256Digest Sha256,
+    string? Signature = null,
+    string? MinContractVersion = null);
+
 /// <summary>Non-executable declarative provider manifest aligned with DeskMate's schema contract.</summary>
 public sealed record ProviderManifest(
     int SchemaVersion,
@@ -89,7 +97,8 @@ public sealed record ProviderManifest(
     string TermsUrl,
     string Summary,
     IReadOnlyList<ProviderManifestModel> Models,
-    IReadOnlyDictionary<string, string>? AdapterOptions = null)
+    IReadOnlyDictionary<string, string>? AdapterOptions = null,
+    AdapterPackDescriptor? AdapterPack = null)
 {
     /// <summary>Maps this validated manifest cleanly onto a single canonical <see cref="ProviderCatalogEntry"/>.</summary>
     public ProviderCatalogEntry ToCatalogEntry(

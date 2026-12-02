@@ -393,7 +393,7 @@ public partial class ModelView : UserControl
         Grid.SetRow(action, 1);
 
         if (provider.InstallState == ProviderInstallState.UpdateAvailable ||
-            provider.Origin == ProviderOrigin.Registry)
+            provider.Origin is ProviderOrigin.Registry or ProviderOrigin.External)
         {
             var lifecycleActions = new WrapPanel
             {
@@ -416,7 +416,7 @@ public partial class ModelView : UserControl
                 lifecycleActions.Children.Add(updateButton);
             }
 
-            if (provider.Origin == ProviderOrigin.Registry)
+            if (provider.Origin is ProviderOrigin.Registry or ProviderOrigin.External)
             {
                 var removeButton = CreateIconActionButton(
                     label: "Remove",
@@ -425,7 +425,8 @@ public partial class ModelView : UserControl
                     accessibleName: $"Remove {provider.DisplayName}");
                 RegisterClick(removeButton, (_, _) => _ = ExecuteCatalogActionAsync(
                     token => _catalogService.RemoveProviderAsync(provider.Id, token),
-                    "Provider removed"));
+                    "Provider removed",
+                    "Stop the active session before removing this provider"));
                 lifecycleActions.Children.Add(removeButton);
             }
 
@@ -588,7 +589,8 @@ public partial class ModelView : UserControl
                 removeButton.HorizontalAlignment = HorizontalAlignment.Right;
                 RegisterClick(removeButton, (_, _) => _ = ExecuteCatalogActionAsync(
                     token => _catalogService.RemoveProviderAsync(provider.Id, token),
-                    "Provider removed"));
+                    "Provider removed",
+                    "Stop the active session before removing this provider"));
                 panel.Children.Add(removeButton);
                 break;
             }
@@ -613,7 +615,8 @@ public partial class ModelView : UserControl
                 removeButton.HorizontalAlignment = HorizontalAlignment.Right;
                 RegisterClick(removeButton, (_, _) => _ = ExecuteCatalogActionAsync(
                     token => _catalogService.RemoveProviderAsync(provider.Id, token),
-                    "Provider removed"));
+                    "Provider removed",
+                    "Stop the active session before removing this provider"));
                 panel.Children.Add(removeButton);
                 break;
             }
@@ -699,7 +702,8 @@ public partial class ModelView : UserControl
 
     private async Task ExecuteCatalogActionAsync(
         Func<CancellationToken, Task<bool>> operation,
-        string successToast)
+        string successToast,
+        string? failureToast = null)
     {
         CancelPendingCatalogOperation();
         var cts = new CancellationTokenSource();
@@ -707,9 +711,16 @@ public partial class ModelView : UserControl
         try
         {
             var succeeded = await operation(cts.Token);
-            if (succeeded && !cts.IsCancellationRequested)
+            if (!cts.IsCancellationRequested)
             {
-                (_owner as MainWindow)?.ShowToast(successToast);
+                if (succeeded && !string.IsNullOrWhiteSpace(successToast))
+                {
+                    (_owner as MainWindow)?.ShowToast(successToast);
+                }
+                else if (!succeeded && !string.IsNullOrWhiteSpace(failureToast))
+                {
+                    (_owner as MainWindow)?.ShowToast(failureToast);
+                }
             }
         }
         catch (OperationCanceledException)

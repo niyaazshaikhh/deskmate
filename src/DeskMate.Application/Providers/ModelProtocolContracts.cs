@@ -57,6 +57,8 @@ public interface IModelProtocolAdapterRegistry
 
     void Register(IModelProtocolAdapter adapter);
 
+    bool Unregister(string adapterId);
+
     bool TryResolve(string? adapterId, out IModelProtocolAdapter? adapter);
 
     bool TryResolve(ProviderCatalogEntry provider, ModelCatalogEntry model, out IModelProtocolAdapter? adapter);
@@ -97,6 +99,19 @@ public sealed class ModelProtocolAdapterRegistry : IModelProtocolAdapterRegistry
             }
 
             _adapters[key] = adapter;
+        }
+    }
+
+    public bool Unregister(string adapterId)
+    {
+        if (string.IsNullOrWhiteSpace(adapterId))
+        {
+            return false;
+        }
+
+        lock (_sync)
+        {
+            return _adapters.Remove(adapterId.Trim());
         }
     }
 
