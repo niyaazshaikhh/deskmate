@@ -631,7 +631,7 @@ public sealed class HeadlessUiSmokeTests
     }
 
     [AvaloniaFact]
-    public void MainWindow_TransitioningContentControl_AndSectionRapidSwitches_LeaveIdentityClean()
+    public void MainWindow_SingleContentControl_RapidSectionSwitchesLeaveIdentityClean()
     {
         var window = new MainWindow();
         try
@@ -639,22 +639,33 @@ public sealed class HeadlessUiSmokeTests
             window.Show();
             Dispatcher.UIThread.RunJobs();
 
-            var transitionControl = Assert.IsType<TransitioningContentControl>(
-                window.FindControl<ContentControl>("PageContent"));
-            Assert.IsType<SubtleSectionTransition>(transitionControl.PageTransition);
+            var pageContent = window.FindControl<ContentControl>("PageContent")!;
+            Assert.Equal(typeof(ContentControl), pageContent.GetType());
 
-            // Rapidly cycle across all six sections; rapid switches must never leave stuck opacity or offset.
+            var initialHome = Assert.IsType<HomeView>(pageContent.Content);
+
+            // Rapidly cycle across all six sections; single-presenter swaps detach the prior page immediately.
             PressKey(window, Key.D2, RawInputModifiers.Control, PhysicalKey.Digit2);
+            var modelView = Assert.IsType<ModelView>(pageContent.Content);
+            Assert.Null(TopLevel.GetTopLevel(initialHome));
+
             PressKey(window, Key.D3, RawInputModifiers.Control, PhysicalKey.Digit3);
+            Assert.Null(TopLevel.GetTopLevel(modelView));
             PressKey(window, Key.D4, RawInputModifiers.Control, PhysicalKey.Digit4);
             PressKey(window, Key.D5, RawInputModifiers.Control, PhysicalKey.Digit5);
             PressKey(window, Key.D6, RawInputModifiers.Control, PhysicalKey.Digit6);
             PressKey(window, Key.D1, RawInputModifiers.Control, PhysicalKey.Digit1);
 
-            Assert.IsType<HomeView>(transitionControl.Content);
-            var activeView = Assert.IsAssignableFrom<Visual>(transitionControl.Content);
+            Assert.IsType<HomeView>(pageContent.Content);
+            var activeView = Assert.IsAssignableFrom<Control>(pageContent.Content);
             Assert.Equal(1d, activeView.Opacity);
             Assert.Null(activeView.RenderTransform);
+            Assert.Null(activeView.Transitions);
+
+            // Single ContentControl presenter leaves only one view in the visual tree, and Buttons have zero flickering BrushTransitions.
+            var navTab = window.FindControl<Button>("HomeTab")!;
+            Assert.Null(navTab.Transitions);
+            Assert.Null(navTab.RenderTransform);
         }
         finally
         {
@@ -897,7 +908,7 @@ public sealed class HeadlessUiSmokeTests
     }
 
     [AvaloniaFact]
-    public void MainWindow_TransitioningContentControl_RetainsResponsivePaddingAndHeaderDividerAlignment()
+    public void MainWindow_PageContent_RetainsResponsivePaddingAndHeaderDividerAlignment()
     {
         var window = new MainWindow();
         try
@@ -907,8 +918,8 @@ public sealed class HeadlessUiSmokeTests
             window.Show();
             Dispatcher.UIThread.RunJobs();
 
-            var pageContent = Assert.IsType<TransitioningContentControl>(
-                window.FindControl<ContentControl>("PageContent"));
+            var pageContent = window.FindControl<ContentControl>("PageContent")!;
+            Assert.Equal(typeof(ContentControl), pageContent.GetType());
             var headerDivider = window.FindControl<Border>("HeaderDivider")!;
 
             Assert.False(pageContent.ClipToBounds);
@@ -953,8 +964,8 @@ public sealed class HeadlessUiSmokeTests
             window.Show();
             Dispatcher.UIThread.RunJobs();
 
-            var pageContent = Assert.IsType<TransitioningContentControl>(
-                window.FindControl<ContentControl>("PageContent"));
+            var pageContent = window.FindControl<ContentControl>("PageContent")!;
+            Assert.Equal(typeof(ContentControl), pageContent.GetType());
             var homeView = Assert.IsType<HomeView>(pageContent.Content);
             var homeContent = homeView.FindControl<StackPanel>("HomeContent")!;
             var supportCardsGrid = homeView.FindControl<Grid>("SupportCardsGrid")!;

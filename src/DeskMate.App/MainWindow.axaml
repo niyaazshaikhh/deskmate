@@ -106,11 +106,11 @@
                           HorizontalScrollBarVisibility="Disabled"
                           VerticalScrollBarVisibility="Auto">
                 <Grid x:Name="PageHostGrid" MinHeight="{Binding Viewport.Height, ElementName=PageScrollViewer}">
-                    <TransitioningContentControl x:Name="PageContent"
-                                                 MaxWidth="1160"
-                                                 HorizontalAlignment="Stretch"
-                                                 VerticalAlignment="Stretch"
-                                                 VerticalContentAlignment="Stretch" />
+                    <ContentControl x:Name="PageContent"
+                                    MaxWidth="1160"
+                                    HorizontalAlignment="Stretch"
+                                    VerticalAlignment="Stretch"
+                                    VerticalContentAlignment="Stretch" />
                 </Grid>
             </ScrollViewer>
 
@@ -169,17 +169,17 @@
     </Grid>
 
     <Window.Styles>
-        <Style Selector="TransitioningContentControl#PageContent">
+        <Style Selector="ContentControl#PageContent">
             <Setter Property="Margin" Value="{DynamicResource PageContentPadding}" />
             <Setter Property="ClipToBounds" Value="False" />
         </Style>
-        <Style Selector="TransitioningContentControl#PageContent /template/ ContentPresenter">
+        <Style Selector="ContentControl#PageContent /template/ ContentPresenter">
             <Setter Property="ClipToBounds" Value="False" />
         </Style>
-        <Style Selector="Window.compact TransitioningContentControl#PageContent">
+        <Style Selector="Window.compact ContentControl#PageContent">
             <Setter Property="Margin" Value="36,12,36,16" />
         </Style>
-        <Style Selector="Window.compact-width TransitioningContentControl#PageContent">
+        <Style Selector="Window.compact-width ContentControl#PageContent">
             <Setter Property="Margin" Value="20,12,20,16" />
         </Style>
         <Style Selector="Border#HeaderDivider">
@@ -241,7 +241,7 @@
         <Style Selector="Window.reduced-motion Border#ToastOverlay">
             <Setter Property="Transitions" Value="{x:Null}" />
         </Style>
-        <Style Selector="TransitioningContentControl#PageContent views|HomeView">
+        <Style Selector="ContentControl#PageContent views|HomeView">
             <Setter Property="VerticalAlignment" Value="Stretch" />
         </Style>
         <Style Selector="TextBlock.shell-secondary-copy">

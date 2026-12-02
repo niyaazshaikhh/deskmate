@@ -32,7 +32,7 @@ dotnet test DeskMate.sln -c Release
 dotnet run --project src/DeskMate.App/DeskMate.App.csproj
 ```
 
-- **Launches the mock-only Avalonia shell** (`295` passing Release tests: `269` across `17` files in `tests/DeskMate.UnitTests` plus `26` headless UI smoke & layout tests in `tests/DeskMate.UiTests`).
+- **Launches the mock-only Avalonia shell** (`296` passing Release tests: `270` across `17` files in `tests/DeskMate.UnitTests` plus `26` headless UI smoke & layout tests in `tests/DeskMate.UiTests`).
 - Debug-only mock state switchers and preview shortcuts (`Ctrl+Shift+F12` installer preview, `Ctrl+Shift+F11` tray preview) are compiled behind `#if DEBUG` and omitted from `Release` builds.
 - Note: [`./live_desktop.py`](./live_desktop.py) is an unverified standalone prototype kept only for historical context; it is not the production `.NET` application or approved architecture.
 
@@ -49,7 +49,7 @@ deskmate/
 │   └── DeskMate.App/            Avalonia 12.2 UI shell, AppServices composition root, Hotkeys/ (WindowsGlobalHotkeyService),
 │                                6 primary views, 5 modals, Motion/, DesktopShellActionHandler, previews
 ├── tests/
-│   ├── DeskMate.UnitTests/      xUnit v3 + Microsoft Testing Platform suite (269 tests across 17 files)
+│   ├── DeskMate.UnitTests/      xUnit v3 + Microsoft Testing Platform suite (270 tests across 17 files)
 │   └── DeskMate.UiTests/        Avalonia.Headless.XUnit UI smoke & layout tests (26 tests)
 ├── RESOURCES/                   Supplied DeskMate marks, Inter OFL fonts, refined SVGs & UI sketches
 ├── .github/                     Windows CI workflow, issue forms, and pull request template

@@ -48,8 +48,8 @@ public static class MotionTokens
     /// <summary>Session overlay show scale + opacity enter duration (130ms).</summary>
     public static readonly TimeSpan OverlayEnter = TimeSpan.FromMilliseconds(130);
 
-    /// <summary>Top-level navigation section cross-fade + settle duration (140ms).</summary>
-    public static readonly TimeSpan SectionSwitch = TimeSpan.FromMilliseconds(140);
+    /// <summary>Top-level navigation single-presenter enter + settle duration (120ms).</summary>
+    public static readonly TimeSpan SectionSwitch = TimeSpan.FromMilliseconds(120);
 
     /// <summary>Modal dialog enter duration (140ms).</summary>
     public static readonly TimeSpan DialogEnter = TimeSpan.FromMilliseconds(140);
@@ -89,6 +89,9 @@ public static class MotionTokens
 
     /// <summary>GPU-composited transform preset for session overlay exit.</summary>
     public const string OverlayExitToTransform = "scale(0.90)";
+
+    /// <summary>GPU-composited transform preset for incoming top-level section enter.</summary>
+    public const string SectionEnterFromTransform = "translateY(4px)";
 
     /// <summary>GPU-composited transform preset for contextual panel reveal.</summary>
     public const string PanelEnterFromTransform = "translateY(6px)";

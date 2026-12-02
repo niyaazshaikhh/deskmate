@@ -41,6 +41,7 @@ public partial class MainWindow : Window
     private readonly DesktopShellActionHandler _shellActions;
     private CancellationTokenSource? _toastCts;
     private CancellationTokenSource? _modalDimCts;
+    private CancellationTokenSource? _pageTransitionCts;
     private ResponsiveState _responsiveState;
     private WindowState _lastWindowState = WindowState.Normal;
     private SessionShortcut _lastAppliedHotkey;
@@ -98,7 +99,6 @@ public partial class MainWindow : Window
         Opened += OnMainWindowOpened;
         PositionChanged += OnMainWindowPositionChanged;
         PropertyChanged += OnMainWindowPropertyChanged;
-        PageContent.PageTransition = new SubtleSectionTransition();
         ApplyReducedMotionPreference();
 
 #if DEBUG
@@ -525,6 +525,12 @@ public partial class MainWindow : Window
 
         UpdateNavigationAccessibility(tabName);
 
+        CancelPendingPageTransition();
+        if (PageContent.Content is Visual previousVisual)
+        {
+            WindowMotion.ResetIdentity(previousVisual);
+        }
+
         if (PageContent.Content is SettingsView currentSettingsView &&
             !StringComparer.Ordinal.Equals(tabName, "Settings"))
         {
@@ -546,6 +552,55 @@ public partial class MainWindow : Window
         ApplyResponsiveClasses(nextView, _responsiveState);
         PageContent.Content = nextView;
         UpdateShellForegroundState();
+        AnimateIncomingPage(nextView);
+    }
+
+    private void CancelPendingPageTransition()
+    {
+        if (_pageTransitionCts is { } cts)
+        {
+            _pageTransitionCts = null;
+            cts.Cancel();
+            cts.Dispose();
+        }
+    }
+
+    private async void AnimateIncomingPage(Control page)
+    {
+        CancelPendingPageTransition();
+
+        var suppress = Classes.Contains(MotionPolicy.ReducedMotionClass) || MotionPolicy.ShouldSuppressTransitions();
+        if (suppress)
+        {
+            WindowMotion.ResetIdentity(page);
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _pageTransitionCts = cts;
+        try
+        {
+            await WindowMotion.AnimateEnterAsync(
+                page,
+                MotionTokens.SectionSwitch,
+                MotionTokens.SectionEnterFromTransform,
+                fromOpacity: 0d,
+                reducedMotionOverride: false);
+        }
+        finally
+        {
+            page.Transitions = null;
+            page.Opacity = 1d;
+            page.RenderTransform = null;
+            page.RenderTransformOrigin = RelativePoint.Center;
+
+            if (ReferenceEquals(_pageTransitionCts, cts))
+            {
+                _pageTransitionCts = null;
+            }
+
+            cts.Dispose();
+        }
     }
 
     private static readonly string[] OrderedNavigationTabs = ["Home", "Model", "Capture", "History", "Settings", "About"];
@@ -943,6 +998,7 @@ public partial class MainWindow : Window
         UpdateShellForegroundState();
         CancelPendingModalDim();
         CancelPendingToast();
+        CancelPendingPageTransition();
         WindowMotion.CancelInFlight(ShellVisualRoot);
 
         Activated -= OnMainWindowActivated;
@@ -961,7 +1017,11 @@ public partial class MainWindow : Window
         _homeView.DisposeOnShellClosed();
         _historyView.DisposeView();
 
-        PageContent.PageTransition = null;
+        if (PageContent.Content is Visual currentVisual)
+        {
+            WindowMotion.ResetIdentity(currentVisual);
+        }
+
         PageContent.Content = null;
         DataContext = null;
 

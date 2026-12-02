@@ -342,18 +342,20 @@ public static class WindowMotion
         target.DetachedFromVisualTree += OnDetachedFromVisualTree;
         Dispatcher.UIThread.Post(ApplyTargetValues, DispatcherPriority.Render);
 
+        // Give the Render-priority frame one vsync margin (~16ms) after starting so the compositor
+        // transition finishes cleanly before Transitions and RenderTransform are reset to identity.
+        var waitDuration = effectiveDuration + TimeSpan.FromMilliseconds(16);
+
         try
         {
-            await Task.Delay(effectiveDuration, cts.Token);
+            await Task.Delay(waitDuration, cts.Token);
         }
         catch (OperationCanceledException)
         {
             if (state.Generation == generation)
             {
                 state.IsExitInProgress = false;
-                ClearTransitionsImmediate(target);
-                ApplyIdentityImmediate(target);
-                onRestoreVisual?.Invoke(target);
+                DispatchIdentityReset(target, onRestoreVisual);
             }
 
             return false;
@@ -375,14 +377,36 @@ public static class WindowMotion
         }
 
         state.IsExitInProgress = false;
-        ClearTransitionsImmediate(target);
         if (resetIdentityAtEnd)
         {
-            ApplyIdentityImmediate(target);
-            onRestoreVisual?.Invoke(target);
+            DispatchIdentityReset(target, onRestoreVisual);
+        }
+        else if (Dispatcher.UIThread.CheckAccess())
+        {
+            ClearTransitionsImmediate(target);
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(() => ClearTransitionsImmediate(target), DispatcherPriority.Send);
         }
 
         return true;
+    }
+
+    private static void DispatchIdentityReset(Visual target, Action<Visual>? onRestoreVisual)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            ApplyIdentityImmediate(target);
+            onRestoreVisual?.Invoke(target);
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            ApplyIdentityImmediate(target);
+            onRestoreVisual?.Invoke(target);
+        }, DispatcherPriority.Send);
     }
 
     private static void ClearTransitionsImmediate(Visual target)
@@ -398,6 +422,7 @@ public static class WindowMotion
         ClearTransitionsImmediate(target);
         target.Opacity = 1d;
         target.RenderTransform = null;
+        target.RenderTransformOrigin = RelativePoint.Center;
     }
 
     private static TransformOperations? ParseTransformOrNull(string? transform) =>

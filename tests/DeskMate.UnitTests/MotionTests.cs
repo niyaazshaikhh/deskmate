@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.Transformation;
+using DeskMate.App;
 using DeskMate.App.Motion;
 using Xunit;
 
@@ -182,34 +183,67 @@ public sealed class MotionTests
     }
 
     [Fact]
-    public async Task SubtleSectionTransition_ReducedMotionAndCancelled_CompletesCleanlyAtIdentity()
+    public async Task WindowMotion_SectionEnter_ReducedMotionAndCancelled_ResetsIdentityAndClearsTransitions()
     {
-        var transition = new SubtleSectionTransition(static () => true);
-        Assert.Equal(MotionTokens.SectionSwitch, transition.Duration);
-        Assert.Equal(MotionTokens.SectionSwitchOffsetY, transition.VerticalOffset);
-
-        var from = new Border { Opacity = 0.5, IsVisible = true };
-        var to = new Border
+        var page = new Border
         {
             Opacity = 0.1,
-            IsVisible = true,
-            RenderTransform = TransformOperations.Parse("translateY(4px)")
+            RenderTransform = TransformOperations.Parse(MotionTokens.SectionEnterFromTransform)
         };
 
-        await transition.Start(from, to, forward: true, CancellationToken.None);
+        var reducedCompleted = await WindowMotion.AnimateEnterAsync(
+            page,
+            MotionTokens.SectionSwitch,
+            MotionTokens.SectionEnterFromTransform,
+            fromOpacity: 0d,
+            reducedMotionOverride: true);
 
-        Assert.Equal(1d, to.Opacity);
-        Assert.Null(to.RenderTransform);
-        Assert.True(to.IsVisible);
-        Assert.Null(from.RenderTransform);
+        Assert.True(reducedCompleted);
+        Assert.Equal(1d, page.Opacity);
+        Assert.Null(page.RenderTransform);
+        Assert.Null(page.Transitions);
 
-        var normalTransition = new SubtleSectionTransition(static () => false);
-        using var cts = new CancellationTokenSource();
-        cts.Cancel();
-        to.Opacity = 0.2;
-        await normalTransition.Start(from, to, forward: true, cts.Token);
-        Assert.Equal(1d, to.Opacity);
-        Assert.Null(to.RenderTransform);
+        var inFlightTask = WindowMotion.AnimateEnterAsync(
+            page,
+            MotionTokens.SectionSwitch,
+            MotionTokens.SectionEnterFromTransform,
+            fromOpacity: 0d,
+            reducedMotionOverride: false);
+
+        WindowMotion.ResetIdentity(page);
+        Assert.Equal(1d, page.Opacity);
+        Assert.Null(page.RenderTransform);
+        Assert.Null(page.Transitions);
+
+        var inFlightCompleted = await inFlightTask;
+        Assert.False(inFlightCompleted);
+    }
+
+    [Fact]
+    public void Program_Win32PlatformOptions_ExcludesFlipDiscardCompositionAndSupportsRenderOverrides()
+    {
+        var defaultOptions = Program.CreateWin32PlatformOptions(renderModeOverride: string.Empty);
+
+        Assert.NotNull(defaultOptions.CompositionMode);
+        Assert.DoesNotContain(Win32CompositionMode.LowLatencyDxgiSwapChain, defaultOptions.CompositionMode);
+        Assert.Equal(
+            [
+                Win32CompositionMode.WinUIComposition,
+                Win32CompositionMode.DirectComposition,
+                Win32CompositionMode.RedirectionSurface
+            ],
+            defaultOptions.CompositionMode);
+        Assert.Equal(
+            [Win32RenderingMode.AngleEgl, Win32RenderingMode.Wgl, Win32RenderingMode.Software],
+            defaultOptions.RenderingMode);
+
+        var wglOptions = Program.CreateWin32PlatformOptions("wgl");
+        Assert.Equal(
+            [Win32RenderingMode.Wgl, Win32RenderingMode.AngleEgl, Win32RenderingMode.Software],
+            wglOptions.RenderingMode);
+
+        var softwareOptions = Program.CreateWin32PlatformOptions("SOFTWARE");
+        Assert.Equal([Win32RenderingMode.Software], softwareOptions.RenderingMode);
     }
 
     [Fact]
