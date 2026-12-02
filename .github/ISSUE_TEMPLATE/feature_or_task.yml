@@ -1,0 +1,51 @@
+name: Feature or Roadmap Task
+description: Propose or claim a scoped task aligned with DeskMate's Phase 3–8 specs
+title: "[Task]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Target phase
+      options:
+        - Phase 3 — UI polish & Avalonia.Headless tests
+        - Phase 4 — Installer, OS credential vault & manual update check
+        - Phase 5 — Provider adapters, capture, hotkey, SQLite & registry
+        - Phase 6 — Windows stabilization & packaging
+        - Phase 7/8 — Ubuntu/Linux Wayland/X11 & .deb
+    validations:
+      required: true
+  - type: input
+    id: spec_link
+    attributes:
+      label: Relevant specification link / section
+      placeholder: "e.g. ./DEVELOPMENT_GUIDE.md#feature-1--manual-check-for-updates-iupdatecheckservice"
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal & target files / interfaces
+      description: Summarize the 1-sentence goal and list exact files or ports (`IUpdateCheckService`, `IModelCatalogService`, etc.).
+    validations:
+      required: true
+  - type: checkboxes
+    id: layers
+    attributes:
+      label: Affected layers
+      options:
+        - label: DeskMate.Domain (OS-agnostic models)
+        - label: DeskMate.Application (OS-agnostic ports & logic)
+        - label: DeskMate.App (Avalonia UI & AppServices wiring)
+        - label: Planned Windows / Linux / Provider adapter
+        - label: Tests & Documentation
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Definition of Done checklist
+      placeholder: |
+        - [ ] Debug and Release builds pass with 0 warnings
+        - [ ] Unit/UI tests added and passing
+        - [ ] Docs synchronized with relative paths
+    validations:
+      required: true

@@ -1,8 +1,8 @@
 # DeskMate TODO
 
-> [Overview](README.md) · [File index](PROJECT_MAP.md) · [Canonical rules](DeskMate_Context.md) · [Active phase](DEVELOPMENT_GUIDE.md)
+> [Overview](./README.md) · [File index](./PROJECT_MAP.md) · [Canonical rules](./DeskMate_Context.md) · [Active phase](./DEVELOPMENT_GUIDE.md)
 >
-> **Related docs:** [Roadmap](ROADMAP.md) · [Design](DESIGN.md) · [Copy deck](COPY.md) · [Architecture](ARCHITECTURE.md) · [API contracts](API.md) · [Changelog](CHANGELOG.md)
+> **Related docs:** [Contributing](./CONTRIBUTING.md) · [Security](./SECURITY.md) · [Roadmap](./ROADMAP.md) · [Design](./DESIGN.md) · [Copy deck](./COPY.md) · [Architecture](./ARCHITECTURE.md) · [API contracts](./API.md) · [Changelog](./CHANGELOG.md)
 
 Keep this file limited to open actions, aligned with the active phase in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md) and phase plan in [`ROADMAP.md`](ROADMAP.md). Completed work belongs in the guide's progress log and, when notable, in [`CHANGELOG.md`](CHANGELOG.md). Do not treat a planning task as implemented functionality.
 
@@ -73,3 +73,13 @@ These items are ideas for a future, opt-in personalization feature. They are not
 - [ ] Keep profile and memory records in user-scoped local storage with access controls; do not sync them to DeskMate services, expose them to unrelated apps, or include them in telemetry. Do not store API keys in profile or memory records. Document that local storage does not protect against malware or a compromised process running as the same user.
 - [ ] Add clear, provider-specific consent and disclosure before profile or memory context is included in a cloud-model request. The selected provider receives the context that DeskMate sends and may handle it under its own terms; local storage does not make provider-bound content local. Keep verified on-device model handling on-device where technically demonstrated.
 - [ ] Define profile/memory storage schema, migration, prompt-injection and data-exfiltration threat review, export/deletion behavior, accessibility, UI states, adapter contract, and automated coverage before implementation. Keep this data class separate from 90-day session History and its existing retention policy.
+
+## Public Launch Readiness
+
+Repository baseline files for open-source onboarding are in place (`Apache-2.0` [`./LICENSE`](./LICENSE), [`./README.md`](./README.md), [`./CONTRIBUTING.md`](./CONTRIBUTING.md), [`./SECURITY.md`](./SECURITY.md), `.github/workflows/ci.yml`, `.github/ISSUE_TEMPLATE/`, and `.github/PULL_REQUEST_TEMPLATE.md`). Before announcing or flipping the repository to Public on GitHub, the repository owner completes these manual GitHub web/local steps:
+
+- [ ] **Git history & privacy review:** Confirm acceptance of historical commit author metadata (`git log`) and 4 earlier commits touching [`PROJECT_MAP.md`](./PROJECT_MAP.md) (containing the legacy local drive-root tree header)—or clean history if desired—before flipping repository visibility to Public.
+- [ ] **Record demo media:** Capture a 15-second walkthrough GIF and Light/Dark screenshots under `docs/media/` and replace the placeholder comment in [`./README.md`](./README.md).
+- [ ] **Update repo slugs & placeholders:** Replace `OWNER/REPO` in [`.github/ISSUE_TEMPLATE/config.yml`](./.github/ISSUE_TEMPLATE/config.yml) with the live repository slug (and replace `https://example.com/` mock links prior to binary release).
+- [ ] **Enable GitHub community & security settings:** Enable **GitHub Discussions** and **Private Vulnerability Reporting / Security Advisories** in repository settings.
+- [ ] **Seed starter issues & preview tag:** Create the initial `good first issue` and `help wanted` issues from Phase 3–5 specs, and optionally push an annotated Git tag (keeping [`./VERSION`](./VERSION) plain `0.1.0`) when announcing the preview baseline.

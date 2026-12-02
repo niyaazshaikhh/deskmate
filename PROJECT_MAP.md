@@ -2,7 +2,7 @@
 
 > [Overview](README.md) · [File index](PROJECT_MAP.md) · [Canonical rules](DeskMate_Context.md) · [Active phase](DEVELOPMENT_GUIDE.md)
 >
-> **Related docs:** [README](README.md) · [Development guide](DEVELOPMENT_GUIDE.md) · [Design](DESIGN.md) · [Architecture](ARCHITECTURE.md) · [API contracts](API.md) · [Tasks](TODO.md)
+> **Related docs:** [README](./README.md) · [Contributing](./CONTRIBUTING.md) · [Security](./SECURITY.md) · [Development guide](./DEVELOPMENT_GUIDE.md) · [Design](./DESIGN.md) · [Architecture](./ARCHITECTURE.md) · [API contracts](./API.md) · [Tasks](./TODO.md)
 >
 > **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
 
@@ -36,7 +36,8 @@ For phase-wise prompts, give the agent one goal, the allowed phase/files, the ca
 ## Repository tree
 
 ```text
-D:/Projects/deskmate/
+deskmate/
+├── .github/                          Windows CI workflow, issue forms, and PR template
 ├── AGENTS.md                         Coding-agent instructions
 ├── API.md                            Provider/model integration notes and official links
 ├── ARCHITECTURE.md                   System design, component/data flows, security, trade-offs, and portability checklists
@@ -51,6 +52,7 @@ D:/Projects/deskmate/
 ├── PROJECT_MAP.md                    This repository/resource index
 ├── README.md                         Project entry point and current status
 ├── ROADMAP.md                        Phase sequence and status summary
+├── SECURITY.md                       Private vulnerability disclosure and BYOK/manifest security boundaries
 ├── TODO.md                           Phase-aligned open work
 ├── VERSION                           Single numeric MAJOR.MINOR.PATCH version source (`0.1.0`)
 ├── global.json                        Pins .NET SDK 10.0.404 and selects the .NET 10 test runner
@@ -106,6 +108,7 @@ D:/Projects/deskmate/
 | [`ROADMAP.md`](ROADMAP.md) | Phase sequence and status summary | Keep aligned with `DEVELOPMENT_GUIDE.md`. |
 | [`CHANGELOG.md`](CHANGELOG.md) | Notable project changes | Not a release or implementation-status claim. |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Contributor start steps and working rules | Follow `AGENTS.md` and current phase gates. |
+| [`SECURITY.md`](SECURITY.md) | Private vulnerability disclosure and BYOK/manifest security policy | Report security bugs privately via GitHub Security Advisories; never commit secrets. |
 | [`README.md`](README.md) | Project overview, status, documentation entry points | Start page for people; this map is the detailed navigator. |
 | [`live_desktop.py`](live_desktop.py) | Existing prototype reported to share a screen and return basic assistant responses | User-reported prototype only. Audit before reuse; not proof of security, portability, completeness, or production readiness. |
 | [`.gitignore`](.gitignore) | Local Git ignore configuration | Excludes .NET build output, the full `.vscode/` directory, Visual Studio/Windows local state, `PublishProfiles/`, and local database files; keeps NuGet lock files trackable. |

@@ -1,40 +1,41 @@
 # DeskMate Development Guide and Progress Tracker
 
 
-> [Overview](README.md) · [File index](PROJECT_MAP.md) · [Canonical rules](DeskMate_Context.md) · [Active phase](DEVELOPMENT_GUIDE.md)
+> [Overview](./README.md) · [File index](./PROJECT_MAP.md) · [Canonical rules](./DeskMate_Context.md) · [Active phase](./DEVELOPMENT_GUIDE.md)
 
 
 **Last updated:** 2026-12-02
 **Current version:** `v0.1.0` (planning baseline; no distributable application release)  
 **Current phase:** Phase 3 — UI states and accessibility (**Awaiting user review; mock-only**)
-**Verified test baseline:** 156 passing unit tests across 10 source test files; 0 `Avalonia.Headless` UI render tests currently exist.
+**Verified test baseline:** `243` passing unit tests across `15` source test files (`DeskMate.UnitTests`, `Release`, committed `main` baseline; `0` committed `Avalonia.Headless` UI render tests).
 **Terms packaging:** The draft `TERMS.md` is bundled into app output and publish output by `DeskMate.App.csproj` and is loaded from `AppContext.BaseDirectory` by the mock installer preview; legal completion and owner approval remain open.
 **Production stack:** Owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 passed Windows x64 template build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks; Windows 11 build 26100+ is the technical floor subject to active Microsoft servicing. Phase 1 direct packages are approved and pinned.  
 **Prototype status:** The user reports basic screen sharing and assistant responses work in `live_desktop.py`; its source-level structure has been audited, but runtime, privacy, security, stability, and portability remain unverified. No reuse is approved; this is not the production app or a validated Windows MVP.
 
-This file is the coding agent's step-by-step operating guide and progress ledger. The product requirements and approved decisions live in [`DeskMate_Context.md`](DeskMate_Context.md). When these documents appear to disagree, follow `DeskMate_Context.md` for product direction, privacy rules, UI lock requirements, and platform targets; update this guide's links/status after the requirement is clarified.
+This file is the coding agent's step-by-step operating guide and progress ledger. The product requirements and approved decisions live in [`DeskMate_Context.md`](./DeskMate_Context.md). When these documents appear to disagree, follow `DeskMate_Context.md` for product direction, privacy rules, UI lock requirements, and platform targets; update this guide's links/status after the requirement is clarified.
 
-**Technical cross-links:** [`ARCHITECTURE.md`](ARCHITECTURE.md) owns system boundaries and data flows; [`API.md`](API.md) owns provider contracts and catalog rules; this guide owns readiness and phase authorization.
+**Technical cross-links:** [`ARCHITECTURE.md`](./ARCHITECTURE.md) owns system boundaries and data flows; [`API.md`](./API.md) owns provider contracts and catalog rules; this guide owns readiness and phase authorization.
 
-**Related docs:** [Overview](README.md) · [File index](PROJECT_MAP.md) · [Canonical rules](DeskMate_Context.md) · [Design](DESIGN.md) · [Copy deck](COPY.md) · [Architecture](ARCHITECTURE.md) · [API contracts](API.md) · [Terms draft](TERMS.md) · [Tasks](TODO.md) · [Changelog](CHANGELOG.md)
+**Related docs:** [Overview](./README.md) · [File index](./PROJECT_MAP.md) · [Canonical rules](./DeskMate_Context.md) · [Design](./DESIGN.md) · [Copy deck](./COPY.md) · [Architecture](./ARCHITECTURE.md) · [API contracts](./API.md) · [Contributing](./CONTRIBUTING.md) · [Security](./SECURITY.md) · [Terms draft](./TERMS.md) · [Tasks](./TODO.md) · [Changelog](./CHANGELOG.md)
 
 ## Documentation map
 
 | Document | Authority | Use it for |
 |---|---|---|
-| [`DeskMate_Context.md`](DeskMate_Context.md) | Canonical product requirements | Product scope, privacy, platform targets, acceptance criteria, and owner decisions |
-| [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md) | Canonical phase status | Phase readiness, test evidence, UI-lock gate, open decisions, and edit history |
-| [`DESIGN.md`](DESIGN.md) | Canonical UI design record | Assets, layout, tokens, components, accessibility, and screen/copy cross-links |
-| [`COPY.md`](COPY.md) | Canonical proposed user copy | Labels, disclosure wording, state copy, placeholders, and unresolved wording |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Canonical system design | Modules, data flows, security boundaries, platforms, and dependency/portability decisions |
-| [`API.md`](API.md) | Canonical provider integration design | Adapter contracts, provider catalog, credentials, validation, and disclosure rules |
-| [`TERMS.md`](TERMS.md) | Legal draft only | The bundled installer T&C text; not internally linked legal guidance or approved release Terms |
-| [`TODO.md`](TODO.md) | Actionable open checklist | Work that remains to be done, linked back to the canonical decisions above |
-| [`ROADMAP.md`](ROADMAP.md) | Phase sequence | High-level phase order and status summary synchronized with this guide |
-| [`PROJECT_MAP.md`](PROJECT_MAP.md) | Repository index | Exact source, resource, and document locations |
-| [`CHANGELOG.md`](CHANGELOG.md) | Completed-change history | Historical notable changes; not a gate or implementation-status claim |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Contribution workflow | Coding, release, documentation, and ownership conventions |
-| [`README.md`](README.md) | Entry point | Project overview, setup, current status, and navigation |
+| [`DeskMate_Context.md`](./DeskMate_Context.md) | Canonical product requirements | Product scope, privacy, platform targets, acceptance criteria, and owner decisions |
+| [`DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md) | Canonical phase status | Phase readiness, test evidence, UI-lock gate, open decisions, and edit history |
+| [`DESIGN.md`](./DESIGN.md) | Canonical UI design record | Assets, layout, tokens, components, accessibility, and screen/copy cross-links |
+| [`COPY.md`](./COPY.md) | Canonical proposed user copy | Labels, disclosure wording, state copy, placeholders, and unresolved wording |
+| [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Canonical system design | Modules, data flows, security boundaries, platforms, and dependency/portability decisions |
+| [`API.md`](./API.md) | Canonical provider integration design | Adapter contracts, provider catalog, credentials, validation, and disclosure rules |
+| [`TERMS.md`](./TERMS.md) | Legal draft only | The bundled installer T&C text; not internally linked legal guidance or approved release Terms |
+| [`TODO.md`](./TODO.md) | Actionable open checklist | Work that remains to be done, linked back to the canonical decisions above |
+| [`ROADMAP.md`](./ROADMAP.md) | Phase sequence | High-level phase order and status summary synchronized with this guide |
+| [`PROJECT_MAP.md`](./PROJECT_MAP.md) | Repository index | Exact source, resource, and document locations |
+| [`CHANGELOG.md`](./CHANGELOG.md) | Completed-change history | Historical notable changes; not a gate or implementation-status claim |
+| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Contribution workflow | Coding, release, documentation, and ownership conventions |
+| [`SECURITY.md`](./SECURITY.md) | Security policy | Private vulnerability disclosure, BYOK credential boundaries, and SHA-256 verification rules |
+| [`README.md`](./README.md) | Entry point | Project overview, quick start, current status, and navigation |
 
 ## How to use this guide
 
@@ -54,7 +55,7 @@ For a full file/resource index and exact paths, see [`PROJECT_MAP.md`](PROJECT_M
 |---|---|
 | Product, audience, Windows-first scope | [`DeskMate_Context.md` §§1–6](DeskMate_Context.md#6-supported-platforms) |
 | Provider/model catalog and provider-specific integration constraints | [`DeskMate_Context.md` §7](DeskMate_Context.md#7-provider-and-model-support) |
-| Brand, supplied assets, font, visual reference | [`DeskMate_Context.md` §8](DeskMate_Context.md#8-ui-brand-direction), [`DESIGN.md`](DESIGN.md), and [`RESOURCES/UI/deskmate_ui_context.md`](RESOURCES/UI/deskmate_ui_context.md) |
+| Brand, supplied assets, font, visual reference | [`DeskMate_Context.md` §8](./DeskMate_Context.md#8-ui--brand-direction), [`DESIGN.md`](./DESIGN.md), and [`RESOURCES/UI/deskmate_ui_context.md`](./RESOURCES/UI/deskmate_ui_context.md) |
 | Window behavior and dimensions | [`DeskMate_Context.md` §9](DeskMate_Context.md#9-window-and-layout-rules) and the proposal table in [`DESIGN.md`](DESIGN.md) |
 | Installer, onboarding, and capture shortcut flow | [`DeskMate_Context.md` §10](DeskMate_Context.md#10-installation-and-first-launch-flow) |
 | UI copy and unresolved wording | [`COPY.md`](COPY.md) |
@@ -145,7 +146,7 @@ Statuses: `Not started` · `In progress` · `Awaiting user review` · `Complete`
 
 ### Phase 1 — Visual foundation
 
-**Read first:** [`DeskMate_Context.md` §§8–11](DeskMate_Context.md#8-ui-brand-direction) and `DESIGN.md`.
+**Read first:** [`DeskMate_Context.md` §§8–11](./DeskMate_Context.md#8-ui--brand-direction) and `DESIGN.md`.
 
 - Build only the window shell, visual theme/tokens, typography, icon use, reusable controls, navigation skeleton, and responsive layout.
 - Use the supplied DeskMate assets and Inter files. Keep the reference site's content, brand, layout, and workflows out of DeskMate.
@@ -379,6 +380,7 @@ Historical entries describe the state at the time they were written and are inte
 
 | Date | Phase | Files changed | Summary / evidence | Approval or next action |
 |---|---|---|---|---|
+| 2026-12-02 | Public open-source repository readiness (docs, CI & community templates) | `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `PROJECT_MAP.md`, `DEVELOPMENT_GUIDE.md`, `DESIGN.md`, `COPY.md`, `API.md`, `TODO.md`, `.github/workflows/ci.yml`, `.github/ISSUE_TEMPLATE/*`, `.github/PULL_REQUEST_TEMPLATE.md` | Refreshed [`README.md`](./README.md) (60-second overview, 3-command quick start, project layout, relative documentation map) and [`CONTRIBUTING.md`](./CONTRIBUTING.md); added [`SECURITY.md`](./SECURITY.md) (private advisory disclosure, BYOK vault boundary, SHA-256 verification rules); retained Apache-2.0 [`LICENSE`](./LICENSE) untouched; added Windows CI workflow (`.github/workflows/ci.yml` matching `global.json` SDK `10.0.404`), issue forms, and PR template; sanitized the local drive-root tree header in [`PROJECT_MAP.md`](./PROJECT_MAP.md); synchronized relative `./` header links across docs; and added manual owner launch checklist in [`TODO.md`](./TODO.md). Zero C#/XAML code modified; `TERMS.md` untouched. | Phase 3 remains **Awaiting user review** (mock-only); owner launch steps listed in [`TODO.md`](./TODO.md#public-launch-readiness) |
 | 2026-12-02 | Phase 3 scaffolding (Manual update check & modular provider registry ports, `AppServices`, mock UI & tests) | `src/DeskMate.Domain/Updates/AppUpdateModels.cs`, `src/DeskMate.Domain/MockCatalog.cs`, `src/DeskMate.Application/Updates/*`, `src/DeskMate.Application/Catalog/*`, `src/DeskMate.Application/MockUiStateStore.cs`, `src/DeskMate.Application/Session/MockSessionCoordinator.cs`, `src/DeskMate.Application/UserPreferencesPersistence.cs`, `src/DeskMate.App/AppServices.cs`, `src/DeskMate.App/App.axaml.cs`, `src/DeskMate.App/MainWindow.axaml.cs`, `src/DeskMate.App/Styles/Icons.axaml`, `src/DeskMate.App/Views/AboutView.axaml(.cs)`, `src/DeskMate.App/Views/ModelView.axaml(.cs)`, `src/DeskMate.App/Views/HomeView.axaml.cs`, `src/DeskMate.App/Views/HistoryView.axaml.cs`, `src/DeskMate.App/Views/SettingsView.axaml.cs`, `src/DeskMate.App/Views/Dialogs/ApiKeySetupDialog.axaml.cs`, `tests/DeskMate.UnitTests/UpdateAndRegistryServicesTests.cs`, `DEVELOPMENT_GUIDE.md`, `DESIGN.md`, `COPY.md`, `API.md`, `TODO.md` | Added zero-network `IUpdateCheckService` / `MockUpdateCheckService` (`AppUpdateStatus`, `AppUpdateInfo`, `AppUpdateCheckResult`) and `IModelCatalogService` / `MockModelCatalogService` (`ProviderOrigin`, `ProviderInstallState`, extended `ProviderCatalogEntry`, mock remote registry providers `example-provider-c`/`d`/`e`); wired single composition root [`AppServices`](./src/DeskMate.App/AppServices.cs) across `App`, `MainWindow`, `HomeView`, `ModelView`, `AboutView`, `SettingsView`, `MockSessionCoordinator`, and `ApiKeySetupDialog`; implemented safe default-model fallback & persistence on provider removal in [`MockUiStateStore`](./src/DeskMate.Application/MockUiStateStore.cs); built manual update states in `AboutView` and `Installed` \| `Browse` UI + Refresh + offline banner + in-window toasts in `ModelView` with `#if DEBUG`-only preview controls and clean CTS/handler disposal; verified Debug/Release builds (`0` warnings/errors), `259/259` Debug unit tests, `278/278` Release unit+UI tests, zero network APIs in `src/`, clean Release Win32 launch/`WM_CLOSE` exit (`Found=True Title='DeskMate' ExitedCleanly=True ExitCode=0`), and synchronized Markdown docs (`63` `./` relative links, `0` broken). Live HTTP/GitHub/Cloudflare services remain gated for Phase 4/5. | Phase 3 remains **Awaiting user review** (mock-only; UI lock gate not yet approved) |
 | 2026-12-02 | Documentation (Phase 4/5 blueprint SSOT refinement & relative cross-links) | `DEVELOPMENT_GUIDE.md`, `API.md`, `DESIGN.md`, `COPY.md`, `TODO.md` | Audited and refined the planned $0 manual-update (`IUpdateCheckService`) and modular provider registry (`IModelCatalogService`, Tier 1 JSON schemas & Tier 2 `AssemblyLoadContext` guardrails) specifications across the 5 docs: normalized cross-references to relative `./FILE.md#anchor` links, added explicit `#copy-updates-registry` anchor in `COPY.md`, eliminated duplicated copy text in `DESIGN.md`, aligned `<provider-id>.json` examples with [`ProviderCatalogEntry`](./src/DeskMate.Domain/MockCatalog.cs) / [`ModelCatalogEntry`](./src/DeskMate.Domain/MockCatalog.cs) (`IsRecommended`), specified `ModelView` Manual Refresh (`ETag`) and `AboutView` layout tie-ins in `DESIGN.md`, reaffirmed MVP/post-UI-lock boundaries, and left code, XAML, `.csproj`, and `TERMS.md` untouched. Verified all relative file paths and `#section` anchors across Markdown docs. | Phase 3 remains **Awaiting user review**; Phase 4/5 work remains gated on UI lock. |
 | 2026-12-02 | Phase 3 hardening (Memory lifecycle, asset caching, bounded history & virtualization audit) | `src/DeskMate.Application/NavigationHistory.cs`, `src/DeskMate.Application/UserPreferencesPersistence.cs`, `src/DeskMate.App/App.axaml.cs`, `src/DeskMate.App/MainWindow.axaml.cs`, `src/DeskMate.App/Controls/LucideIcon.cs`, `src/DeskMate.App/Motion/WindowMotion.cs`, `src/DeskMate.App/Views/HomeView.axaml.cs`, `src/DeskMate.App/Views/ModelView.axaml.cs`, `src/DeskMate.App/Views/CaptureView.axaml.cs`, `src/DeskMate.App/Views/HistoryView.axaml(.cs)`, `src/DeskMate.App/Views/Dialogs/*`, `src/DeskMate.App/Views/Installer/InstallerWindow.axaml.cs`, `src/DeskMate.App/Views/Overlay/SessionOverlayWindow.axaml.cs`, `tests/DeskMate.UnitTests/MemoryAndLifecycleTests.cs`, `tests/DeskMate.UnitTests/NavigationHistoryTests.cs`, `tests/DeskMate.UnitTests/UserPreferencesPersistenceTests.cs`, `DEVELOPMENT_GUIDE.md`, `DESIGN.md`, `TODO.md`, `CHANGELOG.md` | Confirmed Workstation GC default (zero UI-thread `GC.Collect` hacks); added deterministic window/dialog/view event unsubscription (`MainWindow`, `HomeView`, `ModelView`, `HistoryView`, `InstallerWindow`, `SessionOverlayWindow`, all dialogs), tray/minimized UI tick pause & UTC catch-up resume via `UpdateShellForegroundState`, single-owner `CancellationTokenSource` disposal across `WindowMotion`/`ApiKeySetupDialog`, race-free `JsonFileUserPreferencesStore.Dispose` flush & timer teardown, lazy singleton `DeskMateWindowIcon` (retaining shared bitmap lifetime safely across Win32 launch), `LucideIcon.GetOrParseGeometry` caching with zero per-icon `Binding` allocations, 64-entry FIFO cap in `NavigationHistory`, and real `VirtualizingStackPanel` virtualization in `HistoryView` inside an internal height-constrained `ScrollViewer`. Verified Debug/Release builds (`0` warnings/errors), `268/268` passing tests (`DeskMate.UnitTests` + `DeskMate.UiTests`), and clean Release runtime launch/`WM_CLOSE` exit (`FoundDeskMate=True Title='DeskMate' ExitedCleanly=True ExitCode=0`). | Phase 3 **Awaiting user review** (mock-only; UI lock gate not yet requested/approved) |

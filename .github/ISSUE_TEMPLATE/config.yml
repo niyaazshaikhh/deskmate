@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Architecture Questions & Phase 4/5 RFCs
+    url: https://github.com/OWNER/REPO/discussions
+    about: Ask design questions, propose subsystem approaches, or discuss open Phase 4/5 decisions in GitHub Discussions.

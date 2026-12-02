@@ -1,0 +1,59 @@
+name: Provider Manifest Proposal (Tier 1 JSON)
+description: Propose a declarative JSON provider manifest for DeskMate's modular Model registry
+title: "[Provider Manifest]: "
+labels: ["provider-manifest"]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Community provider manifests follow the **Tier 1 declarative JSON** schema defined in `./API.md#tier-1--declarative-json-provider-manifests`. Arbitrary user-supplied URLs and executable `.dll` plugins are not accepted in the MVP.
+  - type: input
+    id: provider_id
+    attributes:
+      label: Provider Display Name & Stable ID
+      placeholder: "e.g. Example Provider C (example-provider-c)"
+    validations:
+      required: true
+  - type: dropdown
+    id: protocol_adapter
+    attributes:
+      label: Protocol adapter
+      options:
+        - openai-compatible
+        - anthropic-messages
+        - google-gemini
+        - ollama-local
+        - New source adapter proposal (explain below)
+    validations:
+      required: true
+  - type: input
+    id: base_url
+    attributes:
+      label: Fixed HTTPS Base URL
+      placeholder: "https://api.provider.example/v1"
+    validations:
+      required: true
+  - type: textarea
+    id: models
+    attributes:
+      label: Proposed models, capabilities & Extended Thinking levels
+      placeholder: |
+        - Model ID / Display Name:
+        - Capabilities (Text, Vision, Streaming, Extended reasoning):
+        - Supported ExtendedThinkingLevel values (Low, Medium, High):
+    validations:
+      required: true
+  - type: input
+    id: terms_url
+    attributes:
+      label: Official Provider Terms & Privacy Policy URL (`termsUrl`)
+      placeholder: "https://provider.example/terms"
+    validations:
+      required: true
+  - type: textarea
+    id: compliance_notes
+    attributes:
+      label: Tier, billing, key-validation cost & data-use disclosure notes
+      description: Confirm whether key validation incurs charges, human-review/training policies, and age/region eligibility per `./API.md#providermodel-catalog-contract`.
+    validations:
+      required: true

@@ -1,0 +1,83 @@
+name: Bug Report
+description: Report a reproducible UI, UX, accessibility, or build/test bug in DeskMate
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Thank you for reporting an issue! Remember **never** to paste API keys, auth headers, or private screen captures into public reports.
+  - type: input
+    id: version
+    attributes:
+      label: DeskMate version or commit SHA
+      placeholder: "e.g. v0.1.0 / 0373835"
+    validations:
+      required: true
+  - type: input
+    id: windows_version
+    attributes:
+      label: Windows version & build
+      placeholder: "e.g. Windows 11 24H2 (OS build 26100+)"
+    validations:
+      required: true
+  - type: dropdown
+    id: dpi_scale
+    attributes:
+      label: Display DPI scaling
+      options:
+        - "100%"
+        - "125%"
+        - "150%"
+        - "Other (specify below)"
+    validations:
+      required: true
+  - type: dropdown
+    id: theme
+    attributes:
+      label: Theme
+      options:
+        - System (Light)
+        - System (Dark)
+        - Explicit Light
+        - Explicit Dark
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected screen or subsystem
+      options:
+        - Home
+        - Model
+        - Capture
+        - History
+        - Settings
+        - About
+        - Installer preview
+        - SessionOverlayWindow / Context menu
+        - Dialogs / Modals
+        - Build / Unit tests
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Clear steps to trigger the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs. actual behavior
+      description: Describe what you expected to happen and what happened instead.
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety_check
+    attributes:
+      label: Confirmation
+      options:
+        - label: Confirmed no API keys, credentials, or personal screenshots are included.
+          required: true

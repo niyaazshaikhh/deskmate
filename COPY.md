@@ -1,9 +1,9 @@
 # DeskMate UI Copy Deck
 
 
-> [Overview](README.md) · [File index](PROJECT_MAP.md) · [Canonical rules](DeskMate_Context.md) · [Active phase](DEVELOPMENT_GUIDE.md)
+> [Overview](./README.md) · [File index](./PROJECT_MAP.md) · [Canonical rules](./DeskMate_Context.md) · [Active phase](./DEVELOPMENT_GUIDE.md)
 >
-> **Related docs:** [Design](DESIGN.md) · [UI context](RESOURCES/UI/deskmate_ui_context.md) · [Draft Terms](TERMS.md) · [API contracts](API.md) · [Architecture](ARCHITECTURE.md) · [Tasks](TODO.md)
+> **Related docs:** [Contributing](./CONTRIBUTING.md) · [Security](./SECURITY.md) · [Design](./DESIGN.md) · [UI context](./RESOURCES/UI/deskmate_ui_context.md) · [Draft Terms](./TERMS.md) · [API contracts](./API.md) · [Architecture](./ARCHITECTURE.md) · [Tasks](./TODO.md)
 
 
 > **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
