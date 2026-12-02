@@ -49,14 +49,14 @@ Every provider manifest parses forward-compatibly (unknown future JSON fields ar
 | Field | Required | Type | Notes |
 |---|---|---|---|
 | `schemaVersion` | Yes | `int` | Must equal `1` in `v0.1.0`. |
-| `id` | Yes | `string` | Stable lowercase slug (`^[a-z0-9]+(?:-[a-z0-9]+)*$`), e.g. `acme-vision`. Never reuse IDs across unrelated vendors. |
+| `id` | Yes | `string` | Unique stable lowercase slug up to 64 characters. Windows device names such as `con`, `nul`, and `com1` are reserved. Derive the filename with `GetSafeManifestFileName`. |
 | `displayName` | Yes | `string` | User-facing provider label shown in cards, disclosures, and **Set up API key**. |
-| `manifestVersion` | Yes | `string` | Numeric `MAJOR.MINOR.PATCH` string (`"1.0.0"`). Bump on every manifest change. |
+| `manifestVersion` | Yes | `string` | Stable SemVer core `MAJOR.MINOR.PATCH` without leading zeros. Bump on every manifest change. |
 | `minAppVersion` | Yes | `string` | Minimum DeskMate `MAJOR.MINOR.PATCH` required (`ProviderManifestValidator` flags newer values with `RequiresAppUpdate`). |
 | `protocolAdapter` | Yes | `string` | Must resolve in `IModelProtocolAdapterRegistry` (e.g., `openai-compatible`, `anthropic-messages`, `google-gemini-rest`, `gemini-live-bidi`, `ollama-local`). |
-| `endpoint` | Yes | `string` | Fixed HTTPS or WSS endpoint URI (loopback `http://localhost` / `http://127.0.0.1` / `ws://localhost` allowed solely for `-local` adapters such as `ollama-local`). |
-| `auth` | Yes | `object` | Non-secret auth contract: `{ "credentialKey": "<provider-key-slot>", "mode": "None \| BearerHeader \| CustomHeader \| QueryParam", "headerOrParamName": "<header-or-query-name>" }`. |
-| `termsUrl` | Yes | `string` | Direct `https://` link to the provider's official Terms of Service / API terms displayed in `ProviderDisclosureDialog`. |
+| `endpoint` | Yes | `string` | Public HTTPS or WSS endpoint without URI user info. Reviewed `-local` adapters stay on loopback. |
+| `auth` | Yes | `object` | Non-secret metadata. Set `credentialKey` to the provider ID. Mode `None` may omit the key. |
+| `termsUrl` | Yes | `string` | Public HTTPS link without URI user info for the official terms shown in the disclosure. |
 | `summary` | Yes | `string` | Concise one-sentence summary shown on cards in `Model > Browse`. |
 | `adapterOptions` | Optional | `object` | Non-secret string/boolean/number key-value flags passed to the provider adapter (`SecretValueForbidden` rejects key/token names). |
 | `models` | Yes | `array` | Non-empty list of unique model objects (`id`, `displayName`, `description`, `capabilities[]`, optional `apiModelPath`, `isRecommended`, `supportedExtendedThinkingLevels`, `defaultExtendedThinkingLevel`, `settingDefinitions[]`, `adapterOptions`). |
@@ -65,7 +65,7 @@ Each item in `models[]` maps directly to `ModelCatalogEntry`:
 
 | Field | Required | Type | Notes |
 |---|---|---|---|
-| `id` | Yes | `string` | Unique catalog model identifier (`"acme-vision-pro"`). Keep stable once released. |
+| `id` | Yes | `string` | Stable identifier unique within the provider. DeskMate qualifies it as `provider-id/model-id` for selection, options, and consent. |
 | `displayName` | Yes | `string` | Concise display label shown in `ModelView` cards and `SettingsView` dropdown. |
 | `description` | Yes | `string` | One concise sentence describing intended guidance use cases. |
 | `isRecommended` | Optional | `bool` | Highlights at most one primary balanced choice per provider (`false` by default). |
@@ -75,6 +75,8 @@ Each item in `models[]` maps directly to `ModelCatalogEntry`:
 | `defaultExtendedThinkingLevel` | Conditional | `string` | Required whenever `supportedExtendedThinkingLevels` is non-empty; must belong to that array. |
 | `settingDefinitions` | Optional | `array` | Declarative non-secret model options (`key`, `label`, `kind`: `Text \| Choice \| Boolean`, `defaultValue`, `allowedValues`, `description`) saved in `AppSettings.ModelOptions`. |
 | `adapterOptions` | Optional | `object` | Model-level non-secret adapter hints (`thinkingMapping`, modality flags, etc.). |
+
+Keep the manifest within 128 KiB of UTF-8, JSON depth 16, 64 models, and 16 setting definitions per model. Strings are limited to 2048 characters. Use the reviewed HTTPS registry origin and the index's exact digest. Check that the verified manifest declares the index's provider ID before activation. [Registry trust rules](./API.md#tier-1--declarative-json-provider-manifests)
 
 ### Full Multi-Model Example (`acme-ai.json`)
 
@@ -177,7 +179,7 @@ Choose Path 2 **only** when the provider uses a non-standard wire protocol that 
   "protocolAdapter": "gemini-live-bidi",
   "endpoint": "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent",
   "auth": {
-    "credentialKey": "google-gemini",
+    "credentialKey": "google-gemini-live",
     "mode": "QueryParam",
     "headerOrParamName": "key"
   },
@@ -248,7 +250,7 @@ Once registered/installed via `IModelCatalogService` and `IModelProtocolAdapterR
 1. **`Model > Installed` (`ModelView`):** Displays **Gemini 3.8 Live Extended Thinking** in the unified flat card list alongside capability chips (`Live audio`, `Text + images`, `Extended reasoning`), `Recommended` badge, and inline `Update` / `Remove` actions.
 2. **`ThinkingLevelDialog` & `AppSettings`:** Detects `SupportedExtendedThinkingLevels: [Low, Medium, High]`, defaults to `Low`, and opens `ThinkingLevelDialog` automatically when selecting the model.
 3. **`Settings > Default model` (`SettingsView`):** `MockUiStateStore.InstalledModels` rebuilds `DefaultModelSelector` automatically so two-way selection and `"Default model updated"` toasts work out of the box.
-4. **Credentials & Disclosures (`ApiKeySetupDialog` & `ProviderDisclosureDialog`):** Lists `google-gemini-live` under its configured credential slot (`credentialKey: "google-gemini"`), tracks key revisions cleanly, and enforces [`ProviderDisclosureDialog`](./src/DeskMate.App/Views/Dialogs/ProviderDisclosureDialog.axaml) showing recipient, selected source/mic modalities, conservative free vs. paid / EEA-UK-Switzerland caveats, and `termsUrl: "https://ai.google.dev/gemini-api/terms"`.
+4. **Credentials and disclosures.** The credential slot is `google-gemini-live`, matching the manifest ID. Consent for its model is stored as `google-gemini-live/gemini-3.8-live-extended-thinking`. The dialog shows the recipient, selected source and microphone, applicable account caveats, and official terms. [Disclosure dialog](./src/DeskMate.App/Views/Dialogs/ProviderDisclosureDialog.axaml)
 5. **`settings.json` (`JsonFileUserPreferencesStore`):** Persists non-secret `SelectedModelId`, `ExtendedThinkingLevel`, and `ModelOptions["gemini-3.8-live-extended-thinking"]["voiceName"] = "Puck"` while keeping API keys solely in the OS Credential Store and safely falling back to another installed model if the provider is removed.
 
 ### Step 4 — Future Extensibility Beyond Built-In C# Adapters

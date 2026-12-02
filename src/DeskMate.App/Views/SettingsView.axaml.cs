@@ -254,7 +254,7 @@ public partial class SettingsView : UserControl
 
         if (model.SupportsExtendedThinking)
         {
-            var current = StringComparer.Ordinal.Equals(_state.Settings.SelectedModelId, model.Id)
+            var current = StringComparer.Ordinal.Equals(_state.Settings.SelectedModelId, model.QualifiedId)
                 ? _state.Settings.ExtendedThinkingLevel ?? model.DefaultExtendedThinkingLevel ?? ExtendedThinkingLevel.Low
                 : model.DefaultExtendedThinkingLevel ?? ExtendedThinkingLevel.Low;
             var level = mainWindow is not null
@@ -272,13 +272,13 @@ public partial class SettingsView : UserControl
                 return;
             }
 
-            _state.SetDefaultModelFromSettings(model.Id, level.Value);
+            _state.SetDefaultModelFromSettings(model.QualifiedId, level.Value);
             AutomationProperties.SetName(DefaultModelSelector, $"Default model, {model.DisplayName} selected");
             DefaultModelSelector.Focus();
         }
         else
         {
-            _state.SetDefaultModelFromSettings(model.Id);
+            _state.SetDefaultModelFromSettings(model.QualifiedId);
             AutomationProperties.SetName(DefaultModelSelector, $"Default model, {model.DisplayName} selected");
             DefaultModelSelector.Focus();
         }

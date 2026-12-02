@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using DeskMate.App;
 using DeskMate.Application;
 using DeskMate.Application.Catalog;
@@ -22,7 +23,7 @@ public sealed class ExtensibilityContractsTests
           "protocolAdapter": "gemini-live-bidi",
           "endpoint": "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent",
           "auth": {
-            "credentialKey": "google-gemini",
+            "credentialKey": "google-gemini-live",
             "mode": "QueryParam",
             "headerOrParamName": "key"
           },
@@ -81,6 +82,132 @@ public sealed class ExtensibilityContractsTests
         return Path.Combine(directory, "settings.json");
     }
 
+    private static ProviderManifestValidator CreateManifestValidator()
+    {
+        var registry = new ModelProtocolAdapterRegistry();
+        registry.Register(new MockProtocolAdapter("gemini-live-bidi"));
+        return new ProviderManifestValidator(registry, "0.1.0");
+    }
+
+    [Fact]
+    public void ManifestCredentialsRequireTheProviderNamespaceAndApprovedOrigin()
+    {
+        var json = JsonNode.Parse(Gemini38LiveManifestJson)!;
+        json["auth"]!["credentialKey"] = "other-provider";
+        var validator = CreateManifestValidator();
+        Assert.Contains(validator.ParseAndValidate(json.ToJsonString()).Errors,
+            error => error.Code == ProviderManifestValidationErrorCode.InvalidAuthContract && error.FieldPath == "$.auth.credentialKey");
+
+        var manifest = Assert.IsType<ProviderManifest>(validator.ParseAndValidate(Gemini38LiveManifestJson).Manifest);
+        var approved = new Uri(manifest.Endpoint);
+        Assert.True(manifest.Auth.CanSendCredential(manifest.Id, approved, new Uri(approved, "/next")));
+        Assert.False(manifest.Auth.CanSendCredential("other-provider", approved, approved));
+        Assert.False(manifest.Auth.CanSendCredential(manifest.Id, approved, new Uri("https://other.example.com/")));
+        Assert.False(manifest.Auth.CanSendCredential(manifest.Id, approved, new UriBuilder(approved) { Port = 8443 }.Uri));
+    }
+
+    [Theory]
+    [InlineData("https://test-user:test-pass@api.example.com/")]
+    [InlineData("wss://test-user:test-pass@api.example.com/")]
+    [InlineData("https://localhost/")]
+    [InlineData("https://127.0.0.1/")]
+    [InlineData("wss://10.0.0.1/")]
+    [InlineData("https://172.16.0.1/")]
+    [InlineData("wss://192.168.1.1/")]
+    [InlineData("https://169.254.2.3/")]
+    [InlineData("https://0.0.0.0/")]
+    [InlineData("wss://[::1]/")]
+    [InlineData("https://[fe80::1]/")]
+    [InlineData("https://[fd00::1]/")]
+    [InlineData("wss://[::ffff:192.168.0.1]/")]
+    public void ManifestRejectsNonpublicOrUserInfoRemoteEndpoints(string endpoint)
+    {
+        var json = JsonNode.Parse(Gemini38LiveManifestJson)!;
+        json["endpoint"] = endpoint;
+        Assert.Contains(CreateManifestValidator().ParseAndValidate(json.ToJsonString()).Errors,
+            error => error.Code == ProviderManifestValidationErrorCode.InsecureEndpoint);
+    }
+
+    [Theory]
+    [InlineData("https://test-user:test-pass@terms.example.com/")]
+    [InlineData("https://192.168.1.1/")]
+    public void ManifestRequiresPublicTermsWithoutUserInfo(string termsUrl)
+    {
+        var json = JsonNode.Parse(Gemini38LiveManifestJson)!;
+        json["termsUrl"] = termsUrl;
+        Assert.Contains(CreateManifestValidator().ParseAndValidate(json.ToJsonString()).Errors,
+            error => error.Code == ProviderManifestValidationErrorCode.InsecureTermsUrl);
+    }
+
+    [Theory]
+    [InlineData("CON")]
+    [InlineData("nul")]
+    [InlineData("COM1")]
+    [InlineData("lpt9")]
+    [InlineData("../unsafe")]
+    public void ManifestRejectsUnsafeProviderFileNames(string id)
+    {
+        Assert.Throws<ArgumentException>(() => ProviderManifestValidator.GetSafeManifestFileName(id));
+        var json = JsonNode.Parse(Gemini38LiveManifestJson)!;
+        json["id"] = id;
+        json["auth"]!["credentialKey"] = id;
+        Assert.Contains(CreateManifestValidator().ParseAndValidate(json.ToJsonString()).Errors,
+            error => error.Code == ProviderManifestValidationErrorCode.InvalidProviderField && error.FieldPath == "$.id");
+        Assert.Equal("acme-ai.json", ProviderManifestValidator.GetSafeManifestFileName("acme-ai"));
+    }
+
+    [Fact]
+    public void ManifestEnforcesByteStringModelAndSettingLimits()
+    {
+        var validator = CreateManifestValidator();
+        // This is under the UTF-16 character limit but over the UTF-8 byte limit.
+        var oversize = "{\"future\":\"" + new string('é', 65_536) + "\"}";
+        Assert.Contains(validator.ParseAndValidate(oversize).Errors,
+            error => error.Code == ProviderManifestValidationErrorCode.ManifestLimitExceeded);
+
+        var json = JsonNode.Parse(Gemini38LiveManifestJson)!;
+        json["summary"] = new string('a', 2049);
+        Assert.Contains(validator.ParseAndValidate(json.ToJsonString()).Errors,
+            error => error.Code == ProviderManifestValidationErrorCode.ManifestLimitExceeded);
+
+        json = JsonNode.Parse(Gemini38LiveManifestJson)!;
+        var models = json["models"]!.AsArray();
+        while (models.Count < 65)
+        {
+            models.Add(models[0]!.DeepClone());
+        }
+
+        Assert.Contains(validator.ParseAndValidate(json.ToJsonString()).Errors,
+            error => error.Code == ProviderManifestValidationErrorCode.ManifestLimitExceeded && error.FieldPath == "$.models");
+
+        json = JsonNode.Parse(Gemini38LiveManifestJson)!;
+        var settings = json["models"]![0]!["settingDefinitions"]!.AsArray();
+        while (settings.Count < 17)
+        {
+            settings.Add(settings[0]!.DeepClone());
+        }
+
+        Assert.Contains(validator.ParseAndValidate(json.ToJsonString()).Errors,
+            error => error.Code == ProviderManifestValidationErrorCode.ManifestLimitExceeded && error.FieldPath == "$.models[0].settingDefinitions");
+    }
+
+    [Theory]
+    [InlineData("01.0.0")]
+    [InlineData("1.00.0")]
+    [InlineData("1.0.01")]
+    [InlineData("1.0.0\0")]
+    public void ManifestRejectsNoncanonicalNumericVersions(string version)
+    {
+        Assert.False(ProviderManifestValidator.TryParseSemVer(version, out _));
+        Assert.True(ProviderManifestValidator.TryParseSemVer("1.0.10", out var parsed));
+        Assert.Equal(new Version(1, 0, 10), parsed);
+
+        var json = JsonNode.Parse(Gemini38LiveManifestJson)!;
+        json["manifestVersion"] = version;
+        Assert.Contains(CreateManifestValidator().ParseAndValidate(json.ToJsonString()).Errors,
+            error => error.FieldPath == "$.manifestVersion");
+    }
+
     private static void SafeDeleteDirectory(string directory)
     {
         try
@@ -130,7 +257,7 @@ public sealed class ExtensibilityContractsTests
         var manifest = Assert.IsType<ProviderManifest>(result.Manifest);
         Assert.Equal("google-gemini-live", manifest.Id);
         Assert.Equal(ProviderAuthMode.QueryParam, manifest.Auth.Mode);
-        Assert.Equal("google-gemini", manifest.Auth.CredentialKey);
+        Assert.Equal("google-gemini-live", manifest.Auth.CredentialKey);
         Assert.Equal("key", manifest.Auth.HeaderOrParamName);
         Assert.Equal("v1beta", manifest.AdapterOptions!["apiVersion"]);
         Assert.Equal("16000", manifest.AdapterOptions["audioInputSampleRateHz"]);
@@ -269,7 +396,7 @@ public sealed class ExtensibilityContractsTests
             using (var reloadJson = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero, catalog.FindInstalledModel))
             {
                 var reloaded = new MockUiStateStore(reloadJson, catalog);
-                Assert.Equal("example-a-guided", reloaded.Settings.SelectedModelId);
+                Assert.Equal("example-provider-a/example-a-guided", reloaded.Settings.SelectedModelId);
                 Assert.Equal("Fenrir", reloaded.GetModelOptions("gemini-3.8-live-extended-thinking")["voiceName"]);
                 Assert.Equal("2048", reloaded.GetModelOptions("gemini-3.8-live-extended-thinking")["maxOutputTokens"]);
             }
@@ -297,7 +424,7 @@ public sealed class ExtensibilityContractsTests
             {
                 var loaded = strictReload.Load()!;
                 var bucket = Assert.Single(loaded.Settings.ModelOptions!);
-                Assert.Equal("gemini-3.8-live-extended-thinking", bucket.Key);
+                Assert.Equal("google-gemini-live/gemini-3.8-live-extended-thinking", bucket.Key);
                 Assert.Equal(new KeyValuePair<string, string>("renderHints", "true"), Assert.Single(bucket.Value));
 
                 // Direct persistence callers also get validation against installed definitions.

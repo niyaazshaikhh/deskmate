@@ -48,6 +48,8 @@ Keep this file limited to open actions, aligned with the active phase in [`DEVEL
 
 ## Phase 4 / Phase 5 — Planned $0 update & provider registry work
 
+- [ ] During live adapter implementation, verify address filtering at connection time and credential stripping on origin changes. Require the reviewed registry identity and verified artifact bytes before activation. Verify approved Authenticode publishers on Windows installer downloads before launch. [Phase 3 contracts](./DEVELOPMENT_GUIDE.md#phase-3-manifest-and-artifact-contracts-2026-12-02)
+
 **Separated from UI-lock pre-work:** Live network and CI deliverables below remain gated until the UI-lock gate and target phase open. Completed UI/port scaffolding uses zero-network mocks only. Specifications live in [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md#planned-0-distribution--extensibility-architecture-phase-45-blueprint), [`./API.md`](./API.md#modular-provider-registry--plugin-architecture-planned), [`./DESIGN.md`](./DESIGN.md#planned-ui-states--updates--remote-provider-registry), and [`./COPY.md`](./COPY.md#copy-updates-registry).
 
 ### Phase 3 mock port & UI scaffolding (completed in `v0.1.0`, zero network calls)

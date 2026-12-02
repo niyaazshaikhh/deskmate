@@ -19,9 +19,11 @@ public sealed record ModelCatalogEntry(
     IReadOnlyList<string>? Capabilities = null,
     string? ApiModelPath = null,
     IReadOnlyList<ModelSettingDefinition>? SettingDefinitions = null,
-    IReadOnlyDictionary<string, string>? AdapterOptions = null)
+    IReadOnlyDictionary<string, string>? AdapterOptions = null,
+    string? ProviderId = null)
 {
     public bool SupportsExtendedThinking => SupportedExtendedThinkingLevels.Count > 0;
+    public string QualifiedId => ProviderId is { } owner ? ProviderModelIdentity.Create(owner, Id) : Id;
 }
 
 /// <summary>Origin distinguishing built-in bundled providers from modular registry providers.</summary>
@@ -184,12 +186,9 @@ public static class MockModelCatalog
         Providers.SelectMany(provider => provider.Models).ToArray());
 
     public static ModelCatalogEntry? FindModel(string modelId) =>
-        Models.FirstOrDefault(model => StringComparer.Ordinal.Equals(model.Id, modelId));
+        ProviderModelIdentity.Resolve(Providers, modelId);
 
     /// <summary>Looks up a model across both built-in providers and mock remote registry entries.</summary>
     public static ModelCatalogEntry? FindAnyModel(string modelId) =>
-        FindModel(modelId) ??
-        RegistryProviders
-            .SelectMany(provider => provider.Models)
-            .FirstOrDefault(model => StringComparer.Ordinal.Equals(model.Id, modelId));
+        ProviderModelIdentity.Resolve(Providers.Concat(RegistryProviders), modelId);
 }

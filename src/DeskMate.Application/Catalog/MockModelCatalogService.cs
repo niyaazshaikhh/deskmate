@@ -13,7 +13,8 @@ public sealed class MockModelCatalogService : IModelCatalogService
     private readonly TimeSpan _simulatedDelay;
     private readonly List<ProviderCatalogEntry> _builtInProviders;
     private readonly List<ProviderCatalogEntry> _registryProviders;
-    private readonly HashSet<string> _updatingProviderIds = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _updatingProviderIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _conflictingProviderIds = new(StringComparer.OrdinalIgnoreCase);
     private bool _isOfflineCache;
     private bool _simulateOfflineOnRefresh;
 
@@ -40,6 +41,29 @@ public sealed class MockModelCatalogService : IModelCatalogService
                 Origin = ProviderOrigin.Registry
             })
             .ToList();
+
+        var builtInIds = _builtInProviders.Select(provider => provider.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (builtInIds.Count != _builtInProviders.Count)
+        {
+            throw new ArgumentException("Built-in provider IDs must be unique.", nameof(builtInProviders));
+        }
+
+        var registryIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var provider in _registryProviders)
+        {
+            if (builtInIds.Contains(provider.Id) || !registryIds.Add(provider.Id))
+            {
+                _conflictingProviderIds.Add(provider.Id);
+            }
+        }
+
+        for (var index = 0; index < _registryProviders.Count; index++)
+        {
+            if (_conflictingProviderIds.Contains(_registryProviders[index].Id))
+            {
+                _registryProviders[index] = _registryProviders[index] with { InstallState = ProviderInstallState.Available };
+            }
+        }
     }
 
     public IReadOnlyList<ProviderCatalogEntry> InstalledProviders
@@ -48,9 +72,7 @@ public sealed class MockModelCatalogService : IModelCatalogService
         {
             lock (_sync)
             {
-                return _builtInProviders
-                    .Concat(_registryProviders.Where(provider => provider.IsInstalled || _updatingProviderIds.Contains(provider.Id)))
-                    .ToArray();
+                return EnumerateInstalledProvidersLocked().ToArray();
             }
         }
     }
@@ -88,32 +110,13 @@ public sealed class MockModelCatalogService : IModelCatalogService
 
         lock (_sync)
         {
-            foreach (var provider in _builtInProviders)
-            {
-                var found = provider.Models.FirstOrDefault(model => StringComparer.Ordinal.Equals(model.Id, modelId));
-                if (found is not null)
-                {
-                    return found;
-                }
-            }
-
-            foreach (var provider in _registryProviders)
-            {
-                if (!provider.IsInstalled && !_updatingProviderIds.Contains(provider.Id))
-                {
-                    continue;
-                }
-
-                var found = provider.Models.FirstOrDefault(model => StringComparer.Ordinal.Equals(model.Id, modelId));
-                if (found is not null)
-                {
-                    return found;
-                }
-            }
-
-            return null;
+            return ProviderModelIdentity.Resolve(EnumerateInstalledProvidersLocked(), modelId);
         }
     }
+
+    private IEnumerable<ProviderCatalogEntry> EnumerateInstalledProvidersLocked() =>
+        _builtInProviders.Concat(_registryProviders.Where(provider =>
+            provider.IsInstalled || _updatingProviderIds.Contains(provider.Id)));
 
     public void SetOfflineCacheMode(bool isOffline)
     {
@@ -177,30 +180,35 @@ public sealed class MockModelCatalogService : IModelCatalogService
         OnCatalogChanged();
     }
 
-    public Task<bool> InstallProviderAsync(string providerId, CancellationToken cancellationToken = default) =>
+    public Task<CatalogInstallResult> InstallProviderAsync(string providerId, CancellationToken cancellationToken = default) =>
         TransitionToInstalledAsync(providerId, ProviderInstallState.Available, cancellationToken);
 
-    public Task<bool> UpdateProviderAsync(string providerId, CancellationToken cancellationToken = default) =>
+    public Task<CatalogInstallResult> UpdateProviderAsync(string providerId, CancellationToken cancellationToken = default) =>
         TransitionToInstalledAsync(providerId, ProviderInstallState.UpdateAvailable, cancellationToken);
 
-    private async Task<bool> TransitionToInstalledAsync(
+    private async Task<CatalogInstallResult> TransitionToInstalledAsync(
         string providerId,
         ProviderInstallState requiredState,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(providerId))
         {
-            return false;
+            return CatalogInstallResult.Unavailable;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
         ProviderCatalogEntry previous;
         lock (_sync)
         {
+            if (_conflictingProviderIds.Contains(providerId))
+            {
+                return CatalogInstallResult.IdentityConflict;
+            }
+
             var index = FindRegistryIndexLocked(providerId);
             if (index < 0 || _registryProviders[index].InstallState != requiredState)
             {
-                return false;
+                return CatalogInstallResult.Unavailable;
             }
 
             previous = _registryProviders[index];
@@ -234,7 +242,7 @@ public sealed class MockModelCatalogService : IModelCatalogService
             var index = FindRegistryIndexLocked(providerId);
             if (index < 0 || _registryProviders[index].InstallState != ProviderInstallState.Downloading)
             {
-                return false;
+                return CatalogInstallResult.Unavailable;
             }
 
             _registryProviders[index] = _registryProviders[index] with
@@ -246,7 +254,7 @@ public sealed class MockModelCatalogService : IModelCatalogService
         }
 
         OnCatalogChanged();
-        return true;
+        return CatalogInstallResult.MockInstalled;
     }
 
     public Task<bool> RemoveProviderAsync(string providerId, CancellationToken cancellationToken = default)
@@ -280,7 +288,7 @@ public sealed class MockModelCatalogService : IModelCatalogService
     {
         for (var i = 0; i < _registryProviders.Count; i++)
         {
-            if (StringComparer.Ordinal.Equals(_registryProviders[i].Id, providerId))
+            if (StringComparer.OrdinalIgnoreCase.Equals(_registryProviders[i].Id, providerId))
             {
                 return i;
             }

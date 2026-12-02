@@ -1170,7 +1170,7 @@ public sealed class HeadlessUiSmokeTests
             Dispatcher.UIThread.RunJobs();
 
             var installed = await services.ModelCatalogService.InstallProviderAsync("example-provider-c", TestContext.Current.CancellationToken);
-            Assert.True(installed);
+            Assert.True(installed.Succeeded);
             Dispatcher.UIThread.RunJobs();
 
             PressKey(window, Key.D2, RawInputModifiers.Control, PhysicalKey.Digit2);
@@ -1219,28 +1219,28 @@ public sealed class HeadlessUiSmokeTests
 
             // Startup guarantees a valid default model when installed models exist.
             var initialSelected = Assert.IsType<SettingsModelOption>(modelSelector.SelectedItem);
-            Assert.Equal("example-a-guided", initialSelected.Id);
+            Assert.Equal("example-provider-a/example-a-guided", initialSelected.Id);
             Assert.Equal(services.SharedState.InstalledModels.Count, modelSelector.Items.Count);
 
             // Installing a new registry provider rebuilds SettingsView's dropdown dynamically.
             var installed = await services.ModelCatalogService.InstallProviderAsync("example-provider-c", TestContext.Current.CancellationToken);
-            Assert.True(installed);
+            Assert.True(installed.Succeeded);
             Dispatcher.UIThread.RunJobs();
 
             var rebuiltOptions = modelSelector.Items.OfType<SettingsModelOption>().ToList();
             Assert.Equal(services.SharedState.InstalledModels.Count, rebuiltOptions.Count);
-            Assert.Contains(rebuiltOptions, option => option.Id == "example-c-vision");
+            Assert.Contains(rebuiltOptions, option => option.Id == "example-provider-c/example-c-vision");
 
             // Switching default via ModelView updates SharedState -> reflects immediately in SettingsView.
             services.SharedState.SelectModelFromModelPage("example-c-vision");
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("example-c-vision", Assert.IsType<SettingsModelOption>(modelSelector.SelectedItem).Id);
+            Assert.Equal("example-provider-c/example-c-vision", Assert.IsType<SettingsModelOption>(modelSelector.SelectedItem).Id);
 
             // Selecting a different installed model in SettingsView syncs back to SharedState -> ModelView.
-            var birchOption = rebuiltOptions.First(option => option.Id == "example-b-guided");
+            var birchOption = rebuiltOptions.First(option => option.Id == "example-provider-b/example-b-guided");
             modelSelector.SelectedItem = birchOption;
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("example-b-guided", services.SharedState.Settings.SelectedModelId);
+            Assert.Equal("example-provider-b/example-b-guided", services.SharedState.Settings.SelectedModelId);
 
             PressKey(window, Key.D2, RawInputModifiers.Control, PhysicalKey.Digit2);
             var modelView = Assert.IsType<ModelView>(window.FindControl<ContentControl>("PageContent")!.Content);
@@ -1250,7 +1250,7 @@ public sealed class HeadlessUiSmokeTests
                 .OfType<Button>()
                 .FirstOrDefault(button => button.Classes.Contains("is-default"));
             Assert.NotNull(selectedDefaultButton);
-            Assert.Equal("example-b-guided", selectedDefaultButton.Tag as string);
+            Assert.Equal("example-provider-b/example-b-guided", selectedDefaultButton.Tag as string);
 
             // Removing the selected registry provider shrinks the dropdown and falls back safely.
             services.SharedState.SelectModelFromModelPage("example-c-vision");
@@ -1263,9 +1263,9 @@ public sealed class HeadlessUiSmokeTests
             Assert.True(removed);
             Dispatcher.UIThread.RunJobs();
 
-            Assert.DoesNotContain(modelSelector.Items.OfType<SettingsModelOption>(), option => option.Id == "example-c-vision");
-            Assert.Equal("example-a-guided", services.SharedState.Settings.SelectedModelId);
-            Assert.Equal("example-a-guided", Assert.IsType<SettingsModelOption>(modelSelector.SelectedItem).Id);
+            Assert.DoesNotContain(modelSelector.Items.OfType<SettingsModelOption>(), option => option.Id == "example-provider-c/example-c-vision");
+            Assert.Equal("example-provider-a/example-a-guided", services.SharedState.Settings.SelectedModelId);
+            Assert.Equal("example-provider-a/example-a-guided", Assert.IsType<SettingsModelOption>(modelSelector.SelectedItem).Id);
         }
         finally
         {

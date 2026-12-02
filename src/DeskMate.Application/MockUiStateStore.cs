@@ -66,7 +66,8 @@ public sealed class MockUiStateStore : IDisposable
             };
             _sessionOverlayPosition = persisted.SessionOverlayPosition;
             _mainWindowPlacement = persisted.MainWindowPlacement;
-            _acknowledgedDisclosureModelIds.UnionWith(persisted.AcknowledgedDisclosureModelIds);
+            _acknowledgedDisclosureModelIds.UnionWith(PersistedUserState.ResolveAcknowledgements(
+                persisted.AcknowledgedDisclosureModelIds, _catalogService.FindInstalledModel));
         }
 
         _installedModels = BuildInstalledModels(_catalogService.InstalledProviders);
@@ -300,20 +301,22 @@ public sealed class MockUiStateStore : IDisposable
     {
         lock (_sync)
         {
-            return _acknowledgedDisclosureModelIds.Contains(modelId);
+            var model = FindInstalledModel(modelId);
+            return model is { ProviderId: not null } && _acknowledgedDisclosureModelIds.Contains(model.QualifiedId);
         }
     }
 
     public void MarkModelDisclosureAcknowledged(string modelId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelId);
-        var model = Providers.SelectMany(provider => provider.Models)
-            .FirstOrDefault(candidate => StringComparer.OrdinalIgnoreCase.Equals(candidate.Id, modelId))
-            ?? throw new ArgumentException("The model is not in the installed catalog.", nameof(modelId));
-
         lock (_sync)
         {
-            if (!_acknowledgedDisclosureModelIds.Add(model.Id))
+            if (FindInstalledModel(modelId) is not { ProviderId: not null } model)
+            {
+                throw new ArgumentException("The model must identify a unique installed provider and model.", nameof(modelId));
+            }
+
+            if (!_acknowledgedDisclosureModelIds.Add(model.QualifiedId))
             {
                 return;
             }
@@ -342,7 +345,8 @@ public sealed class MockUiStateStore : IDisposable
     private bool ClearProviderDisclosureAcknowledgementsLocked(ProviderCatalogEntry provider)
     {
         var countBefore = _acknowledgedDisclosureModelIds.Count;
-        _acknowledgedDisclosureModelIds.ExceptWith(provider.Models.Select(model => model.Id));
+        var providerPrefix = provider.Id + "/";
+        _acknowledgedDisclosureModelIds.RemoveWhere(id => id.StartsWith(providerPrefix, StringComparison.OrdinalIgnoreCase));
         if (_acknowledgedDisclosureModelIds.Count == countBefore)
         {
             return false;
@@ -487,12 +491,12 @@ public sealed class MockUiStateStore : IDisposable
         Update(settings =>
         {
             var chosenLevel = model.SupportsExtendedThinking
-                ? thinkingLevel ?? (StringComparer.Ordinal.Equals(settings.SelectedModelId, model.Id)
+                ? thinkingLevel ?? (StringComparer.Ordinal.Equals(settings.SelectedModelId, model.QualifiedId)
                     ? settings.ExtendedThinkingLevel
                     : model.DefaultExtendedThinkingLevel)
                 : null;
 
-            return settings with { SelectedModelId = model.Id, ExtendedThinkingLevel = chosenLevel };
+            return settings with { SelectedModelId = model.QualifiedId, ExtendedThinkingLevel = chosenLevel };
         });
     }
 
@@ -550,7 +554,7 @@ public sealed class MockUiStateStore : IDisposable
         lock (_sync)
         {
             if (_settings.ModelOptions is not null &&
-                _settings.ModelOptions.TryGetValue(trimmedId, out var overrides))
+                model is not null && _settings.ModelOptions.TryGetValue(model.QualifiedId, out var overrides))
             {
                 foreach (var (key, value) in overrides)
                 {
@@ -597,7 +601,7 @@ public sealed class MockUiStateStore : IDisposable
                     pair => pair.Value,
                     StringComparer.Ordinal);
 
-            var existingModelOptions = nextModels.TryGetValue(model.Id, out var currentEntries)
+            var existingModelOptions = nextModels.TryGetValue(model.QualifiedId, out var currentEntries)
                 ? new Dictionary<string, string>(currentEntries, StringComparer.Ordinal)
                 : new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -627,11 +631,11 @@ public sealed class MockUiStateStore : IDisposable
 
             if (existingModelOptions.Count == 0)
             {
-                nextModels.Remove(model.Id);
+                nextModels.Remove(model.QualifiedId);
             }
             else
             {
-                nextModels[model.Id] = new ReadOnlyDictionary<string, string>(existingModelOptions);
+                nextModels[model.QualifiedId] = new ReadOnlyDictionary<string, string>(existingModelOptions);
             }
 
             return settings with
@@ -702,6 +706,11 @@ public sealed class MockUiStateStore : IDisposable
         if (!string.IsNullOrWhiteSpace(current.SelectedModelId) &&
             catalogService.FindInstalledModel(current.SelectedModelId) is { } installedModel)
         {
+            if (!StringComparer.Ordinal.Equals(current.SelectedModelId, installedModel.QualifiedId))
+            {
+                current = current with { SelectedModelId = installedModel.QualifiedId };
+            }
+
             if (!installedModel.SupportsExtendedThinking)
             {
                 return current.ExtendedThinkingLevel is null
@@ -723,11 +732,10 @@ public sealed class MockUiStateStore : IDisposable
 
     private static AppSettings BuildFallbackSettings(AppSettings current, IReadOnlyList<ProviderCatalogEntry> installedProviders)
     {
-        var fallbackModel = installedProviders
-            .SelectMany(provider => provider.Models)
+        var fallbackModel = BuildInstalledModels(installedProviders)
             .FirstOrDefault();
-        var fallbackLevel = fallbackModel is { SupportsExtendedThinking: true }
-            ? fallbackModel.DefaultExtendedThinkingLevel
+        var fallbackLevel = fallbackModel?.Model is { SupportsExtendedThinking: true } model
+            ? model.DefaultExtendedThinkingLevel
             : null;
 
         return current with
@@ -752,6 +760,8 @@ public sealed class MockUiStateStore : IDisposable
             }
 
             _installedModels = updatedInstalledModels;
+            var removedAcknowledgements = _acknowledgedDisclosureModelIds.RemoveWhere(id =>
+                _catalogService.FindInstalledModel(id) is null);
             var normalized = EnsureValidSelectedModel(_settings, _catalogService);
             if (normalized.ModelOptions is { } previous)
             {
@@ -767,6 +777,10 @@ public sealed class MockUiStateStore : IDisposable
             {
                 updatedSettings = normalized;
                 _settings = normalized;
+            }
+
+            if (updatedSettings is not null || removedAcknowledgements > 0)
+            {
                 SavePreferencesLocked();
             }
         }
@@ -803,7 +817,7 @@ public sealed record InstalledModelOption(
     ProviderCatalogEntry Provider,
     ModelCatalogEntry Model)
 {
-    public string Id => Model.Id;
+    public string Id => ProviderModelIdentity.Create(Provider.Id, Model.Id);
     public string DisplayName => Model.DisplayName;
     public string ProviderId => Provider.Id;
     public string ProviderName => Provider.DisplayName;

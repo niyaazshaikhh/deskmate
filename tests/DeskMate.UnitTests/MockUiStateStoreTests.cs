@@ -11,9 +11,9 @@ public sealed class MockUiStateStoreTests
     {
         var store = new MockUiStateStore();
 
-        Assert.Equal("example-a-guided", store.Settings.SelectedModelId);
+        Assert.Equal("example-provider-a/example-a-guided", store.Settings.SelectedModelId);
         Assert.Equal(ExtendedThinkingLevel.Low, store.Settings.ExtendedThinkingLevel);
-        Assert.Contains(store.InstalledModels, item => item.Id == "example-a-guided");
+        Assert.Contains(store.InstalledModels, item => item.Id == "example-provider-a/example-a-guided");
         Assert.Equal(CaptureSource.Window, store.Settings.CaptureSource);
         Assert.Equal(AppearanceTheme.System, store.Settings.Theme);
         Assert.Equal(CloseBehavior.HideToTray, store.Settings.CloseBehavior);
@@ -29,11 +29,11 @@ public sealed class MockUiStateStoreTests
         var store = new MockUiStateStore();
 
         store.SelectModelFromModelPage("example-a-guided");
-        Assert.Equal("example-a-guided", store.Settings.SelectedModelId);
+        Assert.Equal("example-provider-a/example-a-guided", store.Settings.SelectedModelId);
         Assert.Equal(ExtendedThinkingLevel.Low, store.Settings.ExtendedThinkingLevel);
 
         store.SetDefaultModelFromSettings("example-b-guided");
-        Assert.Equal("example-b-guided", store.Settings.SelectedModelId);
+        Assert.Equal("example-provider-b/example-b-guided", store.Settings.SelectedModelId);
         Assert.Null(store.Settings.ExtendedThinkingLevel);
     }
 
@@ -302,9 +302,9 @@ public sealed class MockUiStateStoreTests
         Assert.Null(emptyStore.Settings.SelectedModelId);
 
         var installed = await emptyCatalog.InstallProviderAsync("example-provider-c", TestContext.Current.CancellationToken);
-        Assert.True(installed);
-        Assert.Equal(["example-c-vision"], emptyStore.InstalledModels.Select(m => m.Id));
-        Assert.Equal("example-c-vision", emptyStore.Settings.SelectedModelId);
+        Assert.True(installed.Succeeded);
+        Assert.Equal(["example-provider-c/example-c-vision"], emptyStore.InstalledModels.Select(m => m.Id));
+        Assert.Equal("example-provider-c/example-c-vision", emptyStore.Settings.SelectedModelId);
     }
 
     private static HistoryRecord MinimalRecord(string id, DateTimeOffset endedAtUtc) =>

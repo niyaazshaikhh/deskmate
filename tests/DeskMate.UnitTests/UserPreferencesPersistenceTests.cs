@@ -7,6 +7,7 @@ using DeskMate.App.Views;
 using DeskMate.App.Views.Dialogs;
 using DeskMate.App.Views.Overlay;
 using DeskMate.Application;
+using DeskMate.Application.Catalog;
 using DeskMate.Application.Session;
 using DeskMate.Domain;
 using DeskMate.Domain.Session;
@@ -16,6 +17,89 @@ namespace DeskMate.UnitTests;
 
 public sealed class UserPreferencesPersistenceTests
 {
+    [Fact]
+    public void CollidingBareModelIdsNeverShareSelectionOptionsOrDisclosureConsent()
+    {
+        var path = CreateTempSettingsPath(out var directory);
+        try
+        {
+            var firstModel = MockModelCatalog.Providers[0].Models[0] with
+            {
+                Id = "shared-model",
+                SettingDefinitions = [new("variant", "Variant", ModelSettingKind.Text, "default")]
+            };
+            var firstProvider = MockModelCatalog.Providers[0] with { Models = [firstModel] };
+            var secondProvider = MockModelCatalog.Providers[1] with { Models = [firstModel with { Id = "SHARED-MODEL" }] };
+            var catalog = new MockModelCatalogService(TimeSpan.Zero, [firstProvider, secondProvider], []);
+            const string firstId = "example-provider-a/shared-model";
+            const string secondId = "example-provider-b/shared-model";
+
+            File.WriteAllText(path, """
+                {"SelectedModelId":"shared-model","AcknowledgedDisclosureModelIds":["shared-model"]}
+                """);
+            using var preferences = new JsonFileUserPreferencesStore(path, TimeSpan.Zero, catalog.FindInstalledModel);
+            Assert.Null(catalog.FindInstalledModel("shared-model"));
+            Assert.Null(preferences.Load()!.Settings.SelectedModelId);
+            Assert.Empty(preferences.Load()!.AcknowledgedDisclosureModelIds);
+
+            using var state = new MockUiStateStore(preferences, catalog);
+            state.SetDefaultModelFromSettings(secondId.ToUpperInvariant());
+            Assert.Equal(secondId, state.Settings.SelectedModelId);
+            state.SetModelOption(firstId, "variant", "first");
+            state.SetModelOption(secondId, "variant", "second");
+
+            var coordinator = new MockSessionCoordinator(state);
+            var now = DateTimeOffset.UtcNow;
+            coordinator.BeginPreflight(firstId, true, CaptureSource.FullScreen, false, now);
+            Assert.True(coordinator.ChooseSource(CaptureSource.FullScreen, false));
+            coordinator.ConfirmDisclosure();
+            coordinator.CancelConnecting();
+            coordinator.BeginPreflight(secondId, true, CaptureSource.FullScreen, false, now);
+            Assert.True(coordinator.ChooseSource(CaptureSource.FullScreen, false));
+            Assert.Equal(secondProvider.Id, coordinator.CurrentDisclosure!.ProviderId);
+            coordinator.ConfirmDisclosure();
+            coordinator.CancelConnecting();
+
+            using var restarted = new MockUiStateStore(preferences, catalog);
+            Assert.Equal(secondId, restarted.Settings.SelectedModelId);
+            Assert.Equal("first", restarted.GetModelOptions(firstId)["variant"]);
+            Assert.Equal("second", restarted.GetModelOptions(secondId)["variant"]);
+            Assert.True(restarted.HasAcknowledgedModelDisclosure(firstId));
+            Assert.True(restarted.HasAcknowledgedModelDisclosure(secondId));
+            restarted.ClearProviderDisclosureAcknowledgements(secondProvider.Id);
+            Assert.Equal([firstId], preferences.Load()!.AcknowledgedDisclosureModelIds);
+        }
+        finally
+        {
+            SafeDeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void LegacyBareIdsMigrateToTheKnownShippedProvider()
+    {
+        var path = CreateTempSettingsPath(out var directory);
+        try
+        {
+            File.WriteAllText(path, """
+                {"SelectedModelId":"EXAMPLE-B-GUIDED","AcknowledgedDisclosureModelIds":["example-b-guided"]}
+                """);
+            using var preferences = new JsonFileUserPreferencesStore(path, TimeSpan.Zero);
+            using var state = new MockUiStateStore(preferences);
+            const string qualifiedModel = "example-provider-b/example-b-guided";
+            Assert.Equal(qualifiedModel, state.Settings.SelectedModelId);
+            Assert.Equal([qualifiedModel], preferences.Load()!.AcknowledgedDisclosureModelIds);
+            state.SetTheme(AppearanceTheme.Dark);
+            using var saved = JsonDocument.Parse(File.ReadAllText(path));
+            Assert.Equal(qualifiedModel, saved.RootElement.GetProperty("SelectedModelId").GetString());
+            Assert.Equal(qualifiedModel, saved.RootElement.GetProperty("AcknowledgedDisclosureModelIds")[0].GetString());
+        }
+        finally
+        {
+            SafeDeleteDirectory(directory);
+        }
+    }
+
     [Fact]
     public void ConfirmedModelSkipsDisclosureAfterRestartEvenWithDebouncedPreferences()
     {
@@ -36,7 +120,7 @@ public sealed class UserPreferencesPersistenceTests
 
             using var restartedPreferences = new JsonFileUserPreferencesStore(path);
             using var restarted = new MockUiStateStore(restartedPreferences);
-            Assert.Equal(new[] { "example-a-guided" }, restartedPreferences.Load()!.AcknowledgedDisclosureModelIds);
+            Assert.Equal(new[] { "example-provider-a/example-a-guided" }, restartedPreferences.Load()!.AcknowledgedDisclosureModelIds);
             Assert.Equal(AppearanceTheme.Dark, restarted.Settings.Theme);
             Assert.True(restarted.HasAcknowledgedModelDisclosure("EXAMPLE-A-GUIDED"));
 
@@ -82,7 +166,7 @@ public sealed class UserPreferencesPersistenceTests
                 Assert.True(MockApiKeyManagerLogic.TryValidateAndSave(store, "example-provider-a", "mock-replacement").Succeeded);
             }
 
-            Assert.Equal(new[] { "example-b-guided" }, preferences.Load()!.AcknowledgedDisclosureModelIds);
+            Assert.Equal(new[] { "example-provider-b/example-b-guided" }, preferences.Load()!.AcknowledgedDisclosureModelIds);
             var coordinator = new MockSessionCoordinator(store);
             var now = DateTimeOffset.UtcNow;
             _ = coordinator.BeginPreflight("example-a-guided", true, CaptureSource.FullScreen, false, now);
@@ -149,16 +233,20 @@ public sealed class UserPreferencesPersistenceTests
             Assert.True(File.Exists(filePath));
             Assert.False(File.Exists(filePath + ".tmp"));
 
-            var rawJson = File.ReadAllText(filePath);
-            Assert.DoesNotContain("provider", rawJson, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("credential", rawJson, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("apiKey", rawJson, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("example-provider-a", rawJson, StringComparison.OrdinalIgnoreCase);
+            using (var saved = JsonDocument.Parse(File.ReadAllText(filePath)))
+            {
+                Assert.DoesNotContain(saved.RootElement.EnumerateObject(), property =>
+                    property.Name.Contains("provider", StringComparison.OrdinalIgnoreCase) ||
+                    property.Name.Contains("credential", StringComparison.OrdinalIgnoreCase) ||
+                    property.Name.Contains("apiKey", StringComparison.OrdinalIgnoreCase));
+                Assert.Equal("example-provider-a/example-a-guided",
+                    saved.RootElement.GetProperty("SelectedModelId").GetString());
+            }
 
             using (var reloadJsonStore = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero))
             {
                 var reloaded = new MockUiStateStore(reloadJsonStore);
-                Assert.Equal("example-a-guided", reloaded.Settings.SelectedModelId);
+                Assert.Equal("example-provider-a/example-a-guided", reloaded.Settings.SelectedModelId);
                 Assert.Equal(ExtendedThinkingLevel.High, reloaded.Settings.ExtendedThinkingLevel);
                 Assert.Equal(CaptureSource.FullScreen, reloaded.Settings.CaptureSource);
                 Assert.False(reloaded.Settings.FocusSharedWindowOnStart);
@@ -194,7 +282,7 @@ public sealed class UserPreferencesPersistenceTests
             Assert.Equal(
                 AppSettings.Defaults with
                 {
-                    SelectedModelId = "example-a-guided",
+                    SelectedModelId = "example-provider-a/example-a-guided",
                     ExtendedThinkingLevel = ExtendedThinkingLevel.Low
                 },
                 store.Settings);
@@ -500,7 +588,7 @@ public sealed class UserPreferencesPersistenceTests
             Assert.Equal(
                 AppSettings.Defaults with
                 {
-                    SelectedModelId = "example-a-guided",
+                    SelectedModelId = "example-provider-a/example-a-guided",
                     ExtendedThinkingLevel = ExtendedThinkingLevel.Low
                 },
                 store.Settings);
@@ -539,7 +627,7 @@ public sealed class UserPreferencesPersistenceTests
             using var jsonStore = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero);
             var store = new MockUiStateStore(jsonStore);
 
-            Assert.Equal("example-a-guided", store.Settings.SelectedModelId);
+            Assert.Equal("example-provider-a/example-a-guided", store.Settings.SelectedModelId);
             Assert.Equal(ExtendedThinkingLevel.Low, store.Settings.ExtendedThinkingLevel);
             Assert.Equal(CaptureSource.Window, store.Settings.CaptureSource);
             Assert.Equal(AppearanceTheme.System, store.Settings.Theme);
@@ -574,7 +662,7 @@ public sealed class UserPreferencesPersistenceTests
 
             using var nonThinkingJson = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero);
             var nonThinkingStore = new MockUiStateStore(nonThinkingJson);
-            Assert.Equal("example-b-guided", nonThinkingStore.Settings.SelectedModelId);
+            Assert.Equal("example-provider-b/example-b-guided", nonThinkingStore.Settings.SelectedModelId);
             Assert.Null(nonThinkingStore.Settings.ExtendedThinkingLevel);
 
             File.WriteAllText(
@@ -589,7 +677,7 @@ public sealed class UserPreferencesPersistenceTests
 
             using var adjustableJson = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero);
             var adjustableStore = new MockUiStateStore(adjustableJson);
-            Assert.Equal("example-a-guided", adjustableStore.Settings.SelectedModelId);
+            Assert.Equal("example-provider-a/example-a-guided", adjustableStore.Settings.SelectedModelId);
             Assert.Equal(ExtendedThinkingLevel.Low, adjustableStore.Settings.ExtendedThinkingLevel);
         }
         finally

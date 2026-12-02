@@ -403,7 +403,11 @@ public partial class HomeView : UserControl
         {
             foreach (var model in provider.Models)
             {
-                MockModelSelector.Items.Add(new ComboBoxItem { Content = $"{model.DisplayName} · {provider.DisplayName}", Tag = model.Id });
+                MockModelSelector.Items.Add(new ComboBoxItem
+                {
+                    Content = $"{model.DisplayName} · {provider.DisplayName}",
+                    Tag = ProviderModelIdentity.Create(provider.Id, model.Id)
+                });
             }
         }
 
@@ -429,13 +433,7 @@ public partial class HomeView : UserControl
         IsDebugBuild,
         MockModelSelector.SelectedIndex,
         SelectedMockModelId);
-    private string? ResolveProviderId(string? modelId)
-    {
-        var model = _sharedState.FindInstalledModel(modelId);
-        return model is null
-            ? null
-            : _sharedState.Providers.FirstOrDefault(provider => provider.Models.Any(item => item.Id == model.Id))?.Id;
-    }
+    private string? ResolveProviderId(string? modelId) => _sharedState.FindInstalledModel(modelId)?.ProviderId;
     private string? SelectedMockProviderId => ResolveProviderId(SelectedMockModelId);
     private CaptureSource MockSource => (MockSourceSelector.SelectedItem as ComboBoxItem)?.Tag is CaptureSource source ? source : CaptureSource.Window;
     private bool MockCredentialAvailable => IsCredentialAvailable(SelectedMockProviderId);

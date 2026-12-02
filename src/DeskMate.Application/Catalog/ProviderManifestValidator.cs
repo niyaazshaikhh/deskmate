@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using DeskMate.Application.Providers;
@@ -22,7 +23,8 @@ public enum ProviderManifestValidationErrorCode
     DuplicateModelId,
     InvalidModelField,
     InvalidThinkingConfiguration,
-    InvalidModelSetting
+    InvalidModelSetting,
+    ManifestLimitExceeded
 }
 
 public sealed record ProviderManifestValidationError(
@@ -49,6 +51,10 @@ public sealed record ProviderManifestValidationResult(
 public sealed partial class ProviderManifestValidator
 {
     public const int SupportedSchemaVersion = 1;
+    public const int MaxManifestBytes = 128 * 1024;
+    private const int MaxStringLength = 2048;
+    private const int MaxModels = 64;
+    private const int MaxIdentifierLength = 64;
 
     private static readonly Regex ProviderSlugRegex = CreateSlugRegex();
     private static readonly Regex ModelIdRegex = CreateModelIdRegex();
@@ -83,13 +89,14 @@ public sealed partial class ProviderManifestValidator
     public static bool TryParseSemVer(string? raw, out Version version)
     {
         version = new Version(0, 0, 0);
-        if (string.IsNullOrWhiteSpace(raw))
+        if (string.IsNullOrWhiteSpace(raw) || raw.Length > 32)
         {
             return false;
         }
 
-        var parts = raw.Trim().Split('.');
-        if (parts.Length != 3)
+        var parts = raw.Split('.');
+        if (parts.Length != 3 || parts.Any(part => part.Length == 0 || !part.All(char.IsAsciiDigit) ||
+                (part.Length > 1 && part[0] == '0')))
         {
             return false;
         }
@@ -105,9 +112,36 @@ public sealed partial class ProviderManifestValidator
         return true;
     }
 
+    public static string GetSafeManifestFileName(string providerId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(providerId);
+        if (!IsSafeProviderId(providerId))
+        {
+            throw new ArgumentException("The provider ID cannot be used as a manifest filename.", nameof(providerId));
+        }
+
+        return providerId + ".json";
+    }
+
+    private static bool IsSafeProviderId(string providerId) =>
+        providerId.Length <= MaxIdentifierLength &&
+        ProviderSlugRegex.IsMatch(providerId) &&
+        !IsReservedDeviceName(providerId);
+
+    private static bool IsReservedDeviceName(string id) =>
+        id.ToUpperInvariant() is "CON" or "PRN" or "AUX" or "NUL" ||
+        (id.Length == 4 && id[3] is >= '1' and <= '9' &&
+         (id.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ||
+          id.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)));
+
     public ProviderManifestValidationResult ParseAndValidate(string json, string? currentAppVersion = null)
     {
         var errors = new List<ProviderManifestValidationError>();
+        if (json is not null && (json.Length > MaxManifestBytes || Encoding.UTF8.GetByteCount(json) > MaxManifestBytes))
+        {
+            return InvalidManifest(ProviderManifestValidationErrorCode.ManifestLimitExceeded, "Manifest exceeds the 128 KiB payload limit.");
+        }
+
         if (string.IsNullOrWhiteSpace(json))
         {
             errors.Add(new ProviderManifestValidationError(
@@ -126,14 +160,14 @@ public sealed partial class ProviderManifestValidator
         JsonDocument document;
         try
         {
-            document = JsonDocument.Parse(json);
+            document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 16 });
         }
-        catch (JsonException ex)
+        catch (JsonException)
         {
             errors.Add(new ProviderManifestValidationError(
                 ProviderManifestValidationErrorCode.InvalidJson,
                 "$",
-                $"Manifest JSON could not be parsed: {ex.Message}"));
+                "Manifest JSON could not be parsed."));
             return new ProviderManifestValidationResult(false, null, errors);
         }
 
@@ -149,9 +183,27 @@ public sealed partial class ProviderManifestValidator
             }
 
             var root = document.RootElement;
+            try
+            {
+                if (!HasBoundedFields(root))
+                {
+                    return InvalidManifest(ProviderManifestValidationErrorCode.ManifestLimitExceeded,
+                        "Manifest fields must have unique names and fit the 2048-character limit.");
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                return InvalidManifest(ProviderManifestValidationErrorCode.InvalidJson, "Manifest contains invalid string encoding.");
+            }
+
             ValidateSchemaVersion(root, errors);
 
             var id = ReadRequiredSlug(root, "id", ProviderSlugRegex, "$.id", "provider id", errors);
+            if (id.Length > 0 && !IsSafeProviderId(id))
+            {
+                errors.Add(new ProviderManifestValidationError(ProviderManifestValidationErrorCode.InvalidProviderField,
+                    "$.id", "Provider ID must be safe to use as a manifest filename."));
+            }
             var displayName = ReadRequiredText(root, "displayName", "$.displayName", errors);
             var manifestVersion = ReadRequiredSemVer(root, "manifestVersion", "$.manifestVersion", errors);
             var minAppVersion = ReadAndCheckMinAppVersion(root, appVersion, errors);
@@ -164,7 +216,7 @@ public sealed partial class ProviderManifestValidator
                 ProviderManifestValidationErrorCode.InsecureTermsUrl,
                 errors);
             var summary = ReadRequiredText(root, "summary", "$.summary", errors);
-            var auth = ReadAndValidateAuth(root, errors);
+            var auth = ReadAndValidateAuth(root, id, errors);
             var providerAdapterOptions = ReadAdapterOptions(root, "$.adapterOptions", errors);
             var models = ReadAndValidateModels(root, errors);
 
@@ -188,6 +240,28 @@ public sealed partial class ProviderManifestValidator
                 AdapterOptions: providerAdapterOptions);
 
             return new ProviderManifestValidationResult(true, manifest, Array.Empty<ProviderManifestValidationError>());
+        }
+    }
+
+    private static ProviderManifestValidationResult InvalidManifest(ProviderManifestValidationErrorCode code, string message) =>
+        new(false, null, [new ProviderManifestValidationError(code, "$", message)]);
+
+    private static bool HasBoundedFields(JsonElement value)
+    {
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.String:
+                return value.GetString()!.Length <= MaxStringLength;
+            case JsonValueKind.Number:
+                return value.GetRawText().Length <= MaxStringLength;
+            case JsonValueKind.Array:
+                return value.EnumerateArray().All(HasBoundedFields);
+            case JsonValueKind.Object:
+                var names = new HashSet<string>(StringComparer.Ordinal);
+                return value.EnumerateObject().All(field =>
+                    field.Name.Length <= MaxStringLength && names.Add(field.Name) && HasBoundedFields(field.Value));
+            default:
+                return true;
         }
     }
 
@@ -233,12 +307,12 @@ public sealed partial class ProviderManifestValidator
         ProviderManifestValidationErrorCode code = ProviderManifestValidationErrorCode.InvalidProviderField)
     {
         var raw = ReadRequiredText(obj, propertyName, path, errors, code);
-        if (raw.Length > 0 && !pattern.IsMatch(raw))
+        if (raw.Length > 0 && (raw.Length > MaxIdentifierLength || !pattern.IsMatch(raw)))
         {
             errors.Add(new ProviderManifestValidationError(
                 code,
                 path,
-                $"Field '{label}' contains unsupported characters ('{raw}')."));
+                $"Field '{label}' must be at most 64 characters and contain only supported identifier characters."));
             return string.Empty;
         }
 
@@ -330,23 +404,19 @@ public sealed partial class ProviderManifestValidator
             return string.Empty;
         }
 
-        if (!Uri.TryCreate(raw, UriKind.Absolute, out var uri) || string.IsNullOrWhiteSpace(uri.Host))
+        if (!Uri.TryCreate(raw, UriKind.Absolute, out var uri) || !ProviderEndpointPolicy.HasOrigin(uri))
         {
             errors.Add(new ProviderManifestValidationError(
                 ProviderManifestValidationErrorCode.InsecureEndpoint,
                 "$.endpoint",
-                "Field 'endpoint' must be a valid absolute URI."));
+                "Field 'endpoint' must be a valid absolute URI without user information."));
             return string.Empty;
         }
 
-        var scheme = uri.Scheme.ToLowerInvariant();
-        if (scheme is "https" or "wss")
-        {
-            return uri.ToString();
-        }
-
-        var isLoopbackHttpOrWs = (scheme is "http" or "ws") && uri.IsLoopback;
-        if (isLoopbackHttpOrWs && IsLocalRuntimeAdapter(protocolAdapter))
+        var secure = uri.Scheme is "https" or "wss";
+        if (IsLocalRuntimeAdapter(protocolAdapter)
+            ? uri.IsLoopback && (secure || uri.Scheme is "http" or "ws")
+            : secure && ProviderEndpointPolicy.IsPublicHost(uri))
         {
             return uri.ToString();
         }
@@ -354,12 +424,11 @@ public sealed partial class ProviderManifestValidator
         errors.Add(new ProviderManifestValidationError(
             ProviderManifestValidationErrorCode.InsecureEndpoint,
             "$.endpoint",
-            "Endpoints must use HTTPS or WSS (loopback HTTP/WS is permitted exclusively for local runtime adapters such as 'ollama-local')."));
+            "Remote endpoints require a public HTTPS or WSS origin. Local runtime adapters require loopback."));
         return string.Empty;
     }
 
     private static bool IsLocalRuntimeAdapter(string protocolAdapter) =>
-        StringComparer.OrdinalIgnoreCase.Equals(protocolAdapter, "ollama-local") ||
         protocolAdapter.EndsWith("-local", StringComparison.OrdinalIgnoreCase);
 
     private static string ReadAndValidateHttpsUrl(
@@ -376,13 +445,13 @@ public sealed partial class ProviderManifestValidator
         }
 
         if (!Uri.TryCreate(raw, UriKind.Absolute, out var uri) ||
-            !StringComparer.OrdinalIgnoreCase.Equals(uri.Scheme, Uri.UriSchemeHttps) ||
-            string.IsNullOrWhiteSpace(uri.Host))
+            uri.Scheme != Uri.UriSchemeHttps || !ProviderEndpointPolicy.HasOrigin(uri) ||
+            !ProviderEndpointPolicy.IsPublicHost(uri))
         {
             errors.Add(new ProviderManifestValidationError(
                 errorCode,
                 path,
-                $"Field '{propertyName}' must use a valid HTTPS URL."));
+                $"Field '{propertyName}' must use a public HTTPS URL without user information."));
             return string.Empty;
         }
 
@@ -391,6 +460,7 @@ public sealed partial class ProviderManifestValidator
 
     private static ProviderAuthContract? ReadAndValidateAuth(
         JsonElement root,
+        string providerId,
         List<ProviderManifestValidationError> errors)
     {
         if (!root.TryGetProperty("auth", out var authProp) || authProp.ValueKind != JsonValueKind.Object)
@@ -434,21 +504,6 @@ public sealed partial class ProviderManifestValidator
         }
 
         var credentialKey = ReadOptionalText(authProp, "credentialKey") ?? string.Empty;
-        if (mode != ProviderAuthMode.None && string.IsNullOrWhiteSpace(credentialKey))
-        {
-            errors.Add(new ProviderManifestValidationError(
-                ProviderManifestValidationErrorCode.InvalidAuthContract,
-                "$.auth.credentialKey",
-                "Field 'credentialKey' is required whenever auth.mode is not None."));
-        }
-        else if (credentialKey.Length > 0 && !ProviderSlugRegex.IsMatch(credentialKey))
-        {
-            errors.Add(new ProviderManifestValidationError(
-                ProviderManifestValidationErrorCode.InvalidAuthContract,
-                "$.auth.credentialKey",
-                $"Field 'credentialKey' ('{credentialKey}') must use lowercase slug format."));
-        }
-
         var headerOrParam = ReadOptionalText(authProp, "headerOrParamName");
         if (mode is ProviderAuthMode.CustomHeader or ProviderAuthMode.QueryParam &&
             string.IsNullOrWhiteSpace(headerOrParam))
@@ -459,7 +514,16 @@ public sealed partial class ProviderManifestValidator
                 $"Field 'headerOrParamName' is required for auth mode '{mode}'."));
         }
 
-        return new ProviderAuthContract(credentialKey, mode, headerOrParam);
+        var contract = new ProviderAuthContract(credentialKey, mode, headerOrParam);
+        if (!contract.UsesProviderNamespace(providerId))
+        {
+            errors.Add(new ProviderManifestValidationError(
+                ProviderManifestValidationErrorCode.InvalidAuthContract,
+                "$.auth.credentialKey",
+                "The credential key must match the manifest provider ID. Unauthenticated providers may omit it."));
+        }
+
+        return contract;
     }
 
     private static List<ProviderManifestModel> ReadAndValidateModels(
@@ -479,6 +543,13 @@ public sealed partial class ProviderManifestValidator
         }
 
         var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (modelsProp.GetArrayLength() > MaxModels)
+        {
+            errors.Add(new ProviderManifestValidationError(ProviderManifestValidationErrorCode.ManifestLimitExceeded,
+                "$.models", "Manifest may declare at most 64 models."));
+            return result;
+        }
+
         var index = 0;
         foreach (var item in modelsProp.EnumerateArray())
         {
@@ -672,6 +743,13 @@ public sealed partial class ProviderManifestValidator
                 ProviderManifestValidationErrorCode.InvalidModelSetting,
                 path,
                 "Field 'settingDefinitions' must be a JSON array."));
+            return null;
+        }
+
+        if (settingsProp.GetArrayLength() > ModelOptionSecurity.MaxOptionsPerModel)
+        {
+            errors.Add(new ProviderManifestValidationError(ProviderManifestValidationErrorCode.ManifestLimitExceeded,
+                path, "A model may declare at most 16 setting definitions."));
             return null;
         }
 

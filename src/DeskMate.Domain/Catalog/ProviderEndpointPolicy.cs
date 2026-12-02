@@ -1,0 +1,50 @@
+using System.Net;
+
+namespace DeskMate.Domain;
+
+/// <summary>Checks URL metadata without contacting a provider or doing DNS resolution.</summary>
+public static class ProviderEndpointPolicy
+{
+    public static bool HasOrigin(Uri uri) =>
+        uri.IsAbsoluteUri && !string.IsNullOrEmpty(uri.Host) && string.IsNullOrEmpty(uri.UserInfo) &&
+        !uri.GetLeftPart(UriPartial.Authority).Contains('@');
+
+    public static bool IsSameOrigin(Uri first, Uri second) =>
+        HasOrigin(first) && HasOrigin(second) &&
+        StringComparer.OrdinalIgnoreCase.Equals(first.Scheme, second.Scheme) &&
+        StringComparer.OrdinalIgnoreCase.Equals(first.IdnHost, second.IdnHost) &&
+        first.Port == second.Port;
+
+    public static bool IsPublicHost(Uri uri)
+    {
+        var host = uri.IdnHost.TrimEnd('.');
+        if (uri.IsLoopback || host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+            host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase) ||
+            host.EndsWith(".local", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (!IPAddress.TryParse(host, out var address))
+        {
+            return uri.HostNameType == UriHostNameType.Dns && host.Contains('.');
+        }
+
+        if (address.IsIPv4MappedToIPv6)
+        {
+            address = address.MapToIPv4();
+        }
+
+        var bytes = address.GetAddressBytes();
+        if (bytes.Length == 4)
+        {
+            return bytes[0] is not (0 or 10 or 127 or >= 224) &&
+                   !(bytes[0] == 169 && bytes[1] == 254) &&
+                   !(bytes[0] == 172 && bytes[1] is >= 16 and <= 31) &&
+                   !(bytes[0] == 192 && bytes[1] == 168);
+        }
+
+        // The global-unicast range excludes unspecified, loopback, ULA, link-local, and multicast.
+        return (bytes[0] & 0xe0) == 0x20;
+    }
+}

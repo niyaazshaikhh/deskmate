@@ -20,6 +20,21 @@ public sealed record PersistedUserState
     public OverlayPosition? SessionOverlayPosition { get; init; }
     public WindowPlacement? MainWindowPlacement { get; init; }
     public IReadOnlyList<string> AcknowledgedDisclosureModelIds { get; init; } = [];
+
+    internal static IEnumerable<string> ResolveAcknowledgements(
+        IEnumerable<string> storedIds, Func<string, ModelCatalogEntry?> findInstalledModel)
+    {
+        foreach (var raw in storedIds)
+        {
+            var id = raw.Trim();
+            // Only shipped identities establish the original owner of a legacy, bare acknowledgement.
+            var qualified = id.Contains('/') ? id : MockModelCatalog.FindAnyModel(id)?.QualifiedId;
+            if (qualified is not null && findInstalledModel(qualified) is { ProviderId: not null } model)
+            {
+                yield return model.QualifiedId;
+            }
+        }
+    }
 }
 
 /// <summary>Port for loading, saving, and flushing non-secret local user preferences.</summary>
@@ -427,7 +442,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
         var settings = state.Settings;
         return new PersistedSettingsWireDto(
             SchemaVersion: state.SchemaVersion > 0 ? state.SchemaVersion : PersistedUserState.CurrentSchemaVersion,
-            SelectedModelId: settings.SelectedModelId,
+            SelectedModelId: settings.SelectedModelId is { } id ? _modelLookup(id)?.QualifiedId : null,
             ExtendedThinkingLevel: settings.ExtendedThinkingLevel?.ToString(),
             CaptureSource: settings.CaptureSource.ToString(),
             Theme: settings.Theme.ToString(),
@@ -444,7 +459,10 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
                 : null,
             ModelOptions: ModelOptionSecurity.SanitizeModelOptions(settings.ModelOptions, _modelLookup),
             FocusSharedWindowOnStart: settings.FocusSharedWindowOnStart,
-            AcknowledgedDisclosureModelIds: state.AcknowledgedDisclosureModelIds);
+            AcknowledgedDisclosureModelIds: PersistedUserState.ResolveAcknowledgements(
+                    state.AcknowledgedDisclosureModelIds, _modelLookup)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray());
     }
 
     private PersistedUserState SanitizeLoadedDocument(JsonElement root)
@@ -460,7 +478,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
             : null;
         if (model is not null)
         {
-            selectedModelId = model.Id;
+            selectedModelId = model.QualifiedId;
             if (model.SupportsExtendedThinking)
             {
                 var parsedLevel = ReadOptionalEnum<ExtendedThinkingLevel>(root, "ExtendedThinkingLevel");
@@ -513,7 +531,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
         };
     }
 
-    private static IReadOnlyList<string> ReadAcknowledgedModelIds(JsonElement root)
+    private IReadOnlyList<string> ReadAcknowledgedModelIds(JsonElement root)
     {
         if (!root.TryGetProperty(nameof(PersistedUserState.AcknowledgedDisclosureModelIds), out var ids) ||
             ids.ValueKind != JsonValueKind.Array)
@@ -521,10 +539,10 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
             return [];
         }
 
-        return ids.EnumerateArray()
+        var storedIds = ids.EnumerateArray()
             .Where(id => id.ValueKind == JsonValueKind.String)
-            .Select(id => id.GetString()!.Trim())
-            .Where(id => id.Length > 0 && !id.Any(char.IsControl))
+            .Select(id => id.GetString()!);
+        return PersistedUserState.ResolveAcknowledgements(storedIds, _modelLookup)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }

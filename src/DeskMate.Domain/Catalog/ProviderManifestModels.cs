@@ -16,7 +16,20 @@ public enum ProviderAuthMode
 public sealed record ProviderAuthContract(
     string CredentialKey,
     ProviderAuthMode Mode,
-    string? HeaderOrParamName = null);
+    string? HeaderOrParamName = null)
+{
+    public bool UsesProviderNamespace(string providerId) =>
+        (Mode == ProviderAuthMode.None && CredentialKey.Length == 0) ||
+        (!string.IsNullOrWhiteSpace(providerId) && StringComparer.Ordinal.Equals(CredentialKey, providerId));
+
+    /// <summary>The approved origin is supplied by the adapter's trusted provider configuration.</summary>
+    public bool CanSendCredential(string providerId, Uri approvedOrigin, Uri requestUri) =>
+        Mode != ProviderAuthMode.None && UsesProviderNamespace(providerId) &&
+        ProviderEndpointPolicy.IsSameOrigin(approvedOrigin, requestUri) &&
+        (approvedOrigin.Scheme is "https" or "wss"
+            ? ProviderEndpointPolicy.IsPublicHost(approvedOrigin) || approvedOrigin.IsLoopback
+            : approvedOrigin.IsLoopback && approvedOrigin.Scheme is "http" or "ws");
+}
 
 /// <summary>UI input kind for a plug-in model's optional non-secret runtime preference.</summary>
 public enum ModelSettingKind
@@ -48,7 +61,7 @@ public sealed record ProviderManifestModel(
     IReadOnlyList<ModelSettingDefinition>? SettingDefinitions = null,
     IReadOnlyDictionary<string, string>? AdapterOptions = null)
 {
-    public ModelCatalogEntry ToModelCatalogEntry() =>
+    public ModelCatalogEntry ToModelCatalogEntry(string? providerId = null) =>
         new(
             Id: Id,
             DisplayName: DisplayName,
@@ -59,7 +72,8 @@ public sealed record ProviderManifestModel(
             Capabilities: Capabilities,
             ApiModelPath: ApiModelPath,
             SettingDefinitions: SettingDefinitions,
-            AdapterOptions: AdapterOptions);
+            AdapterOptions: AdapterOptions,
+            ProviderId: providerId);
 }
 
 /// <summary>Non-executable declarative provider manifest aligned with DeskMate's schema contract.</summary>
@@ -85,7 +99,7 @@ public sealed record ProviderManifest(
         new(
             Id: Id,
             DisplayName: DisplayName,
-            Models: Array.AsReadOnly(Models.Select(model => model.ToModelCatalogEntry()).ToArray()),
+            Models: Array.AsReadOnly(Models.Select(model => model.ToModelCatalogEntry(Id)).ToArray()),
             ManifestVersion: ManifestVersion,
             AvailableVersion: availableVersion,
             ProtocolAdapter: ProtocolAdapter,
@@ -232,7 +246,7 @@ public static class ModelOptionSecurity
         {
             if (string.IsNullOrWhiteSpace(modelId) ||
                 findInstalledModel(modelId.Trim()) is not { SettingDefinitions.Count: > 0 } model ||
-                cleanedModels.ContainsKey(model.Id))
+                cleanedModels.ContainsKey(model.QualifiedId))
             {
                 continue;
             }
@@ -256,7 +270,7 @@ public static class ModelOptionSecurity
                 continue;
             }
 
-            cleanedModels.Add(model.Id, new ReadOnlyDictionary<string, string>(cleanedEntries));
+            cleanedModels.Add(model.QualifiedId, new ReadOnlyDictionary<string, string>(cleanedEntries));
             if (cleanedModels.Count == MaxModelBuckets)
             {
                 break;

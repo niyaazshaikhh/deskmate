@@ -284,7 +284,8 @@ public partial class ModelView : UserControl
         ModelCatalogEntry model,
         AppSettings settings)
     {
-        var isDefault = StringComparer.Ordinal.Equals(settings.SelectedModelId, model.Id);
+        var modelId = ProviderModelIdentity.Create(provider.Id, model.Id);
+        var isDefault = StringComparer.Ordinal.Equals(settings.SelectedModelId, modelId);
 
         var leftColumn = new StackPanel
         {
@@ -361,7 +362,7 @@ public partial class ModelView : UserControl
         var action = new Button
         {
             Content = isDefault ? "Default" : "Set as default",
-            Tag = model.Id
+            Tag = modelId
         };
         AutomationProperties.SetName(
             action,
@@ -691,6 +692,11 @@ public partial class ModelView : UserControl
         return button;
     }
 
+    private Task ExecuteCatalogActionAsync(
+        Func<CancellationToken, Task<CatalogInstallResult>> operation,
+        string successToast) =>
+        ExecuteCatalogActionAsync(async token => (await operation(token)).Succeeded, successToast);
+
     private async Task ExecuteCatalogActionAsync(
         Func<CancellationToken, Task<bool>> operation,
         string successToast)
@@ -794,7 +800,7 @@ public partial class ModelView : UserControl
 
         if (model.SupportsExtendedThinking)
         {
-            var currentLevel = StringComparer.Ordinal.Equals(_state.Settings.SelectedModelId, model.Id)
+            var currentLevel = StringComparer.Ordinal.Equals(_state.Settings.SelectedModelId, model.QualifiedId)
                 ? _state.Settings.ExtendedThinkingLevel ?? model.DefaultExtendedThinkingLevel ?? ExtendedThinkingLevel.Low
                 : model.DefaultExtendedThinkingLevel ?? ExtendedThinkingLevel.Low;
             var chosenLevel = mainWindow is not null
@@ -809,15 +815,15 @@ public partial class ModelView : UserControl
                 return;
             }
 
-            _state.SelectModelFromModelPage(model.Id, chosenLevel.Value);
+            _state.SelectModelFromModelPage(model.QualifiedId, chosenLevel.Value);
         }
         else
         {
-            _state.SelectModelFromModelPage(model.Id);
+            _state.SelectModelFromModelPage(model.QualifiedId);
         }
 
         RenderCatalog();
-        FocusModelAction(model.Id);
+        FocusModelAction(model.QualifiedId);
         if (!StringComparer.Ordinal.Equals(previousModelId, _state.Settings.SelectedModelId) ||
             previousLevel != _state.Settings.ExtendedThinkingLevel)
         {

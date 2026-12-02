@@ -264,7 +264,7 @@ Static `latest.json` manifest schema:
 }
 ```
 
-- **Client flow:** Issue one HTTPS `GET` with `If-None-Match` (`ETag`) conditional caching (`304 Not Modified` short-circuits re-parsing) and a bounded request timeout against reviewed HTTPS update/release hosts -> parse SemVer and compare against bundled [`VERSION`](./VERSION) -> surface in-window state per [`DESIGN.md`](./DESIGN.md#aboutview-manual-update-states) and [`COPY.md`](./COPY.md#copy-updates-registry) (`Up to date`, `Update available` with release-notes link + separate download action, or `Offline/Error` with **Retry**). If an installer asset is downloaded in-app, verify its architecture-specific `sha256` digest before launch.
+- **Client flow.** Use a bounded HTTPS check with `ETag` caching against reviewed hosts, compare the release version with the bundled version, and show the existing About state. Before launching an in-app installer download, verify the approved HTTPS origin, architecture-specific SHA-256 digest, Authenticode signature, and approved publisher on the downloaded file. [Version](./VERSION) · [About states](./DESIGN.md#aboutview-manual-update-states) · [Verification contract](./src/DeskMate.Domain/Updates/AppUpdateModels.cs)
 - **Release workflow:** Pushing a SemVer tag (`vX.Y.Z`, per [Versioning and release workflow](./CONTRIBUTING.md#versioning-and-release-workflow)) triggers GitHub Actions to build Windows x64 and ARM64 installers, publish the GitHub Release, and deploy updated `latest.json`.
 - **Optional delta upgrade path:** **Velopack** (MIT-licensed delta updater over GitHub Releases) offers a `$0` future path if one-click patching is adopted later; silent or unprompted auto-updating remains excluded.
 - **Windows SmartScreen caveat:** Hosting binaries and manifests is `$0`, whereas unsigned `.exe` installers trigger Windows SmartScreen warnings. Before public `1.0`, apply to **SignPath Foundation** for free open-source Authenticode signing and document signing status before distribution.
@@ -382,6 +382,14 @@ DeskMate uses deterministic ownership and bounded long-lived state so multi-week
 - **Phase 4 / 5 guardrails:** Future OS subsystems (capture frames, global hotkeys, system tray icon, update HTTP calls) must register teardown cleanly via [`DesktopShellActionHandler.RegisterShutdownCleanup`](src/DeskMate.App/DesktopShellActionHandler.cs) (`CloseApplicationCompletely` / `App.OnDesktopExit` unified seam), deterministically dispose every `Windows.Graphics.Capture` frame/surface per frame, and reuse pooled `HttpClient` / `SocketsHttpHandler` instances rather than creating per-request clients.
 
 ## Edit and progress log
+
+### Phase 3 manifest and artifact contracts (2026-12-02)
+
+SEC-02 and SEC-14 enforce provider-owned credential metadata, public remote URI rules, loopback-only local adapters, bounded manifest parsing, safe filenames, and stable SemVer core syntax. SEC-03 qualifies model selection, preferences, and disclosure consent by provider. Legacy selections resolve when unique, and bare consent only migrates to a known shipped owner. Conflicting provider IDs cannot install. [Manifest validator](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs) · [Model identity](./src/DeskMate.Domain/Catalog/ProviderModelIdentity.cs)
+
+SEC-04 adds typed digests and verification evidence for reviewed HTTPS artifacts. Mock catalog operations report mock results. SEC-15 pins GitHub Actions to verified release commits, disables checkout credential persistence, sets read-only contents access, and restores each build configuration in locked mode. Phase 3 remains mock-only and **Awaiting user review**. [Artifact contract](./src/DeskMate.Domain/Updates/AppUpdateModels.cs) · [CI workflow](./.github/workflows/ci.yml)
+
+Locked restores passed in Debug and Release. Release and isolated Debug builds completed with zero warnings or errors. The default Debug files were held by a running instance. Release tests finished with 377 passed, zero failed, and one existing Windows file-symlink privilege skip.
 
 ### Phase 3 preference storage hardening (2026-12-02)
 

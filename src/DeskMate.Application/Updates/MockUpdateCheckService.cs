@@ -14,7 +14,7 @@ public sealed class MockUpdateCheckService : IUpdateCheckService
         PublishedAtUtc: new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),
         ReleaseNotesUrl: "https://example.com/deskmate/releases/0.2.0",
         DownloadUrl: "https://example.com/deskmate/releases/v0.2.0/DeskMate-0.2.0-x64.exe",
-        Sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+        Sha256: new Sha256Digest(Sha256Digest.ComputeHex([])));
 
     private readonly object _sync = new();
     private readonly TimeSpan _simulatedDelay;

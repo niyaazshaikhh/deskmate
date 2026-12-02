@@ -22,6 +22,8 @@ public sealed record ProviderDisclosureContext(
     string TermsUrl,
     OpenWindowCandidate? WindowTarget = null)
 {
+    public string QualifiedModelId => ProviderModelIdentity.Create(ProviderId, ModelId);
+
     public string SourceLabel => Source switch
     {
         CaptureSource.Window => WindowTarget is not null && !string.IsNullOrWhiteSpace(WindowTarget.Title)
@@ -86,7 +88,7 @@ public sealed class MockSessionCoordinator
         Notice = null;
         CurrentDisclosure = null;
         SelectedWindowTarget = null;
-        SelectedModelId = modelId;
+        SelectedModelId = ResolveInstalledModel(modelId)?.QualifiedId;
         SelectedSource = source;
         MicrophoneEnabled = microphoneEnabled;
         _recoveryFlow = false;
@@ -100,7 +102,7 @@ public sealed class MockSessionCoordinator
             return SessionPreflightOutcome.ApiSetupRequired;
         }
 
-        if (string.IsNullOrWhiteSpace(modelId) || ResolveInstalledModel(modelId) is null)
+        if (SelectedModelId is null)
         {
             Failure = SessionFailureCode.ModelRequired;
             TransitionTo(SessionState.Idle);
@@ -123,8 +125,8 @@ public sealed class MockSessionCoordinator
         Action<OpenWindowCandidate>? beforeWindowLock = null)
     {
         var context = SetSourceContext(source, microphoneEnabled, windowTarget);
-        if (_stateStore?.HasAcknowledgedModelDisclosure(context.ModelId)
-            ?? _inMemoryDisclosureModelIds.Contains(context.ModelId))
+        if (_stateStore?.HasAcknowledgedModelDisclosure(context.QualifiedModelId)
+            ?? _inMemoryDisclosureModelIds.Contains(context.QualifiedModelId))
         {
             StartConnecting(beforeWindowLock);
             return false;
@@ -142,11 +144,11 @@ public sealed class MockSessionCoordinator
             ?? throw new InvalidOperationException("A disclosure context is required before confirmation.");
         if (_stateStore is not null)
         {
-            _stateStore.MarkModelDisclosureAcknowledged(context.ModelId);
+            _stateStore.MarkModelDisclosureAcknowledged(context.QualifiedModelId);
         }
         else
         {
-            _inMemoryDisclosureModelIds.Add(context.ModelId);
+            _inMemoryDisclosureModelIds.Add(context.QualifiedModelId);
         }
 
         StartConnecting(beforeWindowLock);
@@ -591,7 +593,7 @@ public sealed class MockSessionCoordinator
         var model = ResolveInstalledModel(SelectedModelId)
             ?? throw new InvalidOperationException("The selected model is not in the mock catalog.");
         var providers = _stateStore?.Providers ?? MockModelCatalog.Providers;
-        var provider = providers.First(item => item.Models.Any(candidate => candidate.Id == model.Id));
+        var provider = providers.First(item => StringComparer.OrdinalIgnoreCase.Equals(item.Id, model.ProviderId));
         return new ProviderDisclosureContext(
             provider.Id,
             provider.DisplayName,

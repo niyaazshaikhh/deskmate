@@ -18,6 +18,8 @@ All notable project changes are documented here. The format follows [Keep a Chan
 
 ### Fixed
 
+- Scoped model selection and consent to the provider, strengthened manifest validation, and added typed digest and HTTPS verification contracts. CI uses commit-pinned actions and locked restores for both configurations. [Manifest and artifact contracts](./DEVELOPMENT_GUIDE.md#phase-3-manifest-and-artifact-contracts-2026-12-02)
+
 - Bounded local preferences loading, guarded settings paths and concurrent writes, and surfaced failed persistence in the shell. Saved model options now follow installed model settings definitions, and session-start diagnostics redact credentials. [Preference storage hardening](./DEVELOPMENT_GUIDE.md#phase-3-preference-storage-hardening-2026-12-02)
 
 - Scoped window picker access to the window handle and live owning process, bounded picker work across refreshes, and added background recovery when a shared window closes or changes owners. Elapsed time tolerates clock rollbacks, and unexpected update-check errors use the existing retry state. [Runtime safety changes](DEVELOPMENT_GUIDE.md#phase-3-runtime-safety-hardening-2026-12-02)
