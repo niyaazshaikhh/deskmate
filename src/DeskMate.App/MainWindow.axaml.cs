@@ -67,13 +67,7 @@ public partial class MainWindow : Window
 
     public MainWindow(MockUiStateStore sharedState)
         : this(
-            new AppServices(
-                NullUserPreferencesStore.Instance,
-                (sharedState ?? throw new ArgumentNullException(nameof(sharedState))).CatalogService,
-                new MockUpdateCheckService(TimeSpan.Zero),
-                NullGlobalHotkeyService.Instance,
-                sharedState,
-                windowPickerService: new DeskMate.Application.Capture.MockWindowPickerService()),
+            AppServices.CreateInMemory(sharedState ?? throw new ArgumentNullException(nameof(sharedState))),
             ownsServices: false)
     {
     }

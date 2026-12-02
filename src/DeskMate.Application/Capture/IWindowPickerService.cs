@@ -12,7 +12,8 @@ public sealed record OpenWindowCandidate(
     nint Handle,
     string Title,
     string ProcessName,
-    bool IsMinimized);
+    bool IsMinimized,
+    int ProcessId = 0);
 
 /// <summary>OS-agnostic boundary for discovering open application windows and capturing live preview thumbnails.</summary>
 public interface IWindowPickerService
@@ -33,4 +34,9 @@ public interface IWindowPickerService
     OpenWindowCandidate? GetCurrentForegroundWindow();
 
     bool TryFocusWindow(nint windowHandle);
+
+    /// <summary>
+    /// Verifies that <paramref name="windowHandle"/> still exists and matches <paramref name="expectedProcessId"/> when specified.
+    /// </summary>
+    bool ValidateWindowIntegrity(nint windowHandle, int expectedProcessId);
 }

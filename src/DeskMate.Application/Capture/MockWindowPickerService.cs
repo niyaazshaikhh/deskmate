@@ -5,14 +5,16 @@ public sealed class MockWindowPickerService : IWindowPickerService
 {
     private static readonly IReadOnlyList<OpenWindowCandidate> DefaultCandidates =
     [
-        new OpenWindowCandidate(0x1001, "DeskMate.sln — Visual Studio Code", "Code", IsMinimized: false),
-        new OpenWindowCandidate(0x1002, "Pull Requests · DeskMate — Firefox", "firefox", IsMinimized: false),
-        new OpenWindowCandidate(0x1003, "Architecture Notes — Notepad", "notepad", IsMinimized: false),
-        new OpenWindowCandidate(0x1004, "Terminal — PowerShell", "pwsh", IsMinimized: true)
+        new OpenWindowCandidate(0x1001, "DeskMate.sln — Visual Studio Code", "Code", IsMinimized: false, ProcessId: 1001),
+        new OpenWindowCandidate(0x1002, "Pull Requests · DeskMate — Firefox", "firefox", IsMinimized: false, ProcessId: 1002),
+        new OpenWindowCandidate(0x1003, "Architecture Notes — Notepad", "notepad", IsMinimized: false, ProcessId: 1003),
+        new OpenWindowCandidate(0x1004, "Terminal — PowerShell", "pwsh", IsMinimized: true, ProcessId: 1004)
     ];
 
     private readonly Func<IReadOnlyList<OpenWindowCandidate>> _candidatesFactory;
     private readonly TimeSpan _simulatedDelay;
+    private readonly ICaptureScopeGuard? _scopeGuard;
+    private readonly Func<nint, int, bool>? _integrityOverride;
 
     public OpenWindowCandidate? CurrentForegroundWindow { get; set; }
 
@@ -21,29 +23,43 @@ public sealed class MockWindowPickerService : IWindowPickerService
     public MockWindowPickerService(
         IReadOnlyList<OpenWindowCandidate>? candidates = null,
         TimeSpan? simulatedDelay = null,
-        OpenWindowCandidate? currentForegroundWindow = null)
+        OpenWindowCandidate? currentForegroundWindow = null,
+        ICaptureScopeGuard? scopeGuard = null,
+        Func<nint, int, bool>? integrityOverride = null)
         : this(
             candidates is null ? static () => DefaultCandidates : () => candidates,
             simulatedDelay ?? TimeSpan.Zero,
-            currentForegroundWindow)
+            currentForegroundWindow,
+            scopeGuard,
+            integrityOverride)
     {
     }
 
     public MockWindowPickerService(
         Func<IReadOnlyList<OpenWindowCandidate>> candidatesFactory,
         TimeSpan simulatedDelay,
-        OpenWindowCandidate? currentForegroundWindow = null)
+        OpenWindowCandidate? currentForegroundWindow = null,
+        ICaptureScopeGuard? scopeGuard = null,
+        Func<nint, int, bool>? integrityOverride = null)
     {
         _candidatesFactory = candidatesFactory ?? throw new ArgumentNullException(nameof(candidatesFactory));
         _simulatedDelay = simulatedDelay < TimeSpan.Zero ? TimeSpan.Zero : simulatedDelay;
         CurrentForegroundWindow = currentForegroundWindow;
+        _scopeGuard = scopeGuard;
+        _integrityOverride = integrityOverride;
     }
 
-    public OpenWindowCandidate? GetCurrentForegroundWindow() => CurrentForegroundWindow;
+    public OpenWindowCandidate? GetCurrentForegroundWindow() =>
+        _scopeGuard?.IsWindowLocked == true ? null : CurrentForegroundWindow;
 
     public bool TryFocusWindow(nint windowHandle)
     {
         if (windowHandle == nint.Zero)
+        {
+            return false;
+        }
+
+        if (_scopeGuard is { IsWindowLocked: true } && !_scopeGuard.IsAccessPermitted(windowHandle))
         {
             return false;
         }
@@ -59,28 +75,72 @@ public sealed class MockWindowPickerService : IWindowPickerService
         return true;
     }
 
-    public async Task<IReadOnlyList<OpenWindowCandidate>> GetOpenWindowsAsync(CancellationToken ct = default)
+    public bool ValidateWindowIntegrity(nint windowHandle, int expectedProcessId)
+    {
+        if (_integrityOverride is not null)
+        {
+            return _integrityOverride(windowHandle, expectedProcessId);
+        }
+
+        if (windowHandle == nint.Zero)
+        {
+            return false;
+        }
+
+        var candidate = _candidatesFactory().FirstOrDefault(item => item.Handle == windowHandle);
+        if (candidate is null)
+        {
+            return CurrentForegroundWindow is { } fg &&
+                   fg.Handle == windowHandle &&
+                   (expectedProcessId <= 0 || fg.ProcessId == expectedProcessId);
+        }
+
+        return expectedProcessId <= 0 || candidate.ProcessId == expectedProcessId;
+    }
+
+    public Task<IReadOnlyList<OpenWindowCandidate>> GetOpenWindowsAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
+        _scopeGuard?.EnsureEnumerationPermitted(nameof(GetOpenWindowsAsync));
+        return GetOpenWindowsCoreAsync(ct);
+    }
+
+    private async Task<IReadOnlyList<OpenWindowCandidate>> GetOpenWindowsCoreAsync(CancellationToken ct)
+    {
         if (_simulatedDelay > TimeSpan.Zero)
         {
             await Task.Delay(_simulatedDelay, ct);
         }
 
+        ct.ThrowIfCancellationRequested();
+        _scopeGuard?.EnsureEnumerationPermitted(nameof(GetOpenWindowsAsync));
         return _candidatesFactory();
     }
 
-    public async Task<WindowThumbnailBytes?> CaptureThumbnailAsync(
+    public Task<WindowThumbnailBytes?> CaptureThumbnailAsync(
         nint windowHandle,
         int maxWidth = 320,
         int maxHeight = 180,
         CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
+        _scopeGuard?.EnsureWindowAccessPermitted(windowHandle, nameof(CaptureThumbnailAsync));
+        return CaptureThumbnailCoreAsync(windowHandle, maxWidth, maxHeight, ct);
+    }
+
+    private async Task<WindowThumbnailBytes?> CaptureThumbnailCoreAsync(
+        nint windowHandle,
+        int maxWidth,
+        int maxHeight,
+        CancellationToken ct)
+    {
         if (_simulatedDelay > TimeSpan.Zero)
         {
             await Task.Delay(_simulatedDelay, ct);
         }
+
+        ct.ThrowIfCancellationRequested();
+        _scopeGuard?.EnsureWindowAccessPermitted(windowHandle, nameof(CaptureThumbnailAsync));
 
         var candidate = _candidatesFactory().FirstOrDefault(item => item.Handle == windowHandle);
         if (candidate is null || candidate.IsMinimized || maxWidth <= 0 || maxHeight <= 0)
@@ -130,6 +190,7 @@ public sealed class MockWindowPickerService : IWindowPickerService
         CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
+        _scopeGuard?.EnsureWindowAccessPermitted(windowHandle, nameof(GetAppIconAsync));
         var candidate = _candidatesFactory().FirstOrDefault(item => item.Handle == windowHandle);
         if (candidate is null || size <= 0)
         {

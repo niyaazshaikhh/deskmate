@@ -151,6 +151,13 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
 
     private static readonly uint CurrentPid = unchecked((uint)Environment.ProcessId);
 
+    private readonly ICaptureScopeGuard? _scopeGuard;
+
+    public WindowsWindowPickerService(ICaptureScopeGuard? scopeGuard = null)
+    {
+        _scopeGuard = scopeGuard;
+    }
+
     /// <summary>Marks a floating overlay window with WS_EX_TOOLWINDOW so Windows Alt+Tab and Task View exclude it.</summary>
     internal static void HideFromAltTabAndTaskView(nint windowHandle)
     {
@@ -178,9 +185,11 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
     public Task<IReadOnlyList<OpenWindowCandidate>> GetOpenWindowsAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
+        _scopeGuard?.EnsureEnumerationPermitted(nameof(GetOpenWindowsAsync));
         return Task.Run<IReadOnlyList<OpenWindowCandidate>>(() =>
         {
             ct.ThrowIfCancellationRequested();
+            _scopeGuard?.EnsureEnumerationPermitted(nameof(GetOpenWindowsAsync));
             if (!OperatingSystem.IsWindows())
             {
                 return Array.Empty<OpenWindowCandidate>();
@@ -212,7 +221,7 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
 
     public OpenWindowCandidate? GetCurrentForegroundWindow()
     {
-        if (!OperatingSystem.IsWindows())
+        if (!OperatingSystem.IsWindows() || _scopeGuard?.IsWindowLocked == true)
         {
             return null;
         }
@@ -235,12 +244,33 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
             return false;
         }
 
+        if (_scopeGuard is { IsWindowLocked: true } && !_scopeGuard.IsAccessPermitted(windowHandle))
+        {
+            return false;
+        }
+
         if (IsIconic(windowHandle))
         {
             _ = ShowWindow(windowHandle, SwRestore);
         }
 
         return SetForegroundWindow(windowHandle);
+    }
+
+    public bool ValidateWindowIntegrity(nint windowHandle, int expectedProcessId)
+    {
+        if (!OperatingSystem.IsWindows() || windowHandle == nint.Zero || !IsWindow(windowHandle))
+        {
+            return false;
+        }
+
+        _ = GetWindowThreadProcessId(windowHandle, out var liveProcessId);
+        if (liveProcessId == 0)
+        {
+            return false;
+        }
+
+        return expectedProcessId <= 0 || unchecked((int)liveProcessId) == expectedProcessId;
     }
 
     private OpenWindowCandidate? TryCreateCandidate(nint hWnd, Dictionary<uint, string>? processNames)
@@ -306,7 +336,12 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
             processName = ResolveProcessName(processId);
         }
 
-        return new OpenWindowCandidate(hWnd, title.Trim(), processName, isMinimized);
+        return new OpenWindowCandidate(
+            hWnd,
+            title.Trim(),
+            processName,
+            isMinimized,
+            unchecked((int)processId));
     }
 
     public Task<WindowThumbnailBytes?> CaptureThumbnailAsync(
@@ -316,7 +351,12 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
         CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        return Task.Run(() => CaptureThumbnailCore(windowHandle, maxWidth, maxHeight, ct), ct);
+        _scopeGuard?.EnsureWindowAccessPermitted(windowHandle, nameof(CaptureThumbnailAsync));
+        return Task.Run(() =>
+        {
+            _scopeGuard?.EnsureWindowAccessPermitted(windowHandle, nameof(CaptureThumbnailAsync));
+            return CaptureThumbnailCore(windowHandle, maxWidth, maxHeight, ct);
+        }, ct);
     }
 
     public Task<WindowThumbnailBytes?> GetAppIconAsync(
@@ -325,7 +365,12 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
         CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        return Task.Run(() => ExtractAppIconCore(windowHandle, size, ct), ct);
+        _scopeGuard?.EnsureWindowAccessPermitted(windowHandle, nameof(GetAppIconAsync));
+        return Task.Run(() =>
+        {
+            _scopeGuard?.EnsureWindowAccessPermitted(windowHandle, nameof(GetAppIconAsync));
+            return ExtractAppIconCore(windowHandle, size, ct);
+        }, ct);
     }
 
     private static WindowThumbnailBytes? CaptureThumbnailCore(

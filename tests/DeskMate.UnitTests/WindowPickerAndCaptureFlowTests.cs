@@ -192,4 +192,199 @@ public sealed class WindowPickerAndCaptureFlowTests
         Assert.False(service.TryFocusWindow(0x999999));
         Assert.Equal([0x1004], service.FocusedWindowHandles);
     }
+
+    [Fact]
+    public void CaptureScopeGuard_EnforcesSingleWindowIsolation_AndReleasesCleanly()
+    {
+        var guard = new CaptureScopeGuard();
+        var now = DateTimeOffset.Parse("2026-12-02T10:00:00Z");
+
+        Assert.False(guard.IsWindowLocked);
+        Assert.Null(guard.CurrentLock);
+        Assert.True(guard.IsAccessPermitted(0x1001));
+        guard.EnsureEnumerationPermitted("EnumWindows");
+        guard.EnsureWindowAccessPermitted(0x1001, "CaptureThumbnail");
+
+        guard.LockToWindow(0x1001, 4242, now);
+
+        Assert.True(guard.IsWindowLocked);
+        Assert.Equal(new CaptureScopeLock(0x1001, 4242, now), guard.CurrentLock);
+        Assert.True(guard.IsAccessPermitted(0x1001));
+        Assert.False(guard.IsAccessPermitted(0x1002));
+        Assert.False(guard.IsAccessPermitted(nint.Zero));
+
+        guard.EnsureWindowAccessPermitted(0x1001, "CaptureThumbnail");
+        Assert.Throws<CaptureScopeViolationException>(() => guard.EnsureWindowAccessPermitted(0x1002, "CaptureThumbnail"));
+        Assert.Throws<CaptureScopeViolationException>(() => guard.EnsureWindowAccessPermitted(nint.Zero, "GetAppIcon"));
+        Assert.Throws<CaptureScopeViolationException>(() => guard.EnsureEnumerationPermitted("GetOpenWindows"));
+
+        guard.ReleaseLock();
+        Assert.False(guard.IsWindowLocked);
+        Assert.Null(guard.CurrentLock);
+        guard.EnsureEnumerationPermitted("EnumWindows");
+        guard.EnsureWindowAccessPermitted(0x1002, "CaptureThumbnail");
+    }
+
+    [Fact]
+    public async Task WindowPickerServices_BlockOtherWindowsAndEnumeration_WhenScopeGuardLocked()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var now = DateTimeOffset.Parse("2026-12-02T10:05:00Z");
+        var guard = new CaptureScopeGuard();
+        var foreground = new OpenWindowCandidate(0x1001, "DeskMate.sln — Visual Studio Code", "Code", IsMinimized: false, ProcessId: 1001);
+        var mockPicker = new MockWindowPickerService(currentForegroundWindow: foreground, scopeGuard: guard);
+
+        Assert.NotNull(mockPicker.GetCurrentForegroundWindow());
+        Assert.Equal(4, (await mockPicker.GetOpenWindowsAsync(ct)).Count);
+        Assert.NotNull(await mockPicker.CaptureThumbnailAsync(0x1002, ct: ct));
+        Assert.NotNull(await mockPicker.GetAppIconAsync(0x1002, ct: ct));
+        Assert.True(mockPicker.TryFocusWindow(0x1002));
+
+        guard.LockToWindow(0x1001, 1001, now);
+
+        Assert.Null(mockPicker.GetCurrentForegroundWindow());
+        await Assert.ThrowsAsync<CaptureScopeViolationException>(() => mockPicker.GetOpenWindowsAsync(ct));
+        await Assert.ThrowsAsync<CaptureScopeViolationException>(() => mockPicker.CaptureThumbnailAsync(0x1002, ct: ct));
+        await Assert.ThrowsAsync<CaptureScopeViolationException>(() => mockPicker.GetAppIconAsync(0x1002, ct: ct));
+        Assert.False(mockPicker.TryFocusWindow(0x1002));
+
+        Assert.NotNull(await mockPicker.CaptureThumbnailAsync(0x1001, ct: ct));
+        Assert.NotNull(await mockPicker.GetAppIconAsync(0x1001, ct: ct));
+        Assert.True(mockPicker.TryFocusWindow(0x1001));
+
+        // Guard enforcement runs synchronously prior to Win32/DWM/GDI P/Invoke on WindowsWindowPickerService too.
+        if (OperatingSystem.IsWindows())
+        {
+            await AssertWindowsPickerEnforcesGuardAsync(guard, ct);
+        }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static async Task AssertWindowsPickerEnforcesGuardAsync(CaptureScopeGuard guard, CancellationToken ct)
+    {
+        var windowsPicker = new WindowsWindowPickerService(guard);
+        Assert.Null(windowsPicker.GetCurrentForegroundWindow());
+        await Assert.ThrowsAsync<CaptureScopeViolationException>(() => windowsPicker.GetOpenWindowsAsync(ct));
+        await Assert.ThrowsAsync<CaptureScopeViolationException>(() => windowsPicker.CaptureThumbnailAsync(0x1002, ct: ct));
+        await Assert.ThrowsAsync<CaptureScopeViolationException>(() => windowsPicker.GetAppIconAsync(0x1002, ct: ct));
+        Assert.False(windowsPicker.TryFocusWindow(0x1002));
+        Assert.False(windowsPicker.ValidateWindowIntegrity(nint.Zero, 1001));
+    }
+
+    [Fact]
+    public void SessionCoordinator_BindCaptureLockAcrossLifecycle_AndReleaseOnTerminationOrReselection()
+    {
+        var now = DateTimeOffset.Parse("2026-12-02T10:10:00Z");
+        var store = new MockUiStateStore(NullUserPreferencesStore.Instance);
+        store.SaveMockProviderCredential("example-provider-a");
+        store.SelectModelFromModelPage("example-a-guided");
+
+        var guard = new CaptureScopeGuard();
+        var coordinator = new MockSessionCoordinator(store, guard);
+        var target = new OpenWindowCandidate(0x2001, "Design Notes.md — Notepad", "notepad", IsMinimized: false, ProcessId: 8820);
+
+        Assert.Equal(
+            SessionPreflightOutcome.SourceSelectionRequired,
+            coordinator.BeginPreflight("example-a-guided", mockCredentialAvailable: true, CaptureSource.Window, microphoneEnabled: false, now));
+        Assert.False(guard.IsWindowLocked);
+
+        coordinator.ChooseSource(CaptureSource.Window, microphoneEnabled: false, target);
+        Assert.Equal(SessionState.Disclosure, coordinator.State);
+        Assert.False(guard.IsWindowLocked);
+
+        coordinator.ConfirmDisclosure();
+        Assert.Equal(SessionState.Connecting, coordinator.State);
+        Assert.True(guard.IsWindowLocked);
+        Assert.Equal(0x2001, guard.CurrentLock!.LockedWindowHandle);
+        Assert.Equal(8820, guard.CurrentLock.LockedProcessId);
+
+        coordinator.CompleteMockConnection(now.AddSeconds(1));
+        Assert.True(guard.IsWindowLocked);
+
+        // Provider drop keeps the logical session and lock bound while interrupted.
+        coordinator.Interrupt(SessionFailureCode.ProviderDisconnected, now.AddSeconds(5));
+        Assert.True(guard.IsWindowLocked);
+
+        // Initiating recovery source re-selection explicitly releases the lock so window enumeration can run.
+        coordinator.BeginSourceReselection();
+        Assert.Equal(SessionState.ReselectingSource, coordinator.State);
+        Assert.False(guard.IsWindowLocked);
+
+        coordinator.CancelSourceSelection();
+        coordinator.BeginStopping(now.AddSeconds(6));
+        coordinator.CompleteStopping();
+        Assert.Equal(SessionState.Idle, coordinator.State);
+        Assert.False(guard.IsWindowLocked);
+
+        // Connection cancellation, disclosure cancellation, failure, and FullScreen never leave an active lock.
+        coordinator.BeginPreflight("example-a-guided", mockCredentialAvailable: true, CaptureSource.Window, microphoneEnabled: false, now.AddSeconds(10));
+        coordinator.ChooseSource(CaptureSource.Window, false, target);
+        coordinator.ConfirmDisclosure();
+        Assert.True(guard.IsWindowLocked);
+        coordinator.CancelConnecting();
+        Assert.False(guard.IsWindowLocked);
+
+        coordinator.BeginPreflight("example-a-guided", mockCredentialAvailable: true, CaptureSource.FullScreen, microphoneEnabled: false, now.AddSeconds(12));
+        coordinator.ChooseSource(CaptureSource.FullScreen, false);
+        coordinator.ConfirmDisclosure();
+        coordinator.CompleteMockConnection(now.AddSeconds(13));
+        Assert.False(guard.IsWindowLocked);
+        coordinator.BeginStopping(now.AddSeconds(14));
+        coordinator.CompleteStopping();
+        Assert.False(guard.IsWindowLocked);
+    }
+
+    [Fact]
+    public void SessionCoordinator_ValidateLockedWindowIntegrity_TriggersCaptureLossWithoutFallback()
+    {
+        var now = DateTimeOffset.Parse("2026-12-02T10:20:00Z");
+        var store = new MockUiStateStore(NullUserPreferencesStore.Instance);
+        store.SaveMockProviderCredential("example-provider-a");
+        store.SelectModelFromModelPage("example-a-guided");
+
+        var guard = new CaptureScopeGuard();
+        var liveCandidates = new List<OpenWindowCandidate>
+        {
+            new(0x3001, "Main Browser — Firefox", "firefox", IsMinimized: false, ProcessId: 5150),
+            new(0x3002, "Secondary Editor", "Code", IsMinimized: false, ProcessId: 6160)
+        };
+        var picker = new MockWindowPickerService(() => liveCandidates, TimeSpan.Zero, scopeGuard: guard);
+        var coordinator = new MockSessionCoordinator(store, guard);
+
+        coordinator.BeginPreflight("example-a-guided", mockCredentialAvailable: true, CaptureSource.Window, microphoneEnabled: false, now);
+        coordinator.ChooseSource(CaptureSource.Window, microphoneEnabled: false, liveCandidates[0]);
+        coordinator.ConfirmDisclosure();
+        coordinator.CompleteMockConnection(now.AddSeconds(1));
+
+        Assert.True(coordinator.ValidateLockedWindowIntegrity(picker.ValidateWindowIntegrity, now.AddSeconds(2)));
+        Assert.True(guard.IsWindowLocked);
+
+        // Simulate handle reuse under a different PID.
+        liveCandidates[0] = liveCandidates[0] with { ProcessId = 9999 };
+        Assert.False(coordinator.ValidateLockedWindowIntegrity(picker.ValidateWindowIntegrity, now.AddSeconds(3)));
+        Assert.False(guard.IsWindowLocked);
+        Assert.Null(coordinator.SelectedWindowTarget);
+        Assert.Equal(CaptureSource.Window, coordinator.SelectedSource);
+        Assert.Equal(SessionState.Interrupted, coordinator.State);
+        Assert.Equal(SessionFailureCode.CaptureSourceLost, coordinator.Failure);
+
+        // Verify initial-connection window disappearance returns to Idle with CaptureSourceLost and zero fallback.
+        coordinator.BeginStopping(now.AddSeconds(4));
+        coordinator.CompleteStopping();
+        coordinator.ClearIdleFailure();
+
+        liveCandidates[0] = new OpenWindowCandidate(0x3001, "Main Browser — Firefox", "firefox", IsMinimized: false, ProcessId: 5150);
+        coordinator.BeginPreflight("example-a-guided", mockCredentialAvailable: true, CaptureSource.Window, microphoneEnabled: false, now.AddSeconds(5));
+        coordinator.ChooseSource(CaptureSource.Window, microphoneEnabled: false, liveCandidates[0]);
+        coordinator.ConfirmDisclosure();
+        Assert.True(guard.IsWindowLocked);
+
+        liveCandidates.RemoveAt(0);
+        Assert.False(coordinator.ValidateLockedWindowIntegrity(picker.ValidateWindowIntegrity, now.AddSeconds(6)));
+        Assert.False(guard.IsWindowLocked);
+        Assert.Null(coordinator.SelectedWindowTarget);
+        Assert.Equal(CaptureSource.Window, coordinator.SelectedSource);
+        Assert.Equal(SessionState.Idle, coordinator.State);
+        Assert.Equal(SessionFailureCode.CaptureSourceLost, coordinator.Failure);
+    }
 }

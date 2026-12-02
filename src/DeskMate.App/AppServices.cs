@@ -22,6 +22,7 @@ public sealed class AppServices : IDisposable
     public IUpdateCheckService UpdateCheckService { get; }
     public IGlobalHotkeyService GlobalHotkeyService { get; }
     public IWindowPickerService WindowPickerService { get; }
+    public ICaptureScopeGuard CaptureScopeGuard { get; }
     public IModelProtocolAdapterRegistry ProtocolAdapterRegistry { get; }
     public MockUiStateStore SharedState { get; }
     public MockSessionCoordinator SessionCoordinator { get; }
@@ -34,7 +35,8 @@ public sealed class AppServices : IDisposable
         MockUiStateStore? sharedState = null,
         MockSessionCoordinator? sessionCoordinator = null,
         IWindowPickerService? windowPickerService = null,
-        IModelProtocolAdapterRegistry? protocolAdapterRegistry = null)
+        IModelProtocolAdapterRegistry? protocolAdapterRegistry = null,
+        ICaptureScopeGuard? captureScopeGuard = null)
     {
         ModelCatalogService = modelCatalogService ?? new MockModelCatalogService();
         PreferencesStore = preferencesStore ?? new JsonFileUserPreferencesStore(
@@ -44,24 +46,30 @@ public sealed class AppServices : IDisposable
         _preferencesDisposable = PreferencesStore as IDisposable;
         UpdateCheckService = updateCheckService ?? new MockUpdateCheckService();
         GlobalHotkeyService = globalHotkeyService ?? CreateDefaultGlobalHotkeyService();
-        WindowPickerService = windowPickerService ?? CreateDefaultWindowPickerService();
+        CaptureScopeGuard = captureScopeGuard ?? sessionCoordinator?.CaptureScopeGuard ?? new CaptureScopeGuard();
+        WindowPickerService = windowPickerService ?? CreateDefaultWindowPickerService(CaptureScopeGuard);
         ProtocolAdapterRegistry = protocolAdapterRegistry ?? CreateDefaultProtocolAdapterRegistry();
         SharedState = sharedState ?? new MockUiStateStore(PreferencesStore, ModelCatalogService);
-        SessionCoordinator = sessionCoordinator ?? new MockSessionCoordinator(SharedState);
+        SessionCoordinator = sessionCoordinator ?? new MockSessionCoordinator(SharedState, CaptureScopeGuard);
     }
 
     /// <summary>
     /// Creates an isolated in-memory <see cref="AppServices"/> instance for headless tests and
     /// parameterless window construction.
     /// </summary>
-    public static AppServices CreateInMemory() =>
-        new(
+    public static AppServices CreateInMemory(MockUiStateStore? sharedState = null)
+    {
+        var captureScopeGuard = new CaptureScopeGuard();
+        return new(
             NullUserPreferencesStore.Instance,
-            new MockModelCatalogService(TimeSpan.Zero),
+            sharedState?.CatalogService ?? new MockModelCatalogService(TimeSpan.Zero),
             new MockUpdateCheckService(TimeSpan.Zero),
             NullGlobalHotkeyService.Instance,
-            windowPickerService: new MockWindowPickerService(),
-            protocolAdapterRegistry: CreateDefaultProtocolAdapterRegistry());
+            sharedState,
+            windowPickerService: new MockWindowPickerService(scopeGuard: captureScopeGuard),
+            protocolAdapterRegistry: CreateDefaultProtocolAdapterRegistry(),
+            captureScopeGuard: captureScopeGuard);
+    }
 
     public void Dispose()
     {
@@ -82,10 +90,10 @@ public sealed class AppServices : IDisposable
             ? new Hotkeys.WindowsGlobalHotkeyService()
             : NullGlobalHotkeyService.Instance;
 
-    private static IWindowPickerService CreateDefaultWindowPickerService() =>
+    private static IWindowPickerService CreateDefaultWindowPickerService(ICaptureScopeGuard captureScopeGuard) =>
         OperatingSystem.IsWindows()
-            ? new Capture.WindowsWindowPickerService()
-            : new MockWindowPickerService();
+            ? new Capture.WindowsWindowPickerService(captureScopeGuard)
+            : new MockWindowPickerService(scopeGuard: captureScopeGuard);
 
     private static IModelProtocolAdapterRegistry CreateDefaultProtocolAdapterRegistry()
     {

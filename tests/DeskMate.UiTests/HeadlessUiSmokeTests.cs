@@ -1495,16 +1495,18 @@ public sealed class HeadlessUiSmokeTests
     [AvaloniaFact]
     public void MainWindow_GlobalHotkey_ShareCurrentWindow_AndPostSelectionFocusRespectSettings()
     {
-        var currentWorking = new OpenWindowCandidate(0x1001, "DeskMate.sln — Visual Studio Code", "Code", IsMinimized: false);
-        var otherMinimized = new OpenWindowCandidate(0x1004, "Terminal — PowerShell", "pwsh", IsMinimized: true);
-        var mockPicker = new MockWindowPickerService(currentForegroundWindow: currentWorking);
+        var currentWorking = new OpenWindowCandidate(0x1001, "DeskMate.sln — Visual Studio Code", "Code", IsMinimized: false, ProcessId: 1001);
+        var otherMinimized = new OpenWindowCandidate(0x1004, "Terminal — PowerShell", "pwsh", IsMinimized: true, ProcessId: 1004);
+        var scopeGuard = new CaptureScopeGuard();
+        var mockPicker = new MockWindowPickerService(currentForegroundWindow: currentWorking, scopeGuard: scopeGuard);
         var fakeHotkey = new FakeGlobalHotkeyService();
         using var services = new AppServices(
             NullUserPreferencesStore.Instance,
             new MockModelCatalogService(TimeSpan.Zero),
             new MockUpdateCheckService(TimeSpan.Zero),
             fakeHotkey,
-            windowPickerService: mockPicker);
+            windowPickerService: mockPicker,
+            captureScopeGuard: scopeGuard);
         services.SharedState.SaveMockProviderCredential("example-provider-a");
         services.SharedState.SelectModelFromModelPage("example-a-guided");
 
@@ -1621,6 +1623,102 @@ public sealed class HeadlessUiSmokeTests
         }
         finally
         {
+            window.Close();
+            SessionOverlayWindow.CloseAllOpenOverlays();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task MainWindow_WindowSession_EngagesScopeLock_ShowsScopeNotice_AndHandlesLossWithoutFallback()
+    {
+        var candidates = new List<OpenWindowCandidate>
+        {
+            new(0x1001, "DeskMate.sln — Visual Studio Code", "Code", IsMinimized: false, ProcessId: 1001),
+            new(0x1002, "Pull Requests · DeskMate — Firefox", "firefox", IsMinimized: false, ProcessId: 1002)
+        };
+        var scopeGuard = new CaptureScopeGuard();
+        var pickerService = new MockWindowPickerService(() => candidates, TimeSpan.Zero, scopeGuard: scopeGuard);
+        using var services = new AppServices(
+            NullUserPreferencesStore.Instance,
+            new MockModelCatalogService(TimeSpan.Zero),
+            new MockUpdateCheckService(TimeSpan.Zero),
+            NullGlobalHotkeyService.Instance,
+            windowPickerService: pickerService,
+            captureScopeGuard: scopeGuard);
+        services.SharedState.SaveMockProviderCredential("example-provider-a");
+        services.SharedState.SelectModelFromModelPage("example-a-guided");
+        services.SharedState.SetDefaultCaptureSourceFromSettings(CaptureSource.Window);
+
+        var window = new MainWindow(services);
+        try
+        {
+            window.Width = 960;
+            window.Height = 540;
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var homeView = Assert.IsType<HomeView>(window.FindControl<ContentControl>("PageContent")!.Content);
+            homeView.FindControl<Button>("StartSessionButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            var picker = Assert.Single(window.OwnedWindows.OfType<WindowPickerDialog>());
+            var secondCard = Assert.IsType<Button>(picker.FindControl<UniformGrid>("WindowCardsGrid")!.Children[1]);
+            secondCard.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Contains(
+                "DeskMate locks capture to this window only",
+                picker.FindControl<TextBlock>("SelectionHintText")!.Text);
+
+            picker.FindControl<Button>("ShareWindowButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            var disclosure = Assert.Single(window.OwnedWindows.OfType<ProviderDisclosureDialog>());
+            var confirmButton = disclosure.GetVisualDescendants()
+                .OfType<Button>()
+                .First(button => Equals(button.Content, "Confirm & Start Session"));
+            confirmButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(scopeGuard.IsWindowLocked);
+            Assert.Equal(0x1002, scopeGuard.CurrentLock!.LockedWindowHandle);
+            Assert.Equal(1002, scopeGuard.CurrentLock.LockedProcessId);
+
+            for (var attempt = 0; attempt < 25 && services.SessionCoordinator.State != SessionState.Active; attempt++)
+            {
+                await Task.Delay(100, TestContext.Current.CancellationToken);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            Assert.Equal(SessionState.Active, services.SessionCoordinator.State);
+
+            var scopeNotice = homeView.FindControl<TextBlock>("SessionGuidanceScopeNotice")!;
+            Assert.True(scopeNotice.IsVisible);
+            Assert.Equal(
+                "Locked to this window only — DeskMate cannot access other windows during the session.",
+                scopeNotice.Text);
+
+            candidates.RemoveAt(1);
+            for (var attempt = 0; attempt < 25 && services.SessionCoordinator.State == SessionState.Active; attempt++)
+            {
+                await Task.Delay(100, TestContext.Current.CancellationToken);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            Assert.False(scopeGuard.IsWindowLocked);
+            Assert.Null(services.SessionCoordinator.SelectedWindowTarget);
+            Assert.Equal(CaptureSource.Window, services.SessionCoordinator.SelectedSource);
+            Assert.Equal(SessionState.Interrupted, services.SessionCoordinator.State);
+            Assert.Equal(SessionFailureCode.CaptureSourceLost, services.SessionCoordinator.Failure);
+        }
+        finally
+        {
+            if (window.ActiveModalWindow is { IsVisible: true } activeModal)
+            {
+                activeModal.Close();
+            }
+
             window.Close();
             SessionOverlayWindow.CloseAllOpenOverlays();
             Dispatcher.UIThread.RunJobs();

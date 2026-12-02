@@ -213,7 +213,7 @@
                 <TextBlock x:Name="SelectionHintText"
                            Grid.Column="0"
                            VerticalAlignment="Center"
-                           Text="Select a window above to lock it for sharing."
+                           Text="Select a window above — once shared, DeskMate locks capture to that window only."
                            FontSize="12"
                            Foreground="{DynamicResource SecondaryTextBrush}"
                            TextTrimming="CharacterEllipsis"

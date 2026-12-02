@@ -51,23 +51,28 @@ public sealed class MockSessionCoordinator
     private readonly ActiveTimeTracker _activeTime = new();
     private readonly object _acknowledgementSync = new();
     private readonly HashSet<string> _acknowledgedContexts = new(StringComparer.Ordinal);
+    private readonly ICaptureScopeGuard _captureScopeGuard;
     private ICredentialRevisionSource? _revisionSource;
     private IInstalledCatalogSource? _catalogSource;
     private bool _registeredAsUnbound;
     private bool _recoveryFlow;
     private bool _hasBeenActive;
 
-    public MockSessionCoordinator() : this((ICredentialRevisionSource?)null, null)
+    public MockSessionCoordinator() : this((ICredentialRevisionSource?)null, null, null)
     {
     }
 
-    public MockSessionCoordinator(MockUiStateStore? stateStore)
-        : this((ICredentialRevisionSource?)stateStore, stateStore)
+    public MockSessionCoordinator(MockUiStateStore? stateStore, ICaptureScopeGuard? captureScopeGuard = null)
+        : this((ICredentialRevisionSource?)stateStore, stateStore, captureScopeGuard)
     {
     }
 
-    public MockSessionCoordinator(ICredentialRevisionSource? revisionSource, IInstalledCatalogSource? catalogSource = null)
+    public MockSessionCoordinator(
+        ICredentialRevisionSource? revisionSource,
+        IInstalledCatalogSource? catalogSource = null,
+        ICaptureScopeGuard? captureScopeGuard = null)
     {
+        _captureScopeGuard = captureScopeGuard ?? new CaptureScopeGuard();
         _revisionSource = revisionSource;
         _catalogSource = catalogSource ?? revisionSource as IInstalledCatalogSource;
         if (revisionSource is null)
@@ -75,6 +80,9 @@ public sealed class MockSessionCoordinator
             RegisterUnbound(this);
         }
     }
+
+    /// <summary>Gets the single-window capture scope guard bound to this session coordinator.</summary>
+    public ICaptureScopeGuard CaptureScopeGuard => _captureScopeGuard;
 
     public void BindStateStore(MockUiStateStore stateStore)
     {
@@ -257,6 +265,8 @@ public sealed class MockSessionCoordinator
         {
             _acknowledgedContexts.Add(CurrentDisclosure.AcknowledgementKey);
         }
+
+        EngageWindowLockIfNeeded(DateTimeOffset.UtcNow);
         Failure = null;
         Notice = null;
         TransitionTo(SessionState.Connecting);
@@ -265,6 +275,7 @@ public sealed class MockSessionCoordinator
     public void CancelDisclosure()
     {
         EnsureState(SessionState.Disclosure);
+        _captureScopeGuard.ReleaseLock();
         CurrentDisclosure = null;
         if (_recoveryFlow)
         {
@@ -284,6 +295,7 @@ public sealed class MockSessionCoordinator
     public void CompleteMockConnection(DateTimeOffset nowUtc)
     {
         EnsureState(SessionState.Connecting);
+        EngageWindowLockIfNeeded(nowUtc);
         if (_hasBeenActive)
         {
             _activeTime.Resume(nowUtc);
@@ -302,6 +314,7 @@ public sealed class MockSessionCoordinator
     public void FailConnection()
     {
         EnsureState(SessionState.Connecting);
+        _captureScopeGuard.ReleaseLock();
         CurrentDisclosure = null;
         if (!_recoveryFlow)
         {
@@ -316,6 +329,7 @@ public sealed class MockSessionCoordinator
     public void CancelConnecting()
     {
         EnsureState(SessionState.Connecting);
+        _captureScopeGuard.ReleaseLock();
         CurrentDisclosure = null;
         if (_recoveryFlow)
         {
@@ -343,6 +357,7 @@ public sealed class MockSessionCoordinator
             throw new ArgumentOutOfRangeException(nameof(failure), "Only source or permission failures are valid here.");
         }
 
+        _captureScopeGuard.ReleaseLock();
         if (_recoveryFlow || State == SessionState.ReselectingSource)
         {
             Failure = failure;
@@ -366,6 +381,12 @@ public sealed class MockSessionCoordinator
             throw new ArgumentOutOfRangeException(nameof(failure), "An active session can be interrupted by disconnect or capture loss.");
         }
 
+        if (failure == SessionFailureCode.CaptureSourceLost)
+        {
+            _captureScopeGuard.ReleaseLock();
+            SelectedWindowTarget = null;
+        }
+
         _activeTime.Pause(nowUtc);
         _recoveryFlow = true;
         Failure = failure;
@@ -373,10 +394,54 @@ public sealed class MockSessionCoordinator
         TransitionTo(SessionState.Interrupted);
     }
 
+    /// <summary>
+    /// Validates that the currently locked shared window still exists and matches the bound process identifier.
+    /// When validation fails, releases the capture lock and transitions into capture-loss handling without fallback.
+    /// </summary>
+    public bool ValidateLockedWindowIntegrity(Func<nint, int, bool> windowIntegrityChecker, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(windowIntegrityChecker);
+
+        if (SelectedSource != CaptureSource.Window ||
+            (State != SessionState.Connecting && State != SessionState.Active))
+        {
+            return true;
+        }
+
+        var activeLock = _captureScopeGuard.CurrentLock;
+        var targetHandle = activeLock?.LockedWindowHandle ?? SelectedWindowTarget?.Handle ?? nint.Zero;
+        var expectedProcessId = activeLock?.LockedProcessId ?? SelectedWindowTarget?.ProcessId ?? 0;
+
+        if (targetHandle != nint.Zero && windowIntegrityChecker(targetHandle, expectedProcessId))
+        {
+            return true;
+        }
+
+        _captureScopeGuard.ReleaseLock();
+        SelectedWindowTarget = null;
+
+        if (State == SessionState.Active)
+        {
+            Interrupt(SessionFailureCode.CaptureSourceLost, nowUtc);
+        }
+        else
+        {
+            CurrentDisclosure = null;
+            Failure = SessionFailureCode.CaptureSourceLost;
+            Notice = _recoveryFlow
+                ? "The logical session remains open and the active-time clock is paused."
+                : "The selected window is no longer available.";
+            TransitionTo(_recoveryFlow ? SessionState.Interrupted : SessionState.Idle);
+        }
+
+        return false;
+    }
+
     public void RetryAndResume()
     {
         EnsureState(SessionState.Interrupted);
         _recoveryFlow = true;
+        EngageWindowLockIfNeeded(DateTimeOffset.UtcNow);
         Notice = null;
         TransitionTo(SessionState.Connecting);
     }
@@ -384,6 +449,7 @@ public sealed class MockSessionCoordinator
     public void BeginSourceReselection()
     {
         EnsureState(SessionState.Interrupted);
+        _captureScopeGuard.ReleaseLock();
         _recoveryFlow = true;
         Notice = null;
         TransitionTo(SessionState.ReselectingSource);
@@ -421,6 +487,7 @@ public sealed class MockSessionCoordinator
     public void CompleteStopping()
     {
         EnsureState(SessionState.Stopping);
+        _captureScopeGuard.ReleaseLock();
         _activeTime.Reset();
         _hasBeenActive = false;
         _recoveryFlow = false;
@@ -429,6 +496,24 @@ public sealed class MockSessionCoordinator
         Failure = null;
         Notice = null;
         TransitionTo(SessionState.Idle);
+    }
+
+    private void EngageWindowLockIfNeeded(DateTimeOffset nowUtc)
+    {
+        if (SelectedSource == CaptureSource.Window && SelectedWindowTarget is { Handle: not 0 } target)
+        {
+            var current = _captureScopeGuard.CurrentLock;
+            if (current is null ||
+                current.LockedWindowHandle != target.Handle ||
+                current.LockedProcessId != target.ProcessId)
+            {
+                _captureScopeGuard.LockToWindow(target.Handle, target.ProcessId, nowUtc);
+            }
+        }
+        else
+        {
+            _captureScopeGuard.ReleaseLock();
+        }
     }
 
     public void ClearIdleFailure()
@@ -486,10 +571,12 @@ public sealed class MockSessionCoordinator
         }
 
         _acknowledgedContexts.Clear();
+        _captureScopeGuard.ReleaseLock();
         _activeTime.Reset();
         _hasBeenActive = false;
         _recoveryFlow = false;
         CurrentDisclosure = null;
+        SelectedWindowTarget = null;
     }
 
     public void PreviewSourceFailure(string? modelId, CaptureSource source, bool microphoneEnabled, SessionFailureCode failure, DateTimeOffset nowUtc)

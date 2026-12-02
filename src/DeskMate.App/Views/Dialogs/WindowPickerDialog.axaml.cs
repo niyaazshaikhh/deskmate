@@ -673,8 +673,8 @@ public partial class WindowPickerDialog : Window
 
         ShareWindowButton.IsEnabled = candidate is not null;
         SelectionHintText.Text = candidate is not null
-            ? $"Selected: {candidate.Title}"
-            : "Select a window above to lock it for sharing.";
+            ? $"Selected: {candidate.Title} · DeskMate locks capture to this window only."
+            : "Select a window above — once shared, DeskMate locks capture to that window only.";
     }
 
     private void CancelPendingLoads()

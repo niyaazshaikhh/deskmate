@@ -62,7 +62,7 @@ deskmate/
 ├── live_desktop.py                   User-tested prototype; audit before reuse
 ├── src/
 │   ├── DeskMate.App/                  Avalonia UI shell, styles, icons, and bundled assets
-│   │   ├── Capture/                   Win32 EnumWindows + PrintWindow window discovery/thumbnail adapter (`WindowsWindowPickerService`)
+│   │   ├── Capture/                   Win32 EnumWindows + PrintWindow window discovery/thumbnail & scope-guard adapter (`WindowsWindowPickerService`)
 │   │   ├── Hotkeys/                   Win32 RegisterHotKey + WndProc global shortcut service (`WindowsGlobalHotkeyService`)
 │   │   ├── Styles/Controls.axaml      Reusable control/form/card state styles
 │   │   ├── Styles/Icons.axaml         Static Lucide-style shell/UI Geometry resources
@@ -71,9 +71,9 @@ deskmate/
 │   │   │   └── Icons/LUCIDE-LICENSE.txt ISC + Feather-derived MIT notice
 │   │   ├── packages.Debug.lock.json   Debug graph, including diagnostics tooling
 │   │   └── packages.Release.lock.json Release graph, without diagnostics tooling
-│   ├── DeskMate.Domain/               Platform-independent domain project (`MockCatalog`, `Catalog/ProviderManifestModels`, `Session/ModelSessionContracts`, `Settings`)
+│   ├── DeskMate.Domain/               Platform-independent domain project (`MockCatalog`, `Catalog/ProviderManifestModels`, `Session/CaptureScopeLock`, `Session/ModelSessionContracts`, `Settings`)
 │   │   └── packages.lock.json         NuGet lock file
-│   ├── DeskMate.Application/          Application layer referencing Domain; mock state, capture (`Capture/`), catalog (`Catalog/` + `ProviderManifestValidator`), providers (`Providers/`), updates, hotkeys (`Hotkeys/`), navigation history
+│   ├── DeskMate.Application/          Application layer referencing Domain; mock state, capture (`Capture/`, `ICaptureScopeGuard`), catalog (`Catalog/` + `ProviderManifestValidator`), providers (`Providers/`), updates, hotkeys (`Hotkeys/`), navigation history
 │   │   └── packages.lock.json         NuGet lock file
 │   └── DeskMate.App/Controls/         Shared Avalonia controls
 │       └── LucideIcon.cs              Lucide-style icon binding control

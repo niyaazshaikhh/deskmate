@@ -305,6 +305,12 @@
                     </StackPanel>
                 </Border>
                 <TextBlock Text="Guidance only · no controls or actions are performed in other apps." FontSize="12" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
+                <TextBlock x:Name="SessionGuidanceScopeNotice"
+                           Text="Locked to this window only — DeskMate cannot access other windows during the session."
+                           FontSize="12"
+                           Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
+                           TextWrapping="Wrap"
+                           IsVisible="False" />
             </StackPanel>
         </Border>
 

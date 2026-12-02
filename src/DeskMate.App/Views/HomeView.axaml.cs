@@ -734,25 +734,23 @@ public partial class HomeView : UserControl
         var currentWorkingWindow = _pendingCurrentWorkingWindow;
         _pendingCurrentWorkingWindow = null;
 
+        if (selectedWindow is not null)
+        {
+            var targetHandle = PostSelectionFocusPolicy.ResolveTargetHandle(
+                _sharedState.Settings.FocusSharedWindowOnStart,
+                selectedWindow.Handle,
+                currentWorkingWindow?.Handle);
+            if (targetHandle is { } handle)
+            {
+                _ = _windowPickerService.TryFocusWindow(handle);
+            }
+        }
+
         _session.ConfirmDisclosure();
         BeginMockConnection();
         if (!standaloneFromBackground)
         {
             CancelConnectionButton.Focus();
-        }
-
-        if (selectedWindow is null)
-        {
-            return;
-        }
-
-        var targetHandle = PostSelectionFocusPolicy.ResolveTargetHandle(
-            _sharedState.Settings.FocusSharedWindowOnStart,
-            selectedWindow.Handle,
-            currentWorkingWindow?.Handle);
-        if (targetHandle is { } handle)
-        {
-            _ = _windowPickerService.TryFocusWindow(handle);
         }
     }
 
@@ -794,6 +792,14 @@ public partial class HomeView : UserControl
         _connectionTimer.Stop();
         if (_session.State != SessionState.Connecting)
         {
+            return;
+        }
+
+        if (_session.CaptureScopeGuard.IsWindowLocked &&
+            !_session.ValidateLockedWindowIntegrity(_windowPickerService.ValidateWindowIntegrity, DateTimeOffset.UtcNow))
+        {
+            SyncActiveTimerState();
+            RenderSessionState();
             return;
         }
 
@@ -889,6 +895,14 @@ public partial class HomeView : UserControl
     {
         if (_session.State == SessionState.Active)
         {
+            if (_session.CaptureScopeGuard.IsWindowLocked &&
+                !_session.ValidateLockedWindowIntegrity(_windowPickerService.ValidateWindowIntegrity, DateTimeOffset.UtcNow))
+            {
+                _activeTimer.Stop();
+                RenderSessionState();
+                return;
+            }
+
             ActiveTimerText.Text = FormatElapsed(_session.ActiveElapsed(DateTimeOffset.UtcNow));
         }
         else
@@ -1036,11 +1050,16 @@ public partial class HomeView : UserControl
                 "Connection interrupted",
                 "The logical session is retained. Media is stopped, active time is paused, and DeskMate will not reconnect automatically.",
                 new[] { ("Retry & Resume", "retry-resume", true), ("Stop Session", "stop", false) }),
-            SessionFailureCode.CaptureSourceLost => (
+            SessionFailureCode.CaptureSourceLost when _session.State == SessionState.Interrupted => (
                 "IconMonitorX",
                 "Capture source lost",
                 "The selected source is no longer available. The session is paused and no source switch or content send happens automatically.",
                 new[] { ("Choose Source", "choose-source", true), ("Stop Session", "stop", false) }),
+            SessionFailureCode.CaptureSourceLost => (
+                "IconMonitorX",
+                "Selected window unavailable",
+                "The chosen window closed or changed before the session connected. No other window or screen was captured.",
+                new[] { ("Choose Source", "retry-initial", true), ("Cancel · Home", "cancel-idle", false) }),
             SessionFailureCode.RecoveryCancelled => (
                 "IconMockShieldAlert",
                 "Session still paused",
@@ -1337,6 +1356,8 @@ public partial class HomeView : UserControl
             InlineDisclosureSummaryText.Text = context.Summary;
             InlineTermsLinkStatus.IsVisible = false;
         }
+
+        SessionGuidanceScopeNotice.IsVisible = state == SessionState.Active && _session.SelectedSource == CaptureSource.Window;
 
         if (SourceSelectionPanel.IsVisible)
         {
