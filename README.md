@@ -1,6 +1,6 @@
 # DeskMate
 
-> **Status:** `v0.1.0` · Phase 3 UI lock approved. Phase 4 is active with Windows Credential Manager and local SQLite History. Live capture, provider sessions, and remote downloads require separate authorization.
+> **Status:** `v0.1.0` · Phase 3 UI lock approved. Phase 4 is active with Windows Credential Manager, SQLite History, and local Windows Graphics Capture. Live provider sessions and remote downloads require separate authorization.
 
 A **privacy-first, provider-neutral BYOK (Bring Your Own Key)** desktop workspace built with **C# / .NET 10 LTS** and **Avalonia 12.2** for guided, visual assistance over your screen.
 
@@ -22,7 +22,7 @@ A **privacy-first, provider-neutral BYOK (Bring Your Own Key)** desktop workspac
 - DeskMate has no telemetry or hidden analytics and saves no transcripts or captured media. History keeps 90 days of local operational session metadata and excludes window titles and process names.
 - The first session with a model requires its provider disclosure. DeskMate remembers that choice for the provider/model pair and clears it when that provider’s credential changes.
 - Provider manifests use declarative JSON and reviewed adapters. The MVP excludes unreviewed third-party DLLs.
-- Both Windows builds store API keys in Windows Credential Manager. The installer preview discards key drafts. Capture, sessions, and update checks run in preview mode.
+- Both Windows builds store API keys in Windows Credential Manager. The installer preview discards key drafts. Screen capture runs locally with the Windows capture border. Provider sessions and update checks remain previews.
 
 [Current safeguards, planned live controls, and private reporting](./SECURITY.md)
 

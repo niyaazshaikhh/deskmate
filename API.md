@@ -4,7 +4,7 @@
 >
 > **Related docs:** [Contributing](./CONTRIBUTING.md) · [Model guide](./MODEL_IMPLEMENTATION_GUIDE.md) · [Security](./SECURITY.md) · [Architecture](./ARCHITECTURE.md) · [Copy deck](./COPY.md) · [Draft Terms](./TERMS.md) · [UI context](./RESOURCES/UI/deskmate_ui_context.md) · [Tasks](./TODO.md)
 
-> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1 and 2 complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
+> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1–3 complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
 
 DeskMate implements provider-neutral contracts, manifest validation, and a mock adapter. Phase 4 Milestone 1 stores local keys through `ICredentialVault`. Live provider sessions and remote registry downloads require separate authorization and provider review. [Phase gates](./DEVELOPMENT_GUIDE.md#phase-readiness-artifacts) · [Security controls](./SECURITY.md)
 

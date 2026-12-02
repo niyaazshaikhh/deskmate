@@ -888,7 +888,7 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool IsIconic(nint hWnd);
+    internal static extern bool IsIconic(nint hWnd);
 
     [DllImport("user32.dll")]
     private static extern nint GetForegroundWindow();

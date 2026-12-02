@@ -107,7 +107,8 @@ public sealed class HeadlessUiSmokeTests
             var preferences = new JsonFileUserPreferencesStore(System.IO.Path.Combine(blockedParent, "settings.json"), TimeSpan.FromHours(1));
             using var services = new AppServices(preferencesStore: preferences,
                 globalHotkeyService: NullGlobalHotkeyService.Instance, credentialVault: new InMemoryCredentialVault(),
-                historyRepository: new InMemoryHistoryRepository());
+                historyRepository: new InMemoryHistoryRepository(),
+                screenCaptureService: new MockScreenCaptureService(new CaptureScopeGuard()));
             var window = new MainWindow(services);
             try
             {
@@ -1217,15 +1218,21 @@ public sealed class HeadlessUiSmokeTests
 #endif
 
     [AvaloniaFact]
-    public void DetachedViews_UnsubscribeFromSharedStore_AndAreCollectible()
+    public async Task DetachedViews_UnsubscribeFromSharedStore_AndAreCollectible()
     {
-        var sharedStore = new MockUiStateStore();
+        using var sharedStore = new MockUiStateStore();
         var weakHistory = AttachAndDetachHistoryView(sharedStore);
-        for (var i = 0; i < 4; i++)
+        var cancellation = TestContext.Current.CancellationToken;
+        for (var i = 0; i < 20 && weakHistory.IsAlive; i++)
         {
+            // Avalonia releases closed-window composition references on a later dispatcher turn.
+            await Task.Delay(50, cancellation);
             Dispatcher.UIThread.RunJobs();
-            GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
-            GC.WaitForPendingFinalizers();
+            await Task.Run(static () =>
+            {
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+                GC.WaitForPendingFinalizers();
+            }, cancellation);
         }
 
         Dispatcher.UIThread.RunJobs();
@@ -1582,14 +1589,17 @@ public sealed class HeadlessUiSmokeTests
     public async Task MainWindow_GlobalHotkey_TriggersStandaloneDialogsInBackground_AndRestoresOnlyForBlockingSetup()
     {
         var fakeHotkey = new FakeGlobalHotkeyService();
+        var scopeGuard = new CaptureScopeGuard();
         using var services = new AppServices(
             NullUserPreferencesStore.Instance,
             new MockModelCatalogService(TimeSpan.Zero),
             new MockUpdateCheckService(TimeSpan.Zero),
             fakeHotkey,
             windowPickerService: new MockWindowPickerService(),
+            captureScopeGuard: scopeGuard,
             credentialVault: new InMemoryCredentialVault(),
-            historyRepository: new InMemoryHistoryRepository());
+            historyRepository: new InMemoryHistoryRepository(),
+            screenCaptureService: new MockScreenCaptureService(scopeGuard));
         Assert.True(services.SharedState.SaveProviderCredential("example-provider-a", "sample-key", out _));
         services.SharedState.SelectModelFromModelPage("example-a-guided");
 
@@ -1665,6 +1675,7 @@ public sealed class HeadlessUiSmokeTests
             await Task.Delay(950);
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(SessionState.Active, services.SessionCoordinator.State);
+            Assert.True(services.ScreenCaptureService.IsCapturing);
             Assert.True(SessionOverlayWindow.HasActiveSessionOverlay);
             Assert.Equal(WindowState.Minimized, window.WindowState);
 
@@ -1674,6 +1685,7 @@ public sealed class HeadlessUiSmokeTests
             await Task.Delay(350);
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(SessionState.Idle, services.SessionCoordinator.State);
+            Assert.False(services.ScreenCaptureService.IsCapturing);
 
             // Repeat session with FullScreen skips WindowPickerDialog and connects directly without restoring MainWindow.
             services.SharedState.SetDefaultCaptureSourceFromSettings(CaptureSource.FullScreen);
@@ -1861,7 +1873,8 @@ public sealed class HeadlessUiSmokeTests
             windowPickerService: mockPicker,
             captureScopeGuard: scopeGuard,
             credentialVault: new InMemoryCredentialVault(),
-            historyRepository: new InMemoryHistoryRepository());
+            historyRepository: new InMemoryHistoryRepository(),
+            screenCaptureService: new MockScreenCaptureService(scopeGuard));
         Assert.True(services.SharedState.SaveProviderCredential("example-provider-a", "sample-key", out _));
         services.SharedState.SelectModelFromModelPage("example-a-guided");
 
@@ -2063,7 +2076,8 @@ public sealed class HeadlessUiSmokeTests
             windowPickerService: pickerService,
             captureScopeGuard: scopeGuard,
             credentialVault: new InMemoryCredentialVault(),
-            historyRepository: new InMemoryHistoryRepository());
+            historyRepository: new InMemoryHistoryRepository(),
+            screenCaptureService: new MockScreenCaptureService(scopeGuard));
         Assert.True(services.SharedState.SaveProviderCredential("example-provider-a", "sample-key", out _));
         services.SharedState.SelectModelFromModelPage("example-a-guided");
         services.SharedState.SetDefaultCaptureSourceFromSettings(CaptureSource.Window);
@@ -2143,6 +2157,7 @@ public sealed class HeadlessUiSmokeTests
             Assert.Equal(CaptureSource.Window, services.SessionCoordinator.SelectedSource);
             Assert.Equal(SessionState.Interrupted, services.SessionCoordinator.State);
             Assert.Equal(SessionFailureCode.CaptureSourceLost, services.SessionCoordinator.Failure);
+            Assert.False(services.ScreenCaptureService.IsCapturing);
         }
         finally
         {

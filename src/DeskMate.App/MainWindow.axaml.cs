@@ -105,9 +105,11 @@ public partial class MainWindow : Window
 #endif
 
         _homeView = new HomeView();
-        _homeView.Initialize(_mockState, this, _services.SessionCoordinator, _services.WindowPickerService);
+        _homeView.Initialize(_mockState, this, _services.SessionCoordinator, _services.WindowPickerService,
+            _services.ScreenCaptureService, _services.UsesLiveCapture);
         _homeView.SetNavigationHandler(tab => NavigateTo(tab));
         _shellActions = new DesktopShellActionHandler(new MainWindowShellHost(this));
+        _shellActions.RegisterShutdownCleanup(_services.DisposeScreenCapture);
         _homeView.SessionStateChanged += OnHomeSessionStateChanged;
         _services.LockedWindowLost += OnLockedWindowLost;
         if (Avalonia.Application.Current is App deskMateApp)
@@ -803,7 +805,7 @@ public partial class MainWindow : Window
     private Control CreateCaptureView()
     {
         var view = new CaptureView();
-        view.Initialize(_mockState, this);
+        view.Initialize(_mockState, this, _services.ScreenCaptureService, _services.UsesLiveCapture);
         view.ApplyReducedMotion(Classes.Contains(MotionPolicy.ReducedMotionClass));
         view.SetShellForegroundActive(!_isWindowClosed && IsVisible && WindowState != WindowState.Minimized);
         return view;
@@ -914,7 +916,7 @@ public partial class MainWindow : Window
             PersistMainWindowPlacementIfNormal();
             CancelPendingModalDim();
             CancelPendingToast();
-            _homeView.DisposeSessionOnWindowClose();
+            _homeView.ForceEndSessionOnExit();
             _shellActions.RunRegisteredCleanupHooksOnce();
             _mockState.FlushPreferences();
             _mockState.SettingsChanged -= OnSharedSettingsChanged;
@@ -923,6 +925,11 @@ public partial class MainWindow : Window
     }
 
     private void OnLockedWindowLost(object? sender, EventArgs e) => _homeView.RefreshAfterLockedWindowLoss();
+
+    internal bool SuppressFloatingOverlay =>
+        _services.UsesLiveCapture && !_services.SessionCoordinator.IsDebugPreview &&
+        (_homeView.CurrentSessionState is DeskMate.Domain.Session.SessionState.Connecting or DeskMate.Domain.Session.SessionState.Active ||
+            _services.ScreenCaptureService.IsCapturing);
 
     protected override void OnClosed(EventArgs e)
     {

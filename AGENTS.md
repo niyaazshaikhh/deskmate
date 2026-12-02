@@ -4,7 +4,7 @@
 >
 > **Related docs:** [Architecture](./ARCHITECTURE.md) · [Design](./DESIGN.md) · [Copy deck](./COPY.md) · [API contracts](./API.md) · [Model guide](./MODEL_IMPLEMENTATION_GUIDE.md) · [Security](./SECURITY.md) · [Draft Terms](./TERMS.md) · [Tasks](./TODO.md)
 >
-> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Windows Credential Manager and SQLite History complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core (`Build 26100+` Windows 11 floor).
+> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Windows Credential Manager, SQLite History, and local Windows capture complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core (`Build 26100+` Windows 11 floor).
 
 DeskMate is a Windows-first, BYOK desktop AI workspace built with **C# / .NET 10** and **Avalonia 12**. Every change must preserve clean modularity, flat long-running memory usage, strict cross-app state synchronization, plug-and-play API adaptability, zero redundant code, and synced documentation.
 
@@ -57,7 +57,7 @@ Wire new capabilities through a port in `DeskMate.Application` and register the 
 
 - **Inspect before editing:** Read only the directly relevant files — avoid broad speculative rewrites.
 - **Reuse existing helpers:** Do not duplicate clamping (`WindowSizing`, `ResponsiveWindowSizing`), button/control styles (`Styles/Controls.axaml`), modal/shortcut gating (`SingleModalGate`, `LayeredEscapePolicy`, `WindowShortcutRouter`), motion (`MotionTokens`, `MotionPolicy`, `WindowMotion`), or Win32 interop. Remove dead/superseded code in the same change.
-- **Phase discipline.** The owner approved the Phase 3 UI lock and authorized Phase 4 Milestones 1 and 2. The Windows OS Credential Store and SQLite History are active. Milestones 3–6, including live `Windows.Graphics.Capture` streaming, live third-party HTTP/WebSocket providers, and remote registry downloads, require explicit authorization.
+- **Phase discipline.** The owner approved the Phase 3 UI lock and authorized Phase 4 Milestones 1–3. Windows Credential Manager, SQLite History, and local Windows Graphics Capture are active. Milestones 4–6, including live provider transports and remote registry downloads, require explicit authorization. Keep the floating overlay suppressed during live capture until frame exclusion is verified. [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-3--local-windows-capture)
 
 ## 4. Verification & Documentation Sync
 

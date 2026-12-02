@@ -29,6 +29,10 @@ public partial class HomeView : UserControl
     private MockSessionCoordinator _session = new();
     private MockUiStateStore _sharedState = new();
     private IWindowPickerService _windowPickerService = new MockWindowPickerService();
+    private IScreenCaptureService? _screenCapture;
+    private CancellationTokenSource? _captureStartup;
+    private Task _captureShutdown = Task.CompletedTask;
+    private bool _usesLiveCapture;
     private readonly DispatcherTimer _connectionTimer = new() { Interval = TimeSpan.FromMilliseconds(900) };
     private readonly DispatcherTimer _activeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer _stopTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -156,11 +160,16 @@ public partial class HomeView : UserControl
         MockUiStateStore sharedState,
         MainWindow? ownerWindow = null,
         MockSessionCoordinator? sessionCoordinator = null,
-        IWindowPickerService? windowPickerService = null)
+        IWindowPickerService? windowPickerService = null,
+        IScreenCaptureService? screenCapture = null,
+        bool usesLiveCapture = false)
     {
         UnsubscribeSharedSettings();
         _ownerWindow = ownerWindow;
         _sharedState = sharedState ?? throw new ArgumentNullException(nameof(sharedState));
+        _screenCapture = screenCapture;
+        _usesLiveCapture = usesLiveCapture;
+        ApplyBuildModePresentation(IsDebugBuild);
         if (sessionCoordinator is not null)
         {
             _session = sessionCoordinator;
@@ -308,6 +317,7 @@ public partial class HomeView : UserControl
         _connectionTimer.Stop();
         _activeTimer.Stop();
         _stopTimer.Stop();
+        StopCapture();
         _sessionOverlay?.Close();
         _sessionOverlay = null;
     }
@@ -369,12 +379,12 @@ public partial class HomeView : UserControl
         StateSwitcherPanel.IsVisible = false;
         SessionGuidanceMockBadge.IsVisible = showMockChrome;
 
-        StartSessionFeedback.Text = showMockChrome
+        StartSessionFeedback.Text = _usesLiveCapture
+            ? "Screen capture stays on this device. No provider is connected."
+            : showMockChrome
             ? "Session start is not connected in this mock."
             : string.Empty;
-        SourceSelectionSubtitle.Text = showMockChrome
-            ? "This is a mock selection only. No picker, OS consent, or capture will start."
-            : "Choose the window or primary display source before resuming.";
+        SourceSelectionSubtitle.Text = "Choose the window or primary display source before resuming.";
         Avalonia.Automation.AutomationProperties.SetName(
             OverlayUnavailableNotice,
             showMockChrome
@@ -784,7 +794,7 @@ public partial class HomeView : UserControl
         _connectionTimer.Start();
     }
 
-    private void OnMockConnectionElapsed(object? sender, EventArgs e)
+    private async void OnMockConnectionElapsed(object? sender, EventArgs e)
     {
         _connectionTimer.Stop();
         if (_session.State != SessionState.Connecting)
@@ -799,9 +809,75 @@ public partial class HomeView : UserControl
             return;
         }
 
-        _session.CompleteMockConnection(DateTimeOffset.UtcNow);
+        if (!_session.IsDebugPreview && _screenCapture is { } capture)
+        {
+            using var startup = new CancellationTokenSource();
+            _captureStartup = startup;
+            try
+            {
+                await _captureShutdown;
+                if (startup.IsCancellationRequested || _shellClosed)
+                {
+                    return;
+                }
+
+                if (_usesLiveCapture)
+                {
+                    SessionOverlayWindow.CloseAllOpenOverlays();
+                }
+
+                var activated = await _session.TryActivateCaptureAsync(capture, startup.Token);
+                if (startup.IsCancellationRequested || _shellClosed)
+                {
+                    return;
+                }
+
+                if (!activated)
+                {
+                    StopCapture();
+                }
+                else if (_usesLiveCapture)
+                {
+                    _ownerWindow?.ShellActions.EnsureMainWindowVisibleIfNoTray();
+                }
+            }
+            finally
+            {
+                if (ReferenceEquals(_captureStartup, startup))
+                {
+                    _captureStartup = null;
+                }
+            }
+        }
+        else
+        {
+            _session.CompleteMockConnection(DateTimeOffset.UtcNow);
+        }
+
         SyncActiveTimerState();
         RenderSessionState();
+    }
+
+    private void StopCapture()
+    {
+        _captureStartup?.Cancel();
+        _captureStartup = null;
+        if (_screenCapture is { } capture && _captureShutdown.IsCompleted)
+        {
+            _captureShutdown = StopCaptureAsync(capture);
+        }
+    }
+
+    private static async Task StopCaptureAsync(IScreenCaptureService capture)
+    {
+        try
+        {
+            await capture.StopAsync().ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            System.Diagnostics.Debug.WriteLine($"DeskMate capture stop failed: HRESULT 0x{error.HResult:X8}.");
+        }
     }
 
     public void TriggerSessionShortcut(
@@ -849,6 +925,7 @@ public partial class HomeView : UserControl
     private void CancelConnecting()
     {
         _connectionTimer.Stop();
+        StopCapture();
         _session.CancelConnecting();
         RenderSessionState();
         if (_session.State == SessionState.Idle)
@@ -867,6 +944,7 @@ public partial class HomeView : UserControl
     {
         _activeTimer.Stop();
         _connectionTimer.Stop();
+        StopCapture();
         _session.BeginStopping(DateTimeOffset.UtcNow);
         RenderSessionState();
         _stopTimer.Start();
@@ -902,8 +980,13 @@ public partial class HomeView : UserControl
     internal void RefreshAfterLockedWindowLoss()
     {
         _connectionTimer.Stop();
+        StopCapture();
         SyncActiveTimerState();
         RenderSessionState();
+        if (_usesLiveCapture)
+        {
+            _ownerWindow?.ShellActions.EnsureMainWindowVisibleIfNoTray();
+        }
     }
 
     private void OnCancelSourceClick(object? sender, RoutedEventArgs e)
@@ -1038,15 +1121,27 @@ public partial class HomeView : UserControl
                 "Choose a model first",
                 "Select a default model in the Model section before starting a session.",
                 new[] { ("Choose Model", "model", false) }),
-            SessionFailureCode.PermissionDenied or SessionFailureCode.SourceUnavailable when _session.State == SessionState.Interrupted => (
+            SessionFailureCode.PermissionDenied when _session.State == SessionState.Interrupted => (
+                "IconMockShieldAlert",
+                "Capture permission denied",
+                "Windows did not grant capture access. The session remains paused.",
+                new[] { ("Choose Source", "choose-source", true), ("Stop Session", "stop", false) }),
+            SessionFailureCode.PermissionDenied => (
+                "IconMockShieldAlert",
+                "Capture permission denied",
+                "Windows did not grant capture access. No session started.",
+                new[] { ("Try Again", "retry-initial", true), ("Cancel · Home", "cancel-idle", false) }),
+            SessionFailureCode.SourceUnavailable when _session.State == SessionState.Interrupted => (
                 "IconMockShieldAlert",
                 "Source or permission unavailable",
                 "The session remains paused. Choose a source to try again.",
                 new[] { ("Choose Source", "choose-source", true), ("Stop Session", "stop", false) }),
-            SessionFailureCode.PermissionDenied or SessionFailureCode.SourceUnavailable => (
+            SessionFailureCode.SourceUnavailable => (
                 "IconMockShieldAlert",
-                "Source or permission unavailable",
-                "No source is ready or access was denied. No provider connection, capture, timer, or History session started.",
+                "Capture source unavailable",
+                _session.SelectedSource == CaptureSource.Window
+                    ? "Restore the selected window and try again. No session started."
+                    : "Check that the Windows Main display is available, then try again. No session started.",
                 new[] { ("Try Again", "retry-initial", true), ("Cancel · Home", "cancel-idle", false) }),
             SessionFailureCode.ConnectionFailed when _session.State == SessionState.Interrupted => (
                 "IconLinkOff",
@@ -1072,8 +1167,8 @@ public partial class HomeView : UserControl
                 new[] { ("Choose Source", "choose-source", true), ("Stop Session", "stop", false) }),
             SessionFailureCode.CaptureSourceLost => (
                 "IconMonitorX",
-                "Selected window unavailable",
-                "The chosen window closed or changed before the session connected. No other window or screen was captured.",
+                "Selected source unavailable",
+                "The chosen source closed or changed before the session connected. Choose a source to try again.",
                 new[] { ("Choose Source", "retry-initial", true), ("Cancel · Home", "cancel-idle", false) }),
             SessionFailureCode.RecoveryCancelled => (
                 "IconMockShieldAlert",
@@ -1314,6 +1409,7 @@ public partial class HomeView : UserControl
         _connectionTimer.Stop();
         _activeTimer.Stop();
         _stopTimer.Stop();
+        StopCapture();
         _session.ResetPreview(DateTimeOffset.UtcNow);
         MockModelSelector.SelectedIndex = MockModelSelector.Items.Count > 0 ? 0 : -1;
         MockSourceSelector.SelectedIndex = 0;
@@ -1351,7 +1447,8 @@ public partial class HomeView : UserControl
         CancelConnectionButton.IsVisible = state == SessionState.Connecting;
         ActiveStateDetails.IsVisible = state == SessionState.Active;
         SourceSelectionPanel.IsVisible = state == SessionState.ReselectingSource;
-        SessionGuidancePanel.IsVisible = state == SessionState.Active;
+        var liveSession = _usesLiveCapture && !_session.IsDebugPreview;
+        SessionGuidancePanel.IsVisible = state == SessionState.Active && !liveSession;
         SessionGuidanceMockBadge.IsVisible = ShouldShowMockChrome(IsDebugBuild);
         RecoveryCardHost.Content = _session.Failure is null ? null : BuildRecoveryCard();
         RecoveryCardHost.IsVisible = _session.Failure is not null;
@@ -1361,7 +1458,9 @@ public partial class HomeView : UserControl
         ActiveTimerText.Text = FormatElapsed(_session.ActiveElapsed(DateTimeOffset.UtcNow));
         if (_session.CurrentDisclosure is { } activeContext && state == SessionState.Active)
         {
-            ActiveStateDetails.Text = $"{activeContext.ProviderName} · {activeContext.ModelName} · {activeContext.SourceLabel} · Microphone {(activeContext.MicrophoneEnabled ? "On" : "Off")}";
+            ActiveStateDetails.Text = liveSession
+                ? $"{activeContext.SourceLabel} · Capturing locally · Stop in DeskMate or use your session shortcut."
+                : $"{activeContext.ProviderName} · {activeContext.ModelName} · {activeContext.SourceLabel} · Microphone {(activeContext.MicrophoneEnabled ? "On" : "Off")}";
         }
         UpdateStartSessionAnnotations();
         SessionGuidanceScopeNotice.IsVisible = state == SessionState.Active && _session.SelectedSource == CaptureSource.Window;
@@ -1402,10 +1501,12 @@ public partial class HomeView : UserControl
         var state = _session.State;
         var shortcutGesture = _sharedState.Settings.Shortcut.ToString();
         var elapsed = _session.ActiveElapsed(DateTimeOffset.UtcNow);
-        ToolTip.SetTip(StartSessionButton, BuildStartSessionToolTip(state, shortcutGesture, IsDebugBuild));
+        ToolTip.SetTip(StartSessionButton, _usesLiveCapture && state == SessionState.Idle
+            ? $"Start local screen capture ({shortcutGesture})"
+            : BuildStartSessionToolTip(state, shortcutGesture, IsDebugBuild && !_usesLiveCapture));
         Avalonia.Automation.AutomationProperties.SetName(
             StartSessionButton,
-            BuildStartSessionAccessibleName(state, elapsed, shortcutGesture, IsDebugBuild));
+            BuildStartSessionAccessibleName(state, elapsed, shortcutGesture, IsDebugBuild && !_usesLiveCapture));
     }
 
     private void UpdateFlowPanelsHostVisibility() =>
@@ -1415,6 +1516,15 @@ public partial class HomeView : UserControl
 
     private void SynchronizeOverlay(bool active)
     {
+        if (_usesLiveCapture && !_session.IsDebugPreview && (active || _screenCapture?.IsCapturing == true))
+        {
+            _sessionOverlay?.Close();
+            _sessionOverlay = null;
+            OverlayUnavailableNotice.IsVisible = false;
+            UpdateFlowPanelsHostVisibility();
+            return;
+        }
+
         var wasUnavailableVisible = OverlayUnavailableNotice.IsVisible;
         var unavailable = active && IsDebugBuild && MockOverlayUnavailableToggle.IsChecked == true;
         OverlayUnavailableNotice.IsVisible = unavailable;

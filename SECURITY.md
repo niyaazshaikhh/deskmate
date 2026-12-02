@@ -4,11 +4,11 @@
 
 ## Supported Versions
 
-[`DeskMate.sln`](./DeskMate.sln) (.NET / Avalonia) is the sole supported implementation and security boundary. We accept reports against `main` (`v0.1.0`). The owner approved the Phase 3 UI lock on 2026-12-02. Phase 4 Milestones 1 and 2 are active. [Credential storage](./DEVELOPMENT_GUIDE.md#phase-4-milestone-1--windows-credential-manager) · [SQLite History](./DEVELOPMENT_GUIDE.md#phase-4-milestone-2--sqlite-history)
+[`DeskMate.sln`](./DeskMate.sln) (.NET / Avalonia) is the sole supported implementation and security boundary. We accept reports against `main` (`v0.1.0`). The owner approved the Phase 3 UI lock on 2026-12-02. Phase 4 Milestones 1–3 are active. [Credential storage](./DEVELOPMENT_GUIDE.md#phase-4-milestone-1--windows-credential-manager) · [SQLite History](./DEVELOPMENT_GUIDE.md#phase-4-milestone-2--sqlite-history)
 
-| Area | Active (`v0.1.0`, Phase 4 Milestones 1–2) | **Planned (Phase 4/5)** |
+| Area | Active (`v0.1.0`, Phase 4 Milestones 1–3) | **Planned (Phase 4/5)** |
 |---|---|---|
-| Capture and sessions | On-device Windows picker previews, single-window access guard, and a target-loss watchdog. Sessions and provider responses are simulated in Debug and Release. | Live Windows capture and provider sessions after explicit start, source selection, required OS consent, and provider/model disclosure. |
+| Capture and sessions | Local Windows Graphics Capture starts after explicit source choice, disclosure and Windows consent. The native border stays enabled and the floating overlay is suppressed during live capture. | Live provider sessions and transmission after separate approval. |
 | Credentials and data | Windows Credential Manager stores keys for the current Windows account. Settings and disclosure acknowledgements persist separately from SQLite History. History retains 90 days of operational metadata. | Linux Secret Service and separately authorized migrations of other non-secret data. |
 | Providers and updates | Mock catalog and update check, declarative JSON validation, credential-origin policy, and artifact verification contracts. The update result identifies itself as a preview. | Reviewed provider adapters, trusted remote catalog and update downloads, verification of downloaded bytes, and approved Windows installer publisher verification. |
 
@@ -18,10 +18,12 @@ The Debug installer preview clears the masked API key draft on step exit or clos
 
 ### Capture privacy and single-window isolation
 
-- The picker renders thumbnails on-device to help users choose a window. Nothing is transmitted before session start, and the Phase 3 simulation sends no media after start either. The picker shares four background worker slots across refreshes and skips Windows source bitmaps above 4096 pixels on either side, falling back to an icon or placeholder. [Picker UI](./src/DeskMate.App/Views/Dialogs/WindowPickerDialog.axaml) · [Windows picker](./src/DeskMate.App/Capture/WindowsWindowPickerService.cs)
+- The picker renders thumbnails on-device to help users choose a window. No capture data is transmitted at any point in Milestone 3. The picker shares four background worker slots across refreshes and skips Windows source bitmaps above 4096 pixels on either side, falling back to an icon or placeholder. [Picker UI](./src/DeskMate.App/Views/Dialogs/WindowPickerDialog.axaml) · [Windows picker](./src/DeskMate.App/Capture/WindowsWindowPickerService.cs)
 - Before a window session locks, the picker cancels and drains pending enumeration, thumbnail, and icon work and blocks new work through the handoff. If a native preview call outlasts the drain timeout, session start is blocked and the worker stays tracked until it returns. [Start flow](./src/DeskMate.App/Views/HomeView.axaml.cs) · [Picker work queue](./src/DeskMate.Application/Capture/PickerWorkQueue.cs)
 - `ICaptureScopeGuard` holds an immutable `CaptureScopeLock` with the selected `(HWND, PID)`. It blocks enumeration and foreground discovery while locked. Window-specific picker access checks both the handle and the live owning PID. A one-second watchdog runs only while locked, including when DeskMate is minimized or hidden. Target closure or PID change releases the affected lock on the UI dispatcher and triggers `CaptureSourceLost` without switching to Full Screen or another window. [Guard](./src/DeskMate.Application/Capture/CaptureScopeGuard.cs) · [Watchdog](./src/DeskMate.Application/Capture/SessionWindowWatchdog.cs) · [Runtime tests](./tests/DeskMate.UnitTests/CaptureRuntimeSafetyTests.cs)
-- **Planned (Phase 4/5).** Live window sessions must use `Windows.Graphics.Capture` with `CreateForWindow` for single-surface isolation. Desktop-composited capture using `BitBlt` or `CopyFromScreen`, and monitor capture using `CreateForMonitor`, are prohibited in window mode. Overlay exclusion via `WDA_EXCLUDEFROMCAPTURE` requires verification against actual frames on supported Windows configurations. [Capture plan](./ARCHITECTURE.md#session-and-media-flow)
+- Windows Graphics Capture binds selected windows through CreateForWindow and captures the Windows Main display through CreateForMonitor only in Full Screen mode. Both require Allowed from the Windows programmatic access check. The unpackaged x64 Windows 11 build 26300 probe returned Allowed. Denials stop the attempt. Window mode has no monitor or desktop-composite fallback. JPEG frames stay in memory and outside logs, settings and History. [Capture adapter](./src/DeskMate.App/Capture/WindowsScreenCaptureService.cs)
+
+- The overlay requests WDA_EXCLUDEFROMCAPTURE on creation and remains suppressed during live capture while actual pixel exclusion is unverified. [Milestone verification](./DEVELOPMENT_GUIDE.md#phase-4-milestone-3--local-windows-capture)
 
 ### Credentials, local data, and diagnostics
 

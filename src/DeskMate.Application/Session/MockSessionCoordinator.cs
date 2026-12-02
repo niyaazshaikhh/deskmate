@@ -1,4 +1,5 @@
 using DeskMate.Application.Capture;
+using System.Diagnostics;
 using DeskMate.Domain;
 using DeskMate.Domain.Session;
 
@@ -49,6 +50,7 @@ public sealed class MockSessionCoordinator
     private bool _hasBeenActive;
     private bool _isDebugPreview;
     private SessionHistoryDraft? _historyDraft;
+    private int _connectionAttempt;
 
     private sealed class SessionHistoryDraft(DateTimeOffset startedAtUtc, string timeZoneId, string modelId, HistoryCaptureKind captureKind)
     {
@@ -79,6 +81,8 @@ public sealed class MockSessionCoordinator
         _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
 
     public SessionState State { get; private set; } = SessionState.Idle;
+    public int ConnectionAttempt => Volatile.Read(ref _connectionAttempt);
+    public bool IsDebugPreview => _isDebugPreview;
     public SessionFailureCode? Failure { get; private set; }
     public string? Notice { get; private set; }
     public string? SelectedModelId { get; private set; }
@@ -256,6 +260,81 @@ public sealed class MockSessionCoordinator
         TransitionTo(SessionState.Active);
     }
 
+    public async Task<bool> TryActivateCaptureAsync(IScreenCaptureService capture, CancellationToken cancellationToken = default)
+    {
+        EnsureState(SessionState.Connecting);
+        var attempt = ConnectionAttempt;
+        var window = SelectedWindowTarget;
+        var options = new CaptureStartOptions(SelectedSource, window?.Handle ?? 0, window?.ProcessId ?? 0, TimeSpan.FromSeconds(1));
+        try
+        {
+            await capture.StartAsync(options, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (State != SessionState.Connecting || ConnectionAttempt != attempt)
+            {
+                return false;
+            }
+
+            if (!capture.IsCapturing)
+            {
+                FailCaptureStart(SessionFailureCode.CaptureSourceLost);
+                return false;
+            }
+
+            CompleteMockConnection(DateTimeOffset.UtcNow);
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+#if DEBUG
+            var code = error is ScreenCaptureException diagnosed ? diagnosed.NativeError : error.HResult;
+            Debug.WriteLine($"DeskMate capture start failed: {options.Source}, code 0x{code:X8}.");
+#endif
+            if (!cancellationToken.IsCancellationRequested && State == SessionState.Connecting && ConnectionAttempt == attempt)
+            {
+                var failure = error switch
+                {
+                    ScreenCaptureException captureError => captureError.Failure,
+                    UnauthorizedAccessException => SessionFailureCode.PermissionDenied,
+                    CaptureScopeViolationException => SessionFailureCode.CaptureSourceLost,
+                    _ => SessionFailureCode.SourceUnavailable
+                };
+                FailCaptureStart(failure);
+            }
+
+            return false;
+        }
+    }
+
+    private void FailCaptureStart(SessionFailureCode failure)
+    {
+        _captureScopeGuard.ReleaseLock();
+        CurrentDisclosure = null;
+        if (!_recoveryFlow || failure == SessionFailureCode.CaptureSourceLost)
+        {
+            SelectedWindowTarget = null;
+        }
+
+        Failure = failure;
+        Notice = null;
+        TransitionTo(_recoveryFlow ? SessionState.Interrupted : SessionState.Idle);
+    }
+
+    public bool ReportCaptureLoss(int connectionAttempt, DateTimeOffset nowUtc)
+    {
+        if (connectionAttempt != ConnectionAttempt || State is not (SessionState.Connecting or SessionState.Active))
+        {
+            return false;
+        }
+
+        FailLockedWindow(nowUtc);
+        return true;
+    }
+
     public void FailConnection(DateTimeOffset? nowUtc = null)
     {
         EnsureState(SessionState.Connecting);
@@ -403,7 +482,7 @@ public sealed class MockSessionCoordinator
         Failure = SessionFailureCode.CaptureSourceLost;
         Notice = _recoveryFlow
             ? "The logical session remains open and the active-time clock is paused."
-            : "The selected window is no longer available.";
+            : "The selected capture source is no longer available.";
         if (State == SessionState.Connecting)
         {
             TransitionTo(_recoveryFlow ? SessionState.Interrupted : SessionState.Idle);
@@ -653,6 +732,11 @@ public sealed class MockSessionCoordinator
     private void TransitionTo(SessionState target)
     {
         SessionTransitionRules.EnsureTransition(State, target);
+        if (target == SessionState.Connecting)
+        {
+            Interlocked.Increment(ref _connectionAttempt);
+        }
+
         State = target;
     }
 

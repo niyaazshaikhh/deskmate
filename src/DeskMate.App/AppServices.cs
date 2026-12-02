@@ -1,4 +1,5 @@
 using Avalonia.Threading;
+using DeskMate.App.Capture;
 using DeskMate.App.Credentials;
 using DeskMate.App.Storage;
 using DeskMate.Application;
@@ -23,12 +24,15 @@ public sealed class AppServices : IDisposable
     private readonly SessionWindowWatchdog _windowWatchdog;
     private readonly DispatcherTimer? _historyRetentionTimer;
     private bool _disposed;
+    private bool _captureDisposed;
 
     public IUserPreferencesStore PreferencesStore { get; }
     public IModelCatalogService ModelCatalogService { get; }
     public IUpdateCheckService UpdateCheckService { get; }
     public IGlobalHotkeyService GlobalHotkeyService { get; }
     public IWindowPickerService WindowPickerService { get; }
+    public IScreenCaptureService ScreenCaptureService { get; }
+    public bool UsesLiveCapture => ScreenCaptureService is WindowsScreenCaptureService;
     public ICaptureScopeGuard CaptureScopeGuard { get; }
     public IModelProtocolAdapterRegistry ProtocolAdapterRegistry { get; }
     public MockUiStateStore SharedState { get; }
@@ -47,7 +51,8 @@ public sealed class AppServices : IDisposable
         IModelProtocolAdapterRegistry? protocolAdapterRegistry = null,
         ICaptureScopeGuard? captureScopeGuard = null,
         ICredentialVault? credentialVault = null,
-        IHistoryRepository? historyRepository = null)
+        IHistoryRepository? historyRepository = null,
+        IScreenCaptureService? screenCaptureService = null)
     {
         ModelCatalogService = modelCatalogService ?? new MockModelCatalogService();
         PreferencesStore = preferencesStore ?? new JsonFileUserPreferencesStore(
@@ -59,6 +64,9 @@ public sealed class AppServices : IDisposable
         GlobalHotkeyService = globalHotkeyService ?? CreateDefaultGlobalHotkeyService();
         CaptureScopeGuard = captureScopeGuard ?? sessionCoordinator?.CaptureScopeGuard ?? new CaptureScopeGuard();
         WindowPickerService = windowPickerService ?? CreateDefaultWindowPickerService(CaptureScopeGuard);
+        ScreenCaptureService = screenCaptureService ?? (OperatingSystem.IsWindows()
+            ? new WindowsScreenCaptureService(CaptureScopeGuard, WindowPickerService.ValidateWindowIntegrity)
+            : new MockScreenCaptureService(CaptureScopeGuard));
         ProtocolAdapterRegistry = protocolAdapterRegistry ?? CreateDefaultProtocolAdapterRegistry();
         if (sharedState is null)
         {
@@ -76,6 +84,7 @@ public sealed class AppServices : IDisposable
 
         SharedState = sharedState;
         SessionCoordinator = sessionCoordinator ?? new MockSessionCoordinator(SharedState, CaptureScopeGuard);
+        ScreenCaptureService.TargetClosed += OnCaptureTargetClosed;
         _windowWatchdog = new SessionWindowWatchdog(CaptureScopeGuard, WindowPickerService.ValidateWindowIntegrity,
             target => Dispatcher.UIThread.Post(() =>
             {
@@ -103,7 +112,8 @@ public sealed class AppServices : IDisposable
             protocolAdapterRegistry: CreateDefaultProtocolAdapterRegistry(),
             captureScopeGuard: captureScopeGuard,
             credentialVault: new InMemoryCredentialVault(),
-            historyRepository: sharedState is null ? new InMemoryHistoryRepository() : null);
+            historyRepository: sharedState is null ? new InMemoryHistoryRepository() : null,
+            screenCaptureService: new MockScreenCaptureService(captureScopeGuard));
     }
 
     public void Dispose()
@@ -121,11 +131,44 @@ public sealed class AppServices : IDisposable
         }
 
         _windowWatchdog.Dispose();
+        DisposeScreenCapture();
         CaptureScopeGuard.ReleaseLock();
         GlobalHotkeyService.Dispose();
         SharedState.Dispose();
         PreferencesStore.Flush();
         _preferencesDisposable?.Dispose();
+    }
+
+    internal void DisposeScreenCapture()
+    {
+        if (_captureDisposed)
+        {
+            return;
+        }
+
+        _captureDisposed = true;
+        ScreenCaptureService.TargetClosed -= OnCaptureTargetClosed;
+        try
+        {
+            // The WinRT adapter drains on a free-threaded pool and never needs the UI dispatcher here.
+            ScreenCaptureService.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+        catch (Exception error)
+        {
+            System.Diagnostics.Debug.WriteLine($"DeskMate capture shutdown failed: HRESULT 0x{error.HResult:X8}.");
+        }
+    }
+
+    private void OnCaptureTargetClosed(object? sender, EventArgs e)
+    {
+        var attempt = SessionCoordinator.ConnectionAttempt;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_captureDisposed && SessionCoordinator.ReportCaptureLoss(attempt, DateTimeOffset.UtcNow))
+            {
+                LockedWindowLost?.Invoke(this, EventArgs.Empty);
+            }
+        });
     }
 
     private void OnHistoryRetentionTick(object? sender, EventArgs e) =>

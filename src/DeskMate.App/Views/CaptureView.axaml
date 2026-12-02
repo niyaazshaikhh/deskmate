@@ -426,7 +426,7 @@
                                          Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
                                          VerticalAlignment="Center" />
                     <TextBlock Grid.Column="1"
-                               Text="Mode changes sync with Settings. This preview shows source selection without starting capture."
+                               Text="Changing the default here also updates Settings. Capture starts from Home or the session shortcut."
                                FontSize="12"
                                Foreground="{DynamicResource SecondaryTextBrush}"
                                TextWrapping="Wrap"

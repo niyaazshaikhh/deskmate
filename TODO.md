@@ -6,7 +6,7 @@
 
 Track open actions and completed baseline checks here. Keep implementation evidence in the progress log. [Development guide](./DEVELOPMENT_GUIDE.md) · [Roadmap](./ROADMAP.md)
 
-> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1 and 2 complete · C#/.NET 10 LTS and Avalonia 12.2 · Windows 11 build 26100+ on an actively serviced release. [Phase record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-2--sqlite-history)
+> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1–3 complete · C#/.NET 10 LTS and Avalonia 12.2 · Windows 11 build 26100+ on an actively serviced release. [Phase record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-2--sqlite-history)
 
 ## Phase 1 and 3 — UI foundation, states, and review
 
@@ -42,13 +42,14 @@ Track open actions and completed baseline checks here. Keep implementation evide
 - [ ] Before enabling the overlay: verify behavior over apps that permit overlays and representative apps/surfaces that suppress them; prove DeskMate never bypasses host protections, confirm the in-app unavailable notice/tray fallback, and validate temporary/live opacity previews.
 - [ ] Before Phase 4 functional installer wiring: select installer tooling and obtain legal review/approval for the draft in `TERMS.md`, including local-data statements and intended release jurisdictions. The Phase 2 six-step installer is a UI mock only. Before real installation side effects, clear providers individually for key validation/storage and review the acceptance/permission boundary; no provider is currently approved. Replace legal/About placeholders before public release.
 - [ ] Before Phase 5: agree on data/settings schema, threat model, log allowlist/retention, and platform adapter contracts. Hook remaining Phase 4/5 OS resources (screen capture, system tray icon; Windows global hotkeys via [`IGlobalHotkeyService`](./src/DeskMate.Application/Hotkeys/IGlobalHotkeyService.cs) / [`WindowsGlobalHotkeyService`](./src/DeskMate.App/Hotkeys/WindowsGlobalHotkeyService.cs) are already wired) into [`DesktopShellActionHandler.CloseApplicationCompletely`](src/DeskMate.App/DesktopShellActionHandler.cs) via `RegisterShutdownCleanup`, enforce deterministic per-frame `Windows.Graphics.Capture` buffer disposal plus pooled/reused `HttpClient` instances (and profile long-running active capture sessions for flat memory usage), and wire the live tray actions to `OpenMainWindow`, `StopSession`, and `CloseApplicationCompletely` (replacing [`TrayMenuPreviewWindow`](src/DeskMate.App/Views/Previews/TrayMenuPreviewWindow.axaml)). Clear session-capable providers separately; implement one provider/session subsystem at a time after UI-lock approval, reusing the Phase 4 credential boundary.
-- [ ] Before enabling capture with the overlay: verify its omission from actual Windows Graphics Capture frames for both selected-window and full-screen sharing across supported OS versions and architectures. `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` is only a candidate aid, not a security guarantee; document a safe failure/disclosure path if verification fails.
+- [ ] Keep the floating overlay suppressed during live capture until window and Main-display frame samples demonstrate exclusion on supported Windows x64 and ARM64. Verify the visible native border independently of frame exclusion. [Overlay boundary](./SECURITY.md#capture-privacy-and-single-window-isolation)
 - [ ] At every phase boundary: report goal, changed files, visible outcome, blockers, portability updates, and next authorized phase in `DEVELOPMENT_GUIDE.md`.
 - [ ] Before Linux implementation: complete the Ubuntu Wayland/X11 matrix, `.deb` toolchain/delivery, GNOME 46 shortcut approach, and screen-capture path in `ARCHITECTURE.md`.
 - [x] Record explicit owner approval of the Phase 3 UI lock and authorization of Phase 4 Milestone 1 on 2026-12-02. [Owner approval](./DEVELOPMENT_GUIDE.md#phase-3--ui-lock-completion-report--approved-2026-12-02)
 - [x] Phase 4 Milestone 2. Persist operational History to SQLite through `IHistoryRepository`, preserve the original time zone, and automatically prune sessions and events after 90 days. [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-2--sqlite-history)
 - [ ] Verify SQLite History on native Windows ARM64 before release. [Portability checklist](./ARCHITECTURE.md#windows-portability-checklist)
-- [ ] Obtain explicit authorization before starting Milestones 3–6, including live Windows Graphics Capture, live provider transports, or remote registry downloads.
+- [x] Phase 4 Milestone 3. Implement local Windows Graphics Capture for one locked window and the Main display. [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-3--local-windows-capture)
+- [ ] Obtain explicit authorization before starting Milestones 4–6, including live provider transports and remote registry downloads.
 
 ## Phase 3 security hardening
 
@@ -64,7 +65,7 @@ Track open actions and completed baseline checks here. Keep implementation evide
 **Planned (Phase 4/5).** These work items require UI-lock approval and authorization for the target phase. [Distribution and registry plan](./DEVELOPMENT_GUIDE.md#planned-0-distribution--extensibility-architecture-phase-45-blueprint)
 
 - [ ] Wire the Windows OS Credential Store for reviewed providers and preserve provider-scoped acknowledgement invalidation.
-- [ ] Implement live `Windows.Graphics.Capture` for the locked window via `CreateForWindow` and verify the selected source, consent, and target-loss behavior on native Windows.
+- [ ] Verify the live capture adapter on native Windows ARM64, including consent, resize, target loss, and stop.
 - [ ] Enforce connection-time address filtering and cross-origin credential isolation in live transports. Validate trusted registry identity and SHA-256 on downloaded manifest and update bytes. Verify the approved Authenticode publisher before launching a Windows installer. [Live security requirements](./SECURITY.md#provider-manifests-consent-and-artifacts)
 
 ### Phase 3 mock port & UI scaffolding (completed in `v0.1.0`, zero network calls)

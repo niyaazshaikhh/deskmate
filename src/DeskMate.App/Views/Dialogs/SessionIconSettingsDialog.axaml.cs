@@ -291,7 +291,7 @@ public partial class SessionIconSettingsDialog : Window
 
     private void EnsurePreviewOverlayVisible()
     {
-        if (_ownerWindow is null || !_ownerWindow.IsVisible)
+        if (_ownerWindow is null || !_ownerWindow.IsVisible || _ownerWindow is MainWindow { SuppressFloatingOverlay: true })
         {
             return;
         }

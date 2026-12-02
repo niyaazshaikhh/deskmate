@@ -602,6 +602,7 @@ public partial class SessionOverlayWindow : Window
         if (OperatingSystem.IsWindows() && TryGetPlatformHandle()?.Handle is { } hwnd && hwnd != nint.Zero)
         {
             Capture.WindowsWindowPickerService.HideFromAltTabAndTaskView(hwnd);
+            Capture.WindowsScreenCaptureService.TryExcludeOverlay(hwnd);
         }
 
         MotionPolicy.ApplyTo(this);

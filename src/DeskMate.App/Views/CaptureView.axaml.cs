@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using DeskMate.App.Motion;
 using DeskMate.App.Views.Overlay;
 using DeskMate.Application;
+using DeskMate.Application.Capture;
 using DeskMate.Domain;
 
 namespace DeskMate.App.Views;
@@ -28,8 +29,10 @@ public readonly record struct CaptureSelectionPresentation(
 /// </summary>
 public static class CaptureViewLogic
 {
-    public static CaptureStatusInfo ResolveStatus(bool isMockSessionActive) =>
-        isMockSessionActive
+    public static CaptureStatusInfo ResolveStatus(bool isMockSessionActive, bool isLocallyCapturing = false) =>
+        isLocallyCapturing
+            ? new CaptureStatusInfo("Capture active (local · provider preview)", IsActive: true)
+            : isMockSessionActive
             ? new CaptureStatusInfo("Capture active (preview)", IsActive: true)
             : new CaptureStatusInfo("Capture is off", IsActive: false);
 
@@ -62,6 +65,11 @@ public partial class CaptureView : UserControl
     private bool _suppressMotion;
     private bool _isShellForegroundActive = true;
     private bool _isUpdatingFocusCheckBox;
+    private IScreenCaptureService? _screenCapture;
+    private bool _usesLiveCapture;
+#if DEBUG
+    private readonly DispatcherTimer _frameReadout = new() { Interval = TimeSpan.FromSeconds(1) };
+#endif
 
     public CaptureView()
     {
@@ -69,6 +77,10 @@ public partial class CaptureView : UserControl
         _suppressMotion = MotionPolicy.ShouldSuppressTransitions();
         DetachedFromVisualTree += (_, _) =>
         {
+#if DEBUG
+            _frameReadout.Stop();
+            _frameReadout.Tick -= OnFrameReadoutTick;
+#endif
             if (_state is not null)
             {
                 _state.SettingsChanged -= OnSharedSettingsChanged;
@@ -85,7 +97,8 @@ public partial class CaptureView : UserControl
         };
     }
 
-    public void Initialize(MockUiStateStore state, MainWindow? ownerWindow = null)
+    public void Initialize(MockUiStateStore state, MainWindow? ownerWindow = null,
+        IScreenCaptureService? screenCapture = null, bool usesLiveCapture = false)
     {
         if (_state is not null)
         {
@@ -100,6 +113,8 @@ public partial class CaptureView : UserControl
 
         _state = state;
         _ownerWindow = ownerWindow;
+        _screenCapture = screenCapture;
+        _usesLiveCapture = usesLiveCapture;
         _suppressMotion = MotionPolicy.ShouldSuppressTransitions();
         _state.SettingsChanged += OnSharedSettingsChanged;
         if (_ownerWindow?.ShellActions is { } shellActions)
@@ -115,6 +130,9 @@ public partial class CaptureView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+#if DEBUG
+        _frameReadout.Tick += OnFrameReadoutTick;
+#endif
         _suppressMotion = MotionPolicy.ShouldSuppressTransitions();
         if (_state is not null)
         {
@@ -240,15 +258,26 @@ public partial class CaptureView : UserControl
 
     private void UpdateCaptureStatus()
     {
-        var status = CaptureViewLogic.ResolveStatus(SessionOverlayWindow.HasActiveSessionOverlay);
-        CaptureStatusText.Text = status.Label;
+        var local = _usesLiveCapture && _screenCapture?.IsCapturing == true;
+        var status = CaptureViewLogic.ResolveStatus(SessionOverlayWindow.HasActiveSessionOverlay, local);
+        UpdateCaptureLabel(status.Label);
+#if DEBUG
+        if (local && _isShellForegroundActive && this.IsAttachedToVisualTree())
+        {
+            OnFrameReadoutTick(null, EventArgs.Empty);
+            _frameReadout.Start();
+        }
+        else
+        {
+            _frameReadout.Stop();
+        }
+#endif
         CaptureStatusDot.Bind(
             Border.BackgroundProperty,
             this.GetResourceObservable(status.IsActive ? "SuccessBrush" : "AccessibleTertiaryTextBrush"));
         CaptureStatusText.Bind(
             TextBlock.ForegroundProperty,
             this.GetResourceObservable(status.IsActive ? "PrimaryTextBrush" : "SecondaryTextBrush"));
-        AutomationProperties.SetName(CaptureStatusPill, $"Capture status: {status.Label}");
 
         var pulseActive = status.IsActive && IsVisible && _isShellForegroundActive && !_suppressMotion;
         CaptureStatusDot.Classes.Set("active-pulse", pulseActive);
@@ -257,6 +286,29 @@ public partial class CaptureView : UserControl
             CaptureStatusDot.Opacity = 1d;
         }
     }
+
+    private void UpdateCaptureLabel(string label)
+    {
+        if (CaptureStatusText.Text != label)
+        {
+            CaptureStatusText.Text = label;
+        }
+
+        AutomationProperties.SetName(CaptureStatusPill, $"Capture status: {label}");
+    }
+
+#if DEBUG
+    private void OnFrameReadoutTick(object? sender, EventArgs e)
+    {
+        if (_screenCapture is { IsCapturing: true } capture)
+        {
+            var count = capture.CapturedFrameCount;
+            UpdateCaptureLabel(capture.LastFrameMetadata is { } frame
+                ? $"Capture active (local · {count} frames · {frame.Width}x{frame.Height} · {frame.ByteCount / 1024d:0.#} KB)"
+                : "Capture active (local · 0 frames)");
+        }
+    }
+#endif
 
     private void UpdateSelection()
     {
