@@ -468,9 +468,9 @@ deskmate/
 │   │   └── Assets/Icons/LUCIDE-LICENSE.txt # Lucide ISC + Feather-derived MIT notices
 │   │   ├── packages.Debug.lock.json     # Debug graph; includes diagnostics tooling
 │   │   └── packages.Release.lock.json   # Release graph; excludes diagnostics tooling
-│   ├── DeskMate.Domain/                 # empty platform-independent foundation
+│   ├── DeskMate.Domain/                 # platform-independent domain contracts, settings, catalog, manifests & session events
 │   │   └── packages.lock.json
-│   └── DeskMate.Application/            # empty application layer -> Domain
+│   └── DeskMate.Application/            # OS-agnostic workflows, Capture/, Catalog/, Providers/, Updates/, Hotkeys/, persistence
 │       └── packages.lock.json
 ├── tests/
 │   └── DeskMate.UnitTests/              # xUnit v3 test project; version-source check

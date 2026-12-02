@@ -84,5 +84,87 @@ public sealed record AppSettings
     public OverlaySizePercent SessionIconSize { get; init; } = new(OverlaySizePercent.Default);
     public OverlayIconColor SessionIconColor { get; init; } = OverlayIconColor.White;
 
+    /// <summary>
+    /// Optional non-secret per-model option overrides keyed by model ID then option key
+    /// (for example <c>voiceName</c>). API keys and tokens are strictly forbidden here.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ModelOptions { get; init; }
+
     public static AppSettings Defaults { get; } = new();
+
+    public bool Equals(AppSettings? other)
+    {
+        if (ReferenceEquals(this, other))
+        {
+            return true;
+        }
+
+        if (other is null)
+        {
+            return false;
+        }
+
+        return StringComparer.Ordinal.Equals(SelectedModelId, other.SelectedModelId) &&
+               ExtendedThinkingLevel == other.ExtendedThinkingLevel &&
+               CaptureSource == other.CaptureSource &&
+               Theme == other.Theme &&
+               CloseBehavior == other.CloseBehavior &&
+               Shortcut == other.Shortcut &&
+               SessionIconOpacity == other.SessionIconOpacity &&
+               SessionIconSize == other.SessionIconSize &&
+               SessionIconColor == other.SessionIconColor &&
+               AreModelOptionsEqual(ModelOptions, other.ModelOptions);
+    }
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SelectedModelId, StringComparer.Ordinal);
+        hash.Add(ExtendedThinkingLevel);
+        hash.Add(CaptureSource);
+        hash.Add(Theme);
+        hash.Add(CloseBehavior);
+        hash.Add(Shortcut);
+        hash.Add(SessionIconOpacity);
+        hash.Add(SessionIconSize);
+        hash.Add(SessionIconColor);
+        hash.Add(ModelOptions?.Count ?? 0);
+        return hash.ToHashCode();
+    }
+
+    private static bool AreModelOptionsEqual(
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? left,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? right)
+    {
+        var leftCount = left?.Count ?? 0;
+        var rightCount = right?.Count ?? 0;
+        if (leftCount != rightCount)
+        {
+            return false;
+        }
+
+        if (leftCount == 0)
+        {
+            return true;
+        }
+
+        foreach (var (modelId, leftOptions) in left!)
+        {
+            if (!right!.TryGetValue(modelId, out var rightOptions) || leftOptions.Count != rightOptions.Count)
+            {
+                return false;
+            }
+
+            foreach (var (key, value) in leftOptions)
+            {
+                if (!rightOptions.TryGetValue(key, out var otherValue) ||
+                    !StringComparer.Ordinal.Equals(value, otherValue))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
 }

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using DeskMate.Application.Catalog;
 using DeskMate.Domain;
 
@@ -442,6 +443,151 @@ public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCata
 
     public void SetSessionIconColor(OverlayIconColor color) =>
         UpdateIfChanged(settings => settings with { SessionIconColor = color });
+
+    /// <summary>
+    /// Returns effective non-secret options for <paramref name="modelId"/> by merging
+    /// manifest <see cref="ModelCatalogEntry.SettingDefinitions"/> defaults with persisted user overrides.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> GetModelOptions(string? modelId)
+    {
+        if (string.IsNullOrWhiteSpace(modelId))
+        {
+            return ReadOnlyDictionary<string, string>.Empty;
+        }
+
+        var trimmedId = modelId.Trim();
+        var model = _catalogService.FindInstalledModel(trimmedId);
+        var effective = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        if (model?.SettingDefinitions is { Count: > 0 } definitions)
+        {
+            foreach (var definition in definitions)
+            {
+                if (!string.IsNullOrWhiteSpace(definition.Key) &&
+                    !ModelOptionSecurity.IsForbiddenSecretKey(definition.Key))
+                {
+                    effective[definition.Key] = definition.DefaultValue ?? string.Empty;
+                }
+            }
+        }
+
+        lock (_sync)
+        {
+            if (_settings.ModelOptions is not null &&
+                _settings.ModelOptions.TryGetValue(trimmedId, out var overrides))
+            {
+                foreach (var (key, value) in overrides)
+                {
+                    if (!string.IsNullOrWhiteSpace(key) &&
+                        !ModelOptionSecurity.IsForbiddenSecretKey(key) &&
+                        value is not null)
+                    {
+                        effective[key] = value;
+                    }
+                }
+            }
+        }
+
+        return new ReadOnlyDictionary<string, string>(effective);
+    }
+
+    /// <summary>
+    /// Sets or clears a non-secret model runtime option (for example <c>voiceName</c>) and persists cleanly.
+    /// Rejects secret-like keys and preserves options across model switches.
+    /// </summary>
+    public void SetModelOption(string modelId, string key, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(modelId))
+        {
+            throw new ArgumentException("Model ID is required.", nameof(modelId));
+        }
+
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            throw new ArgumentException("Option key is required.", nameof(key));
+        }
+
+        var trimmedModelId = modelId.Trim();
+        var trimmedKey = key.Trim();
+        ModelOptionSecurity.ThrowIfForbiddenSecretKey(trimmedKey, nameof(key));
+
+        var model = _catalogService.FindInstalledModel(trimmedModelId)
+            ?? throw new ArgumentException("The model is not in the installed catalog.", nameof(modelId));
+
+        string? normalizedValue = value is null ? null : value.Trim();
+        if (!string.IsNullOrEmpty(normalizedValue) &&
+            model.SettingDefinitions?.FirstOrDefault(item => StringComparer.Ordinal.Equals(item.Key, trimmedKey)) is { } definition)
+        {
+            if (definition.Kind == ModelSettingKind.Choice &&
+                definition.AllowedValues is { Count: > 0 } allowed &&
+                !allowed.Contains(normalizedValue, StringComparer.Ordinal))
+            {
+                throw new ArgumentException(
+                    $"Value '{normalizedValue}' is not valid for option '{trimmedKey}'.",
+                    nameof(value));
+            }
+
+            if (definition.Kind == ModelSettingKind.Boolean)
+            {
+                if (!bool.TryParse(normalizedValue, out var parsedBool))
+                {
+                    throw new ArgumentException(
+                        $"Option '{trimmedKey}' requires a boolean value ('true' or 'false').",
+                        nameof(value));
+                }
+
+                normalizedValue = parsedBool ? "true" : "false";
+            }
+        }
+
+        UpdateIfChanged(settings =>
+        {
+            var nextModels = settings.ModelOptions is null
+                ? new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal)
+                : settings.ModelOptions.ToDictionary(
+                    pair => pair.Key,
+                    pair => (IReadOnlyDictionary<string, string>)new Dictionary<string, string>(pair.Value, StringComparer.Ordinal),
+                    StringComparer.Ordinal);
+
+            var existingModelOptions = nextModels.TryGetValue(trimmedModelId, out var currentEntries)
+                ? new Dictionary<string, string>(currentEntries, StringComparer.Ordinal)
+                : new Dictionary<string, string>(StringComparer.Ordinal);
+
+            if (string.IsNullOrEmpty(normalizedValue))
+            {
+                if (!existingModelOptions.Remove(trimmedKey))
+                {
+                    return settings;
+                }
+            }
+            else
+            {
+                if (existingModelOptions.TryGetValue(trimmedKey, out var existingVal) &&
+                    StringComparer.Ordinal.Equals(existingVal, normalizedValue))
+                {
+                    return settings;
+                }
+
+                existingModelOptions[trimmedKey] = normalizedValue;
+            }
+
+            if (existingModelOptions.Count == 0)
+            {
+                nextModels.Remove(trimmedModelId);
+            }
+            else
+            {
+                nextModels[trimmedModelId] = new ReadOnlyDictionary<string, string>(existingModelOptions);
+            }
+
+            return settings with
+            {
+                ModelOptions = nextModels.Count == 0
+                    ? null
+                    : new ReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>(nextModels)
+            };
+        });
+    }
 
     private void Update(Func<AppSettings, AppSettings> update)
     {

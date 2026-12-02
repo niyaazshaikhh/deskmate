@@ -12,8 +12,8 @@ DeskMate separates **catalog metadata & UI presentation** from **network transpo
 
 | Layer | Responsibility | Key Types |
 |---|---|---|
-| [`DeskMate.Domain`](./src/DeskMate.Domain/DeskMate.Domain.csproj) | OS-agnostic immutable schemas | [`ProviderCatalogEntry`](./src/DeskMate.Domain/MockCatalog.cs), [`ModelCatalogEntry`](./src/DeskMate.Domain/MockCatalog.cs), [`ExtendedThinkingLevel`](./src/DeskMate.Domain/MockCatalog.cs), `ProviderOrigin`, `ProviderInstallState` |
-| [`DeskMate.Application`](./src/DeskMate.Application/DeskMate.Application.csproj) | Catalog & state synchronization | [`IModelCatalogService`](./src/DeskMate.Application/Catalog/IModelCatalogService.cs), [`MockUiStateStore`](./src/DeskMate.Application/MockUiStateStore.cs) (`InstalledModels`, guaranteed valid default fallback) |
+| [`DeskMate.Domain`](./src/DeskMate.Domain/DeskMate.Domain.csproj) | OS-agnostic immutable schemas | [`ProviderCatalogEntry`](./src/DeskMate.Domain/MockCatalog.cs), [`ModelCatalogEntry`](./src/DeskMate.Domain/MockCatalog.cs), [`ProviderManifest`](./src/DeskMate.Domain/Catalog/ProviderManifestModels.cs), [`ModelSettingDefinition`](./src/DeskMate.Domain/Catalog/ProviderManifestModels.cs), [`ModelSessionContracts`](./src/DeskMate.Domain/Session/ModelSessionContracts.cs), [`ExtendedThinkingLevel`](./src/DeskMate.Domain/MockCatalog.cs), [`AppSettings`](./src/DeskMate.Domain/Settings.cs) |
+| [`DeskMate.Application`](./src/DeskMate.Application/DeskMate.Application.csproj) | Catalog, validation, adapters & state synchronization | [`IModelCatalogService`](./src/DeskMate.Application/Catalog/IModelCatalogService.cs), [`ProviderManifestValidator`](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs), [`IModelProtocolAdapter`](./src/DeskMate.Application/Providers/ModelProtocolContracts.cs), [`IModelSessionClient`](./src/DeskMate.Application/Providers/ModelProtocolContracts.cs), [`MockUiStateStore`](./src/DeskMate.Application/MockUiStateStore.cs) |
 | [`DeskMate.App`](./src/DeskMate.App/DeskMate.App.csproj) | Provider-neutral UI views & composition root | [`AppServices`](./src/DeskMate.App/AppServices.cs), [`ModelView`](./src/DeskMate.App/Views/ModelView.axaml.cs), [`SettingsView`](./src/DeskMate.App/Views/SettingsView.axaml.cs), [`HomeView`](./src/DeskMate.App/Views/HomeView.axaml.cs), [`ProviderDisclosureDialog`](./src/DeskMate.App/Views/Dialogs/ProviderDisclosureDialog.axaml), [`ApiKeySetupDialog`](./src/DeskMate.App/Views/Dialogs/ApiKeySetupDialog.axaml) |
 
 ### Automatic UI Propagation
@@ -33,55 +33,64 @@ Over **90%** of hosted HTTP and local-inference model providers fit **Tier 1 dec
 
 | `protocolAdapter` | Wire Protocol / Auth Pattern | Intended Providers |
 |---|---|---|
-| `openai-compatible` | `POST {baseUrl}/chat/completions` (SSE streaming, vision image parts, `Authorization: Bearer <key>`) | OpenAI, OpenRouter, Groq, Together, Mistral, Groq-compatible endpoints |
-| `anthropic-messages` | `POST {baseUrl}/messages` (`x-api-key` + `anthropic-version`, SSE deltas, thinking budget blocks) | Anthropic Claude API and compliant Anthropic-protocol endpoints |
-| `google-gemini` | `POST {baseUrl}/models/{model}:streamGenerateContent` (`x-goog-api-key`, multimodal parts, thinking config) | Google Gemini Developer API (REST/SSE) |
-| `ollama-local` | Localhost loopback HTTP (`http://127.0.0.1:11434` / `http://localhost:11434`, optional empty credential) | Local Ollama vision/text models on Windows/Linux |
+| `mock-guided` | In-memory zero-network reference adapter ([`MockProtocolAdapter`](./src/DeskMate.Application/Providers/MockProtocolAdapter.cs)) | Phase 3 UI previews and manifest validation |
+| `openai-compatible` | `POST {endpoint}/chat/completions` (SSE streaming, vision image parts, `BearerHeader` auth) | OpenAI, OpenRouter, Groq, Together, Mistral, OpenAI-compatible endpoints |
+| `anthropic-messages` | `POST {endpoint}/messages` (`CustomHeader: x-api-key` + `anthropic-version`, SSE deltas, thinking budget blocks) | Anthropic Claude API and compliant Anthropic-protocol endpoints |
+| `google-gemini-rest` | `POST {endpoint}/models/{apiModelPath}:streamGenerateContent` (`CustomHeader: x-goog-api-key`, multimodal parts) | Google Gemini Developer REST/SSE API |
+| `gemini-live-bidi` | Bidirectional `wss://` `BidiGenerateContent` WebSocket streaming audio + video + async thinking (`QueryParam: key`) | Gemini 3.8 Live Extended Thinking and Gemini Live APIs |
+| `ollama-local` | Localhost loopback HTTP (`http://127.0.0.1:11434` / `http://localhost:11434`, `auth.mode: "None"`) | Local Ollama vision/text models on Windows/Linux |
 
-> **Security note:** Built-in adapters resolve endpoints strictly from reviewed manifest/adapter hosts. DeskMate rejects non-HTTPS remote URLs (except loopback HTTP reserved exclusively for `ollama-local`) to prevent SSRF and credential leaks.
+> **Security note:** Built-in adapters resolve endpoints strictly from reviewed manifest/adapter hosts and pass [`ProviderManifestValidator`](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs). DeskMate rejects non-HTTPS/WSS remote URLs (except loopback HTTP/WS reserved exclusively for local runtime adapters such as `ollama-local`) and strips any secret-like property names (`apiKey`, `token`, `secret`, `password`).
 
 ### Manifest Schema (`<provider-id>.json`)
 
-Every provider manifest aligns with [`ProviderCatalogEntry`](./src/DeskMate.Domain/MockCatalog.cs) and [`ModelCatalogEntry`](./src/DeskMate.Domain/MockCatalog.cs):
+Every provider manifest parses forward-compatibly (unknown future JSON fields are ignored) and validates against [`ProviderManifest`](./src/DeskMate.Domain/Catalog/ProviderManifestModels.cs) -> [`ProviderCatalogEntry`](./src/DeskMate.Domain/MockCatalog.cs):
 
 | Field | Required | Type | Notes |
 |---|---|---|---|
-| `id` | Yes | `string` | Stable lowercase slug (`^[a-z0-9-]+$`), e.g. `acme-vision`. Never reuse IDs across unrelated vendors. |
+| `schemaVersion` | Yes | `int` | Must equal `1` in `v0.1.0`. |
+| `id` | Yes | `string` | Stable lowercase slug (`^[a-z0-9]+(?:-[a-z0-9]+)*$`), e.g. `acme-vision`. Never reuse IDs across unrelated vendors. |
 | `displayName` | Yes | `string` | User-facing provider label shown in cards, disclosures, and **Set up API key**. |
 | `manifestVersion` | Yes | `string` | Numeric `MAJOR.MINOR.PATCH` string (`"1.0.0"`). Bump on every manifest change. |
-| `minAppVersion` | Yes | `string` | Minimum DeskMate version required (e.g., `"0.1.0"` or `"1.0.0"`). |
-| `protocolAdapter` | Yes | `string` | One of `openai-compatible`, `anthropic-messages`, `google-gemini`, `ollama-local` (or reviewed custom adapter ID in Path 2). |
-| `baseUrl` | Yes | `string` | Fixed HTTPS API root (e.g., `https://api.example.test/v1`). No user-editable arbitrary URLs. |
-| `authHeader` | Yes | `string` | Header name carrying the user's API key (`"Authorization"`, `"x-api-key"`, `"x-goog-api-key"`). Empty for keyless local `ollama-local`. |
-| `authScheme` | Conditional | `string` | Token prefix such as `"Bearer"` when `authHeader` is `Authorization`; omit or `""` otherwise. |
-| `termsUrl` | Yes | `string` | Direct HTTPS link to the provider's official Terms of Service / API terms displayed in `ProviderDisclosureDialog`. |
+| `minAppVersion` | Yes | `string` | Minimum DeskMate `MAJOR.MINOR.PATCH` required (`ProviderManifestValidator` flags newer values with `RequiresAppUpdate`). |
+| `protocolAdapter` | Yes | `string` | Must resolve in `IModelProtocolAdapterRegistry` (e.g., `openai-compatible`, `anthropic-messages`, `google-gemini-rest`, `gemini-live-bidi`, `ollama-local`). |
+| `endpoint` | Yes | `string` | Fixed HTTPS or WSS endpoint URI (loopback `http://localhost` / `http://127.0.0.1` / `ws://localhost` allowed solely for `-local` adapters such as `ollama-local`). |
+| `auth` | Yes | `object` | Non-secret auth contract: `{ "credentialKey": "<provider-key-slot>", "mode": "None \| BearerHeader \| CustomHeader \| QueryParam", "headerOrParamName": "<header-or-query-name>" }`. |
+| `termsUrl` | Yes | `string` | Direct `https://` link to the provider's official Terms of Service / API terms displayed in `ProviderDisclosureDialog`. |
 | `summary` | Yes | `string` | Concise one-sentence summary shown on cards in `Model > Browse`. |
-| `models` | Yes | `array` | Non-empty list of model objects (schema below). |
+| `adapterOptions` | Optional | `object` | Non-secret string/boolean/number key-value flags passed to the provider adapter (`SecretValueForbidden` rejects key/token names). |
+| `models` | Yes | `array` | Non-empty list of unique model objects (`id`, `displayName`, `description`, `capabilities[]`, optional `apiModelPath`, `isRecommended`, `supportedExtendedThinkingLevels`, `defaultExtendedThinkingLevel`, `settingDefinitions[]`, `adapterOptions`). |
 
 Each item in `models[]` maps directly to `ModelCatalogEntry`:
 
 | Field | Required | Type | Notes |
 |---|---|---|---|
-| `id` | Yes | `string` | Exact provider/catalog model identifier (`"acme-vision-pro"`). Keep stable once released. |
+| `id` | Yes | `string` | Unique catalog model identifier (`"acme-vision-pro"`). Keep stable once released. |
 | `displayName` | Yes | `string` | Concise display label shown in `ModelView` cards and `SettingsView` dropdown. |
 | `description` | Yes | `string` | One concise sentence describing intended guidance use cases. |
 | `isRecommended` | Optional | `bool` | Highlights at most one primary balanced choice per provider (`false` by default). |
+| `apiModelPath` | Optional | `string` | Upstream wire model path/resource (for example `"models/gemini-3.8-live-extended-thinking"`). |
 | `capabilities` | Yes | `string[]` | Human-readable capability badges (e.g., `["Text", "Vision", "Streaming", "Extended reasoning"]`). |
 | `supportedExtendedThinkingLevels` | Optional | `string[]` | Subset of `["Low", "Medium", "High"]`; omit or `[]` if the model has no thinking-budget toggle. |
 | `defaultExtendedThinkingLevel` | Conditional | `string` | Required whenever `supportedExtendedThinkingLevels` is non-empty; must belong to that array. |
+| `settingDefinitions` | Optional | `array` | Declarative non-secret model options (`key`, `label`, `kind`: `Text \| Choice \| Boolean`, `defaultValue`, `allowedValues`, `description`) saved in `AppSettings.ModelOptions`. |
+| `adapterOptions` | Optional | `object` | Model-level non-secret adapter hints (`thinkingMapping`, modality flags, etc.). |
 
 ### Full Multi-Model Example (`acme-ai.json`)
 
 ```json
 {
+  "schemaVersion": 1,
   "id": "acme-ai",
   "displayName": "Acme AI",
   "manifestVersion": "1.0.0",
   "minAppVersion": "0.1.0",
   "protocolAdapter": "openai-compatible",
-  "baseUrl": "https://api.acme-ai.example.test/v1",
-  "authHeader": "Authorization",
-  "authScheme": "Bearer",
+  "endpoint": "https://api.acme-ai.example.test/v1",
+  "auth": {
+    "credentialKey": "acme-ai",
+    "mode": "BearerHeader"
+  },
   "termsUrl": "https://acme-ai.example.test/legal/api-terms",
   "summary": "Fast screen vision and deep reasoning models compatible with DeskMate's OpenAI adapter.",
   "models": [
@@ -90,6 +99,7 @@ Each item in `models[]` maps directly to `ModelCatalogEntry`:
       "displayName": "Acme Guided Reasoner",
       "description": "High-accuracy multimodal model for multi-step screen troubleshooting with adjustable thinking.",
       "isRecommended": true,
+      "apiModelPath": "acme-guided-reasoner-v1",
       "capabilities": ["Text", "Vision", "Streaming", "Extended reasoning"],
       "supportedExtendedThinkingLevels": ["Low", "Medium", "High"],
       "defaultExtendedThinkingLevel": "Low"
@@ -142,27 +152,123 @@ Choose Path 2 **only** when the provider uses a non-standard wire protocol that 
 
 ### Implementation Rules for Custom C# Adapters
 
-1. **OS-agnostic contract in `DeskMate.Application`:** Keep UI (`DeskMate.App`) and domain (`DeskMate.Domain`) completely free of vendor code. Define and implement provider logic strictly behind Application adapter contracts registered in [`AppServices`](./src/DeskMate.App/AppServices.cs).
-2. **Pooled HTTP & Socket Reuse (Zero Per-Turn Sockets):** Accept a shared/injected `HttpClient` (configured with pooled connection lifetimes) or manage long-lived `ClientWebSocket` lifecycles deterministically per session. Never instantiate `new HttpClient()` per capture turn.
-3. **Strict Frame, Buffer & CTS Disposal:** Capture frames (`Windows.Graphics.Capture`), encoded PNG/JPEG byte arrays/streams, audio buffers, and session `CancellationTokenSource` instances must be disposed immediately in `using` / `finally` blocks so continuous sessions maintain a flat memory footprint.
-4. **Cancellation & No Silent Retry:** Respect the `CancellationToken` passed by `ISessionCoordinator` / `MockSessionCoordinator`. On network drops or HTTP `401`/`429`/`5xx`, map to typed recoverable errors without auto-retrying media frames behind the user's back.
-5. **Strict Log & Exception Redaction:** Strip `Authorization`, `x-api-key`, and query-string secrets from exceptions and diagnostics. Never log raw images, audio chunks, prompts, or model output streams.
+1. **Implement `IModelProtocolAdapter` + `IModelSessionClient` cleanly:** Keep UI (`DeskMate.App`) and domain (`DeskMate.Domain`) completely free of vendor code. Implement [`IModelProtocolAdapter`](./src/DeskMate.Application/Providers/ModelProtocolContracts.cs) and [`IModelSessionClient`](./src/DeskMate.Application/Providers/ModelProtocolContracts.cs), emitting standard [`ModelSessionEvent`](./src/DeskMate.Domain/Session/ModelSessionContracts.cs) records (`ModelTextDeltaEvent`, `ModelAudioChunkEvent`, `ModelInteractionStatusEvent`, `ModelTurnCompletedEvent`, `ModelSessionResumptionEvent`, `ModelSessionFaultEvent`), and register the adapter once inside [`AppServices`](./src/DeskMate.App/AppServices.cs) via `IModelProtocolAdapterRegistry`.
+2. **Pooled HTTP & Socket Reuse (Zero Per-Turn Sockets):** Accept a shared/injected `HttpClient` (configured with pooled connection lifetimes) or manage long-lived `ClientWebSocket` lifecycles deterministically per session inside `IModelSessionClient`. Never instantiate `new HttpClient()` per capture turn.
+3. **Strict Frame, Buffer & CTS Disposal:** Capture frames (`Windows.Graphics.Capture`), encoded PNG/JPEG byte arrays/streams, audio buffers, and session `CancellationTokenSource` instances must be disposed immediately in `using` / `finally` blocks (`IAsyncDisposable.DisposeAsync()`) so continuous sessions maintain a flat memory footprint.
+4. **Cancellation & No Silent Retry:** Respect the `CancellationToken` passed to `ConnectAsync`, `Send*`, and `ReceiveEventsAsync`. On network drops or HTTP `401`/`429`/`5xx`, emit `ModelSessionFaultEvent` (`SessionFailureCode`) without auto-retrying media frames behind the user's back.
+5. **Strict Log & Exception Redaction:** Strip `Authorization`, `x-api-key`, `x-goog-api-key`, and query-string `?key=` secrets from exceptions and diagnostics. Never log raw images, audio chunks, prompts, or model output streams.
 6. **Dependency & Architecture Audit:** Prefer built-in `.NET 10` (`System.Net.Http`, `System.Net.WebSockets`, `System.Text.Json`). Before proposing any new NuGet package, record exact version, SPDX license, transitive/native assets, and Windows `x64` + `win-arm64` support in [`./ARCHITECTURE.md`](./ARCHITECTURE.md).
 
 ---
 
-## 4. Security, Legal & Privacy Rules (Mandatory Gate)
+## 4. Worked Example: Implementing `gemini-3.8-live-extended-thinking`
+
+**Status:** **Reference implementation blueprint for Phase 5** (zero live HTTP/WebSocket transport runs in `v0.1.0`; manifest schema & validation are live in [`ProviderManifestValidator`](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs) and tested in unit tests).
+
+### Step 1 — Plug-and-Play JSON Manifest (`google-gemini-live.json`)
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "google-gemini-live",
+  "displayName": "Google Gemini Live",
+  "manifestVersion": "1.0.0",
+  "minAppVersion": "0.1.0",
+  "protocolAdapter": "gemini-live-bidi",
+  "endpoint": "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent",
+  "auth": {
+    "credentialKey": "google-gemini",
+    "mode": "QueryParam",
+    "headerOrParamName": "key"
+  },
+  "termsUrl": "https://ai.google.dev/gemini-api/terms",
+  "summary": "Bidirectional Gemini Live streaming vision and speech with asynchronous extended reasoning.",
+  "adapterOptions": {
+    "apiVersion": "v1beta",
+    "audioInputSampleRateHz": "16000",
+    "audioOutputSampleRateHz": "24000",
+    "maxScreenFps": "1"
+  },
+  "models": [
+    {
+      "id": "gemini-3.8-live-extended-thinking",
+      "displayName": "Gemini 3.8 Live Extended Thinking",
+      "description": "Multimodal real-time screen and voice assistant with asynchronous background reasoning.",
+      "isRecommended": true,
+      "apiModelPath": "models/gemini-3.8-live-extended-thinking",
+      "capabilities": ["Live audio", "Text + images", "Extended reasoning"],
+      "supportedExtendedThinkingLevels": ["Low", "Medium", "High"],
+      "defaultExtendedThinkingLevel": "Low",
+      "settingDefinitions": [
+        {
+          "key": "voiceName",
+          "label": "Voice",
+          "kind": "Choice",
+          "defaultValue": "Puck",
+          "allowedValues": ["Puck", "Charon", "Kore", "Fenrir", "Aoede"],
+          "description": "Prebuilt spoken voice used by Gemini Live audio responses."
+        }
+      ],
+      "adapterOptions": {
+        "thinkingMapping": "lowercase"
+      }
+    }
+  ]
+}
+```
+
+### Step 2 — Exact C# Protocol Adapter Rules (`gemini-live-bidi`)
+
+Implement `GeminiLiveBidiAdapter : IModelProtocolAdapter` (`AdapterId => "gemini-live-bidi"`) and `GeminiLiveBidiSessionClient : IModelSessionClient` cleanly inside the Phase 5 provider project:
+
+1. **WebSocket URI & Redacted Auth:** Build the `ClientWebSocket` URI from `provider.Endpoint` appending `?{provider.Auth.HeaderOrParamName}={Uri.EscapeDataString(credentialSecret)}` (`?key=...`), and strip `?key=` in every exception message or log line before surfacing errors.
+2. **Handshake (`BidiGenerateContentSetup`):**
+   - `setup.model`: `request.Model.ApiModelPath ?? $"models/{request.Model.Id}"` (`"models/gemini-3.8-live-extended-thinking"`).
+   - `setup.generationConfig.responseModalities`: `["AUDIO"]` (plus optional `speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName` read from `request.ModelOptions["voiceName"]`).
+   - `setup.generationConfig.thinkingConfig.thinkingLevel`: map `ExtendedThinkingLevel` to lowercase `"low"`, `"medium"`, or `"high"`. **Never send `"MINIMAL"`**.
+   - **Forbidden / removed fields:** **never** send `"proactive_audio": false` (proactive audio is permanently enabled on server) and **never** send `"enable_affective_dialog"` (removed from the wire contract).
+3. **Asynchronous Reasoning Lifecycle (`serverContent.interactionStatus`):**
+   - Gemini 3.8 Live can continue reasoning asynchronously across frames/turns. Do **not** infer session idle purely from `serverContent.turnComplete: true` while asynchronous thinking is running.
+   - Read `serverContent.interactionStatus` on incoming frames and emit [`ModelInteractionStatusEvent`](./src/DeskMate.Domain/Session/ModelSessionContracts.cs):
+     - `"IN_PROGRESS"` -> `ModelInteractionStatus.InProgress`
+     - `"IDLE"` -> `ModelInteractionStatus.Idle`
+     - Map server thought summaries to `ModelTextDeltaEvent(text, IsThoughtSummary: true)`.
+4. **Streaming Screen & Audio I/O:**
+   - **Screen frames (`SendScreenFrameAsync`):** Rate-limit capture frames to ~1 FPS, encode JPEG/PNG bytes cleanly using stack/pooled buffers, and transmit via `realtimeInput.video` (`mimeType`, base64 payload).
+   - **Microphone audio (`SendAudioChunkAsync`):** Transmit raw 16-bit signed 16 kHz little-endian mono PCM (`audio/pcm;rate=16000`) via `realtimeInput.audio`.
+   - **Output audio:** Decode returned 24 kHz PCM chunks into `ModelAudioChunkEvent(pcmMemory, SampleRateHz: 24000, Channels: 1)` before returning/disposing receive buffers.
+5. **Non-Blocking Tools & Immediate Interruption:**
+   - If future tool declarations are explicitly enabled, every function declaration must specify `"behavior": "NON_BLOCKING"`.
+   - When `SendTextAsync(text, interruptActiveGeneration: true)` runs, emit `clientContent` (`send_client_content`) with `"turnComplete": true` (`turn_complete: true`) so the server halts stale output immediately cleanly.
+
+### Step 3 — Automatic End-to-End DeskMate Sync Walkthrough
+
+Once registered/installed via `IModelCatalogService` and `IModelProtocolAdapterRegistry`, DeskMate propagates everything with **zero edits to UI views**:
+
+1. **`Model > Installed` (`ModelView`):** Displays **Gemini 3.8 Live Extended Thinking** in the unified flat card list alongside capability chips (`Live audio`, `Text + images`, `Extended reasoning`), `Recommended` badge, and inline `Update` / `Remove` actions.
+2. **`ThinkingLevelDialog` & `AppSettings`:** Detects `SupportedExtendedThinkingLevels: [Low, Medium, High]`, defaults to `Low`, and opens `ThinkingLevelDialog` automatically when selecting the model.
+3. **`Settings > Default model` (`SettingsView`):** `MockUiStateStore.InstalledModels` rebuilds `DefaultModelSelector` automatically so two-way selection and `"Default model updated"` toasts work out of the box.
+4. **Credentials & Disclosures (`ApiKeySetupDialog` & `ProviderDisclosureDialog`):** Lists `google-gemini-live` under its configured credential slot (`credentialKey: "google-gemini"`), tracks key revisions cleanly, and enforces [`ProviderDisclosureDialog`](./src/DeskMate.App/Views/Dialogs/ProviderDisclosureDialog.axaml) showing recipient, selected source/mic modalities, conservative free vs. paid / EEA-UK-Switzerland caveats, and `termsUrl: "https://ai.google.dev/gemini-api/terms"`.
+5. **`settings.json` (`JsonFileUserPreferencesStore`):** Persists non-secret `SelectedModelId`, `ExtendedThinkingLevel`, and `ModelOptions["gemini-3.8-live-extended-thinking"]["voiceName"] = "Puck"` while keeping API keys solely in the OS Credential Store and safely falling back to another installed model if the provider is removed.
+
+### Step 4 — Future Extensibility Beyond Built-In C# Adapters
+
+Because session orchestration talks strictly to [`IModelProtocolAdapter`](./src/DeskMate.Application/Providers/ModelProtocolContracts.cs) and [`IModelSessionClient`](./src/DeskMate.Application/Providers/ModelProtocolContracts.cs), future post-MVP releases could even host a reviewed local out-of-process bridge adapter (`stdio` / JSON-RPC to an isolated runtime) implementing `IModelProtocolAdapter`—without modifying `HomeView`, `SettingsView`, `ModelView`, `MockSessionCoordinator`, or `AppSettings`.
+
+---
+
+## 5. Security, Legal & Privacy Rules (Mandatory Gate)
 
 Every provider implementation (Path 1 manifest or Path 2 adapter) must preserve DeskMate's non-negotiable user guarantees:
 
-- **Direct BYOK only — Zero hardcoded or plaintext credentials:** Manifests declare *metadata* (`authHeader`, `authScheme`) only. Actual keys are collected strictly via `ApiKeySetupDialog` / Installer setup and stored in the **OS Credential Store** (`Windows Credential Manager` / `Linux Secret Service` in Phase 4). Never store keys inside manifest JSON, `settings.json`, `registry-cache.json`, SQLite, or environment files.
+- **Direct BYOK only — Zero hardcoded or plaintext credentials:** Manifests declare *metadata* (`auth: { credentialKey, mode, headerOrParamName }`) only. Actual keys are collected strictly via `ApiKeySetupDialog` / Installer setup and stored in the **OS Credential Store** (`Windows Credential Manager` / `Linux Secret Service` in Phase 4). Never store keys inside manifest JSON, `settings.json`, `AppSettings.ModelOptions`, `registry-cache.json`, SQLite, or environment files.
 - **Automatic `ProviderDisclosureDialog` Enforcement:** Every manifest **must** supply an accurate official `termsUrl`. Whenever a user selects a model under a new provider/policy revision or modifies its API key, DeskMate clears prior consent receipts and requires explicit confirmation of recipient, active capture/mic modalities, data-use/retention caveats, and provider terms before transmitting data.
 - **Onboarding & Policy Review (`18+`):** Before shipping a new provider manifest or adapter, document official docs, fixed API hostnames, billing/free-tier training policy, human-review policy, region/age limits (`18+` adult requirement), and key-validation charge behavior in [`./API.md`](./API.md). Providers with unresolved eligibility stay unavailable.
 - **Untrusted Guided-Only Output:** Model output is strictly advisory text/guidance rendered inside DeskMate. Adapters must never expose local shell execution, filesystem writes, OS automation, or browser-control tools to remote models in the MVP.
 
 ---
 
-## 5. Local Development & Testing Workflow
+## 6. Local Development & Testing Workflow
 
 ### Staging Local Provider Manifests (`%LocalAppData%\DeskMate\providers\`)
 
@@ -191,12 +297,13 @@ Every provider implementation (Path 1 manifest or Path 2 adapter) must preserve 
 
 ---
 
-## 6. Submitting to the Official DeskMate Registry / Repository
+## 7. Submitting to the Official DeskMate Registry / Repository
 
 Before opening a PR (to `deskmate-providers` once live in Phase 5, or proposing an adapter RFC in `DeskMate`):
 
-- [ ] Manifest validates against JSON schema (`id` slug uniqueness, valid `manifestVersion` SemVer, `minAppVersion`).
-- [ ] `baseUrl` uses `https://` (`http://127.0.0.1` / `localhost` allowed exclusively for `ollama-local`) matching the vendor's official endpoint.
+- [ ] Manifest passes [`ProviderManifestValidator`](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs) (`schemaVersion == 1`, `id` slug uniqueness, valid `manifestVersion` and compatible `minAppVersion` SemVer, valid `auth` contract).
+- [ ] `endpoint` uses `https://` or `wss://` (`http://127.0.0.1` / `localhost` / `ws://localhost` allowed exclusively for `-local` runtime adapters such as `ollama-local`) matching the vendor's official host.
+- [ ] Zero secret-like property names or values appear inside `auth`, `settingDefinitions`, `adapterOptions`, or `AppSettings.ModelOptions`.
 - [ ] `termsUrl` uses `https://` and links directly to the provider's official API terms; vendor privacy/training/human-review/age (`18+`) behavior is reviewed and summarized accurately in [`./API.md`](./API.md).
 - [ ] Zero real API keys, bearer tokens, private URLs, or personal machine paths appear anywhere in manifests, code, screenshots, or tests.
 - [ ] Extended Thinking levels (`supportedExtendedThinkingLevels` + `defaultExtendedThinkingLevel`) and capability chips (`Vision`, `Text`, `Streaming`, `Extended reasoning`) accurately match the provider model's verified specification.

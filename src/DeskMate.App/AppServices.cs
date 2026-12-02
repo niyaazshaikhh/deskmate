@@ -2,6 +2,7 @@ using DeskMate.Application;
 using DeskMate.Application.Capture;
 using DeskMate.Application.Catalog;
 using DeskMate.Application.Hotkeys;
+using DeskMate.Application.Providers;
 using DeskMate.Application.Session;
 using DeskMate.Application.Updates;
 
@@ -21,6 +22,7 @@ public sealed class AppServices : IDisposable
     public IUpdateCheckService UpdateCheckService { get; }
     public IGlobalHotkeyService GlobalHotkeyService { get; }
     public IWindowPickerService WindowPickerService { get; }
+    public IModelProtocolAdapterRegistry ProtocolAdapterRegistry { get; }
     public MockUiStateStore SharedState { get; }
     public MockSessionCoordinator SessionCoordinator { get; }
 
@@ -31,7 +33,8 @@ public sealed class AppServices : IDisposable
         IGlobalHotkeyService? globalHotkeyService = null,
         MockUiStateStore? sharedState = null,
         MockSessionCoordinator? sessionCoordinator = null,
-        IWindowPickerService? windowPickerService = null)
+        IWindowPickerService? windowPickerService = null,
+        IModelProtocolAdapterRegistry? protocolAdapterRegistry = null)
     {
         ModelCatalogService = modelCatalogService ?? new MockModelCatalogService();
         PreferencesStore = preferencesStore ?? new JsonFileUserPreferencesStore(
@@ -42,6 +45,7 @@ public sealed class AppServices : IDisposable
         UpdateCheckService = updateCheckService ?? new MockUpdateCheckService();
         GlobalHotkeyService = globalHotkeyService ?? CreateDefaultGlobalHotkeyService();
         WindowPickerService = windowPickerService ?? CreateDefaultWindowPickerService();
+        ProtocolAdapterRegistry = protocolAdapterRegistry ?? CreateDefaultProtocolAdapterRegistry();
         SharedState = sharedState ?? new MockUiStateStore(PreferencesStore, ModelCatalogService);
         SessionCoordinator = sessionCoordinator ?? new MockSessionCoordinator(SharedState);
     }
@@ -56,7 +60,8 @@ public sealed class AppServices : IDisposable
             new MockModelCatalogService(TimeSpan.Zero),
             new MockUpdateCheckService(TimeSpan.Zero),
             NullGlobalHotkeyService.Instance,
-            windowPickerService: new MockWindowPickerService());
+            windowPickerService: new MockWindowPickerService(),
+            protocolAdapterRegistry: CreateDefaultProtocolAdapterRegistry());
 
     public void Dispose()
     {
@@ -81,4 +86,11 @@ public sealed class AppServices : IDisposable
         OperatingSystem.IsWindows()
             ? new Capture.WindowsWindowPickerService()
             : new MockWindowPickerService();
+
+    private static IModelProtocolAdapterRegistry CreateDefaultProtocolAdapterRegistry()
+    {
+        var registry = new ModelProtocolAdapterRegistry();
+        registry.Register(new MockProtocolAdapter());
+        return registry;
+    }
 }

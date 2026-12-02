@@ -95,7 +95,7 @@ Contributors submit PRs adding or updating provider manifests in a public `deskm
 
 ### Tier 1 — Declarative JSON Provider Manifests
 
-Tier 1 is the default and recommended integration model. DeskMate ships a compact set of audited built-in protocol adapters (for example, `openai-compatible`, `anthropic-messages`, `google-gemini`, and `ollama-local`). Downloaded providers are **pure JSON data**—zero arbitrary executable code runs on the user's machine—cover 90%+ of current and future providers/models, download in kilobytes, and remain unaffected by `.NET` runtime upgrades.
+Tier 1 is the default and recommended integration model. DeskMate pairs pure JSON manifests (`schemaVersion: 1`, validated by [`ProviderManifestValidator`](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs)) with audited built-in protocol adapters implementing [`IModelProtocolAdapter`](./src/DeskMate.Application/Providers/ModelProtocolContracts.cs) and [`IModelSessionClient`](./src/DeskMate.Application/Providers/ModelProtocolContracts.cs) (for example, `mock-guided`, `openai-compatible`, `anthropic-messages`, `google-gemini-rest`, `gemini-live-bidi`, and `ollama-local`). Downloaded providers contain **no executable code**, validate forward-compatibly (unknown future fields are ignored cleanly), cover 90%+ of current and future providers/models, download in kilobytes, and remain unaffected by `.NET` runtime upgrades. See [`./MODEL_IMPLEMENTATION_GUIDE.md`](./MODEL_IMPLEMENTATION_GUIDE.md) for the complete schema table and the full `gemini-3.8-live-extended-thinking` worked example.
 
 Remote catalog `index.json` example:
 
@@ -108,7 +108,7 @@ Remote catalog `index.json` example:
       "id": "example-provider-a",
       "displayName": "Example Provider A",
       "manifestVersion": "1.2.0",
-      "minAppVersion": "1.0.0",
+      "minAppVersion": "0.1.0",
       "protocolAdapter": "openai-compatible",
       "manifestUrl": "https://providers.example.test/providers/example-provider-a.json",
       "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
@@ -124,30 +124,41 @@ Individual provider manifest (`<provider-id>.json`) example:
 
 ```json
 {
+  "schemaVersion": 1,
   "id": "example-provider-a",
   "displayName": "Example Provider A",
+  "manifestVersion": "1.0.0",
+  "minAppVersion": "0.1.0",
   "protocolAdapter": "openai-compatible",
-  "baseUrl": "https://api.example-provider.test/v1",
-  "authHeader": "Authorization",
-  "authScheme": "Bearer",
+  "endpoint": "https://api.example-provider.test/v1",
+  "auth": {
+    "credentialKey": "example-provider-a",
+    "mode": "BearerHeader"
+  },
   "termsUrl": "https://provider.example.test/terms",
+  "summary": "Built-in fictional guided reasoning provider (mock catalog only).",
+  "adapterOptions": {
+    "supportsVisionJsonParts": "true"
+  },
   "models": [
     {
       "id": "example-a-guided",
       "displayName": "Aster Guided",
       "description": "For complex, multi-step tasks where additional reasoning can help.",
       "isRecommended": true,
+      "apiModelPath": "example-a-guided",
       "capabilities": ["Text", "Vision", "Streaming", "Extended reasoning"],
       "supportedExtendedThinkingLevels": ["Low", "Medium", "High"],
-      "defaultExtendedThinkingLevel": "Low"
+      "defaultExtendedThinkingLevel": "Low",
+      "settingDefinitions": []
     }
   ]
 }
 ```
 
-After SHA-256 verification and validation against [`ProviderCatalogEntry`](./src/DeskMate.Domain/MockCatalog.cs), `ProviderOrigin`, `ProviderInstallState`, [`ModelCatalogEntry`](./src/DeskMate.Domain/MockCatalog.cs), and [`ExtendedThinkingLevel`](./src/DeskMate.Domain/MockCatalog.cs), manifests populate `ProviderCatalogEntry` (`Id`, `DisplayName`, `Models`, `ManifestVersion`, `AvailableVersion`, `ProtocolAdapter`, `TermsUrl`, `Summary`, `Origin`, `InstallState`) and `ModelCatalogEntry` (`Id`, `DisplayName`, `Description`, `SupportedExtendedThinkingLevels`, `DefaultExtendedThinkingLevel`, `IsRecommended`, `Capabilities`), served through [`IModelCatalogService`](./src/DeskMate.Application/Catalog/IModelCatalogService.cs).
+After SHA-256 verification and validation against [`ProviderManifest`](./src/DeskMate.Domain/Catalog/ProviderManifestModels.cs), [`ProviderCatalogEntry`](./src/DeskMate.Domain/MockCatalog.cs), `ProviderOrigin`, `ProviderInstallState`, [`ModelCatalogEntry`](./src/DeskMate.Domain/MockCatalog.cs) (`ApiModelPath`, `SettingDefinitions`, `AdapterOptions`), and [`ExtendedThinkingLevel`](./src/DeskMate.Domain/MockCatalog.cs), manifests map once via `ProviderManifest.ToCatalogEntry()` onto `ProviderCatalogEntry`, served through [`IModelCatalogService`](./src/DeskMate.Application/Catalog/IModelCatalogService.cs).
 
-- **Strict credential boundary:** Manifests declare *how* auth headers are formatted (`authHeader`, `authScheme`). Actual API keys are supplied only by the user and persisted strictly in the OS Credential Store—never inside provider manifests, `registry-cache.json`, `settings.json`, or SQLite.
+- **Strict credential boundary:** Manifests declare *how* auth binds to requests via non-secret `auth` (`credentialKey`, `mode`, optional `headerOrParamName`). Actual API keys are supplied only by the user and persisted strictly in the OS Credential Store—never inside provider manifests, `settingDefinitions`, `adapterOptions`, `AppSettings.ModelOptions`, `registry-cache.json`, `settings.json`, or SQLite (`ModelOptionSecurity` and `ProviderManifestValidator` reject secret-like keys).
 - **Disclosure requirement:** Every manifest must provide a valid `termsUrl` and disclosure metadata so `ProviderDisclosureDialog` continues to display recipient, modalities, tier assumptions, and provider terms automatically for downloaded providers without bypassing consent.
 
 ### Tier 2 — Deferred Compiled `.NET` DLL Plugins

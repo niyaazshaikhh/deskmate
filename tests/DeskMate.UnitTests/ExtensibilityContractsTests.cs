@@ -1,0 +1,341 @@
+using System.Text.Json;
+using DeskMate.App;
+using DeskMate.Application;
+using DeskMate.Application.Catalog;
+using DeskMate.Application.Providers;
+using DeskMate.Domain;
+using DeskMate.Domain.Session;
+using Xunit;
+
+namespace DeskMate.UnitTests;
+
+public sealed class ExtensibilityContractsTests
+{
+    private const string Gemini38LiveManifestJson = """
+        {
+          "schemaVersion": 1,
+          "futureRootProperty": { "ignored": true },
+          "id": "google-gemini-live",
+          "displayName": "Google Gemini Live",
+          "manifestVersion": "1.0.0",
+          "minAppVersion": "0.1.0",
+          "protocolAdapter": "gemini-live-bidi",
+          "endpoint": "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent",
+          "auth": {
+            "credentialKey": "google-gemini",
+            "mode": "QueryParam",
+            "headerOrParamName": "key"
+          },
+          "termsUrl": "https://ai.google.dev/gemini-api/terms",
+          "summary": "Bidirectional Gemini Live streaming vision and speech with asynchronous extended reasoning.",
+          "adapterOptions": {
+            "apiVersion": "v1beta",
+            "audioInputSampleRateHz": 16000,
+            "audioOutputSampleRateHz": 24000,
+            "maxScreenFps": 1
+          },
+          "models": [
+            {
+              "id": "gemini-3.8-live-extended-thinking",
+              "futureModelField": "ignored-for-forward-compatibility",
+              "displayName": "Gemini 3.8 Live Extended Thinking",
+              "description": "Multimodal real-time screen and voice assistant with asynchronous background reasoning.",
+              "isRecommended": true,
+              "apiModelPath": "models/gemini-3.8-live-extended-thinking",
+              "capabilities": ["Live audio", "Text + images", "Extended reasoning"],
+              "supportedExtendedThinkingLevels": ["Low", "Medium", "High"],
+              "defaultExtendedThinkingLevel": "Low",
+              "settingDefinitions": [
+                {
+                  "key": "voiceName",
+                  "label": "Voice",
+                  "kind": "Choice",
+                  "defaultValue": "Puck",
+                  "allowedValues": ["Puck", "Charon", "Kore", "Fenrir", "Aoede"],
+                  "description": "Prebuilt spoken voice used by Gemini Live audio responses."
+                }
+              ],
+              "adapterOptions": {
+                "thinkingMapping": "lowercase"
+              }
+            }
+          ]
+        }
+        """;
+
+    private static string CreateTempSettingsPath(out string directory)
+    {
+        directory = Path.Combine(Path.GetTempPath(), "DeskMateExtensibilityTests_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        return Path.Combine(directory, "settings.json");
+    }
+
+    private static void SafeDeleteDirectory(string directory)
+    {
+        try
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+        catch
+        {
+            // Ignore transient cleanup lock in temp folder.
+        }
+    }
+
+    [Fact]
+    public void ProtocolAdapterRegistry_ResolvesCaseInsensitivelyRejectsDuplicatesAndUnknowns()
+    {
+        var registry = new ModelProtocolAdapterRegistry();
+        var mockAdapter = new MockProtocolAdapter();
+        registry.Register(mockAdapter);
+
+        Assert.True(registry.TryResolve("MOCK-GUIDED", out var resolved));
+        Assert.Same(mockAdapter, resolved);
+        Assert.Contains("mock-guided", registry.RegisteredAdapterIds, StringComparer.OrdinalIgnoreCase);
+
+        Assert.Throws<InvalidOperationException>(() => registry.Register(new MockProtocolAdapter("Mock-Guided")));
+        Assert.False(registry.TryResolve("unknown-adapter", out var missing));
+        Assert.Null(missing);
+
+        using var appServices = AppServices.CreateInMemory();
+        Assert.True(appServices.ProtocolAdapterRegistry.TryResolve(MockProtocolAdapter.DefaultAdapterId, out var appMock));
+        Assert.NotNull(appMock);
+    }
+
+    [Fact]
+    public void ManifestValidator_ParsesAndMapsGemini38LiveManifestForwardCompatibly()
+    {
+        var registry = new ModelProtocolAdapterRegistry();
+        registry.Register(new MockProtocolAdapter("gemini-live-bidi"));
+        var validator = new ProviderManifestValidator(registry, defaultAppVersion: "0.1.0");
+
+        var result = validator.ParseAndValidate(Gemini38LiveManifestJson);
+
+        Assert.Empty(result.Errors);
+        Assert.True(result.IsValid);
+        var manifest = Assert.IsType<ProviderManifest>(result.Manifest);
+        Assert.Equal("google-gemini-live", manifest.Id);
+        Assert.Equal(ProviderAuthMode.QueryParam, manifest.Auth.Mode);
+        Assert.Equal("google-gemini", manifest.Auth.CredentialKey);
+        Assert.Equal("key", manifest.Auth.HeaderOrParamName);
+        Assert.Equal("v1beta", manifest.AdapterOptions!["apiVersion"]);
+        Assert.Equal("16000", manifest.AdapterOptions["audioInputSampleRateHz"]);
+
+        var catalogEntry = Assert.IsType<ProviderCatalogEntry>(result.ToCatalogEntry(ProviderOrigin.Registry, ProviderInstallState.Installed));
+        var model = Assert.Single(catalogEntry.Models);
+        Assert.Equal("gemini-3.8-live-extended-thinking", model.Id);
+        Assert.Equal("models/gemini-3.8-live-extended-thinking", model.ApiModelPath);
+        Assert.Equal(ExtendedThinkingLevel.Low, model.DefaultExtendedThinkingLevel);
+        Assert.Equal([ExtendedThinkingLevel.Low, ExtendedThinkingLevel.Medium, ExtendedThinkingLevel.High], model.SupportedExtendedThinkingLevels);
+        var voiceSetting = Assert.Single(model.SettingDefinitions!);
+        Assert.Equal("voiceName", voiceSetting.Key);
+        Assert.Equal(ModelSettingKind.Choice, voiceSetting.Kind);
+        Assert.Equal("Puck", voiceSetting.DefaultValue);
+        Assert.Contains("Fenrir", voiceSetting.AllowedValues!);
+    }
+
+    [Fact]
+    public void ManifestValidator_EnforcesSecuritySemVerThinkingAndAdapterRules()
+    {
+        var registry = new ModelProtocolAdapterRegistry();
+        registry.Register(new MockProtocolAdapter("gemini-live-bidi"));
+        registry.Register(new MockProtocolAdapter("openai-compatible"));
+        registry.Register(new MockProtocolAdapter("ollama-local"));
+        var validator = new ProviderManifestValidator(registry, defaultAppVersion: "0.1.0");
+
+        var badEndpointJson = Gemini38LiveManifestJson.Replace(
+            "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent",
+            "http://api.insecure.example.test/v1");
+        var endpointResult = validator.ParseAndValidate(badEndpointJson);
+        Assert.False(endpointResult.IsValid);
+        Assert.Contains(endpointResult.Errors, e => e.Code == ProviderManifestValidationErrorCode.InsecureEndpoint);
+
+        var localhostOnCloudAdapter = Gemini38LiveManifestJson.Replace(
+            "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent",
+            "http://localhost:11434");
+        Assert.Contains(
+            validator.ParseAndValidate(localhostOnCloudAdapter).Errors,
+            e => e.Code == ProviderManifestValidationErrorCode.InsecureEndpoint);
+
+        var badTermsJson = Gemini38LiveManifestJson.Replace(
+            "https://ai.google.dev/gemini-api/terms",
+            "http://ai.google.dev/gemini-api/terms");
+        Assert.Contains(
+            validator.ParseAndValidate(badTermsJson).Errors,
+            e => e.Code == ProviderManifestValidationErrorCode.InsecureTermsUrl);
+
+        var newerVersionJson = Gemini38LiveManifestJson.Replace(
+            "\"minAppVersion\": \"0.1.0\"",
+            "\"minAppVersion\": \"9.0.0\"");
+        Assert.Contains(
+            validator.ParseAndValidate(newerVersionJson).Errors,
+            e => e.Code == ProviderManifestValidationErrorCode.RequiresAppUpdate);
+
+        var unsupportedAdapterJson = Gemini38LiveManifestJson.Replace(
+            "\"protocolAdapter\": \"gemini-live-bidi\"",
+            "\"protocolAdapter\": \"unknown-future-adapter\"");
+        Assert.Contains(
+            validator.ParseAndValidate(unsupportedAdapterJson).Errors,
+            e => e.Code == ProviderManifestValidationErrorCode.UnsupportedProtocolAdapter);
+
+        var badThinkingJson = Gemini38LiveManifestJson.Replace(
+            "\"supportedExtendedThinkingLevels\": [\"Low\", \"Medium\", \"High\"]",
+            "\"supportedExtendedThinkingLevels\": [\"Medium\", \"High\"]");
+        Assert.Contains(
+            validator.ParseAndValidate(badThinkingJson).Errors,
+            e => e.Code == ProviderManifestValidationErrorCode.InvalidThinkingConfiguration);
+
+        var localOllamaJson = """
+            {
+              "schemaVersion": 1,
+              "id": "ollama-local-provider",
+              "displayName": "Local Ollama",
+              "manifestVersion": "1.0.0",
+              "minAppVersion": "0.1.0",
+              "protocolAdapter": "ollama-local",
+              "endpoint": "http://localhost:11434",
+              "auth": { "credentialKey": "", "mode": "None" },
+              "termsUrl": "https://ollama.com/terms",
+              "summary": "Local Ollama runtime on loopback HTTP.",
+              "models": [
+                {
+                  "id": "llama-vision",
+                  "displayName": "Llama Vision Local",
+                  "description": "On-device vision model.",
+                  "capabilities": ["Local runtime", "Vision"]
+                }
+              ]
+            }
+            """;
+        var localResult = validator.ParseAndValidate(localOllamaJson);
+        Assert.Empty(localResult.Errors);
+        Assert.True(localResult.IsValid);
+    }
+
+    [Fact]
+    public void ModelOptions_RoundTripPersistSafelyStripSecretsAndKeepBackwardCompat()
+    {
+        var registry = new ModelProtocolAdapterRegistry();
+        registry.Register(new MockProtocolAdapter("gemini-live-bidi"));
+        var validator = new ProviderManifestValidator(registry, "0.1.0");
+        var geminiEntry = validator.ParseAndValidate(Gemini38LiveManifestJson)
+            .ToCatalogEntry(ProviderOrigin.BuiltIn, ProviderInstallState.BuiltIn)!;
+        var catalog = new MockModelCatalogService(
+            TimeSpan.Zero,
+            builtInProviders: [geminiEntry, .. MockModelCatalog.Providers],
+            registryProviders: Array.Empty<ProviderCatalogEntry>());
+
+        var filePath = CreateTempSettingsPath(out var tempDir);
+        try
+        {
+            using (var jsonStore = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero, catalog.FindInstalledModel))
+            {
+                var store = new MockUiStateStore(jsonStore, catalog);
+
+                // Default choice setting comes from manifest SettingDefinitions even before user edits.
+                Assert.Equal("Puck", store.GetModelOptions("gemini-3.8-live-extended-thinking")["voiceName"]);
+
+                Assert.Throws<ArgumentException>(() => store.SetModelOption("gemini-3.8-live-extended-thinking", "apiKey", "bad-secret"));
+                Assert.Throws<ArgumentException>(() => store.SetModelOption("gemini-3.8-live-extended-thinking", "token", "bad-token"));
+                Assert.Throws<ArgumentException>(() => store.SetModelOption("gemini-3.8-live-extended-thinking", "password", "bad-pass"));
+
+                store.SetModelOption("gemini-3.8-live-extended-thinking", "voiceName", "Fenrir");
+                store.SetModelOption("gemini-3.8-live-extended-thinking", "maxOutputTokens", "2048");
+
+                // Switching active model preserves other model's saved options.
+                store.SelectModelFromModelPage("example-a-guided", ExtendedThinkingLevel.High);
+                Assert.Equal("Fenrir", store.GetModelOptions("gemini-3.8-live-extended-thinking")["voiceName"]);
+                Assert.Equal("2048", store.GetModelOptions("gemini-3.8-live-extended-thinking")["maxOutputTokens"]);
+            }
+
+            using (var reloadJson = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero, catalog.FindInstalledModel))
+            {
+                var reloaded = new MockUiStateStore(reloadJson, catalog);
+                Assert.Equal("example-a-guided", reloaded.Settings.SelectedModelId);
+                Assert.Equal("Fenrir", reloaded.GetModelOptions("gemini-3.8-live-extended-thinking")["voiceName"]);
+                Assert.Equal("2048", reloaded.GetModelOptions("gemini-3.8-live-extended-thinking")["maxOutputTokens"]);
+            }
+
+            // Inject secret-like keys on disk and confirm load strips them while retaining valid options.
+            var tampered = JsonSerializer.Deserialize<Dictionary<string, object>>(File.ReadAllText(filePath))!;
+            tampered["modelOptions"] = new Dictionary<string, Dictionary<string, string>>
+            {
+                ["gemini-3.8-live-extended-thinking"] = new()
+                {
+                    ["voiceName"] = "Kore",
+                    ["apiKey"] = "AIzaShouldBeStripped",
+                    ["access_token"] = "BearerShouldBeStripped"
+                }
+            };
+            tampered.Remove("ModelOptions");
+            File.WriteAllText(filePath, JsonSerializer.Serialize(tampered));
+
+            using (var strictReload = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero, catalog.FindInstalledModel))
+            {
+                var loaded = strictReload.Load()!;
+                var loadedOpts = loaded.Settings.ModelOptions!["gemini-3.8-live-extended-thinking"];
+                Assert.Equal("Kore", loadedOpts["voiceName"]);
+                Assert.False(loadedOpts.ContainsKey("apiKey"));
+                Assert.False(loadedOpts.ContainsKey("access_token"));
+            }
+
+            // Legacy settings.json without ModelOptions/modelOptions loads cleanly with ModelOptions == null.
+            File.WriteAllText(filePath, """{ "SchemaVersion": 1, "Theme": "Dark" }""");
+            using (var legacyStore = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero, catalog.FindInstalledModel))
+            {
+                var loadedLegacy = legacyStore.Load()!;
+                Assert.Equal(AppearanceTheme.Dark, loadedLegacy.Settings.Theme);
+                Assert.Null(loadedLegacy.Settings.ModelOptions);
+            }
+        }
+        finally
+        {
+            SafeDeleteDirectory(tempDir);
+        }
+    }
+
+    [Fact]
+    public async Task MockProtocolAdapter_StreamsExpectedStatusAndTextEventsAndDisposesCleanly()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var adapter = new MockProtocolAdapter();
+        var provider = MockModelCatalog.Providers[0];
+        var model = provider.Models[0];
+
+        Assert.True(adapter.CanHandle(provider with { ProtocolAdapter = "mock-guided" }, model));
+        await using var client = adapter.CreateSessionClient();
+
+        var startRequest = new ModelSessionStartRequest(
+            Provider: provider with { ProtocolAdapter = "mock-guided" },
+            Model: model,
+            CredentialSecret: null,
+            ThinkingLevel: ExtendedThinkingLevel.High,
+            MicrophoneEnabled: false,
+            ModelOptions: new Dictionary<string, string> { ["voiceName"] = "Puck" });
+
+        await client.ConnectAsync(startRequest, ct);
+        await client.SendScreenFrameAsync(new byte[] { 1, 2, 3, 4 }, "image/jpeg", ct);
+        await client.SendAudioChunkAsync(new byte[] { 5, 6 }, 16000, ct);
+        await client.SendTextAsync("Explain the highlighted error.", interruptActiveGeneration: false, ct);
+        await client.DisconnectAsync(ct);
+
+        var received = new List<ModelSessionEvent>();
+        await foreach (var ev in client.ReceiveEventsAsync(ct))
+        {
+            received.Add(ev);
+        }
+
+        Assert.Collection(
+            received,
+            ev => Assert.Equal(ModelInteractionStatus.Idle, Assert.IsType<ModelInteractionStatusEvent>(ev).Status),
+            ev => Assert.Equal(ModelInteractionStatus.InProgress, Assert.IsType<ModelInteractionStatusEvent>(ev).Status),
+            ev => Assert.True(Assert.IsType<ModelTextDeltaEvent>(ev).IsThoughtSummary),
+            ev => Assert.False(Assert.IsType<ModelTextDeltaEvent>(ev).IsThoughtSummary),
+            ev => Assert.IsType<ModelTurnCompletedEvent>(ev),
+            ev => Assert.Equal(ModelInteractionStatus.Idle, Assert.IsType<ModelInteractionStatusEvent>(ev).Status));
+        Assert.Equal(ModelInteractionStatus.Idle, client.InteractionStatus);
+    }
+}

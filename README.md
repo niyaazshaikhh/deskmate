@@ -32,7 +32,7 @@ dotnet test DeskMate.sln -c Release
 dotnet run --project src/DeskMate.App/DeskMate.App.csproj
 ```
 
-- **Launches the mock-only Avalonia shell** (`303` passing Release tests: `275` across `18` files in `tests/DeskMate.UnitTests` plus `28` headless UI smoke & layout tests in `tests/DeskMate.UiTests`).
+- **Launches the mock-only Avalonia shell** (`308` passing Release tests: `280` across `19` files in `tests/DeskMate.UnitTests` plus `28` headless UI smoke & layout tests in `tests/DeskMate.UiTests`).
 - Debug-only mock state switchers and preview shortcuts (`Ctrl+Shift+F12` installer preview, `Ctrl+Shift+F11` tray preview) are compiled behind `#if DEBUG` and omitted from `Release` builds.
 - Note: [`./live_desktop.py`](./live_desktop.py) is an unverified standalone prototype kept only for historical context; it is not the production `.NET` application or approved architecture.
 
@@ -43,13 +43,13 @@ dotnet run --project src/DeskMate.App/DeskMate.App.csproj
 ```text
 deskmate/
 ├── src/
-│   ├── DeskMate.Domain/         OS-agnostic models (Settings, History, Session, MockCatalog, Updates)
-│   ├── DeskMate.Application/    Ports (IUpdateCheckService, IModelCatalogService, IUserPreferencesStore, IGlobalHotkeyService, IWindowPickerService),
-│   │                            MockUiStateStore (InstalledModels & valid default fallback), MockSessionCoordinator, NavigationHistory
+│   ├── DeskMate.Domain/         OS-agnostic models (Settings, History, Session, MockCatalog, Catalog manifests, Updates)
+│   ├── DeskMate.Application/    Ports (IUpdateCheckService, IModelCatalogService, IModelProtocolAdapterRegistry, IUserPreferencesStore, IGlobalHotkeyService, IWindowPickerService),
+│   │                            ProviderManifestValidator, MockProtocolAdapter, MockUiStateStore (InstalledModels, ModelOptions & fallback), MockSessionCoordinator
 │   └── DeskMate.App/            Avalonia 12.2 UI shell, AppServices composition root, Capture/ (WindowsWindowPickerService),
 │                                Hotkeys/ (WindowsGlobalHotkeyService), 6 primary views, 6 modals (incl. WindowPickerDialog), Motion/, previews
 ├── tests/
-│   ├── DeskMate.UnitTests/      xUnit v3 + Microsoft Testing Platform suite (275 tests across 18 files)
+│   ├── DeskMate.UnitTests/      xUnit v3 + Microsoft Testing Platform suite (280 tests across 19 files)
 │   └── DeskMate.UiTests/        Avalonia.Headless.XUnit UI smoke & layout tests (28 tests)
 ├── RESOURCES/                   Supplied DeskMate marks, Inter OFL fonts, refined SVGs & UI sketches
 ├── .github/                     Windows CI workflow, issue forms, and pull request template

@@ -8,7 +8,7 @@ public enum ExtendedThinkingLevel
     High
 }
 
-/// <summary>A fictional, deterministic model entry used by Phase 2 UI mocks.</summary>
+/// <summary>A catalog model entry supporting built-in mocks and modular declarative manifests.</summary>
 public sealed record ModelCatalogEntry(
     string Id,
     string DisplayName,
@@ -16,7 +16,10 @@ public sealed record ModelCatalogEntry(
     IReadOnlyList<ExtendedThinkingLevel> SupportedExtendedThinkingLevels,
     ExtendedThinkingLevel? DefaultExtendedThinkingLevel,
     bool IsRecommended = false,
-    IReadOnlyList<string>? Capabilities = null)
+    IReadOnlyList<string>? Capabilities = null,
+    string? ApiModelPath = null,
+    IReadOnlyList<ModelSettingDefinition>? SettingDefinitions = null,
+    IReadOnlyDictionary<string, string>? AdapterOptions = null)
 {
     public bool SupportsExtendedThinking => SupportedExtendedThinkingLevels.Count > 0;
 }
@@ -49,7 +52,10 @@ public sealed record ProviderCatalogEntry(
     string? TermsUrl = null,
     string? Summary = null,
     ProviderOrigin Origin = ProviderOrigin.BuiltIn,
-    ProviderInstallState InstallState = ProviderInstallState.BuiltIn)
+    ProviderInstallState InstallState = ProviderInstallState.BuiltIn,
+    string? Endpoint = null,
+    ProviderAuthContract? Auth = null,
+    IReadOnlyDictionary<string, string>? AdapterOptions = null)
 {
     public bool IsInstalled =>
         InstallState is ProviderInstallState.BuiltIn or ProviderInstallState.Installed or ProviderInstallState.UpdateAvailable;

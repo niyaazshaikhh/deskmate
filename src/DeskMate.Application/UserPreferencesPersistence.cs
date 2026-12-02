@@ -336,7 +336,26 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
                 : null,
             MainWindowPlacement: state.MainWindowPlacement is { } placement
                 ? new WindowPlacementWireDto(placement.X, placement.Y, placement.Width, placement.Height)
-                : null);
+                : null,
+            ModelOptions: ToWireModelOptions(settings.ModelOptions));
+    }
+
+    private static Dictionary<string, Dictionary<string, string>>? ToWireModelOptions(
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? modelOptions)
+    {
+        var sanitized = ModelOptionSecurity.SanitizeModelOptions(modelOptions);
+        if (sanitized is null || sanitized.Count == 0)
+        {
+            return null;
+        }
+
+        var result = new Dictionary<string, Dictionary<string, string>>(sanitized.Count, StringComparer.Ordinal);
+        foreach (var (modelId, options) in sanitized)
+        {
+            result[modelId] = new Dictionary<string, string>(options, StringComparer.Ordinal);
+        }
+
+        return result;
     }
 
     private PersistedUserState SanitizeLoadedDocument(JsonElement root)
@@ -377,6 +396,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
             ? new OverlaySizePercent(rawSize)
             : defaults.SessionIconSize;
         var color = ReadOptionalEnum<OverlayIconColor>(root, "SessionIconColor") ?? defaults.SessionIconColor;
+        var modelOptions = ReadModelOptions(root);
 
         var settings = new AppSettings
         {
@@ -388,7 +408,8 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
             Shortcut = shortcut,
             SessionIconOpacity = opacity,
             SessionIconSize = size,
-            SessionIconColor = color
+            SessionIconColor = color,
+            ModelOptions = modelOptions
         };
 
         return new PersistedUserState
@@ -522,6 +543,61 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
         return new WindowPlacement(x.Value, y.Value, width, height);
     }
 
+    private static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReadModelOptions(JsonElement root)
+    {
+        JsonElement optionsProp;
+        if (!root.TryGetProperty("ModelOptions", out optionsProp) &&
+            !root.TryGetProperty("modelOptions", out optionsProp))
+        {
+            return null;
+        }
+
+        if (optionsProp.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        var parsed = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
+        foreach (var modelEntry in optionsProp.EnumerateObject())
+        {
+            if (string.IsNullOrWhiteSpace(modelEntry.Name) || modelEntry.Value.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            var modelValues = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var optionEntry in modelEntry.Value.EnumerateObject())
+            {
+                if (string.IsNullOrWhiteSpace(optionEntry.Name) ||
+                    ModelOptionSecurity.IsForbiddenSecretKey(optionEntry.Name))
+                {
+                    continue;
+                }
+
+                string? value = optionEntry.Value.ValueKind switch
+                {
+                    JsonValueKind.String => optionEntry.Value.GetString(),
+                    JsonValueKind.True => "true",
+                    JsonValueKind.False => "false",
+                    JsonValueKind.Number => optionEntry.Value.GetRawText(),
+                    _ => null
+                };
+
+                if (value is not null)
+                {
+                    modelValues[optionEntry.Name.Trim()] = value;
+                }
+            }
+
+            if (modelValues.Count > 0)
+            {
+                parsed[modelEntry.Name.Trim()] = modelValues;
+            }
+        }
+
+        return ModelOptionSecurity.SanitizeModelOptions(parsed);
+    }
+
     private sealed record OverlayPositionWireDto(int X, int Y);
 
     private sealed record WindowPlacementWireDto(int X, int Y, double Width, double Height);
@@ -538,5 +614,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
         int SessionIconSize,
         string SessionIconColor,
         OverlayPositionWireDto? SessionOverlayPosition,
-        WindowPlacementWireDto? MainWindowPlacement);
+        WindowPlacementWireDto? MainWindowPlacement,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        Dictionary<string, Dictionary<string, string>>? ModelOptions = null);
 }
