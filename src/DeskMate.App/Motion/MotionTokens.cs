@@ -30,9 +30,6 @@ public static class MotionTokens
     /// <summary>Hover color/border response and popup fade/settle duration (110ms).</summary>
     public static readonly TimeSpan MicroHover = TimeSpan.FromMilliseconds(110);
 
-    /// <summary>Window minimize exit duration (110ms).</summary>
-    public static readonly TimeSpan WindowExit = TimeSpan.FromMilliseconds(110);
-
     /// <summary>Menu, ComboBox dropdown, and ToolTip enter duration (115ms).</summary>
     public static readonly TimeSpan PopupEnter = TimeSpan.FromMilliseconds(115);
 
@@ -54,9 +51,6 @@ public static class MotionTokens
     /// <summary>Modal dialog enter duration (140ms).</summary>
     public static readonly TimeSpan DialogEnter = TimeSpan.FromMilliseconds(140);
 
-    /// <summary>Main window open and restore duration (150ms).</summary>
-    public static readonly TimeSpan WindowEnter = TimeSpan.FromMilliseconds(150);
-
     /// <summary>Contextual inline panel and inspector enter duration (150ms).</summary>
     public static readonly TimeSpan PanelEnter = TimeSpan.FromMilliseconds(150);
 
@@ -68,15 +62,6 @@ public static class MotionTokens
 
     /// <summary>Subtle upward pixel travel used on header section switches.</summary>
     public const double SectionSwitchOffsetY = 4d;
-
-    /// <summary>GPU-composited transform preset for main window enter/restore.</summary>
-    public const string WindowEnterFromTransform = "scale(0.985) translateY(4px)";
-
-    /// <summary>GPU-composited transform preset for main window minimize exit.</summary>
-    public const string WindowMinimizeToTransform = "scale(0.975) translateY(8px)";
-
-    /// <summary>GPU-composited transform preset for main window hide/close exit.</summary>
-    public const string WindowCloseToTransform = "scale(0.98) translateY(4px)";
 
     /// <summary>GPU-composited transform preset for dialog enter.</summary>
     public const string DialogEnterFromTransform = "scale(0.96) translateY(6px)";

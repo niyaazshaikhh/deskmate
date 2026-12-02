@@ -25,6 +25,7 @@ using DeskMate.App.Views.Installer;
 using DeskMate.App.Views.Overlay;
 using DeskMate.App.Views.Previews;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace DeskMate.App;
 
@@ -43,16 +44,12 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _modalDimCts;
     private CancellationTokenSource? _pageTransitionCts;
     private ResponsiveState _responsiveState;
-    private WindowState _lastWindowState = WindowState.Normal;
     private SessionShortcut _lastAppliedHotkey;
     private bool _isShellInitialized;
-    private bool _hasAnimatedInitialOpen;
     private bool _modalDimTargetVisible;
     private bool _exitConfirmed;
     private bool _forceApplicationShutdown;
     private bool _isExitConfirmationInProgress;
-    private bool _allowAnimatedHide;
-    private bool _allowAnimatedClose;
     private bool _isWindowClosed;
     private bool _hotkeyReleased;
 
@@ -90,6 +87,7 @@ public partial class MainWindow : Window
         _mockState = _services.SharedState;
         InitializeComponent();
         DeskMateWindowIcon.Apply(this);
+        NativeWindowsChrome.Configure(this);
         KeyboardNavigation.SetTabNavigation(Header, KeyboardNavigationMode.Local);
         KeyboardNavigation.SetTabNavigation(PageContent, KeyboardNavigationMode.Local);
         _navigationHistory.Navigate("Home");
@@ -290,42 +288,21 @@ public partial class MainWindow : Window
 
     private void OnMainWindowOpened(object? sender, EventArgs e)
     {
+        NativeWindowsChrome.ApplyRoundedCorners(this);
         EnsureWithinCurrentWorkArea();
         Classes.Set("window-inactive", !IsActive);
         PersistMainWindowPlacementIfNormal();
-        _lastWindowState = WindowState;
         UpdateShellForegroundState();
-        if (!_hasAnimatedInitialOpen)
-        {
-            _hasAnimatedInitialOpen = true;
-            _ = WindowMotion.AnimateEnterAsync(
-                ShellVisualRoot,
-                MotionTokens.WindowEnter,
-                MotionTokens.WindowEnterFromTransform);
-        }
     }
 
     private void OnMainWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property != WindowStateProperty || e.NewValue is not WindowState newState)
+        if (e.Property != WindowStateProperty)
         {
             return;
         }
 
-        var previousState = _lastWindowState;
-        _lastWindowState = newState;
         UpdateShellForegroundState();
-        if (!_isWindowClosed &&
-            previousState == WindowState.Minimized &&
-            newState != WindowState.Minimized &&
-            IsVisible)
-        {
-            WindowMotion.ResetIdentity(ShellVisualRoot);
-            _ = WindowMotion.AnimateEnterAsync(
-                ShellVisualRoot,
-                MotionTokens.WindowEnter,
-                MotionTokens.WindowEnterFromTransform);
-        }
     }
 
     private void UpdateShellForegroundState()
@@ -844,24 +821,15 @@ public partial class MainWindow : Window
         };
     }
 
-    private async void OnMinimizeClick(object? sender, RoutedEventArgs e)
+    private void OnMinimizeClick(object? sender, RoutedEventArgs e)
     {
-        if (_isWindowClosed || WindowState == WindowState.Minimized || WindowMotion.IsExitRunning(ShellVisualRoot))
+        if (_isWindowClosed || WindowState == WindowState.Minimized)
         {
             return;
         }
 
-        var completed = await WindowMotion.AnimateExitAsync(
-            ShellVisualRoot,
-            MotionTokens.WindowExit,
-            MotionTokens.WindowMinimizeToTransform);
-        if (!completed || _isWindowClosed)
-        {
-            return;
-        }
-
+        // Delegate minimize transition directly to native Windows DWM chrome.
         WindowState = WindowState.Minimized;
-        WindowMotion.ResetIdentity(ShellVisualRoot);
     }
 
     private void OnHomeSessionStateChanged(object? sender, EventArgs e) =>
@@ -870,63 +838,6 @@ public partial class MainWindow : Window
     private void OnCloseClick(object? sender, RoutedEventArgs e)
     {
         Close();
-    }
-
-    private async Task AnimateHideToTrayAsync()
-    {
-        if (_isWindowClosed || WindowMotion.IsExitRunning(ShellVisualRoot))
-        {
-            return;
-        }
-
-        var completed = await WindowMotion.AnimateExitAsync(
-            ShellVisualRoot,
-            MotionTokens.ExitFast,
-            MotionTokens.WindowCloseToTransform);
-        if (!completed || _isWindowClosed)
-        {
-            return;
-        }
-
-        _allowAnimatedHide = true;
-        try
-        {
-            Hide();
-            UpdateShellForegroundState();
-            WindowMotion.ResetIdentity(ShellVisualRoot);
-        }
-        finally
-        {
-            _allowAnimatedHide = false;
-        }
-    }
-
-    private async Task AnimateFinalCloseAsync()
-    {
-        if (_isWindowClosed || WindowMotion.IsExitRunning(ShellVisualRoot))
-        {
-            return;
-        }
-
-        CancelPendingToast();
-        var completed = await WindowMotion.AnimateExitAsync(
-            ShellVisualRoot,
-            MotionTokens.ExitFast,
-            MotionTokens.WindowCloseToTransform);
-        if (!completed || _isWindowClosed)
-        {
-            return;
-        }
-
-        _allowAnimatedClose = true;
-        try
-        {
-            Close();
-        }
-        finally
-        {
-            _allowAnimatedClose = false;
-        }
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)
@@ -953,25 +864,9 @@ public partial class MainWindow : Window
 
             case MainWindowCloseDisposition.HideToBackground:
                 e.Cancel = true;
-                if (_allowAnimatedHide || MotionPolicy.ShouldSuppressTransitions())
-                {
-                    Hide();
-                    UpdateShellForegroundState();
-                    WindowMotion.ResetIdentity(ShellVisualRoot);
-                }
-                else
-                {
-                    _ = AnimateHideToTrayAsync();
-                }
-
+                Hide();
+                UpdateShellForegroundState();
                 return;
-        }
-
-        if (!isAppOrOsShutdown && !_allowAnimatedClose && !MotionPolicy.ShouldSuppressTransitions())
-        {
-            e.Cancel = true;
-            _ = AnimateFinalCloseAsync();
-            return;
         }
 
         if (PageContent.Content is SettingsView currentSettingsView)
@@ -1000,7 +895,6 @@ public partial class MainWindow : Window
         CancelPendingModalDim();
         CancelPendingToast();
         CancelPendingPageTransition();
-        WindowMotion.CancelInFlight(ShellVisualRoot);
 
         Activated -= OnMainWindowActivated;
         Deactivated -= OnMainWindowDeactivated;
@@ -1049,8 +943,6 @@ public partial class MainWindow : Window
 
         var wasHidden = !IsVisible;
         var wasMinimized = WindowState == WindowState.Minimized;
-        WindowMotion.CancelInFlight(ShellVisualRoot);
-        WindowMotion.ResetIdentity(ShellVisualRoot);
 
         if (wasHidden)
         {
@@ -1065,13 +957,6 @@ public partial class MainWindow : Window
         UpdateShellForegroundState();
         EnsureWithinCurrentWorkArea();
         Activate();
-        if (wasHidden && !wasMinimized)
-        {
-            _ = WindowMotion.AnimateEnterAsync(
-                ShellVisualRoot,
-                MotionTokens.WindowEnter,
-                MotionTokens.WindowEnterFromTransform);
-        }
 
         var activeOwnedDialog = OwnedWindows.LastOrDefault(owned => owned.IsVisible);
         activeOwnedDialog?.Activate();
@@ -1754,4 +1639,52 @@ public static class WindowSizing
                windowBottom > workAreaY &&
                y < areaBottom;
     }
+}
+
+/// <summary>
+/// Configures native Windows DWM taskbar/caption/minimize styles and rounded corners for the borderless extended-client main shell.
+/// </summary>
+public static class NativeWindowsChrome
+{
+    private const uint WsMinimizeBox = 0x00020000u;
+    private const uint WsSysMenu = 0x00080000u;
+    private const uint WsCaption = 0x00C00000u;
+    private const uint DwmwaWindowCornerPreference = 33u;
+    private const int DwmwcpRound = 2;
+
+    public static void Configure(Window window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Preserve WS_CAPTION | WS_MINIMIZEBOX for native DWM open/minimize/taskbar animations while keeping WS_SYSMENU unset so OS caption buttons never appear.
+        Win32Properties.AddWindowStylesCallback(window, ApplyTaskbarChromeStyles);
+    }
+
+    public static void ApplyRoundedCorners(Window window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var hwnd = window.TryGetPlatformHandle()?.Handle ?? 0;
+        if (hwnd == 0)
+        {
+            return;
+        }
+
+        var preference = DwmwcpRound;
+        _ = DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, ref preference, sizeof(int));
+    }
+
+    public static (uint style, uint exStyle) ApplyTaskbarChromeStyles(uint style, uint exStyle) =>
+        ((style | WsCaption | WsMinimizeBox) & ~WsSysMenu, exStyle);
+
+    [DllImport("dwmapi.dll", ExactSpelling = true)]
+    private static extern int DwmSetWindowAttribute(nint hwnd, uint dwAttribute, ref int pvAttribute, int cbAttribute);
 }

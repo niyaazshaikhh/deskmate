@@ -19,7 +19,6 @@ public sealed class MotionTests
             MotionTokens.OverlayExit,
             MotionTokens.ExitFast,
             MotionTokens.MicroHover,
-            MotionTokens.WindowExit,
             MotionTokens.PopupEnter,
             MotionTokens.CardHover,
             MotionTokens.DimEnter,
@@ -27,7 +26,6 @@ public sealed class MotionTests
             MotionTokens.OverlayEnter,
             MotionTokens.SectionSwitch,
             MotionTokens.DialogEnter,
-            MotionTokens.WindowEnter,
             MotionTokens.PanelEnter,
             MotionTokens.ToastFade
         ];
@@ -54,7 +52,7 @@ public sealed class MotionTests
 
         Assert.False(suppressed);
         Assert.True(MotionPolicy.AreTransitionsEnabled(suppressed));
-        Assert.Equal(MotionTokens.WindowEnter, MotionPolicy.ResolveDuration(MotionTokens.WindowEnter, suppressed));
+        Assert.Equal(MotionTokens.DialogEnter, MotionPolicy.ResolveDuration(MotionTokens.DialogEnter, suppressed));
     }
 
     [Fact]
@@ -67,7 +65,7 @@ public sealed class MotionTests
             isHeadless: false);
         Assert.True(disabled);
         Assert.False(MotionPolicy.AreTransitionsEnabled(disabled));
-        Assert.Equal(TimeSpan.Zero, MotionPolicy.ResolveDuration(MotionTokens.WindowEnter, disabled));
+        Assert.Equal(TimeSpan.Zero, MotionPolicy.ResolveDuration(MotionTokens.DialogEnter, disabled));
 
         var headless = MotionPolicy.ShouldSuppressTransitions(
             isWindows: true,
@@ -152,13 +150,13 @@ public sealed class MotionTests
         var visual = new Border
         {
             Opacity = 0.2,
-            RenderTransform = TransformOperations.Parse(MotionTokens.WindowEnterFromTransform)
+            RenderTransform = TransformOperations.Parse(MotionTokens.DialogEnterFromTransform)
         };
 
         var entered = await WindowMotion.AnimateEnterAsync(
             visual,
-            MotionTokens.WindowEnter,
-            MotionTokens.WindowEnterFromTransform,
+            MotionTokens.DialogEnter,
+            MotionTokens.DialogEnterFromTransform,
             reducedMotionOverride: true);
 
         Assert.True(entered);
@@ -169,7 +167,7 @@ public sealed class MotionTests
         var exited = await WindowMotion.AnimateExitAsync(
             visual,
             MotionTokens.ExitFast,
-            MotionTokens.WindowCloseToTransform,
+            MotionTokens.DialogExitToTransform,
             reducedMotionOverride: true);
 
         Assert.True(exited);
@@ -254,7 +252,7 @@ public sealed class MotionTests
         var firstExitTask = WindowMotion.AnimateExitAsync(
             visual,
             TimeSpan.FromMilliseconds(120),
-            MotionTokens.WindowCloseToTransform,
+            MotionTokens.DialogExitToTransform,
             reducedMotionOverride: false);
 
         Assert.True(WindowMotion.IsExitRunning(visual));
@@ -262,7 +260,7 @@ public sealed class MotionTests
         var duplicateExit = await WindowMotion.AnimateExitAsync(
             visual,
             TimeSpan.FromMilliseconds(120),
-            MotionTokens.WindowCloseToTransform,
+            MotionTokens.DialogExitToTransform,
             reducedMotionOverride: false);
         Assert.False(duplicateExit);
 
@@ -275,5 +273,20 @@ public sealed class MotionTests
         var firstExitResult = await firstExitTask;
         Assert.False(firstExitResult);
         Assert.False(WindowMotion.IsExitRunning(visual));
+    }
+
+    [Fact]
+    public void NativeWindowsChrome_ApplyTaskbarChromeStyles_SetsCaptionAndMinimizeBoxWithoutSysMenu()
+    {
+        const uint borderOnlyBaseStyle = 0x16860000u; // WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_BORDER | WS_THICKFRAME | WS_MINIMIZEBOX
+        const uint exStyle = 0x00240100u;
+
+        var (updatedStyle, updatedExStyle) = NativeWindowsChrome.ApplyTaskbarChromeStyles(borderOnlyBaseStyle, exStyle);
+
+        Assert.Equal(exStyle, updatedExStyle);
+        Assert.True((updatedStyle & 0x00C00000u) == 0x00C00000u); // WS_CAPTION intact
+        Assert.True((updatedStyle & 0x00020000u) == 0x00020000u); // WS_MINIMIZEBOX intact
+        Assert.True((updatedStyle & 0x00040000u) == 0x00040000u); // WS_THICKFRAME preserved
+        Assert.False((updatedStyle & 0x00080000u) != 0); // WS_SYSMENU kept off so OS caption buttons never appear
     }
 }

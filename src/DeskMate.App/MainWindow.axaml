@@ -16,17 +16,14 @@
         CanResize="True"
         CanMaximize="False"
         UseLayoutRounding="True"
-        WindowDecorations="None"
-        Background="Transparent">
+        WindowDecorations="BorderOnly"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="0"
+        Background="{DynamicResource WindowSurfaceBrush}">
     <Grid>
-      <Grid x:Name="ShellVisualRoot" RenderTransformOrigin="50%,50%">
-       <Border x:Name="WindowShadowBorder" Margin="8" Background="Transparent" BoxShadow="0 4 14 0 #2A000000">
+      <Grid x:Name="ShellVisualRoot">
        <Border x:Name="WindowFrame"
-               CornerRadius="18"
-               BorderThickness="1"
-               BorderBrush="{DynamicResource BorderBrush}"
-               Background="{DynamicResource WindowSurfaceBrush}"
-               ClipToBounds="True">
+               Background="{DynamicResource WindowSurfaceBrush}">
         <Grid RowDefinitions="56,*">
             <Grid x:Name="Header"
                   Grid.Row="0"
@@ -147,11 +144,8 @@
             </Border>
         </Grid>
        </Border>
-      </Border>
 
        <Border x:Name="ModalDimOverlay"
-               Margin="8"
-               CornerRadius="18"
                Background="#52000000"
                Opacity="0"
                IsVisible="False"
@@ -194,9 +188,6 @@
         </Style>
         <Style Selector="Window.compact-width TextBlock#HeaderTitle">
             <Setter Property="Margin" Value="20,0,0,0" />
-        </Style>
-        <Style Selector="Window.window-inactive Border#WindowShadowBorder">
-            <Setter Property="BoxShadow" Value="0 2 8 0 #14000000" />
         </Style>
         <Style Selector="Window.window-inactive TextBlock#HeaderTitle">
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />

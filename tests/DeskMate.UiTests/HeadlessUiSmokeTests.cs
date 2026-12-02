@@ -724,9 +724,23 @@ public sealed class HeadlessUiSmokeTests
             window.Show();
             Dispatcher.UIThread.RunJobs();
 
+            Assert.Equal(WindowDecorations.BorderOnly, window.WindowDecorations);
+            Assert.True(window.ExtendClientAreaToDecorationsHint);
+            Assert.Equal(0d, window.ExtendClientAreaTitleBarHeightHint);
+            Assert.False(window.CanMaximize);
+            Assert.Null(window.FindControl<Border>("WindowShadowBorder"));
+
             var shellRoot = window.FindControl<Grid>("ShellVisualRoot")!;
-            window.WindowState = WindowState.Minimized;
+            Assert.Equal(1d, shellRoot.Opacity);
+            Assert.Null(shellRoot.RenderTransform);
+
+            var minimizeButton = window.FindControl<Button>("MinimizeCaptionButton")!;
+            minimizeButton.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
+            Assert.Equal(WindowState.Minimized, window.WindowState);
+            Assert.Equal(1d, shellRoot.Opacity);
+            Assert.Null(shellRoot.RenderTransform);
+
             window.WindowState = WindowState.Normal;
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(1d, shellRoot.Opacity);
@@ -776,34 +790,34 @@ public sealed class HeadlessUiSmokeTests
             window.Show();
             Dispatcher.UIThread.RunJobs();
 
-            var shellRoot = window.FindControl<Grid>("ShellVisualRoot")!;
+            var motionTarget = new Border();
             var exitTask = WindowMotion.AnimateExitAsync(
-                shellRoot,
-                MotionTokens.WindowExit,
-                MotionTokens.WindowMinimizeToTransform,
+                motionTarget,
+                MotionTokens.DialogExit,
+                MotionTokens.DialogExitToTransform,
                 reducedMotionOverride: false);
 
-            Assert.True(WindowMotion.IsExitRunning(shellRoot));
+            Assert.True(WindowMotion.IsExitRunning(motionTarget));
 
             var duplicateExit = await WindowMotion.AnimateExitAsync(
-                shellRoot,
-                MotionTokens.WindowExit,
-                MotionTokens.WindowMinimizeToTransform,
+                motionTarget,
+                MotionTokens.DialogExit,
+                MotionTokens.DialogExitToTransform,
                 reducedMotionOverride: false);
             Assert.False(duplicateExit);
 
             var enterTask = WindowMotion.AnimateEnterAsync(
-                shellRoot,
-                MotionTokens.WindowEnter,
-                MotionTokens.WindowEnterFromTransform,
+                motionTarget,
+                MotionTokens.DialogEnter,
+                MotionTokens.DialogEnterFromTransform,
                 reducedMotionOverride: false);
             Dispatcher.UIThread.RunJobs();
 
             Assert.False(await exitTask);
             Assert.True(await enterTask);
-            Assert.False(WindowMotion.IsExitRunning(shellRoot));
-            Assert.Equal(1d, shellRoot.Opacity);
-            Assert.Null(shellRoot.RenderTransform);
+            Assert.False(WindowMotion.IsExitRunning(motionTarget));
+            Assert.Equal(1d, motionTarget.Opacity);
+            Assert.Null(motionTarget.RenderTransform);
         }
         finally
         {
