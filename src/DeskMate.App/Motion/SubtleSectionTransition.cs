@@ -67,9 +67,33 @@ public sealed class SubtleSectionTransition : IPageTransition
             to.RenderTransform = toStartTransform;
         }
 
+        var completed = 0;
+
+        void FinishOnce()
+        {
+            if (Interlocked.Exchange(ref completed, 1) != 0)
+            {
+                return;
+            }
+
+            if (Dispatcher.UIThread.CheckAccess())
+            {
+                ResetVisual(from, visible: false);
+                ResetVisual(to, visible: true);
+            }
+            else
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    ResetVisual(from, visible: false);
+                    ResetVisual(to, visible: true);
+                }, DispatcherPriority.Send);
+            }
+        }
+
         void StartCompositorTransitions()
         {
-            if (cancellationToken.IsCancellationRequested)
+            if (Volatile.Read(ref completed) != 0 || cancellationToken.IsCancellationRequested)
             {
                 return;
             }
@@ -110,22 +134,7 @@ public sealed class SubtleSectionTransition : IPageTransition
             }
         }
 
-        using var cancellationRegistration = cancellationToken.Register(() =>
-        {
-            if (Dispatcher.UIThread.CheckAccess())
-            {
-                ResetVisual(from, visible: false);
-                ResetVisual(to, visible: true);
-            }
-            else
-            {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    ResetVisual(from, visible: false);
-                    ResetVisual(to, visible: true);
-                }, DispatcherPriority.Send);
-            }
-        });
+        using var cancellationRegistration = cancellationToken.Register(FinishOnce);
 
         Dispatcher.UIThread.Post(StartCompositorTransitions, DispatcherPriority.Render);
 
@@ -135,11 +144,11 @@ public sealed class SubtleSectionTransition : IPageTransition
         }
         catch (OperationCanceledException)
         {
+            FinishOnce();
             return;
         }
 
-        ResetVisual(from, visible: false);
-        ResetVisual(to, visible: true);
+        FinishOnce();
     }
 
     private static void ClearTransitions(Visual? visual)
@@ -160,6 +169,7 @@ public sealed class SubtleSectionTransition : IPageTransition
         ClearTransitions(visual);
         visual.Opacity = 1d;
         visual.RenderTransform = null;
+        visual.RenderTransformOrigin = RelativePoint.Center;
         if (visible)
         {
             visual.IsVisible = true;

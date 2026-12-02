@@ -32,7 +32,7 @@ dotnet test DeskMate.sln -c Release
 dotnet run --project src/DeskMate.App/DeskMate.App.csproj
 ```
 
-- Launches the **mock-only** Avalonia shell (`243` passing unit tests across `15` test files in `tests/DeskMate.UnitTests` on committed `main`).
+- Launches the **mock-only** Avalonia shell (`282` passing Release tests: `259` across `16` files in `tests/DeskMate.UnitTests` plus `23` headless UI smoke & layout tests in `tests/DeskMate.UiTests`).
 - Debug-only mock state switchers and preview shortcuts (`Ctrl+Shift+F12` installer preview, `Ctrl+Shift+F11` tray preview) are compiled behind `#if DEBUG` and omitted from `Release` builds.
 - Note: [`./live_desktop.py`](./live_desktop.py) is an unverified standalone prototype kept only for historical context; it is not the production `.NET` application or approved architecture.
 
@@ -49,7 +49,8 @@ deskmate/
 │   └── DeskMate.App/            Avalonia 12.2 UI shell, AppServices composition root,
 │                                6 primary views, 5 modals, Motion/, DesktopShellActionHandler, previews
 ├── tests/
-│   └── DeskMate.UnitTests/      xUnit v3 + Microsoft Testing Platform suite (243 tests across 15 files)
+│   ├── DeskMate.UnitTests/      xUnit v3 + Microsoft Testing Platform suite (259 tests across 16 files)
+│   └── DeskMate.UiTests/        Avalonia.Headless.XUnit UI smoke & layout tests (23 tests)
 ├── RESOURCES/                   Supplied DeskMate marks, Inter OFL fonts, refined SVGs & UI sketches
 ├── .github/                     Windows CI workflow, issue forms, and pull request template
 ├── global.json                  Pins .NET SDK 10.0.404 and Microsoft Testing Platform

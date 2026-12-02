@@ -125,18 +125,29 @@ public partial class AboutView : UserControl
     private void SetCheckingUiState(string currentVersion)
     {
         _pendingAvailableUpdate = null;
+        RecheckUpdateButton.IsVisible = false;
         UpdateAvailablePanel.IsVisible = false;
+        UpdateAvailableBadge.IsVisible = false;
+        UpdateHelperText.IsVisible = false;
+        UpdateButton.IsVisible = true;
         UpdateButton.IsEnabled = false;
         UpdateButton.Content = "Checking...";
         UpdateFeedback.Classes.Remove("update-status-success");
         UpdateFeedback.Classes.Remove("update-status-error");
         UpdateFeedback.Text = "Checking for updates...";
-        UpdateFeedback.Opacity = 1;
+        UpdateFeedback.IsVisible = true;
         AutomationProperties.SetName(UpdateButton, $"Checking for updates for {currentVersion}");
     }
 
     private void RestoreIdleUpdateButton()
     {
+        RecheckUpdateButton.IsVisible = false;
+        UpdateAvailablePanel.IsVisible = false;
+        UpdateAvailableBadge.IsVisible = false;
+        UpdateFeedback.IsVisible = false;
+        UpdateFeedback.Text = string.Empty;
+        UpdateHelperText.IsVisible = true;
+        UpdateButton.IsVisible = true;
         UpdateButton.IsEnabled = true;
         UpdateButton.Content = "Check for updates";
         AutomationProperties.SetName(UpdateButton, "Check for updates");
@@ -152,48 +163,60 @@ public partial class AboutView : UserControl
         {
             case AppUpdateStatus.UpToDate:
                 _pendingAvailableUpdate = null;
+                RecheckUpdateButton.IsVisible = false;
                 UpdateAvailablePanel.IsVisible = false;
+                UpdateAvailableBadge.IsVisible = false;
+                UpdateHelperText.IsVisible = false;
+                UpdateButton.IsVisible = true;
                 UpdateButton.Content = "Check for updates";
                 AutomationProperties.SetName(UpdateButton, "Check for updates");
                 UpdateFeedback.Classes.Add("update-status-success");
                 UpdateFeedback.Text = "DeskMate is up to date";
-                UpdateFeedback.Opacity = 1;
+                UpdateFeedback.IsVisible = true;
                 break;
 
             case AppUpdateStatus.UpdateAvailable when result.AvailableUpdate is { } available:
+                var wasUpdateButtonFocused = UpdateButton.IsFocused;
                 _pendingAvailableUpdate = available;
-                UpdateButton.Content = "Check for updates";
-                AutomationProperties.SetName(UpdateButton, "Check for updates");
                 var formattedVersion = available.Version.StartsWith('v')
                     ? available.Version
                     : $"v{available.Version}";
                 UpdateAvailableBadgeText.Text = $"Update available ({formattedVersion})";
+                UpdateAvailableBadge.IsVisible = true;
+                UpdateHelperText.IsVisible = false;
+                UpdateFeedback.IsVisible = false;
+                UpdateFeedback.Text = string.Empty;
                 ReleaseNotesLinkButton.Tag = available.ReleaseNotesUrl;
                 ToolTip.SetTip(ReleaseNotesLinkButton, AppLinks.FormatDestinationToolTip("Release notes", available.ReleaseNotesUrl, IsDebugMode));
+                UpdateButton.IsVisible = false;
+                RecheckUpdateButton.IsVisible = true;
                 UpdateAvailablePanel.IsVisible = true;
                 WindowMotion.AnimatePanelEnter(UpdateAvailablePanel, MotionTokens.PanelEnter, MotionTokens.PanelEnterFromTransform);
-                UpdateFeedback.Text = " ";
-                UpdateFeedback.Opacity = 0;
+                if (wasUpdateButtonFocused)
+                {
+                    MockDownloadUpdateButton.Focus();
+                }
                 break;
 
             case AppUpdateStatus.OfflineOrError:
                 _pendingAvailableUpdate = null;
+                RecheckUpdateButton.IsVisible = false;
                 UpdateAvailablePanel.IsVisible = false;
+                UpdateAvailableBadge.IsVisible = false;
+                UpdateHelperText.IsVisible = false;
+                UpdateButton.IsVisible = true;
                 UpdateButton.Content = "Try again";
                 AutomationProperties.SetName(UpdateButton, "Try again to check for updates");
                 UpdateFeedback.Classes.Add("update-status-error");
                 UpdateFeedback.Text = string.IsNullOrWhiteSpace(result.ErrorMessage)
                     ? "Couldn't check for updates. Check your internet connection and try again."
                     : result.ErrorMessage;
-                UpdateFeedback.Opacity = 1;
+                UpdateFeedback.IsVisible = true;
                 break;
 
             default:
                 _pendingAvailableUpdate = null;
-                UpdateAvailablePanel.IsVisible = false;
                 RestoreIdleUpdateButton();
-                UpdateFeedback.Text = " ";
-                UpdateFeedback.Opacity = 0;
                 break;
         }
     }
@@ -208,12 +231,13 @@ public partial class AboutView : UserControl
         var formattedVersion = _pendingAvailableUpdate.Version.StartsWith('v')
             ? _pendingAvailableUpdate.Version
             : $"v{_pendingAvailableUpdate.Version}";
+        UpdateAvailableBadge.IsVisible = false;
         UpdateFeedback.Classes.Remove("update-status-error");
         UpdateFeedback.Classes.Add("update-status-success");
         UpdateFeedback.Text = IsDebugMode
             ? $"Mock download queued for {formattedVersion} (offline preview · no file fetched)."
             : $"Installer download for {formattedVersion} is not enabled yet.";
-        UpdateFeedback.Opacity = 1;
+        UpdateFeedback.IsVisible = true;
         _ownerWindow?.ShowToast(IsDebugMode
             ? $"Update package download mocked for {formattedVersion}"
             : $"Update {formattedVersion} download is not enabled yet");

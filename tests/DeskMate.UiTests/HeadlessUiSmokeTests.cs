@@ -1,10 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -17,7 +19,9 @@ using DeskMate.App.Views.Dialogs;
 using DeskMate.App.Views.Installer;
 using DeskMate.App.Views.Overlay;
 using DeskMate.Application;
+using DeskMate.Application.Updates;
 using DeskMate.Domain;
+using DeskMate.Domain.Updates;
 using System.Runtime.CompilerServices;
 using Xunit;
 
@@ -887,6 +891,205 @@ public sealed class HeadlessUiSmokeTests
         Dispatcher.UIThread.RunJobs();
 
         return new WeakReference(view);
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_TransitioningContentControl_RetainsResponsivePaddingAndHeaderDividerAlignment()
+    {
+        var window = new MainWindow();
+        try
+        {
+            window.Width = 960;
+            window.Height = 540;
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var pageContent = Assert.IsType<TransitioningContentControl>(
+                window.FindControl<ContentControl>("PageContent"));
+            var headerDivider = window.FindControl<Border>("HeaderDivider")!;
+
+            Assert.False(pageContent.ClipToBounds);
+            Assert.Equal(ResponsiveBreakpoints.ContentMaxWidth, pageContent.MaxWidth);
+            Assert.Equal(new Thickness(36, 20, 36, 24), pageContent.Margin);
+            Assert.Equal(new Thickness(36, 0), headerDivider.Margin);
+
+            // Height-only compact (< 500px high, >= 880px wide) keeps 36px horizontal inset aligned with header.
+            window.Width = 960;
+            window.Height = 480;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains("compact", window.Classes);
+            Assert.DoesNotContain("compact-width", window.Classes);
+            Assert.Equal(new Thickness(36, 12, 36, 16), pageContent.Margin);
+            Assert.Equal(new Thickness(36, 0), headerDivider.Margin);
+
+            // Narrow + short compact (768x432) tightens both horizontal and vertical margins evenly.
+            window.Width = 768;
+            window.Height = 432;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains("compact", window.Classes);
+            Assert.Contains("compact-width", window.Classes);
+            Assert.Equal(new Thickness(20, 12, 20, 16), pageContent.Margin);
+            Assert.Equal(new Thickness(20, 0), headerDivider.Margin);
+        }
+        finally
+        {
+            window.Close();
+            SessionOverlayWindow.CloseAllOpenOverlays();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void HomeView_StretchesInsidePaddedHost_AndAlignsDebugStateSwitcherWithCards()
+    {
+        var window = new MainWindow();
+        try
+        {
+            window.Width = 960;
+            window.Height = 540;
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var pageContent = Assert.IsType<TransitioningContentControl>(
+                window.FindControl<ContentControl>("PageContent"));
+            var homeView = Assert.IsType<HomeView>(pageContent.Content);
+            var homeContent = homeView.FindControl<StackPanel>("HomeContent")!;
+            var supportCardsGrid = homeView.FindControl<Grid>("SupportCardsGrid")!;
+            var stateSwitcherHost = homeView.FindControl<StackPanel>("StateSwitcherHost")!;
+            var scrollViewer = window.FindControl<ScrollViewer>("PageScrollViewer")!;
+
+            Assert.Equal(VerticalAlignment.Stretch, homeView.VerticalAlignment);
+            Assert.Equal(VerticalAlignment.Center, homeContent.VerticalAlignment);
+            Assert.True(scrollViewer.Extent.Height <= scrollViewer.Viewport.Height + 1d);
+
+#if DEBUG
+            Assert.True(stateSwitcherHost.IsVisible);
+            Assert.InRange(Math.Abs(stateSwitcherHost.Bounds.Right - supportCardsGrid.Bounds.Right), 0d, 1d);
+            Assert.True(stateSwitcherHost.Bounds.Top <= 1d);
+#else
+            Assert.False(stateSwitcherHost.IsVisible);
+#endif
+        }
+        finally
+        {
+            window.Close();
+            SessionOverlayWindow.CloseAllOpenOverlays();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ModelView_ToolbarControls_ShareCenterAlignmentAndStyledDebugPill()
+    {
+        var window = new MainWindow();
+        try
+        {
+            window.Width = 960;
+            window.Height = 540;
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            PressKey(window, Key.D2, RawInputModifiers.Control, PhysicalKey.Digit2);
+            var modelView = Assert.IsType<ModelView>(window.FindControl<ContentControl>("PageContent")!.Content);
+            Dispatcher.UIThread.RunJobs();
+
+            var subtitle = modelView.FindControl<TextBlock>("ModelToolbarSubtitle")!;
+            var refresh = modelView.FindControl<Button>("RefreshCatalogButton")!;
+            var debugPanel = modelView.FindControl<StackPanel>("DebugRegistryPreviewPanel")!;
+            var offlineToggle = modelView.FindControl<ToggleButton>("MockOfflineToggle")!;
+            var simulateButton = modelView.FindControl<Button>("MockSimulateUpdateButton")!;
+
+            Assert.Equal(VerticalAlignment.Center, subtitle.VerticalAlignment);
+            Assert.Equal(VerticalAlignment.Center, refresh.VerticalAlignment);
+
+#if DEBUG
+            Assert.True(debugPanel.IsVisible);
+            Assert.Equal(VerticalAlignment.Center, offlineToggle.VerticalAlignment);
+            Assert.Equal(VerticalAlignment.Center, simulateButton.VerticalAlignment);
+            Assert.Equal(32d, offlineToggle.Bounds.Height);
+            Assert.Equal(32d, simulateButton.Bounds.Height);
+            Assert.NotNull(offlineToggle.Background);
+            Assert.NotEqual(Colors.Transparent, Assert.IsAssignableFrom<ISolidColorBrush>(offlineToggle.Background).Color);
+            Assert.NotNull(offlineToggle.BorderBrush);
+            Assert.NotEqual(Colors.Transparent, Assert.IsAssignableFrom<ISolidColorBrush>(offlineToggle.BorderBrush).Color);
+#else
+            Assert.False(debugPanel.IsVisible);
+#endif
+        }
+        finally
+        {
+            window.Close();
+            SessionOverlayWindow.CloseAllOpenOverlays();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void AboutView_AllUpdateStates_FitAboveFoldAtDesignFrame()
+    {
+        using var services = AppServices.CreateInMemory();
+        var mockUpdater = Assert.IsType<MockUpdateCheckService>(services.UpdateCheckService);
+        var window = new MainWindow(services);
+        try
+        {
+            window.Width = 960;
+            window.Height = 540;
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            PressKey(window, Key.D6, RawInputModifiers.Control, PhysicalKey.Digit6);
+            var aboutView = Assert.IsType<AboutView>(window.FindControl<ContentControl>("PageContent")!.Content);
+            Dispatcher.UIThread.RunJobs();
+
+            var scrollViewer = window.FindControl<ScrollViewer>("PageScrollViewer")!;
+            var websiteTile = aboutView.FindControl<Button>("WebsiteLinkButton")!;
+            var supportButton = aboutView.FindControl<Button>("SupportButton")!;
+            var updateButton = aboutView.FindControl<Button>("UpdateButton")!;
+            var recheckButton = aboutView.FindControl<Button>("RecheckUpdateButton")!;
+            var updateAvailableBadge = aboutView.FindControl<Border>("UpdateAvailableBadge")!;
+            var updateAvailablePanel = aboutView.FindControl<Grid>("UpdateAvailablePanel")!;
+            var mockDebugPanel = aboutView.FindControl<StackPanel>("MockUpdateDebugPanel")!;
+
+#if DEBUG
+            Assert.True(mockDebugPanel.IsVisible);
+#else
+            Assert.False(mockDebugPanel.IsVisible);
+#endif
+
+            // Idle state must fit completely inside 960x540 viewport without pushing Website or Support down.
+            Assert.True(updateButton.IsVisible);
+            Assert.False(recheckButton.IsVisible);
+            Assert.True(
+                scrollViewer.Extent.Height <= scrollViewer.Viewport.Height + 1d,
+                $"Idle AboutView overflowed 960x540 viewport: Extent={scrollViewer.Extent.Height:0.##}, Viewport={scrollViewer.Viewport.Height:0.##}");
+            var idleWebsiteBottom = websiteTile.TranslatePoint(new Point(0, websiteTile.Bounds.Height), scrollViewer)!.Value.Y;
+            var idleSupportBottom = supportButton.TranslatePoint(new Point(0, supportButton.Bounds.Height), scrollViewer)!.Value.Y;
+            Assert.True(idleWebsiteBottom <= scrollViewer.Viewport.Height);
+            Assert.True(idleSupportBottom <= scrollViewer.Viewport.Height);
+
+            // Trigger UpdateAvailable: replaces redundant Check button with compact Download + Release notes row + header recheck icon.
+            mockUpdater.MockOutcome = AppUpdateStatus.UpdateAvailable;
+            updateButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(updateButton.IsVisible);
+            Assert.True(recheckButton.IsVisible);
+            Assert.True(updateAvailableBadge.IsVisible);
+            Assert.True(updateAvailablePanel.IsVisible);
+            Assert.True(
+                scrollViewer.Extent.Height <= scrollViewer.Viewport.Height + 1d,
+                $"UpdateAvailable AboutView overflowed 960x540 viewport: Extent={scrollViewer.Extent.Height:0.##}, Viewport={scrollViewer.Viewport.Height:0.##}");
+            var availableWebsiteBottom = websiteTile.TranslatePoint(new Point(0, websiteTile.Bounds.Height), scrollViewer)!.Value.Y;
+            var availableSupportBottom = supportButton.TranslatePoint(new Point(0, supportButton.Bounds.Height), scrollViewer)!.Value.Y;
+            Assert.True(availableWebsiteBottom <= scrollViewer.Viewport.Height);
+            Assert.True(availableSupportBottom <= scrollViewer.Viewport.Height);
+        }
+        finally
+        {
+            window.Close();
+            SessionOverlayWindow.CloseAllOpenOverlays();
+            Dispatcher.UIThread.RunJobs();
+        }
     }
 
     private sealed class HeadlessTestShellHost(DeskMate.Application.Session.MockSessionCoordinator coordinator) : IDesktopShellHost

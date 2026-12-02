@@ -57,6 +57,7 @@
                                     <TextBlock x:Name="BrowseBadgeText"
                                                FontSize="11"
                                                FontWeight="SemiBold"
+                                               VerticalAlignment="Center"
                                                Foreground="{DynamicResource AccessibleAccentTextBrush}" />
                                 </Border>
                             </StackPanel>
@@ -79,21 +80,28 @@
                             VerticalAlignment="Center">
                     <StackPanel x:Name="DebugRegistryPreviewPanel"
                                 Orientation="Horizontal"
-                                Spacing="6"
+                                Spacing="8"
                                 IsVisible="False"
                                 VerticalAlignment="Center">
                         <ToggleButton x:Name="MockOfflineToggle"
-                                      Classes="segment-pill model-debug-pill"
+                                      Classes="model-debug-pill"
                                       Content="Offline"
+                                      VerticalAlignment="Center"
+                                      AutomationProperties.Name="Simulate offline cached catalog"
+                                      ToolTip.Tip="Simulate offline cached catalog (Debug only)"
                                       Click="OnMockOfflineToggleClick" />
                         <Button x:Name="MockSimulateUpdateButton"
                                 Classes="model-action-compact"
                                 Content="Simulate update"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="Simulate provider update available"
+                                ToolTip.Tip="Simulate update available on installed registry provider (Debug only)"
                                 Click="OnMockSimulateUpdateClick" />
                     </StackPanel>
 
                     <Button x:Name="RefreshCatalogButton"
                             Classes="model-refresh-button"
+                            VerticalAlignment="Center"
                             Click="OnRefreshCatalogClick"
                             ToolTip.Tip="Refresh provider catalog"
                             AutomationProperties.Name="Refresh provider catalog">
@@ -308,9 +316,59 @@
 
         <Style Selector="ToggleButton.model-debug-pill">
             <Setter Property="Height" Value="32" />
+            <Setter Property="MinHeight" Value="32" />
             <Setter Property="CornerRadius" Value="16" />
             <Setter Property="Padding" Value="12,0" />
-            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryButtonBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter x:Name="PART_ContentPresenter"
+                                          Background="Transparent"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ToggleButton.model-debug-pill:pointerover">
+            <Setter Property="Background" Value="{DynamicResource HoverCardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HoverCardBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.model-debug-pill:pressed">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.model-debug-pill:checked">
+            <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SelectedCardBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.model-debug-pill:checked:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SelectedCardBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.model-debug-pill:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="1.5" />
         </Style>
 
         <Style Selector="Button.model-action-outline">

@@ -93,9 +93,9 @@
                                              IconData="{StaticResource IconClose}" />
                     </Button>
                 </StackPanel>
-                <Border Grid.ColumnSpan="3"
+                <Border x:Name="HeaderDivider"
+                        Grid.ColumnSpan="3"
                         Height="1"
-                        Margin="36,0"
                         VerticalAlignment="Bottom"
                         Background="{DynamicResource BorderBrush}"
                         IsHitTestVisible="False" />
@@ -169,11 +169,24 @@
     </Grid>
 
     <Window.Styles>
-        <Style Selector="ContentControl#PageContent">
+        <Style Selector="TransitioningContentControl#PageContent">
             <Setter Property="Margin" Value="{DynamicResource PageContentPadding}" />
+            <Setter Property="ClipToBounds" Value="False" />
         </Style>
-        <Style Selector="Window.compact ContentControl#PageContent">
+        <Style Selector="TransitioningContentControl#PageContent /template/ ContentPresenter">
+            <Setter Property="ClipToBounds" Value="False" />
+        </Style>
+        <Style Selector="Window.compact TransitioningContentControl#PageContent">
+            <Setter Property="Margin" Value="36,12,36,16" />
+        </Style>
+        <Style Selector="Window.compact-width TransitioningContentControl#PageContent">
             <Setter Property="Margin" Value="20,12,20,16" />
+        </Style>
+        <Style Selector="Border#HeaderDivider">
+            <Setter Property="Margin" Value="36,0" />
+        </Style>
+        <Style Selector="Window.compact-width Border#HeaderDivider">
+            <Setter Property="Margin" Value="20,0" />
         </Style>
         <Style Selector="TextBlock#HeaderTitle">
             <Setter Property="Margin" Value="36,0,0,0" />
@@ -228,8 +241,8 @@
         <Style Selector="Window.reduced-motion Border#ToastOverlay">
             <Setter Property="Transitions" Value="{x:Null}" />
         </Style>
-        <Style Selector="ContentControl#PageContent views|HomeView">
-            <Setter Property="VerticalAlignment" Value="Center" />
+        <Style Selector="TransitioningContentControl#PageContent views|HomeView">
+            <Setter Property="VerticalAlignment" Value="Stretch" />
         </Style>
         <Style Selector="TextBlock.shell-secondary-copy">
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
