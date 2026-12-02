@@ -6,7 +6,7 @@ A **privacy-first, provider-neutral BYOK (Bring Your Own Key)** desktop workspac
 
 <!-- Add docs/media/deskmate-demo.gif (15s walkthrough) and Light/Dark screenshots before public announcement -->
 
-> **Related docs:** [Architecture](./ARCHITECTURE.md) · [Development guide](./DEVELOPMENT_GUIDE.md) · [API & provider registry](./API.md) · [Design spec](./DESIGN.md) · [Contributing](./CONTRIBUTING.md) · [Security policy](./SECURITY.md) · [Tasks](./TODO.md)
+> **Related docs:** [Architecture](./ARCHITECTURE.md) · [Development guide](./DEVELOPMENT_GUIDE.md) · [API & provider registry](./API.md) · [Model guide](./MODEL_IMPLEMENTATION_GUIDE.md) · [Design spec](./DESIGN.md) · [Contributing](./CONTRIBUTING.md) · [Security policy](./SECURITY.md) · [Tasks](./TODO.md)
 
 ---
 
@@ -32,7 +32,7 @@ dotnet test DeskMate.sln -c Release
 dotnet run --project src/DeskMate.App/DeskMate.App.csproj
 ```
 
-- Launches the **mock-only** Avalonia shell (`282` passing Release tests: `259` across `16` files in `tests/DeskMate.UnitTests` plus `23` headless UI smoke & layout tests in `tests/DeskMate.UiTests`).
+- **Launches the mock-only Avalonia shell** (`295` passing Release tests: `269` across `17` files in `tests/DeskMate.UnitTests` plus `26` headless UI smoke & layout tests in `tests/DeskMate.UiTests`).
 - Debug-only mock state switchers and preview shortcuts (`Ctrl+Shift+F12` installer preview, `Ctrl+Shift+F11` tray preview) are compiled behind `#if DEBUG` and omitted from `Release` builds.
 - Note: [`./live_desktop.py`](./live_desktop.py) is an unverified standalone prototype kept only for historical context; it is not the production `.NET` application or approved architecture.
 
@@ -44,13 +44,13 @@ dotnet run --project src/DeskMate.App/DeskMate.App.csproj
 deskmate/
 ├── src/
 │   ├── DeskMate.Domain/         OS-agnostic models (Settings, History, Session, MockCatalog, Updates)
-│   ├── DeskMate.Application/    Ports (IUpdateCheckService, IModelCatalogService, IUserPreferencesStore),
-│   │                            MockUiStateStore, MockSessionCoordinator, NavigationHistory
-│   └── DeskMate.App/            Avalonia 12.2 UI shell, AppServices composition root,
+│   ├── DeskMate.Application/    Ports (IUpdateCheckService, IModelCatalogService, IUserPreferencesStore, IGlobalHotkeyService),
+│   │                            MockUiStateStore (InstalledModels & valid default fallback), MockSessionCoordinator, NavigationHistory
+│   └── DeskMate.App/            Avalonia 12.2 UI shell, AppServices composition root, Hotkeys/ (WindowsGlobalHotkeyService),
 │                                6 primary views, 5 modals, Motion/, DesktopShellActionHandler, previews
 ├── tests/
-│   ├── DeskMate.UnitTests/      xUnit v3 + Microsoft Testing Platform suite (259 tests across 16 files)
-│   └── DeskMate.UiTests/        Avalonia.Headless.XUnit UI smoke & layout tests (23 tests)
+│   ├── DeskMate.UnitTests/      xUnit v3 + Microsoft Testing Platform suite (269 tests across 17 files)
+│   └── DeskMate.UiTests/        Avalonia.Headless.XUnit UI smoke & layout tests (26 tests)
 ├── RESOURCES/                   Supplied DeskMate marks, Inter OFL fonts, refined SVGs & UI sketches
 ├── .github/                     Windows CI workflow, issue forms, and pull request template
 ├── global.json                  Pins .NET SDK 10.0.404 and Microsoft Testing Platform
@@ -86,6 +86,7 @@ Owner-approved target baseline for the planned Windows MVP (cross-publish verifi
 | Roadmap & Log | [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md) | Active phase, UI-lock gate, open decisions, `$0` architecture blueprint, progress log |
 | Technical Design | [`./ARCHITECTURE.md`](./ARCHITECTURE.md) | Module graph, threat model, Windows portability checklist, Linux plan |
 | API & Registry | [`./API.md`](./API.md) | Provider contract, disclosure rules, Tier 1 JSON manifest schema |
+| Model Guide | [`./MODEL_IMPLEMENTATION_GUIDE.md`](./MODEL_IMPLEMENTATION_GUIDE.md) | Step-by-step walkthrough for Tier 1 manifests, planned Tier 2 adapters, testing & PR checklist |
 | UI & Tokens | [`./DESIGN.md`](./DESIGN.md) | Design tokens, motion architecture, scaling matrix, screen states |
 | Copy Deck | [`./COPY.md`](./COPY.md) | Canonical UI labels, disclosures, error strings |
 | UI Reference Notes | [`./RESOURCES/UI/deskmate_ui_context.md`](./RESOURCES/UI/deskmate_ui_context.md) | Screen behavior notes paired with SVG concept samples |
@@ -101,4 +102,4 @@ Owner-approved target baseline for the planned Windows MVP (cross-publish verifi
 ## License & How to Contribute
 
 - **License:** DeskMate-authored code and docs are licensed under **Apache-2.0** ([`./LICENSE`](./LICENSE)). Bundled Inter fonts retain their **SIL OFL 1.1** notice ([`./RESOURCES/Font/inter/OFL.txt`](./RESOURCES/Font/inter/OFL.txt)), and static Lucide icon geometries retain **ISC / MIT** notices ([`./src/DeskMate.App/Assets/Icons/LUCIDE-LICENSE.txt`](./src/DeskMate.App/Assets/Icons/LUCIDE-LICENSE.txt)).
-- **Start contributing:** Read [`./CONTRIBUTING.md`](./CONTRIBUTING.md), pick a starter **`good first issue`** or **`help wanted`** task from [`./TODO.md`](./TODO.md), and join **GitHub Discussions** before writing a new subsystem adapter. Once Phase 5 opens, adding a new OpenAI/Anthropic/Gemini-compatible provider will be as clean as submitting a **~30-line declarative JSON manifest** per [`./API.md`](./API.md#tier-1--declarative-json-provider-manifests).
+- **Start contributing:** Read [`./CONTRIBUTING.md`](./CONTRIBUTING.md), check [`./MODEL_IMPLEMENTATION_GUIDE.md`](./MODEL_IMPLEMENTATION_GUIDE.md) before implementing new models or providers, pick a starter **`good first issue`** or **`help wanted`** task from [`./TODO.md`](./TODO.md), and join **GitHub Discussions** before writing a new subsystem adapter. Once Phase 5 opens, adding a new OpenAI/Anthropic/Gemini-compatible provider will be as clean as submitting a **~30-line declarative JSON manifest** per [`./API.md`](./API.md#tier-1--declarative-json-provider-manifests).

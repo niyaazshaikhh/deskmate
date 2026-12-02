@@ -1,6 +1,6 @@
 # Contributing to DeskMate
 
-> [Overview](./README.md) · [Security](./SECURITY.md) · [Development guide](./DEVELOPMENT_GUIDE.md) · [API & registry](./API.md) · [Tasks](./TODO.md)
+> [Overview](./README.md) · [Model guide](./MODEL_IMPLEMENTATION_GUIDE.md) · [Security](./SECURITY.md) · [Development guide](./DEVELOPMENT_GUIDE.md) · [API & registry](./API.md) · [Tasks](./TODO.md)
 
 Thank you for helping build **DeskMate** under **Apache-2.0** ([`./LICENSE`](./LICENSE)). The repository is currently at **`v0.1.0` · Phase 3 (mock-only; awaiting UI-lock sign-off)**. Phase 4/5 OS and provider adapters can be prototyped cleanly behind Application ports or discussed ahead of wiring—keep `main` strictly clean of live unreviewed secrets or network calls until UI-lock approval.
 
@@ -30,6 +30,8 @@ dotnet test DeskMate.sln -c Release --no-build
 5. **Memory & lifecycle hygiene:** Follow [`DEVELOPMENT_GUIDE.md#memory-and-lifecycle-hygiene`](./DEVELOPMENT_GUIDE.md#memory-and-lifecycle-hygiene)—pair `AttachedToVisualTree` / `DetachedFromVisualTree` subscriptions in views, detach handlers in `OnClosed` on windows/dialogs, cancel/dispose timers and `CancellationTokenSource` instances deterministically, and never add UI-thread `GC.Collect()` calls.
 6. **Dependencies, assets & secrets:** Never commit API keys, credentials, or local machine paths (absolute drive/user-home paths or `file://` URIs). Prefer permissive dependencies (MIT/Apache-2.0/BSD/ISC) and record exact package versions, SPDX licenses, and Windows `x64`/`ARM64` compatibility in [`./ARCHITECTURE.md`](./ARCHITECTURE.md). Keep bundled Inter OFL (`RESOURCES/Font/inter/OFL.txt`) and static Lucide notices (`LUCIDE-LICENSE.txt`) intact.
 7. **Sync docs in the same PR:** Update affected docs ([`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md), [`./DESIGN.md`](./DESIGN.md), [`./COPY.md`](./COPY.md), [`./API.md`](./API.md), [`./TODO.md`](./TODO.md), [`./CHANGELOG.md`](./CHANGELOG.md)) using relative `./` links. **Never** add internal developer links or notes into [`./TERMS.md`](./TERMS.md).
+
+8. **Adding models or provider integrations:** Follow [`./MODEL_IMPLEMENTATION_GUIDE.md`](./MODEL_IMPLEMENTATION_GUIDE.md) for Tier 1 declarative JSON manifest rules, planned Tier 2 adapter boundaries, `termsUrl` disclosures, and OS credential isolation.
 
 ---
 

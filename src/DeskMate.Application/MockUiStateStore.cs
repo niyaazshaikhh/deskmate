@@ -78,11 +78,8 @@ public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCata
             _mainWindowPlacement = persisted.MainWindowPlacement;
         }
 
-        if (!string.IsNullOrWhiteSpace(_settings.SelectedModelId) &&
-            _catalogService.FindInstalledModel(_settings.SelectedModelId) is null)
-        {
-            _settings = BuildFallbackSettings(_settings, _catalogService.InstalledProviders);
-        }
+        _installedModels = BuildInstalledModels(_catalogService.InstalledProviders);
+        _settings = EnsureValidSelectedModel(_settings, _catalogService);
 
         _catalogService.CatalogChanged += OnCatalogServiceChanged;
     }
@@ -122,7 +119,14 @@ public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCata
         }
     }
 
+    private IReadOnlyList<InstalledModelOption> _installedModels = [];
+
     public IReadOnlyList<ProviderCatalogEntry> Providers => _catalogService.InstalledProviders;
+
+    /// <summary>
+    /// Flat, ordered snapshot of every model exposed by currently installed providers.
+    /// </summary>
+    public IReadOnlyList<InstalledModelOption> InstalledModels => _installedModels;
     public IReadOnlyList<HistoryRecord> History => HistoryRetention.RetainRecent(MockHistory.Records, MockHistory.SnapshotUtc);
 
     public IReadOnlyList<ConfiguredProviderCredential> ConfiguredCredentials
@@ -489,6 +493,38 @@ public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCata
             MainWindowPlacement = _mainWindowPlacement
         };
 
+    private static IReadOnlyList<InstalledModelOption> BuildInstalledModels(
+        IReadOnlyList<ProviderCatalogEntry> installedProviders) =>
+        installedProviders
+            .SelectMany(provider => provider.Models.Select(model => new InstalledModelOption(provider, model)))
+            .ToArray();
+
+    private static AppSettings EnsureValidSelectedModel(
+        AppSettings current,
+        IModelCatalogService catalogService)
+    {
+        if (!string.IsNullOrWhiteSpace(current.SelectedModelId) &&
+            catalogService.FindInstalledModel(current.SelectedModelId) is { } installedModel)
+        {
+            if (!installedModel.SupportsExtendedThinking)
+            {
+                return current.ExtendedThinkingLevel is null
+                    ? current
+                    : current with { ExtendedThinkingLevel = null };
+            }
+
+            if (current.ExtendedThinkingLevel is { } level &&
+                installedModel.SupportedExtendedThinkingLevels.Contains(level))
+            {
+                return current;
+            }
+
+            return current with { ExtendedThinkingLevel = installedModel.DefaultExtendedThinkingLevel };
+        }
+
+        return BuildFallbackSettings(current, catalogService.InstalledProviders);
+    }
+
     private static AppSettings BuildFallbackSettings(AppSettings current, IReadOnlyList<ProviderCatalogEntry> installedProviders)
     {
         var fallbackModel = installedProviders
@@ -510,28 +546,23 @@ public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCata
         AppSettings? updatedSettings = null;
         PersistedUserState? snapshot = null;
 
-        var selectedId = Settings.SelectedModelId;
-        var selectedStillInstalled = string.IsNullOrWhiteSpace(selectedId) ||
-                                     _catalogService.FindInstalledModel(selectedId) is not null;
+        var installedProviders = _catalogService.InstalledProviders;
+        var updatedInstalledModels = BuildInstalledModels(installedProviders);
 
-        if (!selectedStillInstalled)
+        lock (_sync)
         {
-            var installedProviders = _catalogService.InstalledProviders;
-
-            lock (_sync)
+            if (_disposed)
             {
-                if (_disposed)
-                {
-                    return;
-                }
+                return;
+            }
 
-                if (!string.IsNullOrWhiteSpace(_settings.SelectedModelId) &&
-                    _catalogService.FindInstalledModel(_settings.SelectedModelId) is null)
-                {
-                    updatedSettings = BuildFallbackSettings(_settings, installedProviders);
-                    _settings = updatedSettings;
-                    snapshot = CreatePersistedStateLocked();
-                }
+            _installedModels = updatedInstalledModels;
+            var normalized = EnsureValidSelectedModel(_settings, _catalogService);
+            if (normalized != _settings)
+            {
+                updatedSettings = normalized;
+                _settings = normalized;
+                snapshot = CreatePersistedStateLocked();
             }
         }
 
@@ -558,4 +589,18 @@ public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCata
 
         _catalogService.CatalogChanged -= OnCatalogServiceChanged;
     }
+}
+
+/// <summary>
+/// Flattened view model pairing an installed provider with one of its installed models.
+/// </summary>
+public sealed record InstalledModelOption(
+    ProviderCatalogEntry Provider,
+    ModelCatalogEntry Model)
+{
+    public string Id => Model.Id;
+    public string DisplayName => Model.DisplayName;
+    public string ProviderId => Provider.Id;
+    public string ProviderName => Provider.DisplayName;
+    public override string ToString() => DisplayName;
 }

@@ -2,7 +2,7 @@
 
 > [Overview](./README.md) · [File index](./PROJECT_MAP.md) · [Canonical rules](./DeskMate_Context.md) · [Active phase](./DEVELOPMENT_GUIDE.md)
 >
-> **Related docs:** [Contributing](./CONTRIBUTING.md) · [Security](./SECURITY.md) · [Architecture](./ARCHITECTURE.md) · [Copy deck](./COPY.md) · [Draft Terms](./TERMS.md) · [UI context](./RESOURCES/UI/deskmate_ui_context.md) · [Tasks](./TODO.md)
+> **Related docs:** [Contributing](./CONTRIBUTING.md) · [Model guide](./MODEL_IMPLEMENTATION_GUIDE.md) · [Security](./SECURITY.md) · [Architecture](./ARCHITECTURE.md) · [Copy deck](./COPY.md) · [Draft Terms](./TERMS.md) · [UI context](./RESOURCES/UI/deskmate_ui_context.md) · [Tasks](./TODO.md)
 
 > **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
 
@@ -86,6 +86,8 @@ API-key setup is optional in the installer: an empty field plus **Skip & Continu
 ## Modular Provider Registry & Plugin Architecture (Planned)
 
 **Status:** **Port & domain scaffolding implemented (mock-only in `v0.1.0`); live remote registry downloads remain Planned (Phase 4/5 Blueprint).** In `v0.1.0` / MVP, DeskMate uses [`IModelCatalogService`](./src/DeskMate.Application/Catalog/IModelCatalogService.cs), `MockModelCatalogService`, and `MockModelCatalog.RegistryProviders` in memory with zero network calls; real external downloads and `RemoteModelCatalogService` remain unimplemented per [Community provider plug-ins](#community-provider-plug-ins) until UI-lock approval and Phase 4/5 authorization. Composition and `%LocalAppData%\DeskMate\` storage boundaries are defined in [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md#feature-2--remote-provider--model-registry-imodelcatalogservice); implemented mock `ModelView` UI states live in [`./DESIGN.md`](./DESIGN.md#modelview-remote-registry).
+
+- **Contributor walkthrough:** See [`./MODEL_IMPLEMENTATION_GUIDE.md`](./MODEL_IMPLEMENTATION_GUIDE.md) for the step-by-step developer guide covering Path 1 declarative JSON manifests, planned Path 2 C# protocol adapters, automatic `ProviderDisclosureDialog` & `SettingsView` propagation, and the verification checklist.
 
 ### Git-backed registry workflow
 

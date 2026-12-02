@@ -104,7 +104,13 @@ public sealed class UserPreferencesPersistenceTests
             using var jsonStore = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero);
             var store = new MockUiStateStore(jsonStore);
 
-            Assert.Equal(AppSettings.Defaults, store.Settings);
+            Assert.Equal(
+                AppSettings.Defaults with
+                {
+                    SelectedModelId = "example-a-guided",
+                    ExtendedThinkingLevel = ExtendedThinkingLevel.Low
+                },
+                store.Settings);
             Assert.Null(store.SessionOverlayPosition);
             Assert.Null(store.MainWindowPlacement);
             Assert.True(File.Exists(filePath + ".corrupt"));
@@ -126,7 +132,14 @@ public sealed class UserPreferencesPersistenceTests
             using var jsonStore = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero);
             var store = new MockUiStateStore(jsonStore);
 
-            Assert.Equal(AppSettings.Defaults, store.Settings);
+            Assert.Null(jsonStore.Load());
+            Assert.Equal(
+                AppSettings.Defaults with
+                {
+                    SelectedModelId = "example-a-guided",
+                    ExtendedThinkingLevel = ExtendedThinkingLevel.Low
+                },
+                store.Settings);
             Assert.Null(store.SessionOverlayPosition);
             Assert.Null(store.MainWindowPlacement);
         }
@@ -162,8 +175,8 @@ public sealed class UserPreferencesPersistenceTests
             using var jsonStore = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero);
             var store = new MockUiStateStore(jsonStore);
 
-            Assert.Null(store.Settings.SelectedModelId);
-            Assert.Null(store.Settings.ExtendedThinkingLevel);
+            Assert.Equal("example-a-guided", store.Settings.SelectedModelId);
+            Assert.Equal(ExtendedThinkingLevel.Low, store.Settings.ExtendedThinkingLevel);
             Assert.Equal(CaptureSource.Window, store.Settings.CaptureSource);
             Assert.Equal(AppearanceTheme.System, store.Settings.Theme);
             Assert.Equal(CloseBehavior.HideToTray, store.Settings.CloseBehavior);

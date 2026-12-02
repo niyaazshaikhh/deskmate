@@ -272,78 +272,11 @@ public partial class ModelView : UserControl
         var settings = _state.Settings;
         foreach (var provider in _catalogService.InstalledProviders)
         {
-            if (provider.Origin == ProviderOrigin.Registry || provider.InstallState == ProviderInstallState.UpdateAvailable)
-            {
-                ModelCards.Children.Add(BuildInstalledRegistryProviderHeader(provider));
-            }
-
             foreach (var model in provider.Models)
             {
                 ModelCards.Children.Add(BuildInstalledModelCard(provider, model, settings));
             }
         }
-    }
-
-    private Grid BuildInstalledRegistryProviderHeader(ProviderCatalogEntry provider)
-    {
-        var leftMeta = new WrapPanel
-        {
-            Orientation = Orientation.Horizontal,
-            ItemSpacing = 8,
-            LineSpacing = 4,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        leftMeta.Children.Add(new TextBlock
-        {
-            Text = provider.DisplayName,
-            FontSize = 13.5,
-            FontWeight = FontWeight.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center,
-            Classes = { "model-name" }
-        });
-        leftMeta.Children.Add(CreateBadge($"v{provider.ManifestVersion}"));
-
-        var actions = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        if (provider.InstallState == ProviderInstallState.UpdateAvailable)
-        {
-            var updateButton = CreateIconActionButton(
-                label: string.IsNullOrWhiteSpace(provider.AvailableVersion) ? "Update" : $"Update · v{provider.AvailableVersion}",
-                iconResourceKey: "IconRefresh",
-                styleClass: "model-action-compact",
-                accessibleName: $"Update {provider.DisplayName}");
-            RegisterClick(updateButton, (_, _) => _ = ExecuteCatalogActionAsync(
-                token => _catalogService.UpdateProviderAsync(provider.Id, token),
-                "Provider updated"));
-            actions.Children.Add(updateButton);
-        }
-
-        if (provider.Origin == ProviderOrigin.Registry)
-        {
-            var removeButton = CreateIconActionButton(
-                label: "Remove",
-                iconResourceKey: "IconTrash",
-                styleClass: "model-action-danger",
-                accessibleName: $"Remove {provider.DisplayName}");
-            RegisterClick(removeButton, (_, _) => _ = ExecuteCatalogActionAsync(
-                token => _catalogService.RemoveProviderAsync(provider.Id, token),
-                "Provider removed"));
-            actions.Children.Add(removeButton);
-        }
-
-        var row = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            ColumnSpacing = 12,
-            Margin = new Thickness(4, 2, 4, -4),
-            Children = { leftMeta, actions }
-        };
-        Grid.SetColumn(actions, 1);
-        return row;
     }
 
     private Border BuildInstalledModelCard(
@@ -457,6 +390,48 @@ public partial class ModelView : UserControl
             Children = { rightTopRow, action }
         };
         Grid.SetRow(action, 1);
+
+        if (provider.InstallState == ProviderInstallState.UpdateAvailable ||
+            provider.Origin == ProviderOrigin.Registry)
+        {
+            var lifecycleActions = new WrapPanel
+            {
+                Orientation = Orientation.Horizontal,
+                ItemSpacing = 8,
+                LineSpacing = 6,
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+
+            if (provider.InstallState == ProviderInstallState.UpdateAvailable)
+            {
+                var updateButton = CreateIconActionButton(
+                    label: string.IsNullOrWhiteSpace(provider.AvailableVersion) ? "Update" : $"Update · v{provider.AvailableVersion}",
+                    iconResourceKey: "IconRefresh",
+                    styleClass: "model-action-compact",
+                    accessibleName: $"Update {provider.DisplayName}");
+                RegisterClick(updateButton, (_, _) => _ = ExecuteCatalogActionAsync(
+                    token => _catalogService.UpdateProviderAsync(provider.Id, token),
+                    "Provider updated"));
+                lifecycleActions.Children.Add(updateButton);
+            }
+
+            if (provider.Origin == ProviderOrigin.Registry)
+            {
+                var removeButton = CreateIconActionButton(
+                    label: "Remove",
+                    iconResourceKey: "IconTrash",
+                    styleClass: "model-action-danger",
+                    accessibleName: $"Remove {provider.DisplayName}");
+                RegisterClick(removeButton, (_, _) => _ = ExecuteCatalogActionAsync(
+                    token => _catalogService.RemoveProviderAsync(provider.Id, token),
+                    "Provider removed"));
+                lifecycleActions.Children.Add(removeButton);
+            }
+
+            rightColumn.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            Grid.SetRow(lifecycleActions, 2);
+            rightColumn.Children.Add(lifecycleActions);
+        }
 
         var cardContent = new Grid
         {

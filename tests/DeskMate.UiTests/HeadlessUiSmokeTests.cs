@@ -19,8 +19,11 @@ using DeskMate.App.Views.Dialogs;
 using DeskMate.App.Views.Installer;
 using DeskMate.App.Views.Overlay;
 using DeskMate.Application;
+using DeskMate.Application.Catalog;
+using DeskMate.Application.Hotkeys;
 using DeskMate.Application.Updates;
 using DeskMate.Domain;
+using DeskMate.Domain.Session;
 using DeskMate.Domain.Updates;
 using System.Runtime.CompilerServices;
 using Xunit;
@@ -1090,6 +1093,211 @@ public sealed class HeadlessUiSmokeTests
             SessionOverlayWindow.CloseAllOpenOverlays();
             Dispatcher.UIThread.RunJobs();
         }
+    }
+
+    [AvaloniaFact]
+    public async Task ModelView_InstalledTab_RendersUnifiedFlatListWithNoGroupHeaders()
+    {
+        using var services = AppServices.CreateInMemory();
+        var window = new MainWindow(services);
+        try
+        {
+            window.Width = 960;
+            window.Height = 540;
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var installed = await services.ModelCatalogService.InstallProviderAsync("example-provider-c", TestContext.Current.CancellationToken);
+            Assert.True(installed);
+            Dispatcher.UIThread.RunJobs();
+
+            PressKey(window, Key.D2, RawInputModifiers.Control, PhysicalKey.Digit2);
+            var modelView = Assert.IsType<ModelView>(window.FindControl<ContentControl>("PageContent")!.Content);
+            Dispatcher.UIThread.RunJobs();
+
+            var modelCards = modelView.FindControl<StackPanel>("ModelCards")!;
+            Assert.Equal(services.SharedState.InstalledModels.Count, modelCards.Children.Count);
+            Assert.True(modelCards.Children.Count >= 3);
+            Assert.All(modelCards.Children, child =>
+            {
+                var card = Assert.IsType<Border>(child);
+                Assert.Contains("model-card", card.Classes);
+            });
+
+            var removeButtons = modelCards.GetVisualDescendants()
+                .OfType<Button>()
+                .Where(button => button.Classes.Contains("model-action-danger"))
+                .ToList();
+            Assert.Single(removeButtons);
+        }
+        finally
+        {
+            window.Close();
+            SessionOverlayWindow.CloseAllOpenOverlays();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task SettingsView_DefaultModelDropdown_SynchronizesTwoWayAndRebuildsOnCatalogChanges()
+    {
+        using var services = AppServices.CreateInMemory();
+        var window = new MainWindow(services);
+        try
+        {
+            window.Width = 960;
+            window.Height = 540;
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            PressKey(window, Key.D5, RawInputModifiers.Control, PhysicalKey.Digit5);
+            var settingsView = Assert.IsType<SettingsView>(window.FindControl<ContentControl>("PageContent")!.Content);
+            var modelSelector = settingsView.FindControl<ComboBox>("DefaultModelSelector")!;
+            Dispatcher.UIThread.RunJobs();
+
+            // Startup guarantees a valid default model when installed models exist.
+            var initialSelected = Assert.IsType<SettingsModelOption>(modelSelector.SelectedItem);
+            Assert.Equal("example-a-guided", initialSelected.Id);
+            Assert.Equal(services.SharedState.InstalledModels.Count, modelSelector.Items.Count);
+
+            // Installing a new registry provider rebuilds SettingsView's dropdown dynamically.
+            var installed = await services.ModelCatalogService.InstallProviderAsync("example-provider-c", TestContext.Current.CancellationToken);
+            Assert.True(installed);
+            Dispatcher.UIThread.RunJobs();
+
+            var rebuiltOptions = modelSelector.Items.OfType<SettingsModelOption>().ToList();
+            Assert.Equal(services.SharedState.InstalledModels.Count, rebuiltOptions.Count);
+            Assert.Contains(rebuiltOptions, option => option.Id == "example-c-vision");
+
+            // Switching default via ModelView updates SharedState -> reflects immediately in SettingsView.
+            services.SharedState.SelectModelFromModelPage("example-c-vision");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("example-c-vision", Assert.IsType<SettingsModelOption>(modelSelector.SelectedItem).Id);
+
+            // Selecting a different installed model in SettingsView syncs back to SharedState -> ModelView.
+            var birchOption = rebuiltOptions.First(option => option.Id == "example-b-guided");
+            modelSelector.SelectedItem = birchOption;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("example-b-guided", services.SharedState.Settings.SelectedModelId);
+
+            PressKey(window, Key.D2, RawInputModifiers.Control, PhysicalKey.Digit2);
+            var modelView = Assert.IsType<ModelView>(window.FindControl<ContentControl>("PageContent")!.Content);
+            Dispatcher.UIThread.RunJobs();
+
+            var selectedDefaultButton = modelView.GetVisualDescendants()
+                .OfType<Button>()
+                .FirstOrDefault(button => button.Classes.Contains("is-default"));
+            Assert.NotNull(selectedDefaultButton);
+            Assert.Equal("example-b-guided", selectedDefaultButton.Tag as string);
+
+            // Removing the selected registry provider shrinks the dropdown and falls back safely.
+            services.SharedState.SelectModelFromModelPage("example-c-vision");
+            PressKey(window, Key.D5, RawInputModifiers.Control, PhysicalKey.Digit5);
+            settingsView = Assert.IsType<SettingsView>(window.FindControl<ContentControl>("PageContent")!.Content);
+            modelSelector = settingsView.FindControl<ComboBox>("DefaultModelSelector")!;
+            Dispatcher.UIThread.RunJobs();
+
+            var removed = await services.ModelCatalogService.RemoveProviderAsync("example-provider-c", TestContext.Current.CancellationToken);
+            Assert.True(removed);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.DoesNotContain(modelSelector.Items.OfType<SettingsModelOption>(), option => option.Id == "example-c-vision");
+            Assert.Equal("example-a-guided", services.SharedState.Settings.SelectedModelId);
+            Assert.Equal("example-a-guided", Assert.IsType<SettingsModelOption>(modelSelector.SelectedItem).Id);
+        }
+        finally
+        {
+            window.Close();
+            SessionOverlayWindow.CloseAllOpenOverlays();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_GlobalHotkey_SuppressesInWindowDoubleFireAndRestoresMinimizedShell()
+    {
+        var fakeHotkey = new FakeGlobalHotkeyService();
+        using var services = new AppServices(
+            NullUserPreferencesStore.Instance,
+            new MockModelCatalogService(TimeSpan.Zero),
+            new MockUpdateCheckService(TimeSpan.Zero),
+            fakeHotkey);
+        services.SharedState.SaveMockProviderCredential("example-provider-a");
+        services.SharedState.SelectModelFromModelPage("example-a-guided");
+
+        var window = new MainWindow(services);
+        try
+        {
+            window.Width = 960;
+            window.Height = 540;
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(services.SharedState.Settings.Shortcut, fakeHotkey.RegisteredShortcut);
+
+            // While global OS hotkey owns Ctrl+Alt+G, in-window KeyDown must NOT double-fire preflight.
+            PressKey(window, Key.D5, RawInputModifiers.Control, PhysicalKey.Digit5);
+            Assert.IsType<SettingsView>(window.FindControl<ContentControl>("PageContent")!.Content);
+
+            PressKey(window, Key.G, RawInputModifiers.Control | RawInputModifiers.Alt, PhysicalKey.G);
+            Assert.Equal(SessionState.Idle, services.SessionCoordinator.State);
+            Assert.IsType<SettingsView>(window.FindControl<ContentControl>("PageContent")!.Content);
+
+            // Firing global hotkey while minimized restores MainWindow, navigates Home, and opens preflight.
+            window.WindowState = WindowState.Minimized;
+            Dispatcher.UIThread.RunJobs();
+
+            fakeHotkey.SimulatePressed();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.NotEqual(WindowState.Minimized, window.WindowState);
+            Assert.True(window.IsVisible);
+            Assert.IsType<HomeView>(window.FindControl<ContentControl>("PageContent")!.Content);
+            Assert.Equal(SessionState.Disclosure, services.SessionCoordinator.State);
+        }
+        finally
+        {
+            window.Close();
+            SessionOverlayWindow.CloseAllOpenOverlays();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    private sealed class FakeGlobalHotkeyService : IGlobalHotkeyService
+    {
+        private bool _suspended;
+
+        public event EventHandler? HotkeyPressed;
+        public event EventHandler<string>? RegistrationFailed
+        {
+            add { }
+            remove { }
+        }
+
+        public bool IsSupported => true;
+        public SessionShortcut? RegisteredShortcut { get; private set; }
+        public string? LastRegistrationError => null;
+
+        public bool TryRegister(SessionShortcut shortcut, out string? errorReason)
+        {
+            RegisteredShortcut = shortcut;
+            errorReason = null;
+            return true;
+        }
+
+        public void Unregister() => RegisteredShortcut = null;
+
+        public void SetSuspended(bool suspended) => _suspended = suspended;
+
+        public void SimulatePressed()
+        {
+            if (!_suspended && RegisteredShortcut is not null)
+            {
+                HotkeyPressed?.Invoke(this, EventArgs.Empty);
+            }
+        }
+
+        public void Dispose() => RegisteredShortcut = null;
     }
 
     private sealed class HeadlessTestShellHost(DeskMate.Application.Session.MockSessionCoordinator coordinator) : IDesktopShellHost

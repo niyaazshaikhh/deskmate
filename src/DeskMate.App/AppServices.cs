@@ -1,5 +1,6 @@
 using DeskMate.Application;
 using DeskMate.Application.Catalog;
+using DeskMate.Application.Hotkeys;
 using DeskMate.Application.Session;
 using DeskMate.Application.Updates;
 
@@ -17,6 +18,7 @@ public sealed class AppServices : IDisposable
     public IUserPreferencesStore PreferencesStore { get; }
     public IModelCatalogService ModelCatalogService { get; }
     public IUpdateCheckService UpdateCheckService { get; }
+    public IGlobalHotkeyService GlobalHotkeyService { get; }
     public MockUiStateStore SharedState { get; }
     public MockSessionCoordinator SessionCoordinator { get; }
 
@@ -24,6 +26,7 @@ public sealed class AppServices : IDisposable
         IUserPreferencesStore? preferencesStore = null,
         IModelCatalogService? modelCatalogService = null,
         IUpdateCheckService? updateCheckService = null,
+        IGlobalHotkeyService? globalHotkeyService = null,
         MockUiStateStore? sharedState = null,
         MockSessionCoordinator? sessionCoordinator = null)
     {
@@ -34,6 +37,7 @@ public sealed class AppServices : IDisposable
             ModelCatalogService.FindInstalledModel);
         _preferencesDisposable = PreferencesStore as IDisposable;
         UpdateCheckService = updateCheckService ?? new MockUpdateCheckService();
+        GlobalHotkeyService = globalHotkeyService ?? CreateDefaultGlobalHotkeyService();
         SharedState = sharedState ?? new MockUiStateStore(PreferencesStore, ModelCatalogService);
         SessionCoordinator = sessionCoordinator ?? new MockSessionCoordinator(SharedState);
     }
@@ -46,7 +50,8 @@ public sealed class AppServices : IDisposable
         new(
             NullUserPreferencesStore.Instance,
             new MockModelCatalogService(TimeSpan.Zero),
-            new MockUpdateCheckService(TimeSpan.Zero));
+            new MockUpdateCheckService(TimeSpan.Zero),
+            NullGlobalHotkeyService.Instance);
 
     public void Dispose()
     {
@@ -56,8 +61,14 @@ public sealed class AppServices : IDisposable
         }
 
         _disposed = true;
+        GlobalHotkeyService.Dispose();
         SharedState.Dispose();
         PreferencesStore.Flush();
         _preferencesDisposable?.Dispose();
     }
+
+    private static IGlobalHotkeyService CreateDefaultGlobalHotkeyService() =>
+        OperatingSystem.IsWindows()
+            ? new Hotkeys.WindowsGlobalHotkeyService()
+            : NullGlobalHotkeyService.Instance;
 }

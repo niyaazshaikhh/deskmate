@@ -7,12 +7,13 @@ namespace DeskMate.UnitTests;
 public sealed class MockUiStateStoreTests
 {
     [Fact]
-    public void Defaults_AreSharedAndDoNotPreselectAModel()
+    public void Defaults_AreSharedAndSelectFirstInstalledModelByDefault()
     {
         var store = new MockUiStateStore();
 
-        Assert.Null(store.Settings.SelectedModelId);
-        Assert.Null(store.Settings.ExtendedThinkingLevel);
+        Assert.Equal("example-a-guided", store.Settings.SelectedModelId);
+        Assert.Equal(ExtendedThinkingLevel.Low, store.Settings.ExtendedThinkingLevel);
+        Assert.Contains(store.InstalledModels, item => item.Id == "example-a-guided");
         Assert.Equal(CaptureSource.Window, store.Settings.CaptureSource);
         Assert.Equal(AppearanceTheme.System, store.Settings.Theme);
         Assert.Equal(CloseBehavior.HideToTray, store.Settings.CloseBehavior);
@@ -286,6 +287,24 @@ public sealed class MockUiStateStoreTests
         Assert.False(store.SelectHistorySession("   "));
 
         Assert.Equal(["mock-session-2026-11-28-a", "mock-session-2026-11-21-b", null], notifications);
+    }
+
+    [Fact]
+    public async Task InstalledModels_TracksCatalogChangesAndClearsSelectionOnlyWhenEmpty()
+    {
+        var emptyCatalog = new DeskMate.Application.Catalog.MockModelCatalogService(
+            TimeSpan.Zero,
+            builtInProviders: Array.Empty<ProviderCatalogEntry>(),
+            registryProviders: MockModelCatalog.RegistryProviders);
+        using var emptyStore = new MockUiStateStore(emptyCatalog);
+
+        Assert.Empty(emptyStore.InstalledModels);
+        Assert.Null(emptyStore.Settings.SelectedModelId);
+
+        var installed = await emptyCatalog.InstallProviderAsync("example-provider-c", TestContext.Current.CancellationToken);
+        Assert.True(installed);
+        Assert.Equal(["example-c-vision"], emptyStore.InstalledModels.Select(m => m.Id));
+        Assert.Equal("example-c-vision", emptyStore.Settings.SelectedModelId);
     }
 
     private static HistoryRecord MinimalRecord(string id, DateTimeOffset endedAtUtc) =>

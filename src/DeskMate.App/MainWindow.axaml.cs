@@ -11,10 +11,14 @@ using Avalonia.Media.Transformation;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using DeskMate.App.Hotkeys;
 using DeskMate.App.Motion;
 using DeskMate.Application;
+using DeskMate.Application.Hotkeys;
+using DeskMate.Application.Session;
 using DeskMate.Application.Updates;
 using DeskMate.Domain;
+using DeskMate.Domain.Session;
 using DeskMate.App.Views;
 using DeskMate.App.Views.Dialogs;
 using DeskMate.App.Views.Installer;
@@ -39,6 +43,7 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _modalDimCts;
     private ResponsiveState _responsiveState;
     private WindowState _lastWindowState = WindowState.Normal;
+    private SessionShortcut _lastAppliedHotkey;
     private bool _isShellInitialized;
     private bool _hasAnimatedInitialOpen;
     private bool _modalDimTargetVisible;
@@ -48,6 +53,7 @@ public partial class MainWindow : Window
     private bool _allowAnimatedHide;
     private bool _allowAnimatedClose;
     private bool _isWindowClosed;
+    private bool _hotkeyReleased;
 
     internal MockUiStateStore SharedStateStore => _mockState;
     public AppServices Services => _services;
@@ -65,6 +71,7 @@ public partial class MainWindow : Window
                 NullUserPreferencesStore.Instance,
                 (sharedState ?? throw new ArgumentNullException(nameof(sharedState))).CatalogService,
                 new MockUpdateCheckService(TimeSpan.Zero),
+                NullGlobalHotkeyService.Instance,
                 sharedState),
             ownsServices: false)
     {
@@ -122,6 +129,14 @@ public partial class MainWindow : Window
         UpdateResponsiveState(Width, Height);
 
         _mockState.SettingsChanged += OnSharedSettingsChanged;
+        _services.GlobalHotkeyService.HotkeyPressed += OnGlobalHotkeyPressed;
+        _services.GlobalHotkeyService.RegistrationFailed += OnGlobalHotkeyRegistrationFailed;
+        _shellActions.RegisterShutdownCleanup(ReleaseGlobalHotkey);
+        if (_services.GlobalHotkeyService is WindowsGlobalHotkeyService windowsHotkeys)
+        {
+            windowsHotkeys.AttachWindow(this);
+        }
+
         ApplySettingsToShell(_mockState.Settings);
         _isShellInitialized = true;
     }
@@ -142,6 +157,99 @@ public partial class MainWindow : Window
     {
         SyncOverlayAppearance(settings);
         UpdateCloseButtonTooltip(settings.CloseBehavior);
+        SyncGlobalHotkey(settings.Shortcut);
+    }
+
+    private void SyncGlobalHotkey(SessionShortcut shortcut)
+    {
+        if (_isWindowClosed || _forceApplicationShutdown || _hotkeyReleased || _lastAppliedHotkey == shortcut)
+        {
+            return;
+        }
+
+        _lastAppliedHotkey = shortcut;
+        if (!_services.GlobalHotkeyService.TryRegister(shortcut, out var errorReason) &&
+            !string.IsNullOrWhiteSpace(errorReason))
+        {
+            ShowToast(errorReason);
+        }
+    }
+
+    private void OnGlobalHotkeyPressed(object? sender, EventArgs e)
+    {
+        if (_isWindowClosed || _forceApplicationShutdown || _hotkeyReleased)
+        {
+            return;
+        }
+
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            HandleGlobalHotkeyPressed();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(HandleGlobalHotkeyPressed);
+        }
+    }
+
+    private void HandleGlobalHotkeyPressed()
+    {
+        if (_isWindowClosed || _forceApplicationShutdown || _hotkeyReleased)
+        {
+            return;
+        }
+
+        var sessionState = _homeView.CurrentSessionState;
+        if (sessionState is SessionState.Active or SessionState.Connecting)
+        {
+            _homeView.TriggerSessionShortcut();
+            return;
+        }
+
+        if (sessionState == SessionState.Stopping)
+        {
+            return;
+        }
+
+        if (!IsVisible || WindowState == WindowState.Minimized || !IsActive)
+        {
+            _shellActions.OpenMainWindow();
+        }
+
+        if (IsModalOpen)
+        {
+            return;
+        }
+
+        if (!ReferenceEquals(PageContent.Content, _homeView))
+        {
+            NavigateTo("Home");
+        }
+
+        _homeView.TriggerSessionShortcut();
+    }
+
+    private void OnGlobalHotkeyRegistrationFailed(object? sender, string errorReason)
+    {
+        if (_isWindowClosed || _forceApplicationShutdown || string.IsNullOrWhiteSpace(errorReason))
+        {
+            return;
+        }
+
+        ShowToast(errorReason);
+    }
+
+    private void ReleaseGlobalHotkey()
+    {
+        if (_hotkeyReleased)
+        {
+            return;
+        }
+
+        _hotkeyReleased = true;
+        _services.GlobalHotkeyService.HotkeyPressed -= OnGlobalHotkeyPressed;
+        _services.GlobalHotkeyService.RegistrationFailed -= OnGlobalHotkeyRegistrationFailed;
+        _services.GlobalHotkeyService.Unregister();
     }
 
     private void UpdateCloseButtonTooltip(CloseBehavior behavior)
@@ -471,6 +579,11 @@ public partial class MainWindow : Window
             shortcutKey == _mockState.Settings.Shortcut.Key)
         {
             e.Handled = true;
+            if (_services.GlobalHotkeyService.RegisteredShortcut == _mockState.Settings.Shortcut)
+            {
+                return;
+            }
+
             if (!ReferenceEquals(PageContent.Content, _homeView))
             {
                 NavigateTo("Home");
@@ -647,7 +760,7 @@ public partial class MainWindow : Window
     private Control CreateSettingsView()
     {
         var view = new SettingsView();
-        view.Initialize(_mockState, this);
+        view.Initialize(_mockState, this, _services.GlobalHotkeyService);
         view.ApplyReducedMotion(Classes.Contains(MotionPolicy.ReducedMotionClass));
         return view;
     }
@@ -842,6 +955,7 @@ public partial class MainWindow : Window
 #if DEBUG
         RemoveHandler(KeyDownEvent, OnMockPreviewKeyDown);
 #endif
+        ReleaseGlobalHotkey();
         _mockState.SettingsChanged -= OnSharedSettingsChanged;
         _homeView.SessionStateChanged -= OnHomeSessionStateChanged;
         _homeView.DisposeOnShellClosed();

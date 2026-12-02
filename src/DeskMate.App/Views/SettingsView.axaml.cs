@@ -10,6 +10,7 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using DeskMate.App.Motion;
 using DeskMate.Application;
+using DeskMate.Application.Hotkeys;
 using DeskMate.Domain;
 using DeskMate.App.Views.Dialogs;
 using DeskMate.App.Views.Overlay;
@@ -19,7 +20,9 @@ namespace DeskMate.App.Views;
 public partial class SettingsView : UserControl
 {
     private static readonly IReadOnlySet<char> MockConflictingShortcutKeys = new HashSet<char> { 'R' };
+    private static readonly IReadOnlySet<char> NoMockConflictingShortcutKeys = new HashSet<char>();
     private MockUiStateStore _state = null!;
+    private IGlobalHotkeyService _globalHotkeyService = NullGlobalHotkeyService.Instance;
     private Window _owner = null!;
     private bool _initializing;
     private bool _recordingShortcut;
@@ -44,6 +47,7 @@ public partial class SettingsView : UserControl
         {
             _recordingShortcut = false;
             _captureHasFocus = false;
+            _globalHotkeyService.SetSuspended(false);
             DetachShortcutHandlers();
             CloseTemporaryOpacityPreview();
             UnsubscribeStore();
@@ -58,17 +62,17 @@ public partial class SettingsView : UserControl
         ShortcutCaptureBox.LostFocus += OnShortcutCaptureLostFocus;
     }
 
-    public void Initialize(MockUiStateStore state, Window owner)
+    public void Initialize(MockUiStateStore state, Window owner) =>
+        Initialize(state, owner, NullGlobalHotkeyService.Instance);
+
+    public void Initialize(MockUiStateStore state, Window owner, IGlobalHotkeyService globalHotkeyService)
     {
         UnsubscribeStore();
         _state = state;
+        _globalHotkeyService = globalHotkeyService ?? NullGlobalHotkeyService.Instance;
         SubscribeStore();
         _owner = owner;
-        _initializing = true;
-        PopulateModelOptions();
-        PopulateCaptureOptions();
-        ApplyState();
-        _initializing = false;
+        RefreshCatalogBoundModelOptions();
         ApplyReducedMotion(MotionPolicy.ShouldSuppressTransitions());
     }
 
@@ -118,9 +122,20 @@ public partial class SettingsView : UserControl
         }
 
         _initializing = true;
-        PopulateModelOptions();
-        ApplyState();
-        _initializing = false;
+        try
+        {
+            PopulateModelOptions();
+            if (DefaultCaptureSelector.Items.Count == 0)
+            {
+                PopulateCaptureOptions();
+            }
+
+            ApplyState();
+        }
+        finally
+        {
+            _initializing = false;
+        }
     }
 
     public void ApplyReducedMotion(bool suppressTransitions) =>
@@ -130,11 +145,29 @@ public partial class SettingsView : UserControl
     {
         if (Dispatcher.UIThread.CheckAccess())
         {
-            UpdateSessionIconCardSummary();
+            ApplySettingsSnapshotFromStore();
         }
         else
         {
-            Dispatcher.UIThread.Post(UpdateSessionIconCardSummary);
+            Dispatcher.UIThread.Post(ApplySettingsSnapshotFromStore);
+        }
+    }
+
+    private void ApplySettingsSnapshotFromStore()
+    {
+        if (_state is null)
+        {
+            return;
+        }
+
+        _initializing = true;
+        try
+        {
+            ApplyState();
+        }
+        finally
+        {
+            _initializing = false;
         }
     }
 
@@ -158,13 +191,11 @@ public partial class SettingsView : UserControl
 
     private void PopulateModelOptions()
     {
-        var options = new List<SettingsModelOption>();
-        foreach (var provider in _state.Providers)
+        var installedModels = _state.InstalledModels;
+        var options = new List<SettingsModelOption>(installedModels.Count);
+        foreach (var item in installedModels)
         {
-            foreach (var model in provider.Models)
-            {
-                options.Add(new SettingsModelOption(model.Id, model.DisplayName));
-            }
+            options.Add(new SettingsModelOption(item.Id, item.DisplayName));
         }
 
         DefaultModelSelector.ItemsSource = options;
@@ -354,6 +385,7 @@ public partial class SettingsView : UserControl
     {
         _recordingShortcut = true;
         _captureHasFocus = false;
+        _globalHotkeyService.SetSuspended(true);
         ShortcutFeedback.IsVisible = false;
         ShortcutFeedback.Classes.Remove("success");
         ShortcutFeedback.Classes.Remove("warning");
@@ -440,27 +472,46 @@ public partial class SettingsView : UserControl
             return;
         }
 
+        var conflicts = _globalHotkeyService.IsSupported ? NoMockConflictingShortcutKeys : MockConflictingShortcutKeys;
         var result = ShortcutRecordingLogic.Process(
             e.Key,
             e.KeyModifiers,
             _state.Settings.Shortcut,
-            MockConflictingShortcutKeys);
+            conflicts);
         e.Handled = true;
         if (result.Status == ShortcutRecordStatus.WaitingForKey)
         {
             return;
         }
 
+        var finalStatus = result.Status;
+        var finalMessage = result.Message;
+
         if (result.Status == ShortcutRecordStatus.Applied && result.Shortcut is { } shortcut)
         {
-            _state.SetShortcut(shortcut);
-            ShortcutReadout.Text = shortcut.ToString();
-            (_owner as MainWindow)?.ShowToast($"Shortcut updated to {shortcut}");
+            if (!_globalHotkeyService.TryRegister(shortcut, out var osConflictReason))
+            {
+                finalStatus = ShortcutRecordStatus.Conflict;
+                finalMessage = string.IsNullOrWhiteSpace(osConflictReason)
+                    ? $"{shortcut} is already in use by another app or Windows shortcut. Choose a different shortcut."
+                    : osConflictReason;
+            }
+            else
+            {
+                _state.SetShortcut(shortcut);
+                ShortcutReadout.Text = shortcut.ToString();
+                if (_globalHotkeyService.IsSupported)
+                {
+                    finalMessage = $"{shortcut} is now active system-wide.";
+                }
+
+                (_owner as MainWindow)?.ShowToast($"Shortcut updated to {shortcut}");
+            }
         }
 
         StopShortcutRecording(
-            result.Message,
-            result.Status switch
+            finalMessage,
+            finalStatus switch
             {
                 ShortcutRecordStatus.Applied => "success",
                 ShortcutRecordStatus.Conflict or ShortcutRecordStatus.Invalid => "warning",
@@ -484,6 +535,7 @@ public partial class SettingsView : UserControl
         _recordingShortcut = false;
         _captureHasFocus = false;
         DetachShortcutHandlers();
+        _globalHotkeyService.SetSuspended(false);
         ShortcutRecordingPanel.Opacity = 0;
         ShortcutRecordingPanel.IsVisible = false;
         ShortcutCurrentPanel.IsHitTestVisible = true;

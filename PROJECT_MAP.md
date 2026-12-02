@@ -49,6 +49,7 @@ deskmate/
 ├── DeskMate_Context.md               Canonical product requirements and phase plan
 ├── DEVELOPMENT_GUIDE.md              Active phase, gates, progress, and edit log
 ├── LICENSE                           Apache-2.0 for DeskMate-authored project material
+├── MODEL_IMPLEMENTATION_GUIDE.md     Step-by-step guide for adding third-party models and provider adapters
 ├── PROJECT_MAP.md                    This repository/resource index
 ├── README.md                         Project entry point and current status
 ├── ROADMAP.md                        Phase sequence and status summary
@@ -61,6 +62,7 @@ deskmate/
 ├── live_desktop.py                   User-tested prototype; audit before reuse
 ├── src/
 │   ├── DeskMate.App/                  Avalonia UI shell, styles, icons, and bundled assets
+│   │   ├── Hotkeys/                   Win32 RegisterHotKey + WndProc global shortcut service (`WindowsGlobalHotkeyService`)
 │   │   ├── Styles/Controls.axaml      Reusable control/form/card state styles
 │   │   ├── Styles/Icons.axaml         Static Lucide-style shell/UI Geometry resources
 │   │   ├── Assets/
@@ -68,9 +70,9 @@ deskmate/
 │   │   │   └── Icons/LUCIDE-LICENSE.txt ISC + Feather-derived MIT notice
 │   │   ├── packages.Debug.lock.json   Debug graph, including diagnostics tooling
 │   │   └── packages.Release.lock.json Release graph, without diagnostics tooling
-│   ├── DeskMate.Domain/               Platform-independent domain project (empty foundation)
+│   ├── DeskMate.Domain/               Platform-independent domain project
 │   │   └── packages.lock.json         NuGet lock file
-│   ├── DeskMate.Application/          Application layer referencing Domain; mock state, navigation history
+│   ├── DeskMate.Application/          Application layer referencing Domain; mock state, catalog, updates, hotkeys (`Hotkeys/`), navigation history
 │   │   └── packages.lock.json         NuGet lock file
 │   └── DeskMate.App/Controls/         Shared Avalonia controls
 │       └── LucideIcon.cs              Lucide-style icon binding control
@@ -107,6 +109,7 @@ deskmate/
 | [`TODO.md`](TODO.md) | Actionable work grouped by phase | Follow the current phase only. |
 | [`ROADMAP.md`](ROADMAP.md) | Phase sequence and status summary | Keep aligned with `DEVELOPMENT_GUIDE.md`. |
 | [`CHANGELOG.md`](CHANGELOG.md) | Notable project changes | Not a release or implementation-status claim. |
+| [`MODEL_IMPLEMENTATION_GUIDE.md`](MODEL_IMPLEMENTATION_GUIDE.md) | Third-party model/provider contributor walkthrough | Documents Tier 1 JSON manifests (planned live loading in Phase 5), planned Tier 2 adapters, security/terms rules, and testing checklist. |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Contributor start steps and working rules | Follow `AGENTS.md` and current phase gates. |
 | [`SECURITY.md`](SECURITY.md) | Private vulnerability disclosure and BYOK/manifest security policy | Report security bugs privately via GitHub Security Advisories; never commit secrets. |
 | [`README.md`](README.md) | Project overview, status, documentation entry points | Start page for people; this map is the detailed navigator. |
