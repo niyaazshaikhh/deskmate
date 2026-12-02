@@ -350,6 +350,128 @@ public sealed class SessionStateMachineTests
         Assert.Throws<ArgumentOutOfRangeException>(() => clock.ElapsedAt(StartUtc.AddSeconds(-1)));
     }
 
+    [Fact]
+    public void SavingOrEditingCredential_IncrementsSingleRevisionOnceAndInvalidatesWithoutDrift()
+    {
+        var store = new DeskMate.Application.MockUiStateStore();
+        var coordinator = new MockSessionCoordinator();
+        coordinator.BindStateStore(store);
+
+        var initialSave = store.SaveMockProviderCredential("example-provider-a");
+        MockSessionCoordinator.NotifyProviderCredentialSaved("example-provider-a");
+
+        Assert.Equal(1, initialSave.Revision);
+        Assert.Equal(1, store.GetProviderCredentialRevision("example-provider-a"));
+
+        Assert.Equal(
+            SessionPreflightOutcome.SourceSelectionRequired,
+            coordinator.BeginPreflight("example-a-guided", store.HasConfiguredCredential("example-provider-a"), CaptureSource.Window, false, StartUtc));
+        Assert.True(coordinator.ChooseSource(CaptureSource.Window, false));
+        Assert.Equal(1, coordinator.CurrentDisclosure!.CredentialRevision);
+        coordinator.ConfirmDisclosure();
+        coordinator.CompleteMockConnection(StartUtc.AddSeconds(1));
+        coordinator.BeginStopping(StartUtc.AddSeconds(2));
+        coordinator.CompleteStopping();
+
+        // Repeat session reuses prior disclosure acknowledgement at revision 1.
+        _ = coordinator.BeginPreflight("example-a-guided", store.HasConfiguredCredential("example-provider-a"), CaptureSource.Window, false, StartUtc.AddSeconds(3));
+        Assert.False(coordinator.ChooseSource(CaptureSource.Window, false));
+        Assert.Equal(1, coordinator.CurrentDisclosure!.CredentialRevision);
+        coordinator.CancelDisclosure();
+
+        // Editing/replacing increments once (1 -> 2) even alongside legacy static notifications and forces full disclosure.
+        var editedSave = store.SaveMockProviderCredential("example-provider-a");
+        MockSessionCoordinator.NotifyProviderCredentialSaved("example-provider-a");
+
+        Assert.Equal(2, editedSave.Revision);
+        Assert.Equal(2, store.GetProviderCredentialRevision("example-provider-a"));
+        Assert.Equal(0, store.GetProviderCredentialRevision("example-provider-b"));
+
+        _ = coordinator.BeginPreflight("example-a-guided", store.HasConfiguredCredential("example-provider-a"), CaptureSource.Window, false, StartUtc.AddSeconds(4));
+        Assert.True(coordinator.ChooseSource(CaptureSource.Window, false));
+        Assert.Equal(store.GetProviderCredentialRevision("example-provider-a"), coordinator.CurrentDisclosure!.CredentialRevision);
+        Assert.Equal(2, coordinator.CurrentDisclosure!.CredentialRevision);
+    }
+
+    [Fact]
+    public void RemovingCredential_InvalidatesDisclosureCleanlyWithoutStateDrift()
+    {
+        var store = new DeskMate.Application.MockUiStateStore();
+        store.SaveMockProviderCredential("example-provider-a");
+        store.SaveMockProviderCredential("example-provider-b");
+        var coordinator = new MockSessionCoordinator(store);
+
+        _ = coordinator.BeginPreflight("example-a-guided", store.HasConfiguredCredential("example-provider-a"), CaptureSource.Window, false, StartUtc);
+        Assert.True(coordinator.ChooseSource(CaptureSource.Window, false));
+        coordinator.ConfirmDisclosure();
+        coordinator.CompleteMockConnection(StartUtc.AddSeconds(1));
+        coordinator.BeginStopping(StartUtc.AddSeconds(2));
+        coordinator.CompleteStopping();
+
+        _ = coordinator.BeginPreflight("example-b-guided", store.HasConfiguredCredential("example-provider-b"), CaptureSource.Window, false, StartUtc.AddSeconds(3));
+        Assert.True(coordinator.ChooseSource(CaptureSource.Window, false));
+        coordinator.ConfirmDisclosure();
+        coordinator.CompleteMockConnection(StartUtc.AddSeconds(4));
+        coordinator.BeginStopping(StartUtc.AddSeconds(5));
+        coordinator.CompleteStopping();
+
+        Assert.True(store.RemoveMockProviderCredential("example-provider-a"));
+        MockSessionCoordinator.NotifyProviderCredentialRemoved("example-provider-a");
+
+        Assert.False(store.HasConfiguredCredential("example-provider-a"));
+        Assert.Equal(2, store.GetProviderCredentialRevision("example-provider-a"));
+        Assert.Equal(1, store.GetProviderCredentialRevision("example-provider-b"));
+
+        Assert.Equal(
+            SessionPreflightOutcome.ApiSetupRequired,
+            coordinator.BeginPreflight("example-a-guided", store.HasConfiguredCredential("example-provider-a"), CaptureSource.Window, false, StartUtc.AddSeconds(6)));
+        Assert.Equal(SessionFailureCode.CredentialRequired, coordinator.Failure);
+
+        // Unrelated provider retains its revision and repeat-use summary.
+        _ = coordinator.BeginPreflight("example-b-guided", store.HasConfiguredCredential("example-provider-b"), CaptureSource.Window, false, StartUtc.AddSeconds(7));
+        Assert.False(coordinator.ChooseSource(CaptureSource.Window, false));
+        Assert.Equal(1, coordinator.CurrentDisclosure!.CredentialRevision);
+        coordinator.CancelDisclosure();
+
+        // Re-adding provider-a advances store revision cleanly (2 -> 3) and requires full disclosure with zero drift.
+        store.SaveMockProviderCredential("example-provider-a");
+        MockSessionCoordinator.NotifyProviderCredentialSaved("example-provider-a");
+        Assert.Equal(3, store.GetProviderCredentialRevision("example-provider-a"));
+
+        Assert.Equal(
+            SessionPreflightOutcome.SourceSelectionRequired,
+            coordinator.BeginPreflight("example-a-guided", store.HasConfiguredCredential("example-provider-a"), CaptureSource.Window, false, StartUtc.AddSeconds(8)));
+        Assert.True(coordinator.ChooseSource(CaptureSource.Window, false));
+        Assert.Equal(store.GetProviderCredentialRevision("example-provider-a"), coordinator.CurrentDisclosure!.CredentialRevision);
+        Assert.Equal(3, coordinator.CurrentDisclosure!.CredentialRevision);
+    }
+
+    [Fact]
+    public void BindRevisionSource_ReadsRevisionsDirectlyFromCustomSource()
+    {
+        var source = new FakeRevisionSource();
+        var coordinator = new MockSessionCoordinator(source);
+
+        _ = coordinator.BeginPreflight("example-a-guided", true, CaptureSource.Window, false, StartUtc);
+        Assert.True(coordinator.ChooseSource(CaptureSource.Window, false));
+        Assert.Equal(42, coordinator.CurrentDisclosure!.CredentialRevision);
+        coordinator.ConfirmDisclosure();
+        coordinator.CompleteMockConnection(StartUtc.AddSeconds(1));
+        coordinator.BeginStopping(StartUtc.AddSeconds(2));
+        coordinator.CompleteStopping();
+
+        source.Revision = 43;
+        _ = coordinator.BeginPreflight("example-a-guided", true, CaptureSource.Window, false, StartUtc.AddSeconds(3));
+        Assert.True(coordinator.ChooseSource(CaptureSource.Window, false));
+        Assert.Equal(43, coordinator.CurrentDisclosure!.CredentialRevision);
+    }
+
+    private sealed class FakeRevisionSource : DeskMate.Application.ICredentialRevisionSource
+    {
+        public long Revision { get; set; } = 42;
+        public long GetProviderCredentialRevision(string? providerId) => Revision;
+    }
+
     private static MockSessionCoordinator CreateAtSourceSelection()
     {
         var coordinator = new MockSessionCoordinator();

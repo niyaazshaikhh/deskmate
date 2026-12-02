@@ -29,8 +29,8 @@
                     HorizontalAlignment="Center"
                     HorizontalContentAlignment="Stretch"
                     VerticalContentAlignment="Stretch"
-                    AutomationProperties.Name="Start Session (mock only; not connected)"
-                    ToolTip.Tip="Session start is a visual mock; no provider or capture is connected."
+                    AutomationProperties.Name="Start Session"
+                    ToolTip.Tip="Start Session (Ctrl + Alt + G)"
                     Click="OnSessionCapsuleClick">
                 <Grid>
                     <!-- State 1: Idle -->
@@ -174,7 +174,7 @@
                            Foreground="{DynamicResource SecondaryTextBrush}"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center"
-                           Text="Session start is not connected in this mock." />
+                           Text="" />
             </Grid>
         </StackPanel>
 
@@ -183,7 +183,7 @@
             <StackPanel Spacing="10">
                 <StackPanel Spacing="3">
                     <TextBlock Text="Choose a capture source" FontSize="16" FontWeight="SemiBold" />
-                    <TextBlock Text="This is a mock selection only. No picker, OS consent, or capture will start."
+                    <TextBlock x:Name="SourceSelectionSubtitle" Text="Choose the window or primary display source before resuming."
                                FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -200,11 +200,11 @@
 
         <Border x:Name="InlineDisclosurePanel" Classes="session-flow-panel" IsVisible="False">
             <StackPanel Spacing="8">
-                <TextBlock Text="Review before starting · mock only" FontSize="14" FontWeight="SemiBold" />
+                <TextBlock x:Name="InlineDisclosureHeading" Text="Review before starting" FontSize="14" FontWeight="SemiBold" />
                 <TextBlock x:Name="InlineDisclosureSummaryText" FontSize="13" Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap" />
-                <TextBlock Text="Tier unverified. Some free or trial plans may use content to improve services; check the provider’s current terms and avoid sensitive information. Nothing is sent in this mock."
+                <TextBlock x:Name="InlineDisclosureDisclaimer" Text="Tier unverified. Some free or trial plans may use content to improve services; review the provider’s current terms and avoid sensitive information."
                            FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
-                <Button x:Name="InlineTermsLink" Classes="text-link" Content="Provider terms and data-use policy (placeholder) ↗" Click="OnTermsPlaceholderClick" />
+                <Button x:Name="InlineTermsLink" Classes="text-link" Content="Provider terms and data-use policy ↗" Click="OnTermsPlaceholderClick" />
                 <TextBlock x:Name="InlineTermsLinkStatus" FontSize="11" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" IsVisible="False" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
                     <Button x:Name="CancelInlineDisclosureButton" Classes="phase-secondary card-action" Content="Cancel" Click="OnCancelDisclosureClick" />
@@ -213,7 +213,7 @@
             </StackPanel>
         </Border>
 
-        <Border x:Name="OverlayUnavailableNotice" Classes="overlay-unavailable-notice" IsVisible="False" AutomationProperties.Name="Overlay unavailable in this app. Your mock session remains active; check DeskMate or the system tray for status.">
+        <Border x:Name="OverlayUnavailableNotice" Classes="overlay-unavailable-notice" IsVisible="False" AutomationProperties.Name="Overlay unavailable in this app. Your session is still active; check DeskMate or the system tray for status.">
             <Grid ColumnDefinitions="24,*" ColumnSpacing="10">
                 <Path Classes="overlay-unavailable-icon" Data="M4 4l16 16M8 5h10a2 2 0 0 1 2 2v7M6 7v10a2 2 0 0 0 2 2h7M10 12l4 4m0-4-4 4" VerticalAlignment="Top" />
                 <StackPanel Grid.Column="1" Spacing="4">
@@ -295,13 +295,13 @@
                         <TextBlock Text="Session guidance" FontSize="19" FontWeight="SemiBold" />
                         <TextBlock Text="Responses from your active session appear here." FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
                     </StackPanel>
-                    <Border Grid.Column="1" Classes="mock-active-badge"><TextBlock Text="MOCK EXAMPLE" FontSize="10" FontWeight="SemiBold" /></Border>
+                    <Border x:Name="SessionGuidanceMockBadge" Grid.Column="1" Classes="mock-active-badge" IsVisible="{x:Static views:HomeView.IsDebugBuild}"><TextBlock Text="MOCK EXAMPLE" FontSize="10" FontWeight="SemiBold" /></Border>
                 </Grid>
                 <Border Classes="guidance-message">
                     <StackPanel Spacing="7">
-                        <TextBlock Text="Latest exchange · fictional sample" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
+                        <TextBlock x:Name="SessionGuidanceExchangeLabel" Text="Latest exchange" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
                         <TextBlock Text="What should I review here?" FontSize="14" FontWeight="SemiBold" />
-                        <TextBlock Text="This sample response demonstrates a guidance-only explanation. DeskMate will not change files or operate another app." FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="SessionGuidanceSampleBody" Text="Guided explanations appear here during an active session. DeskMate will not change files or operate another app." FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
                 <TextBlock Text="Guidance only · no controls or actions are performed in other apps." FontSize="12" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" />
@@ -310,7 +310,7 @@
 
       </StackPanel>
 
-      <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" ZIndex="10" Spacing="6">
+      <StackPanel x:Name="StateSwitcherHost" HorizontalAlignment="Right" VerticalAlignment="Top" ZIndex="10" Spacing="6" IsVisible="{x:Static views:HomeView.IsDebugBuild}">
             <Button x:Name="StateSwitcherToggle" Classes="state-switcher-heading" Content="Mock states" Click="OnToggleStateSwitcherClick" AutomationProperties.Name="Open mock session state review panel" />
             <Border x:Name="StateSwitcherPanel" Classes="state-switcher-frame" IsVisible="False">
                 <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

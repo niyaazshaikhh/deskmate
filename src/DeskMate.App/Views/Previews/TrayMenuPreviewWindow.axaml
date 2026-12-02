@@ -8,6 +8,7 @@
         MinHeight="388"
         CanResize="False"
         CanMaximize="False"
+        UseLayoutRounding="True"
         WindowStartupLocation="CenterOwner"
         Background="Transparent"
         Opened="OnWindowOpened"

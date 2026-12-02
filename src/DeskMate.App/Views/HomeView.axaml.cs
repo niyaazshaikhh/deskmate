@@ -38,7 +38,16 @@ public partial class HomeView : UserControl
     private bool _settingsSubscribed;
     private bool _isShellForegroundActive = true;
     private bool _timersHooked;
+#if DEBUG
     private string? _stateSwitcherMessage;
+#endif
+
+    private void SetDebugStateSwitcherMessage(string? message)
+    {
+#if DEBUG
+        _stateSwitcherMessage = message;
+#endif
+    }
 
     public SessionState CurrentSessionState => _session.State;
 
@@ -46,10 +55,86 @@ public partial class HomeView : UserControl
 
     public event EventHandler? SessionStateChanged;
 
+    /// <summary>Indicates whether the assembly was built in Debug configuration.</summary>
+    public static bool IsDebugBuild =>
+#if DEBUG
+        true;
+#else
+        false;
+#endif
+
+    /// <summary>Returns <see langword="true"/> only when mock preview controls/badges should be visible.</summary>
+    public static bool ShouldShowMockChrome(bool isDebugBuild) => isDebugBuild;
+
+    /// <summary>Resolves the active model ID across Debug state-switcher previews and Release settings.</summary>
+    public static string? ResolveEffectiveModelId(
+        string? sharedModelId,
+        bool isDebugBuild,
+        int mockSelectorIndex,
+        string? selectedMockModelId) =>
+        isDebugBuild
+            ? (mockSelectorIndex < 0 ? null : sharedModelId ?? selectedMockModelId)
+            : sharedModelId;
+
+    /// <summary>Formats the hover tooltip for <see cref="StartSessionButton"/> across Debug and Release builds.</summary>
+    public static string BuildStartSessionToolTip(SessionState state, string? shortcutGesture, bool isDebugBuild)
+    {
+        var gesture = string.IsNullOrWhiteSpace(shortcutGesture) ? "Ctrl + Alt + G" : shortcutGesture;
+        if (isDebugBuild)
+        {
+            return state switch
+            {
+                SessionState.Active => $"Stop active session (mock preview; {gesture})",
+                SessionState.Connecting => $"Cancel mock connection ({gesture})",
+                SessionState.Stopping => "Stopping mock session…",
+                _ => "Session start is a visual mock; no provider or capture is connected."
+            };
+        }
+
+        return state switch
+        {
+            SessionState.Active => $"Stop Session ({gesture})",
+            SessionState.Connecting => $"Cancel connection ({gesture})",
+            SessionState.Stopping => "Stopping session…",
+            _ => $"Start Session ({gesture})"
+        };
+    }
+
+    /// <summary>Formats the accessibility name for <see cref="StartSessionButton"/> across Debug and Release builds.</summary>
+    public static string BuildStartSessionAccessibleName(
+        SessionState state,
+        TimeSpan activeElapsed,
+        string? shortcutGesture,
+        bool isDebugBuild)
+    {
+        var gesture = string.IsNullOrWhiteSpace(shortcutGesture) ? "Ctrl + Alt + G" : shortcutGesture;
+        if (isDebugBuild)
+        {
+            return state switch
+            {
+                SessionState.Active => $"Stop Session, active for {FormatElapsed(activeElapsed)}",
+                SessionState.Connecting => "Connecting to a mock session",
+                SessionState.Stopping => "Stopping mock session",
+                _ => "Start Session (mock only; not connected)"
+            };
+        }
+
+        return state switch
+        {
+            SessionState.Active => $"Stop Session, active for {FormatElapsed(activeElapsed)}",
+            SessionState.Connecting => "Connecting session",
+            SessionState.Stopping => "Stopping session",
+            _ => $"Start Session ({gesture})"
+        };
+    }
+
     public HomeView()
     {
         InitializeComponent();
+        ApplyBuildModePresentation(IsDebugBuild);
+#if DEBUG
         InitializeMockStateSwitcher();
+#endif
         AttachTimerHandlers();
         AttachedToVisualTree += OnHomeAttachedToVisualTree;
         DetachedFromVisualTree += OnHomeDetachedFromVisualTree;
@@ -238,12 +323,49 @@ public partial class HomeView : UserControl
         }
     }
 
+    private void ApplyBuildModePresentation(bool isDebugBuild)
+    {
+        var showMockChrome = ShouldShowMockChrome(isDebugBuild);
+        StateSwitcherHost.IsVisible = showMockChrome;
+        StateSwitcherToggle.IsEnabled = showMockChrome;
+        StateSwitcherPanel.IsVisible = false;
+        SessionGuidanceMockBadge.IsVisible = showMockChrome;
+
+        StartSessionFeedback.Text = showMockChrome
+            ? "Session start is not connected in this mock."
+            : string.Empty;
+        SourceSelectionSubtitle.Text = showMockChrome
+            ? "This is a mock selection only. No picker, OS consent, or capture will start."
+            : "Choose the window or primary display source before resuming.";
+        InlineDisclosureHeading.Text = showMockChrome
+            ? "Review before starting · mock only"
+            : "Review before starting";
+        InlineDisclosureDisclaimer.Text = showMockChrome
+            ? "Tier unverified. Some free or trial plans may use content to improve services; check the provider’s current terms and avoid sensitive information. Nothing is sent in this mock."
+            : "Tier unverified. Some free or trial plans may use content to improve services; review the provider’s current terms and avoid sensitive information.";
+        InlineTermsLink.Content = showMockChrome
+            ? "Provider terms and data-use policy (placeholder) ↗"
+            : "Provider terms and data-use policy ↗";
+        Avalonia.Automation.AutomationProperties.SetName(
+            OverlayUnavailableNotice,
+            showMockChrome
+                ? "Overlay unavailable in this app. Your mock session remains active; check DeskMate or the system tray for status."
+                : "Overlay unavailable in this app. Your session is still active; check DeskMate or the system tray for status.");
+        SessionGuidanceExchangeLabel.Text = showMockChrome
+            ? "Latest exchange · fictional sample"
+            : "Latest exchange";
+        SessionGuidanceSampleBody.Text = showMockChrome
+            ? "This sample response demonstrates a guidance-only explanation. DeskMate will not change files or operate another app."
+            : "Guided explanations appear here during an active session. DeskMate will not change files or operate another app.";
+    }
+
     private void ApplySharedSettings(AppSettings settings)
     {
         HomeShortcutText.Text = settings.Shortcut.ToString();
         Avalonia.Automation.AutomationProperties.SetName(
             KeyboardShortcutCard,
             $"Keyboard shortcut: open Settings to edit the Ctrl plus Alt plus {settings.Shortcut.Key} shortcut");
+        UpdateStartSessionAnnotations();
     }
 
     private void OnQuickStartClick(object? sender, RoutedEventArgs e) => _navigate("Model");
@@ -262,6 +384,7 @@ public partial class HomeView : UserControl
         }
     }
 
+#if DEBUG
     private void InitializeMockStateSwitcher()
     {
         RefreshMockModelSelector();
@@ -296,11 +419,14 @@ public partial class HomeView : UserControl
             MockModelSelector.SelectedIndex = MockModelSelector.Items.Count > 0 ? 0 : -1;
         }
     }
+#endif
 
     private string? SelectedMockModelId => (MockModelSelector.SelectedItem as ComboBoxItem)?.Tag as string;
-    private string? EffectiveSelectedModelId => MockModelSelector.SelectedIndex < 0
-        ? null
-        : _sharedState.Settings.SelectedModelId ?? SelectedMockModelId;
+    private string? EffectiveSelectedModelId => ResolveEffectiveModelId(
+        _sharedState.Settings.SelectedModelId,
+        IsDebugBuild,
+        MockModelSelector.SelectedIndex,
+        SelectedMockModelId);
     private string? ResolveProviderId(string? modelId)
     {
         var model = _sharedState.FindInstalledModel(modelId);
@@ -311,10 +437,10 @@ public partial class HomeView : UserControl
     private string? SelectedMockProviderId => ResolveProviderId(SelectedMockModelId);
     private CaptureSource MockSource => (MockSourceSelector.SelectedItem as ComboBoxItem)?.Tag is CaptureSource source ? source : CaptureSource.Window;
     private bool MockCredentialAvailable => IsCredentialAvailable(SelectedMockProviderId);
-    private bool MockMicrophoneEnabled => MockMicrophoneToggle.IsChecked == true;
+    private bool MockMicrophoneEnabled => IsDebugBuild && MockMicrophoneToggle.IsChecked == true;
 
     private bool IsCredentialAvailable(string? providerId) =>
-        MockCredentialToggle.IsChecked == true ||
+        (IsDebugBuild && MockCredentialToggle.IsChecked == true) ||
         _sharedState.HasConfiguredCredential(providerId) ||
         MockCredentialAvailability.IsConfigured(providerId);
 
@@ -333,7 +459,7 @@ public partial class HomeView : UserControl
 
     private async void BeginSessionPreflight(bool forceMissingCredential = false)
     {
-        _stateSwitcherMessage = null;
+        SetDebugStateSwitcherMessage(null);
         _connectionTimer.Stop();
         _stopTimer.Stop();
         var captureSource = _sharedState.Settings.CaptureSource;
@@ -351,12 +477,12 @@ public partial class HomeView : UserControl
         switch (outcome)
         {
             case SessionPreflightOutcome.ApiSetupRequired:
-                _stateSwitcherMessage = "Preflight stayed Idle. Open Set up API key; this mock does not connect or store real credentials.";
+                SetDebugStateSwitcherMessage("Preflight stayed Idle. Open Set up API key; this mock does not connect or store real credentials.");
                 RenderSessionState();
                 await OpenSettingsApiSetupAsync(providerId);
                 return;
             case SessionPreflightOutcome.ModelSelectionRequired:
-                _stateSwitcherMessage = "Preflight stayed Idle. Choose a default model before continuing.";
+                SetDebugStateSwitcherMessage("Preflight stayed Idle. Choose a default model before continuing.");
                 _navigate("Model");
                 break;
         }
@@ -481,7 +607,9 @@ public partial class HomeView : UserControl
 
     private void OnTermsPlaceholderClick(object? sender, RoutedEventArgs e)
     {
-        InlineTermsLinkStatus.Text = "Placeholder destination · no website was opened.";
+        InlineTermsLinkStatus.Text = IsDebugBuild
+            ? "Placeholder destination · no website was opened."
+            : "Review the provider’s current terms before starting a session.";
         InlineTermsLinkStatus.IsVisible = true;
     }
 
@@ -615,7 +743,7 @@ public partial class HomeView : UserControl
         switch (action)
         {
             case "setup-api":
-                _stateSwitcherMessage = "Opened Set up API key. Key setup remains a mock and cannot create a real credential.";
+                SetDebugStateSwitcherMessage("Opened Set up API key. Key setup remains a mock and cannot create a real credential.");
                 await OpenSettingsApiSetupAsync(ResolveProviderId(EffectiveSelectedModelId));
                 return;
             case "model":
@@ -642,7 +770,7 @@ public partial class HomeView : UserControl
                 return;
             case "cancel-idle":
                 _session.ClearIdleFailure();
-                _stateSwitcherMessage = null;
+                SetDebugStateSwitcherMessage(null);
                 break;
         }
 
@@ -678,7 +806,7 @@ public partial class HomeView : UserControl
                 _session.ClearIdleFailure();
             }
 
-            _stateSwitcherMessage = "Mock provider key configured. Select Start Session to continue.";
+            SetDebugStateSwitcherMessage("Mock provider key configured. Select Start Session to continue.");
             RenderSessionState();
             StartSessionButton.Focus();
             return;
@@ -703,7 +831,9 @@ public partial class HomeView : UserControl
             SessionFailureCode.CredentialRequired => (
                 "IconKey",
                 "Set up a provider key",
-                "A provider credential is required before a session can start. This mock stays in Idle and does not open a source picker or contact a provider.",
+                IsDebugBuild
+                    ? "A provider credential is required before a session can start. This mock stays in Idle and does not open a source picker or contact a provider."
+                    : "Set up a provider key before starting.",
                 new[] { ("Set up API key", "setup-api", false) }),
             SessionFailureCode.ModelRequired => (
                 "IconModel",
@@ -723,7 +853,9 @@ public partial class HomeView : UserControl
             SessionFailureCode.ConnectionFailed => (
                 "IconLinkOff",
                 "Could not connect",
-                "The session did not become active. The partial mock connection was closed; no capture, timer, or History record started.",
+                IsDebugBuild
+                    ? "The session did not become active. The partial mock connection was closed; no capture, timer, or History record started."
+                    : "DeskMate couldn’t connect. No session was started and nothing was shared.",
                 new[] { ("Retry", "retry-initial", true), ("Cancel · Home", "cancel-idle", false) }),
             SessionFailureCode.ProviderDisconnected => (
                 "IconPauseCircle",
@@ -809,6 +941,7 @@ public partial class HomeView : UserControl
 
     private void OnToggleStateSwitcherClick(object? sender, RoutedEventArgs e)
     {
+#if DEBUG
         var opening = !StateSwitcherPanel.IsVisible;
         StateSwitcherPanel.IsVisible = opening;
         if (opening)
@@ -820,123 +953,154 @@ public partial class HomeView : UserControl
         Avalonia.Automation.AutomationProperties.SetName(
             StateSwitcherToggle,
             StateSwitcherPanel.IsVisible ? "Close mock session state review panel" : "Open mock session state review panel");
+#endif
     }
 
-    private void OnMockOverlayUnavailableChanged(object? sender, RoutedEventArgs e) => SynchronizeOverlay(_session.State == SessionState.Active);
+    private void OnMockOverlayUnavailableChanged(object? sender, RoutedEventArgs e)
+    {
+#if DEBUG
+        SynchronizeOverlay(_session.State == SessionState.Active);
+#endif
+    }
 
     private void OnPreviewMissingCredentialClick(object? sender, RoutedEventArgs e)
     {
+#if DEBUG
         ResetForDebugPreview();
         MockCredentialToggle.IsChecked = false;
         BeginSessionPreflight(forceMissingCredential: true);
         _stateSwitcherMessage = "Preview: missing credential · coordinator returned to Idle · Settings route requested.";
         RenderSessionState();
+#endif
     }
 
     private void OnPreviewMissingModelClick(object? sender, RoutedEventArgs e)
     {
+#if DEBUG
         ResetForDebugPreview();
         MockCredentialToggle.IsChecked = true;
         MockModelSelector.SelectedIndex = -1;
         BeginSessionPreflight();
         _stateSwitcherMessage = "Preview: missing model · coordinator returned to Idle · Model route requested.";
         RenderSessionState();
+#endif
     }
 
     private void OnPreviewSourceFailureClick(object? sender, RoutedEventArgs e)
     {
+#if DEBUG
         ResetForDebugPreview();
         MockCredentialToggle.IsChecked = true;
         _session.PreviewSourceFailure(SelectedMockModelId, MockSource, MockMicrophoneEnabled, SessionFailureCode.PermissionDenied, DateTimeOffset.UtcNow);
         _stateSwitcherMessage = "Preview: source / permission failure · no OS prompt was opened.";
         RenderSessionState();
+#endif
     }
 
     private void OnPreviewConnectionFailureClick(object? sender, RoutedEventArgs e)
     {
+#if DEBUG
         ResetForDebugPreview();
         MockCredentialToggle.IsChecked = true;
         _session.PreviewConnectionFailure(SelectedMockModelId, MockSource, MockMicrophoneEnabled, DateTimeOffset.UtcNow);
         _stateSwitcherMessage = "Preview: pre-active connection failure · no provider request or History record.";
         RenderSessionState();
+#endif
     }
 
     private void OnPreviewConnectingClick(object? sender, RoutedEventArgs e)
     {
+#if DEBUG
         ResetForDebugPreview();
         MockCredentialToggle.IsChecked = true;
         _session.PreviewConnecting(SelectedMockModelId, MockSource, MockMicrophoneEnabled, DateTimeOffset.UtcNow);
         _stateSwitcherMessage = "Preview: Connecting · select Cancel to return to Idle.";
         RenderSessionState();
+#endif
     }
 
     private void OnPreviewActiveClick(object? sender, RoutedEventArgs e)
     {
+#if DEBUG
         ResetForDebugPreview();
         MockCredentialToggle.IsChecked = true;
         _session.PreviewActive(SelectedMockModelId, MockSource, MockMicrophoneEnabled, DateTimeOffset.UtcNow);
         StartActiveTimer();
         _stateSwitcherMessage = "Preview: mock Active · timer runs only in this local UI preview.";
         RenderSessionState();
+#endif
     }
 
     private void OnPreviewProviderDisconnectClick(object? sender, RoutedEventArgs e)
     {
+#if DEBUG
         ResetForDebugPreview();
         MockCredentialToggle.IsChecked = true;
         _session.PreviewProviderDisconnect(SelectedMockModelId, MockSource, MockMicrophoneEnabled, DateTimeOffset.UtcNow);
         _activeTimer.Stop();
         _stateSwitcherMessage = "Preview: provider disconnect · logical session retained and active time paused.";
         RenderSessionState();
+#endif
     }
 
     private void OnPreviewCaptureLossClick(object? sender, RoutedEventArgs e)
     {
+#if DEBUG
         ResetForDebugPreview();
         MockCredentialToggle.IsChecked = true;
         _session.PreviewCaptureLoss(SelectedMockModelId, MockSource, MockMicrophoneEnabled, DateTimeOffset.UtcNow);
         _activeTimer.Stop();
         _stateSwitcherMessage = "Preview: capture source lost · no source was changed automatically.";
         RenderSessionState();
+#endif
     }
 
     private void OnPreviewFailedResumeClick(object? sender, RoutedEventArgs e)
     {
+#if DEBUG
         ResetForDebugPreview();
         MockCredentialToggle.IsChecked = true;
         _session.PreviewFailedResume(SelectedMockModelId, MockSource, MockMicrophoneEnabled, DateTimeOffset.UtcNow);
         _activeTimer.Stop();
         _stateSwitcherMessage = "Preview: resume failed · session remains Interrupted and active time remains paused.";
         RenderSessionState();
+#endif
     }
 
     private void OnPreviewRecoverySourceFailureClick(object? sender, RoutedEventArgs e)
     {
+#if DEBUG
         ResetForDebugPreview();
         MockCredentialToggle.IsChecked = true;
         _session.PreviewRecoverySourceFailure(SelectedMockModelId, MockSource, MockMicrophoneEnabled, SessionFailureCode.SourceUnavailable, DateTimeOffset.UtcNow);
         _activeTimer.Stop();
         _stateSwitcherMessage = "Preview: recovery source failed · session remains Interrupted and active time remains paused.";
         RenderSessionState();
+#endif
     }
 
     private void OnPreviewCancelRecoveryClick(object? sender, RoutedEventArgs e)
     {
+#if DEBUG
         ResetForDebugPreview();
         MockCredentialToggle.IsChecked = true;
         _session.PreviewCancelledRecovery(SelectedMockModelId, MockSource, MockMicrophoneEnabled, DateTimeOffset.UtcNow);
         _stateSwitcherMessage = "Preview: source recovery cancelled · session remains Interrupted with paused time.";
         RenderSessionState();
+#endif
     }
 
     private void OnResetMockSessionClick(object? sender, RoutedEventArgs e)
     {
+#if DEBUG
         ResetForDebugPreview();
         MockCredentialToggle.IsChecked = false;
         _stateSwitcherMessage = "Mock session state reset to Idle.";
         RenderSessionState();
+#endif
     }
 
+#if DEBUG
     private void ResetForDebugPreview()
     {
         _connectionTimer.Stop();
@@ -952,6 +1116,7 @@ public partial class HomeView : UserControl
     {
         SyncActiveTimerState();
     }
+#endif
 
     private void RenderSessionState()
     {
@@ -962,6 +1127,7 @@ public partial class HomeView : UserControl
         var wasRecoveryVisible = RecoveryCardHost.IsVisible;
         var previousFailure = _lastRenderedRecoveryFailure;
         var previousState = _lastRenderedRecoveryState;
+
         SynchronizeOverlay(state == SessionState.Active);
         StartSessionButton.IsVisible = state is SessionState.Idle or SessionState.SelectingSource or SessionState.Disclosure or
             SessionState.Connecting or SessionState.Active or SessionState.Stopping;
@@ -979,6 +1145,7 @@ public partial class HomeView : UserControl
         ActiveStateDetails.IsVisible = state == SessionState.Active;
         SourceSelectionPanel.IsVisible = state == SessionState.ReselectingSource;
         SessionGuidancePanel.IsVisible = state == SessionState.Active;
+        SessionGuidanceMockBadge.IsVisible = ShouldShowMockChrome(IsDebugBuild);
         InlineDisclosurePanel.IsVisible = state == SessionState.Disclosure && !_session.RequiresFullDisclosure;
         RecoveryCardHost.Content = _session.Failure is null ? null : BuildRecoveryCard();
         RecoveryCardHost.IsVisible = _session.Failure is not null;
@@ -990,13 +1157,7 @@ public partial class HomeView : UserControl
         {
             ActiveStateDetails.Text = $"{activeContext.ProviderName} · {activeContext.ModelName} · {activeContext.SourceLabel} · Microphone {(activeContext.MicrophoneEnabled ? "On" : "Off")}";
         }
-        Avalonia.Automation.AutomationProperties.SetName(StartSessionButton, state switch
-        {
-            SessionState.Active => $"Stop Session, active for {FormatElapsed(_session.ActiveElapsed(DateTimeOffset.UtcNow))}",
-            SessionState.Connecting => "Connecting to a mock session",
-            SessionState.Stopping => "Stopping mock session",
-            _ => "Start Session (mock only; not connected)"
-        });
+        UpdateStartSessionAnnotations();
         if (_session.CurrentDisclosure is { } context && InlineDisclosurePanel.IsVisible)
         {
             InlineDisclosureSummaryText.Text = context.Summary;
@@ -1023,16 +1184,31 @@ public partial class HomeView : UserControl
             WindowMotion.AnimatePanelEnter(SessionGuidancePanel, MotionTokens.PanelEnter, MotionTokens.PanelEnterFromTransform);
         }
 
-        if (RecoveryCardHost.IsVisible && RecoveryCardHost.Content is Visual recoveryVisual && (!wasRecoveryVisible || previousFailure != _session.Failure || previousState != state))
+        if (RecoveryCardHost.IsVisible &&
+            RecoveryCardHost.Content is Visual recoveryVisual &&
+            (!wasRecoveryVisible || previousFailure != _session.Failure || previousState != state))
         {
             WindowMotion.AnimatePanelEnter(recoveryVisual, MotionTokens.PanelEnter, MotionTokens.PanelEnterFromTransform);
         }
 
+#if DEBUG
         var stateMessage = _stateSwitcherMessage ?? _session.Notice;
         StateSwitcherStatus.Text = stateMessage is null
             ? $"Coordinator state: {state}."
             : $"{stateMessage} · Coordinator state: {state}.";
+#endif
         SessionStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void UpdateStartSessionAnnotations()
+    {
+        var state = _session.State;
+        var shortcutGesture = _sharedState.Settings.Shortcut.ToString();
+        var elapsed = _session.ActiveElapsed(DateTimeOffset.UtcNow);
+        ToolTip.SetTip(StartSessionButton, BuildStartSessionToolTip(state, shortcutGesture, IsDebugBuild));
+        Avalonia.Automation.AutomationProperties.SetName(
+            StartSessionButton,
+            BuildStartSessionAccessibleName(state, elapsed, shortcutGesture, IsDebugBuild));
     }
 
     private void UpdateFlowPanelsHostVisibility() =>
@@ -1044,12 +1220,13 @@ public partial class HomeView : UserControl
     private void SynchronizeOverlay(bool active)
     {
         var wasUnavailableVisible = OverlayUnavailableNotice.IsVisible;
-        var unavailable = active && MockOverlayUnavailableToggle.IsChecked == true;
+        var unavailable = active && IsDebugBuild && MockOverlayUnavailableToggle.IsChecked == true;
         OverlayUnavailableNotice.IsVisible = unavailable;
         if (unavailable && !wasUnavailableVisible)
         {
             WindowMotion.AnimatePanelEnter(OverlayUnavailableNotice, MotionTokens.PanelEnter, MotionTokens.PanelEnterFromTransform);
         }
+
         UpdateFlowPanelsHostVisibility();
         if (!active || unavailable)
         {
@@ -1059,6 +1236,7 @@ public partial class HomeView : UserControl
             {
                 _ = closingOverlay.CloseWithMotionAsync();
             }
+
             return;
         }
 

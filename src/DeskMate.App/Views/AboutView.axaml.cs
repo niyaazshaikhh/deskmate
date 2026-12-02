@@ -26,12 +26,23 @@ public partial class AboutView : UserControl
     {
         InitializeComponent();
         VersionBadge.Text = FormatAssemblyVersion(typeof(AboutView).Assembly.GetName().Version);
+        ConfigureExternalLinkMetadata();
         ConfigureDebugControls();
         DetachedFromVisualTree += OnAboutDetachedFromVisualTree;
     }
 
     private void OnAboutDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e) =>
         CancelPendingUpdateCheck();
+
+    private void ConfigureExternalLinkMetadata()
+    {
+        ApplyDestinationMetadata(GithubLinkButton, "GitHub", AppLinks.GitHubUrl);
+        ApplyDestinationMetadata(LinkedInLinkButton, "LinkedIn", AppLinks.LinkedInUrl);
+        ApplyDestinationMetadata(XLinkButton, "X", AppLinks.XUrl);
+        ApplyDestinationMetadata(YouTubeLinkButton, "YouTube", AppLinks.YouTubeUrl);
+        ApplyDestinationMetadata(WebsiteLinkButton, "Website", AppLinks.WebsiteUrl);
+        ApplyDestinationMetadata(SupportButton, "Buy me a coffee", AppLinks.SupportUrl);
+    }
 
     private void ConfigureDebugControls()
     {
@@ -43,6 +54,14 @@ public partial class AboutView : UserControl
 #endif
     }
 
+    private static void ApplyDestinationMetadata(Control button, string label, string url)
+    {
+        button.Tag = url;
+        ToolTip.SetTip(button, AppLinks.FormatDestinationToolTip(label, url, IsDebugMode));
+        AutomationProperties.SetName(
+            button,
+            AppLinks.FormatDestinationAccessibleName(label, url, IsDebugMode));
+    }
 
     public static string FormatAssemblyVersion(Version? version) =>
         version is null
@@ -150,7 +169,7 @@ public partial class AboutView : UserControl
                     : $"v{available.Version}";
                 UpdateAvailableBadgeText.Text = $"Update available ({formattedVersion})";
                 ReleaseNotesLinkButton.Tag = available.ReleaseNotesUrl;
-                ToolTip.SetTip(ReleaseNotesLinkButton, IsDebugMode ? $"Placeholder destination: {available.ReleaseNotesUrl}" : available.ReleaseNotesUrl);
+                ToolTip.SetTip(ReleaseNotesLinkButton, AppLinks.FormatDestinationToolTip("Release notes", available.ReleaseNotesUrl, IsDebugMode));
                 UpdateAvailablePanel.IsVisible = true;
                 WindowMotion.AnimatePanelEnter(UpdateAvailablePanel, MotionTokens.PanelEnter, MotionTokens.PanelEnterFromTransform);
                 UpdateFeedback.Text = " ";
@@ -239,11 +258,7 @@ public partial class AboutView : UserControl
     private void OnPlaceholderLinkClick(object? sender, RoutedEventArgs e)
     {
         var destination = (sender as Control)?.Tag as string;
-                LinkFeedback.Text = string.IsNullOrWhiteSpace(destination)
-            ? "Placeholder destination is shown for review and will not open a website."
-            : IsDebugMode
-                ? $"Placeholder destination: {destination} (mock only; no browser opened)"
-                : $"Pre-release link: {destination}";
+        LinkFeedback.Text = AppLinks.FormatLinkClickFeedback(destination, IsDebugMode);
         LinkFeedback.Opacity = 1;
     }
 

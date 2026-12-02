@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:DeskMate.App"
              xmlns:controls="clr-namespace:DeskMate.App.Controls"
              xmlns:views="clr-namespace:DeskMate.App.Views"
              x:Class="DeskMate.App.Views.AboutView"
@@ -216,11 +217,11 @@
                               ColumnSpacing="10"
                               RowSpacing="10"
                               Margin="0,16,0,0">
-                            <Button Grid.Row="0" Grid.Column="0"
+                            <Button x:Name="GithubLinkButton"
+                                    Grid.Row="0" Grid.Column="0"
                                     Classes="about-link-tile"
-                                    Tag="https://example.com/deskmate/github"
-                                    AutomationProperties.Name="GitHub, placeholder destination https://example.com/deskmate/github"
-                                    ToolTip.Tip="Placeholder destination: https://example.com/deskmate/github"
+                                    Tag="{x:Static app:AppLinks.GitHubUrl}"
+                                    AutomationProperties.Name="GitHub"
                                     Click="OnPlaceholderLinkClick">
                                 <Grid ColumnDefinitions="18,*,14" ColumnSpacing="10" VerticalAlignment="Center" IsHitTestVisible="False">
                                     <controls:LucideIcon Grid.Column="0" Classes="about-social-icon" IconData="{StaticResource IconAboutGithub}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
@@ -228,11 +229,11 @@
                                     <controls:LucideIcon Grid.Column="2" Classes="about-external-icon" IconData="{StaticResource IconExternalLink}" />
                                 </Grid>
                             </Button>
-                            <Button Grid.Row="0" Grid.Column="1"
+                            <Button x:Name="LinkedInLinkButton"
+                                    Grid.Row="0" Grid.Column="1"
                                     Classes="about-link-tile"
-                                    Tag="https://example.com/deskmate/linkedin"
-                                    AutomationProperties.Name="LinkedIn, placeholder destination https://example.com/deskmate/linkedin"
-                                    ToolTip.Tip="Placeholder destination: https://example.com/deskmate/linkedin"
+                                    Tag="{x:Static app:AppLinks.LinkedInUrl}"
+                                    AutomationProperties.Name="LinkedIn"
                                     Click="OnPlaceholderLinkClick">
                                 <Grid ColumnDefinitions="18,*,14" ColumnSpacing="10" VerticalAlignment="Center" IsHitTestVisible="False">
                                     <controls:LucideIcon Grid.Column="0" Classes="about-social-icon" IconData="{StaticResource IconAboutLinkedIn}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
@@ -240,11 +241,11 @@
                                     <controls:LucideIcon Grid.Column="2" Classes="about-external-icon" IconData="{StaticResource IconExternalLink}" />
                                 </Grid>
                             </Button>
-                            <Button Grid.Row="1" Grid.Column="0"
+                            <Button x:Name="XLinkButton"
+                                    Grid.Row="1" Grid.Column="0"
                                     Classes="about-link-tile"
-                                    Tag="https://example.com/deskmate/x"
-                                    AutomationProperties.Name="X, placeholder destination https://example.com/deskmate/x"
-                                    ToolTip.Tip="Placeholder destination: https://example.com/deskmate/x"
+                                    Tag="{x:Static app:AppLinks.XUrl}"
+                                    AutomationProperties.Name="X"
                                     Click="OnPlaceholderLinkClick">
                                 <Grid ColumnDefinitions="18,*,14" ColumnSpacing="10" VerticalAlignment="Center" IsHitTestVisible="False">
                                     <controls:LucideIcon Grid.Column="0" Classes="about-social-icon" IconData="{StaticResource IconAboutX}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
@@ -252,11 +253,11 @@
                                     <controls:LucideIcon Grid.Column="2" Classes="about-external-icon" IconData="{StaticResource IconExternalLink}" />
                                 </Grid>
                             </Button>
-                            <Button Grid.Row="1" Grid.Column="1"
+                            <Button x:Name="YouTubeLinkButton"
+                                    Grid.Row="1" Grid.Column="1"
                                     Classes="about-link-tile"
-                                    Tag="https://example.com/deskmate/youtube"
-                                    AutomationProperties.Name="YouTube, placeholder destination https://example.com/deskmate/youtube"
-                                    ToolTip.Tip="Placeholder destination: https://example.com/deskmate/youtube"
+                                    Tag="{x:Static app:AppLinks.YouTubeUrl}"
+                                    AutomationProperties.Name="YouTube"
                                     Click="OnPlaceholderLinkClick">
                                 <Grid ColumnDefinitions="18,*,14" ColumnSpacing="10" VerticalAlignment="Center" IsHitTestVisible="False">
                                     <controls:LucideIcon Grid.Column="0" Classes="about-social-icon" IconData="{StaticResource IconAboutYouTube}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
@@ -264,11 +265,11 @@
                                     <controls:LucideIcon Grid.Column="2" Classes="about-external-icon" IconData="{StaticResource IconExternalLink}" />
                                 </Grid>
                             </Button>
-                            <Button Grid.Row="2" Grid.Column="0"
+                            <Button x:Name="WebsiteLinkButton"
+                                    Grid.Row="2" Grid.Column="0"
                                     Classes="about-link-tile"
-                                    Tag="https://example.com/deskmate/website"
-                                    AutomationProperties.Name="Website, placeholder destination https://example.com/deskmate/website"
-                                    ToolTip.Tip="Placeholder destination: https://example.com/deskmate/website"
+                                    Tag="{x:Static app:AppLinks.WebsiteUrl}"
+                                    AutomationProperties.Name="Website"
                                     Click="OnPlaceholderLinkClick">
                                 <Grid ColumnDefinitions="18,*,14" ColumnSpacing="10" VerticalAlignment="Center" IsHitTestVisible="False">
                                     <controls:LucideIcon Grid.Column="0" Classes="about-social-icon" IconData="{StaticResource IconAboutWebsite}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
@@ -317,9 +318,8 @@
                                 HorizontalAlignment="Stretch"
                                 Padding="18,0"
                                 HorizontalContentAlignment="Stretch"
-                                Tag="https://example.com/deskmate/coffee"
-                                ToolTip.Tip="Placeholder destination: https://example.com/deskmate/coffee"
-                                AutomationProperties.Name="Buy me a coffee, placeholder destination https://example.com/deskmate/coffee"
+                                Tag="{x:Static app:AppLinks.SupportUrl}"
+                                AutomationProperties.Name="Buy me a coffee"
                                 Click="OnPlaceholderLinkClick">
                             <Grid ColumnDefinitions="Auto,*,Auto" IsHitTestVisible="False">
                                 <controls:LucideIcon Grid.Column="0"

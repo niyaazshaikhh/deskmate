@@ -1,6 +1,5 @@
 using DeskMate.Domain;
 using DeskMate.Domain.Session;
-using System.Collections.Concurrent;
 
 namespace DeskMate.Application.Session;
 
@@ -43,29 +42,45 @@ public sealed record ProviderDisclosureContext(
 public sealed class MockSessionCoordinator
 {
     private const string MockPolicyContextVersion = "mock-policy-v1";
-    private static readonly ConcurrentDictionary<string, long> ProviderCredentialRevisions = new(StringComparer.Ordinal);
+    private static readonly object UnboundCoordinatorsSync = new();
+    private static readonly List<WeakReference<MockSessionCoordinator>> UnboundCoordinators = [];
     private readonly ActiveTimeTracker _activeTime = new();
+    private readonly object _acknowledgementSync = new();
     private readonly HashSet<string> _acknowledgedContexts = new(StringComparer.Ordinal);
-    private MockUiStateStore? _stateStore;
+    private ICredentialRevisionSource? _revisionSource;
     private IInstalledCatalogSource? _catalogSource;
+    private bool _registeredAsUnbound;
     private bool _recoveryFlow;
     private bool _hasBeenActive;
 
-    public MockSessionCoordinator()
+    public MockSessionCoordinator() : this((ICredentialRevisionSource?)null, null)
     {
     }
 
     public MockSessionCoordinator(MockUiStateStore? stateStore)
+        : this((ICredentialRevisionSource?)stateStore, stateStore)
     {
-        _stateStore = stateStore;
-        _catalogSource = stateStore;
+    }
+
+    public MockSessionCoordinator(ICredentialRevisionSource? revisionSource, IInstalledCatalogSource? catalogSource = null)
+    {
+        _revisionSource = revisionSource;
+        _catalogSource = catalogSource ?? revisionSource as IInstalledCatalogSource;
+        if (revisionSource is null)
+        {
+            RegisterUnbound(this);
+        }
     }
 
     public void BindStateStore(MockUiStateStore stateStore)
     {
-        _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
-        _catalogSource = _stateStore;
+        ArgumentNullException.ThrowIfNull(stateStore);
+        BindRevisionSource(stateStore);
+        _catalogSource = stateStore;
     }
+
+    public void BindRevisionSource(ICredentialRevisionSource revisionSource) =>
+        _revisionSource = revisionSource ?? throw new ArgumentNullException(nameof(revisionSource));
 
     public SessionState State { get; private set; } = SessionState.Idle;
     public SessionFailureCode? Failure { get; private set; }
@@ -74,26 +89,98 @@ public sealed class MockSessionCoordinator
     public CaptureSource SelectedSource { get; private set; } = CaptureSource.Window;
     public bool MicrophoneEnabled { get; private set; }
     public ProviderDisclosureContext? CurrentDisclosure { get; private set; }
-    public bool RequiresFullDisclosure => CurrentDisclosure is not null && !_acknowledgedContexts.Contains(CurrentDisclosure.AcknowledgementKey);
+
+    public bool RequiresFullDisclosure
+    {
+        get
+        {
+            var current = CurrentDisclosure;
+            if (current is null)
+            {
+                return false;
+            }
+
+            lock (_acknowledgementSync)
+            {
+                return !_acknowledgedContexts.Contains(current.AcknowledgementKey);
+            }
+        }
+    }
+
     public bool HasActiveSession => _hasBeenActive && State is (
         SessionState.Active or SessionState.Interrupted or SessionState.ReselectingSource or
         SessionState.Disclosure or SessionState.Connecting or SessionState.Stopping);
     public bool ActiveTimeIsRunning => _activeTime.IsRunning;
     public TimeSpan ActiveElapsed(DateTimeOffset nowUtc) => _activeTime.ElapsedAt(nowUtc);
 
-    /// <summary>Invalidates prior disclosure receipts after a provider mock key is successfully saved.</summary>
+    /// <summary>
+    /// Invalidates prior disclosure acknowledgements for unbound standalone coordinators after a provider mock key is saved.
+    /// Coordinators bound to an <see cref="ICredentialRevisionSource"/> read revisions directly from that source without double-incrementing.
+    /// </summary>
     public static void NotifyProviderCredentialSaved(string? providerId) =>
-        InvalidateProviderCredentialRevision(providerId);
+        InvalidateUnboundCoordinatorAcknowledgements(providerId);
 
-    /// <summary>Invalidates prior disclosure receipts after a provider mock key is removed.</summary>
+    /// <summary>
+    /// Invalidates prior disclosure acknowledgements for unbound standalone coordinators after a provider mock key is removed.
+    /// Coordinators bound to an <see cref="ICredentialRevisionSource"/> read revisions directly from that source without double-incrementing.
+    /// </summary>
     public static void NotifyProviderCredentialRemoved(string? providerId) =>
-        InvalidateProviderCredentialRevision(providerId);
+        InvalidateUnboundCoordinatorAcknowledgements(providerId);
 
-    private static void InvalidateProviderCredentialRevision(string? providerId)
+    private static void RegisterUnbound(MockSessionCoordinator coordinator)
     {
-        if (!string.IsNullOrWhiteSpace(providerId))
+        lock (UnboundCoordinatorsSync)
         {
-            ProviderCredentialRevisions.AddOrUpdate(providerId, 1, static (_, revision) => revision + 1);
+            if (coordinator._registeredAsUnbound)
+            {
+                return;
+            }
+
+            coordinator._registeredAsUnbound = true;
+            UnboundCoordinators.Add(new WeakReference<MockSessionCoordinator>(coordinator));
+        }
+    }
+
+    private static void InvalidateUnboundCoordinatorAcknowledgements(string? providerId)
+    {
+        if (string.IsNullOrWhiteSpace(providerId))
+        {
+            return;
+        }
+
+        List<MockSessionCoordinator> targets;
+        lock (UnboundCoordinatorsSync)
+        {
+            targets = new List<MockSessionCoordinator>(UnboundCoordinators.Count);
+            for (var i = UnboundCoordinators.Count - 1; i >= 0; i--)
+            {
+                if (!UnboundCoordinators[i].TryGetTarget(out var coordinator) || coordinator._revisionSource is not null)
+                {
+                    UnboundCoordinators.RemoveAt(i);
+                    continue;
+                }
+
+                targets.Add(coordinator);
+            }
+        }
+
+        foreach (var coordinator in targets)
+        {
+            coordinator.InvalidateProviderAcknowledgements(providerId);
+        }
+    }
+
+    private void InvalidateProviderAcknowledgements(string providerId)
+    {
+        lock (_acknowledgementSync)
+        {
+            if (_revisionSource is not null)
+            {
+                return;
+            }
+
+            var prefix = providerId + "|";
+            _acknowledgedContexts.RemoveWhere(key => key.StartsWith(prefix, StringComparison.Ordinal));
         }
     }
 
@@ -159,7 +246,10 @@ public sealed class MockSessionCoordinator
             throw new InvalidOperationException("A disclosure context is required before confirmation.");
         }
 
-        _acknowledgedContexts.Add(CurrentDisclosure.AcknowledgementKey);
+        lock (_acknowledgementSync)
+        {
+            _acknowledgedContexts.Add(CurrentDisclosure.AcknowledgementKey);
+        }
         Failure = null;
         Notice = null;
         TransitionTo(SessionState.Connecting);
@@ -459,8 +549,7 @@ public sealed class MockSessionCoordinator
             ?? throw new InvalidOperationException("The selected model is not in the mock catalog.");
         var providers = _catalogSource?.Providers ?? MockModelCatalog.Providers;
         var provider = providers.First(item => item.Models.Any(candidate => candidate.Id == model.Id));
-        var revision = (_stateStore?.GetProviderCredentialRevision(provider.Id) ?? 0)
-            + ProviderCredentialRevisions.GetValueOrDefault(provider.Id);
+        var revision = _revisionSource?.GetProviderCredentialRevision(provider.Id) ?? 0;
         return new ProviderDisclosureContext(
             provider.Id,
             provider.DisplayName,

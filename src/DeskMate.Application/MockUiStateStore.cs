@@ -21,6 +21,15 @@ public sealed record ConfiguredProviderCredential(
 /// <summary>Pixel coordinates remembered for the floating session overlay within a mock run.</summary>
 public readonly record struct OverlayPosition(int X, int Y);
 
+/// <summary>
+/// Single source of truth for per-provider credential revision counters used to invalidate stale
+/// disclosure receipts when a provider credential is saved, replaced, or removed.
+/// </summary>
+public interface ICredentialRevisionSource
+{
+    long GetProviderCredentialRevision(string? providerId);
+}
+
 public interface IInstalledCatalogSource
 {
     IReadOnlyList<ProviderCatalogEntry> Providers { get; }
@@ -31,7 +40,7 @@ public interface IInstalledCatalogSource
 /// In-memory Phase 2/3 state shared by Home, Model, Capture, History, and Settings. It does not persist
 /// preferences, register shortcuts, store real credentials, connect to providers, or capture content.
 /// </summary>
-public sealed class MockUiStateStore : IInstalledCatalogSource, IDisposable
+public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCatalogSource, IDisposable
 {
     private readonly object _sync = new();
     private readonly IUserPreferencesStore _preferencesStore;
