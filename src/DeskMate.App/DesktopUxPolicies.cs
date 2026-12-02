@@ -178,3 +178,20 @@ public static class BackgroundShortcutPolicy
         triggeredFromBackground &&
         state is not (SessionState.SelectingSource or SessionState.Disclosure or SessionState.Connecting or SessionState.Active);
 }
+
+/// <summary>
+/// Pure post-selection focus target resolver deciding whether DeskMate focuses the chosen window
+/// or restores focus to the previous third-party working app once sharing starts.
+/// </summary>
+public static class PostSelectionFocusPolicy
+{
+    public static nint? ResolveTargetHandle(
+        bool focusSharedWindowOnStart,
+        nint selectedWindowHandle,
+        nint? currentWorkingWindowHandle) =>
+        focusSharedWindowOnStart
+            ? selectedWindowHandle != nint.Zero ? selectedWindowHandle : null
+            : currentWorkingWindowHandle is { } currentHandle && currentHandle != nint.Zero
+                ? currentHandle
+                : null;
+}

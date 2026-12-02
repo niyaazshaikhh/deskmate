@@ -61,6 +61,7 @@ public partial class CaptureView : UserControl
     private DesktopShellActionHandler? _subscribedShellActions;
     private bool _suppressMotion;
     private bool _isShellForegroundActive = true;
+    private bool _isUpdatingFocusCheckBox;
 
     public CaptureView()
     {
@@ -190,7 +191,7 @@ public partial class CaptureView : UserControl
 
     private void HandleCardPointerPressed(PointerPressedEventArgs e, CaptureSource source, Button actionButton)
     {
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || IsInsideButton(e.Source as Visual))
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || IsInsideInteractiveChild(e.Source as Visual))
         {
             return;
         }
@@ -199,17 +200,27 @@ public partial class CaptureView : UserControl
         actionButton.Focus();
     }
 
-    private static bool IsInsideButton(Visual? source)
+    private static bool IsInsideInteractiveChild(Visual? source)
     {
         for (var current = source; current is not null; current = current.GetVisualParent())
         {
-            if (current is Button)
+            if (current is Button or CheckBox)
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    private void OnFocusSharedWindowCheckedChanged(object? sender, RoutedEventArgs e)
+    {
+        if (_isUpdatingFocusCheckBox || _state is null)
+        {
+            return;
+        }
+
+        _state.SetFocusSharedWindowOnStart(FocusSharedWindowCheckBox.IsChecked == true);
     }
 
     private void OnWindowSourceClick(object? sender, RoutedEventArgs e) => SelectCaptureSource(CaptureSource.Window);
@@ -272,6 +283,16 @@ public partial class CaptureView : UserControl
         AutomationProperties.SetName(WindowActionButton, presentation.WindowAccessibleName);
         AutomationProperties.SetName(FullScreenCard, presentation.FullScreenAccessibleName);
         AutomationProperties.SetName(FullScreenActionButton, presentation.FullScreenAccessibleName);
+
+        _isUpdatingFocusCheckBox = true;
+        try
+        {
+            FocusSharedWindowCheckBox.IsChecked = _state.Settings.FocusSharedWindowOnStart;
+        }
+        finally
+        {
+            _isUpdatingFocusCheckBox = false;
+        }
     }
 
     private static void SetSelected(Control control, bool selected) =>

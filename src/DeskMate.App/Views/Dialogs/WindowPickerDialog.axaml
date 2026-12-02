@@ -23,7 +23,7 @@
             BorderThickness="1"
             CornerRadius="18"
             Padding="22">
-        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="16">
+        <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="14">
             <!-- Header -->
             <Grid Grid.Row="0"
                   ColumnDefinitions="22,*,Auto,Auto"
@@ -81,8 +81,66 @@
                 </Button>
             </Grid>
 
+            <!-- Quick action for current working window (only shown when invoked while working in another app) -->
+            <Border x:Name="CurrentWindowBanner"
+                    Grid.Row="1"
+                    IsVisible="False"
+                    Background="{DynamicResource SelectedCardSurfaceBrush}"
+                    BorderBrush="{DynamicResource AccentBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="12,10">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Border Grid.Column="0"
+                            Width="32"
+                            Height="32"
+                            CornerRadius="8"
+                            Background="{DynamicResource CardSurfaceBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1"
+                            VerticalAlignment="Center">
+                        <Grid>
+                            <Image x:Name="CurrentWindowIconImage"
+                                   Width="18"
+                                   Height="18"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   IsVisible="False" />
+                            <controls:LucideIcon x:Name="CurrentWindowFallbackIcon"
+                                                 Width="16"
+                                                 Height="16"
+                                                 IconData="{StaticResource IconWindow}"
+                                                 Foreground="{DynamicResource AccessibleAccentTextBrush}"
+                                                 HorizontalAlignment="Center"
+                                                 VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+
+                    <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                        <TextBlock Text="Current window"
+                                   FontSize="11"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AccessibleAccentTextBrush}" />
+                        <TextBlock x:Name="CurrentWindowTitleText"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                   TextTrimming="CharacterEllipsis"
+                                   MaxLines="1" />
+                    </StackPanel>
+
+                    <Button x:Name="ShareCurrentWindowButton"
+                            Grid.Column="2"
+                            Classes="phase-primary picker-current-button"
+                            Content="Share current window"
+                            VerticalAlignment="Center"
+                            Click="OnShareCurrentWindowClick"
+                            AutomationProperties.Name="Share current window immediately" />
+                </Grid>
+            </Border>
+
             <!-- Content Body -->
-            <Grid Grid.Row="1">
+            <Grid Grid.Row="2">
                 <ScrollViewer x:Name="WindowsScrollViewer"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled"
@@ -151,7 +209,7 @@
             </Grid>
 
             <!-- Footer -->
-            <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="14">
+            <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="14">
                 <TextBlock x:Name="SelectionHintText"
                            Grid.Column="0"
                            VerticalAlignment="Center"
@@ -187,6 +245,18 @@
             <Setter Property="Height" Value="34" />
             <Setter Property="MinHeight" Value="34" />
             <Setter Property="Padding" Value="12,0" />
+            <Setter Property="CornerRadius" Value="17" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+        </Style>
+
+        <Style Selector="Button.picker-current-button">
+            <Setter Property="Height" Value="34" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="Padding" Value="14,0" />
             <Setter Property="CornerRadius" Value="17" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="SemiBold" />

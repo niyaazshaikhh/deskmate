@@ -197,6 +197,21 @@
                                    Foreground="{DynamicResource SecondaryTextBrush}"
                                    TextWrapping="Wrap" />
 
+                        <CheckBox x:Name="FocusSharedWindowCheckBox"
+                                  Grid.Row="3"
+                                  Classes="capture-focus-checkbox"
+                                  Margin="0,10,0,0"
+                                  VerticalAlignment="Bottom"
+                                  IsChecked="True"
+                                  IsCheckedChanged="OnFocusSharedWindowCheckedChanged"
+                                  ToolTip.Tip="When checked, DeskMate opens and focuses your selected window after selection. Uncheck to stay on your current app."
+                                  AutomationProperties.Name="Switch to shared window after selection">
+                            <TextBlock Text="Switch to shared window after selection"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       TextWrapping="Wrap" />
+                        </CheckBox>
+
                         <Button x:Name="WindowActionButton"
                                 Grid.Row="4"
                                 Classes="source-action-btn selected"
@@ -499,6 +514,16 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="ClipToBounds" Value="True" />
+        </Style>
+
+        <Style Selector="CheckBox.capture-focus-checkbox">
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="Padding" Value="8,0,0,0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+        </Style>
+        <Style Selector="views|CaptureView.compact CheckBox.capture-focus-checkbox">
+            <Setter Property="Margin" Value="0,6,0,0" />
         </Style>
 
         <Style Selector="controls|LucideIcon.source-icon">

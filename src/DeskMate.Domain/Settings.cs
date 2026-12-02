@@ -77,6 +77,7 @@ public sealed record AppSettings
     public string? SelectedModelId { get; init; }
     public ExtendedThinkingLevel? ExtendedThinkingLevel { get; init; }
     public CaptureSource CaptureSource { get; init; } = CaptureSource.Window;
+    public bool FocusSharedWindowOnStart { get; init; } = true;
     public AppearanceTheme Theme { get; init; } = AppearanceTheme.System;
     public CloseBehavior CloseBehavior { get; init; } = CloseBehavior.HideToTray;
     public SessionShortcut Shortcut { get; init; } = new('G');
@@ -107,6 +108,7 @@ public sealed record AppSettings
         return StringComparer.Ordinal.Equals(SelectedModelId, other.SelectedModelId) &&
                ExtendedThinkingLevel == other.ExtendedThinkingLevel &&
                CaptureSource == other.CaptureSource &&
+               FocusSharedWindowOnStart == other.FocusSharedWindowOnStart &&
                Theme == other.Theme &&
                CloseBehavior == other.CloseBehavior &&
                Shortcut == other.Shortcut &&
@@ -122,6 +124,7 @@ public sealed record AppSettings
         hash.Add(SelectedModelId, StringComparer.Ordinal);
         hash.Add(ExtendedThinkingLevel);
         hash.Add(CaptureSource);
+        hash.Add(FocusSharedWindowOnStart);
         hash.Add(Theme);
         hash.Add(CloseBehavior);
         hash.Add(Shortcut);

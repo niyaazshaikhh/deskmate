@@ -47,6 +47,7 @@ public sealed class UserPreferencesPersistenceTests
                 var firstStore = new MockUiStateStore(jsonStore);
                 firstStore.SelectModelFromModelPage("example-a-guided", ExtendedThinkingLevel.High);
                 firstStore.SetDefaultCaptureSourceFromSettings(CaptureSource.FullScreen);
+                firstStore.SetFocusSharedWindowOnStart(false);
                 firstStore.SetTheme(AppearanceTheme.Dark);
                 firstStore.SetCloseBehavior(CloseBehavior.CloseApplication);
                 firstStore.SetShortcut(new SessionShortcut('k'));
@@ -75,6 +76,7 @@ public sealed class UserPreferencesPersistenceTests
                 Assert.Equal("example-a-guided", reloaded.Settings.SelectedModelId);
                 Assert.Equal(ExtendedThinkingLevel.High, reloaded.Settings.ExtendedThinkingLevel);
                 Assert.Equal(CaptureSource.FullScreen, reloaded.Settings.CaptureSource);
+                Assert.False(reloaded.Settings.FocusSharedWindowOnStart);
                 Assert.Equal(AppearanceTheme.Dark, reloaded.Settings.Theme);
                 Assert.Equal(CloseBehavior.CloseApplication, reloaded.Settings.CloseBehavior);
                 Assert.Equal('K', reloaded.Settings.Shortcut.Key);
@@ -115,6 +117,39 @@ public sealed class UserPreferencesPersistenceTests
             Assert.Null(store.MainWindowPlacement);
             Assert.True(File.Exists(filePath + ".corrupt"));
             Assert.Equal(corruptPayload, File.ReadAllText(filePath + ".corrupt"));
+        }
+        finally
+        {
+            SafeDeleteDirectory(tempDir);
+        }
+    }
+
+    [Fact]
+    public void LegacySettingsJson_WithoutFocusSharedWindowOnStart_DefaultsToTrue()
+    {
+        var filePath = CreateTempSettingsPath(out var tempDir);
+        try
+        {
+            const string legacyJson = """
+            {
+              "SchemaVersion": 1,
+              "SelectedModelId": "example-a-guided",
+              "ExtendedThinkingLevel": "Medium",
+              "CaptureSource": "Window",
+              "Theme": "Light",
+              "CloseBehavior": "HideToTray",
+              "ShortcutKey": "G",
+              "SessionIconOpacity": 100,
+              "SessionIconSize": 100,
+              "SessionIconColor": "White"
+            }
+            """;
+            File.WriteAllText(filePath, legacyJson);
+
+            using var jsonStore = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero);
+            var store = new MockUiStateStore(jsonStore);
+
+            Assert.True(store.Settings.FocusSharedWindowOnStart);
         }
         finally
         {

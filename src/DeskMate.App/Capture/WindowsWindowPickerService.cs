@@ -146,6 +146,8 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
     private const uint SwpNoZOrder = 0x0004;
     private const uint SwpNoActivate = 0x0010;
     private const uint SwpFrameChanged = 0x0020;
+    private const uint GaRoot = 2;
+    private const int SwRestore = 9;
 
     private static readonly uint CurrentPid = unchecked((uint)Environment.ProcessId);
 
@@ -194,60 +196,11 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
                     return false;
                 }
 
-                if (!IsWindowVisible(hWnd))
+                if (TryCreateCandidate(hWnd, processNames) is { } candidate)
                 {
-                    return true;
+                    results.Add(candidate);
                 }
 
-                var titleLength = GetWindowTextLengthW(hWnd);
-                if (titleLength <= 0)
-                {
-                    return true;
-                }
-
-                _ = GetWindowThreadProcessId(hWnd, out var processId);
-                if (processId == CurrentPid && CurrentPid != 0)
-                {
-                    return true;
-                }
-
-                var isCloaked = DwmGetWindowAttributeInt(hWnd, DwmwaCloaked, out var cloaked) == 0 && cloaked != 0;
-                var exStyle = unchecked((nuint)GetWindowLongPtrSafe(hWnd, GwlExStyle));
-                var ownerHandle = GetWindow(hWnd, GwOwner);
-                var isMinimized = IsIconic(hWnd);
-                var hasRect = GetWindowRect(hWnd, out var rect);
-                var width = hasRect ? rect.Right - rect.Left : 0;
-                var height = hasRect ? rect.Bottom - rect.Top : 0;
-                var title = ReadWindowText(hWnd, titleLength);
-                var className = ReadClassName(hWnd);
-
-                var inspection = new Win32WindowInspection(
-                    Handle: hWnd,
-                    IsVisible: true,
-                    TitleLength: titleLength,
-                    Title: title,
-                    IsCloaked: isCloaked,
-                    ExStyle: exStyle,
-                    OwnerHandle: ownerHandle,
-                    Width: width,
-                    Height: height,
-                    IsMinimized: isMinimized,
-                    ProcessId: processId,
-                    CurrentProcessId: CurrentPid,
-                    ClassName: className);
-
-                if (!WindowDiscoveryFilter.ShouldIncludeWindow(inspection) || string.IsNullOrWhiteSpace(title))
-                {
-                    return true;
-                }
-
-                if (!processNames.TryGetValue(processId, out var processName))
-                {
-                    processName = ResolveProcessName(processId);
-                    processNames[processId] = processName;
-                }
-
-                results.Add(new OpenWindowCandidate(hWnd, title.Trim(), processName, isMinimized));
                 return true;
             }, nint.Zero);
 
@@ -255,6 +208,105 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
             // Stable partition: visible live thumbnails first, minimized windows after.
             return results.OrderBy(item => item.IsMinimized).ToArray();
         }, ct);
+    }
+
+    public OpenWindowCandidate? GetCurrentForegroundWindow()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        var foregroundHwnd = GetForegroundWindow();
+        if (foregroundHwnd == nint.Zero)
+        {
+            return null;
+        }
+
+        var rootHwnd = GetAncestor(foregroundHwnd, GaRoot);
+        var candidateHwnd = rootHwnd != nint.Zero ? rootHwnd : foregroundHwnd;
+        return TryCreateCandidate(candidateHwnd, processNames: null);
+    }
+
+    public bool TryFocusWindow(nint windowHandle)
+    {
+        if (!OperatingSystem.IsWindows() || windowHandle == nint.Zero || !IsWindow(windowHandle))
+        {
+            return false;
+        }
+
+        if (IsIconic(windowHandle))
+        {
+            _ = ShowWindow(windowHandle, SwRestore);
+        }
+
+        return SetForegroundWindow(windowHandle);
+    }
+
+    private OpenWindowCandidate? TryCreateCandidate(nint hWnd, Dictionary<uint, string>? processNames)
+    {
+        if (hWnd == nint.Zero || !IsWindow(hWnd) || !IsWindowVisible(hWnd))
+        {
+            return null;
+        }
+
+        var titleLength = GetWindowTextLengthW(hWnd);
+        if (titleLength <= 0)
+        {
+            return null;
+        }
+
+        _ = GetWindowThreadProcessId(hWnd, out var processId);
+        if (processId == CurrentPid && CurrentPid != 0)
+        {
+            return null;
+        }
+
+        var isCloaked = DwmGetWindowAttributeInt(hWnd, DwmwaCloaked, out var cloaked) == 0 && cloaked != 0;
+        var exStyle = unchecked((nuint)GetWindowLongPtrSafe(hWnd, GwlExStyle));
+        var ownerHandle = GetWindow(hWnd, GwOwner);
+        var isMinimized = IsIconic(hWnd);
+        var hasRect = GetWindowRect(hWnd, out var rect);
+        var width = hasRect ? rect.Right - rect.Left : 0;
+        var height = hasRect ? rect.Bottom - rect.Top : 0;
+        var title = ReadWindowText(hWnd, titleLength);
+        var className = ReadClassName(hWnd);
+
+        var inspection = new Win32WindowInspection(
+            Handle: hWnd,
+            IsVisible: true,
+            TitleLength: titleLength,
+            Title: title,
+            IsCloaked: isCloaked,
+            ExStyle: exStyle,
+            OwnerHandle: ownerHandle,
+            Width: width,
+            Height: height,
+            IsMinimized: isMinimized,
+            ProcessId: processId,
+            CurrentProcessId: CurrentPid,
+            ClassName: className);
+
+        if (!WindowDiscoveryFilter.ShouldIncludeWindow(inspection) || string.IsNullOrWhiteSpace(title))
+        {
+            return null;
+        }
+
+        string processName;
+        if (processNames is not null)
+        {
+            if (!processNames.TryGetValue(processId, out processName!))
+            {
+                processName = ResolveProcessName(processId);
+                processNames[processId] = processName;
+            }
+        }
+        else
+        {
+            processName = ResolveProcessName(processId);
+        }
+
+        return new OpenWindowCandidate(hWnd, title.Trim(), processName, isMinimized);
     }
 
     public Task<WindowThumbnailBytes?> CaptureThumbnailAsync(
@@ -765,6 +817,20 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsIconic(nint hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern nint GetAncestor(nint hwnd, uint gaFlags);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ShowWindow(nint hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(nint hWnd);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetWindowTextLengthW(nint hWnd);

@@ -1,3 +1,4 @@
+using DeskMate.App;
 using DeskMate.App.Capture;
 using DeskMate.Application;
 using DeskMate.Application.Capture;
@@ -136,7 +137,59 @@ public sealed class WindowPickerAndCaptureFlowTests
 
         var settingsPropertyNames = typeof(AppSettings).GetProperties().Select(p => p.Name).ToArray();
         Assert.Contains(nameof(AppSettings.CaptureSource), settingsPropertyNames);
-        Assert.DoesNotContain(settingsPropertyNames, name => name.Contains("Window", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(nameof(AppSettings.FocusSharedWindowOnStart), settingsPropertyNames);
+        Assert.DoesNotContain(settingsPropertyNames, name => name.Contains("WindowTitle", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(settingsPropertyNames, name => name.Contains("WindowHandle", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(settingsPropertyNames, name => name.Contains("SelectedWindow", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(settingsPropertyNames, name => name.Contains("Process", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void PostSelectionFocusPolicy_ResolvesTargetWindowAccordingToPreference()
+    {
+        const nint selectedHandle = 0x1002;
+        const nint workingHandle = 0x1001;
+
+        Assert.Equal(selectedHandle, PostSelectionFocusPolicy.ResolveTargetHandle(true, selectedHandle, workingHandle));
+        Assert.Equal(selectedHandle, PostSelectionFocusPolicy.ResolveTargetHandle(true, selectedHandle, null));
+        Assert.Null(PostSelectionFocusPolicy.ResolveTargetHandle(true, nint.Zero, workingHandle));
+
+        Assert.Equal(workingHandle, PostSelectionFocusPolicy.ResolveTargetHandle(false, selectedHandle, workingHandle));
+        Assert.Null(PostSelectionFocusPolicy.ResolveTargetHandle(false, selectedHandle, null));
+        Assert.Null(PostSelectionFocusPolicy.ResolveTargetHandle(false, selectedHandle, nint.Zero));
+    }
+
+    [Fact]
+    public void ForegroundInspectionFilter_AndMockService_RejectOwnProcessAndDesktopShell_AndRecordFocusedHandle()
+    {
+        var baseline = new Win32WindowInspection(
+            Handle: 0x3001,
+            IsVisible: true,
+            TitleLength: 10,
+            Title: "Editor",
+            IsCloaked: false,
+            ExStyle: 0,
+            OwnerHandle: nint.Zero,
+            Width: 1280,
+            Height: 720,
+            IsMinimized: false,
+            ProcessId: 5000,
+            CurrentProcessId: 9000,
+            ClassName: "Chrome_WidgetWin_1");
+
+        Assert.True(WindowDiscoveryFilter.ShouldIncludeWindow(baseline));
+        Assert.False(WindowDiscoveryFilter.ShouldIncludeWindow(baseline with { ProcessId = 9000 }));
+        Assert.False(WindowDiscoveryFilter.ShouldIncludeWindow(baseline with { ClassName = "Progman" }));
+        Assert.False(WindowDiscoveryFilter.ShouldIncludeWindow(baseline with { ClassName = "WorkerW" }));
+        Assert.False(WindowDiscoveryFilter.ShouldIncludeWindow(baseline with { ClassName = "Shell_TrayWnd" }));
+        Assert.False(WindowDiscoveryFilter.ShouldIncludeWindow(baseline with { ClassName = "Shell_SecondaryTrayWnd" }));
+
+        var current = new OpenWindowCandidate(0x1001, "DeskMate.sln — Visual Studio Code", "Code", IsMinimized: false);
+        var service = new MockWindowPickerService(currentForegroundWindow: current);
+        Assert.Equal(current, service.GetCurrentForegroundWindow());
+        Assert.True(service.TryFocusWindow(0x1004));
+        Assert.False(service.TryFocusWindow(nint.Zero));
+        Assert.False(service.TryFocusWindow(0x999999));
+        Assert.Equal([0x1004], service.FocusedWindowHandles);
     }
 }

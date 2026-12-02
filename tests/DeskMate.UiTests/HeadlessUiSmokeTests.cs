@@ -1394,7 +1394,9 @@ public sealed class HeadlessUiSmokeTests
             var cardsGrid = dialog.FindControl<UniformGrid>("WindowCardsGrid")!;
             var shareButton = dialog.FindControl<Button>("ShareWindowButton")!;
             var emptyPanel = dialog.FindControl<Border>("EmptyStatePanel")!;
+            var currentBanner = dialog.FindControl<Border>("CurrentWindowBanner")!;
 
+            Assert.False(currentBanner.IsVisible);
             Assert.False(emptyPanel.IsVisible);
             Assert.Equal(4, cardsGrid.Children.Count);
             Assert.False(shareButton.IsEnabled);
@@ -1420,10 +1422,156 @@ public sealed class HeadlessUiSmokeTests
             Assert.True(emptyDialog.FindControl<Border>("EmptyStatePanel")!.IsVisible);
             emptyDialog.Close();
             Dispatcher.UIThread.RunJobs();
+
+            // Quick-action bar displays when a current third-party working window is detected and confirms in 1 click.
+            var currentWorking = new OpenWindowCandidate(0x1002, "Pull Requests · DeskMate — Firefox", "firefox", IsMinimized: false);
+            var quickDialog = new WindowPickerDialog(mockPicker, currentWorking);
+            OpenWindowCandidate? quickResult = null;
+            quickDialog.Closed += (_, _) => { };
+            _ = quickDialog.ShowDialog<OpenWindowCandidate?>(owner).ContinueWith(
+                task => quickResult = task.Result,
+                TaskScheduler.FromCurrentSynchronizationContext());
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(quickDialog.FindControl<Border>("CurrentWindowBanner")!.IsVisible);
+            Assert.Equal("Pull Requests · DeskMate — Firefox", quickDialog.FindControl<TextBlock>("CurrentWindowTitleText")!.Text);
+            quickDialog.FindControl<Button>("ShareCurrentWindowButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(currentWorking, quickResult);
         }
         finally
         {
             owner.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void CaptureView_FocusSharedWindowCheckBox_SyncsTwoWayAndFitsCleanly()
+    {
+        using var services = AppServices.CreateInMemory();
+        var window = new MainWindow(services);
+        try
+        {
+            window.Width = 960;
+            window.Height = 540;
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            PressKey(window, Key.D3, RawInputModifiers.Control, PhysicalKey.Digit3);
+            var captureView = Assert.IsType<CaptureView>(window.FindControl<ContentControl>("PageContent")!.Content);
+            var checkBox = captureView.FindControl<CheckBox>("FocusSharedWindowCheckBox")!;
+
+            Assert.True(services.SharedState.Settings.FocusSharedWindowOnStart);
+            Assert.True(checkBox.IsChecked);
+
+            checkBox.IsChecked = false;
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(services.SharedState.Settings.FocusSharedWindowOnStart);
+            Assert.Equal(CaptureSource.Window, services.SharedState.Settings.CaptureSource);
+
+            services.SharedState.SetFocusSharedWindowOnStart(true);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(checkBox.IsChecked);
+
+            // Verify zero vertical overflow at 960x540 and clean render at 768x432 compact breakpoint.
+            var pageScroll = window.FindControl<ScrollViewer>("PageScrollViewer")!;
+            Assert.True(captureView.Bounds.Height <= pageScroll.Viewport.Height + 1d);
+            Assert.NotNull(window.CaptureRenderedFrame());
+
+            window.Width = 768;
+            window.Height = 432;
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotNull(window.CaptureRenderedFrame());
+        }
+        finally
+        {
+            window.Close();
+            SessionOverlayWindow.CloseAllOpenOverlays();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_GlobalHotkey_ShareCurrentWindow_AndPostSelectionFocusRespectSettings()
+    {
+        var currentWorking = new OpenWindowCandidate(0x1001, "DeskMate.sln — Visual Studio Code", "Code", IsMinimized: false);
+        var otherMinimized = new OpenWindowCandidate(0x1004, "Terminal — PowerShell", "pwsh", IsMinimized: true);
+        var mockPicker = new MockWindowPickerService(currentForegroundWindow: currentWorking);
+        var fakeHotkey = new FakeGlobalHotkeyService();
+        using var services = new AppServices(
+            NullUserPreferencesStore.Instance,
+            new MockModelCatalogService(TimeSpan.Zero),
+            new MockUpdateCheckService(TimeSpan.Zero),
+            fakeHotkey,
+            windowPickerService: mockPicker);
+        services.SharedState.SaveMockProviderCredential("example-provider-a");
+        services.SharedState.SelectModelFromModelPage("example-a-guided");
+
+        var window = new MainWindow(services);
+        try
+        {
+            window.Width = 960;
+            window.Height = 540;
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            // 1) FocusSharedWindowOnStart == true focuses chosen window when user picks a different (even minimized) window.
+            window.WindowState = WindowState.Minimized;
+            Dispatcher.UIThread.RunJobs();
+            fakeHotkey.SimulatePressed();
+            Dispatcher.UIThread.RunJobs();
+
+            var picker1 = Assert.IsType<WindowPickerDialog>(window.ActiveModalWindow);
+            Assert.True(picker1.FindControl<Border>("CurrentWindowBanner")!.IsVisible);
+            var minimizedCard = picker1.FindControl<UniformGrid>("WindowCardsGrid")!.Children
+                .OfType<Button>()
+                .First(button => Equals(button.Tag, otherMinimized));
+            minimizedCard.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            picker1.FindControl<Button>("ShareWindowButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            var disclosure = Assert.IsType<ProviderDisclosureDialog>(window.ActiveModalWindow);
+            var confirmButton = disclosure.GetVisualDescendants()
+                .OfType<Button>()
+                .First(button => Equals(button.Content, "Confirm & Start Session"));
+            confirmButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal([otherMinimized.Handle], mockPicker.FocusedWindowHandles);
+
+            // Cancel connecting cleanly back to Idle.
+            fakeHotkey.SimulatePressed();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(SessionState.Idle, services.SessionCoordinator.State);
+
+            // 2) FocusSharedWindowOnStart == false restores focus to currentWorkingWindow when Share current window or different card starts.
+            services.SharedState.SetFocusSharedWindowOnStart(false);
+            mockPicker.FocusedWindowHandles.Clear();
+            Dispatcher.UIThread.RunJobs();
+
+            fakeHotkey.SimulatePressed();
+            Dispatcher.UIThread.RunJobs();
+
+            var picker2 = Assert.IsType<WindowPickerDialog>(window.ActiveModalWindow);
+            Assert.True(picker2.FindControl<Border>("CurrentWindowBanner")!.IsVisible);
+            picker2.FindControl<Button>("ShareCurrentWindowButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(SessionState.Connecting, services.SessionCoordinator.State);
+            Assert.Equal(currentWorking, services.SessionCoordinator.SelectedWindowTarget);
+            Assert.Equal([currentWorking.Handle], mockPicker.FocusedWindowHandles);
+        }
+        finally
+        {
+            if (window.ActiveModalWindow is { IsVisible: true } activeModal)
+            {
+                activeModal.Close();
+            }
+
+            window.Close();
+            SessionOverlayWindow.CloseAllOpenOverlays();
             Dispatcher.UIThread.RunJobs();
         }
     }

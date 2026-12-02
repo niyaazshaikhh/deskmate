@@ -337,7 +337,8 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
             MainWindowPlacement: state.MainWindowPlacement is { } placement
                 ? new WindowPlacementWireDto(placement.X, placement.Y, placement.Width, placement.Height)
                 : null,
-            ModelOptions: ToWireModelOptions(settings.ModelOptions));
+            ModelOptions: ToWireModelOptions(settings.ModelOptions),
+            FocusSharedWindowOnStart: settings.FocusSharedWindowOnStart);
     }
 
     private static Dictionary<string, Dictionary<string, string>>? ToWireModelOptions(
@@ -386,6 +387,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
         }
 
         var captureSource = ReadOptionalEnum<CaptureSource>(root, "CaptureSource") ?? defaults.CaptureSource;
+        var focusSharedWindowOnStart = ReadOptionalBool(root, "FocusSharedWindowOnStart") ?? defaults.FocusSharedWindowOnStart;
         var theme = ReadOptionalEnum<AppearanceTheme>(root, "Theme") ?? defaults.Theme;
         var closeBehavior = ReadOptionalEnum<CloseBehavior>(root, "CloseBehavior") ?? defaults.CloseBehavior;
         var shortcut = ReadShortcut(root, defaults.Shortcut);
@@ -403,6 +405,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
             SelectedModelId = selectedModelId,
             ExtendedThinkingLevel = thinkingLevel,
             CaptureSource = captureSource,
+            FocusSharedWindowOnStart = focusSharedWindowOnStart,
             Theme = theme,
             CloseBehavior = closeBehavior,
             Shortcut = shortcut,
@@ -426,6 +429,24 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
         if (root.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.String)
         {
             return prop.GetString();
+        }
+
+        return null;
+    }
+
+    private static bool? ReadOptionalBool(JsonElement root, string name)
+    {
+        if (root.TryGetProperty(name, out var prop))
+        {
+            if (prop.ValueKind == JsonValueKind.True)
+            {
+                return true;
+            }
+
+            if (prop.ValueKind == JsonValueKind.False)
+            {
+                return false;
+            }
         }
 
         return null;
@@ -616,5 +637,6 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
         OverlayPositionWireDto? SessionOverlayPosition,
         WindowPlacementWireDto? MainWindowPlacement,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        Dictionary<string, Dictionary<string, string>>? ModelOptions = null);
+        Dictionary<string, Dictionary<string, string>>? ModelOptions = null,
+        bool FocusSharedWindowOnStart = true);
 }

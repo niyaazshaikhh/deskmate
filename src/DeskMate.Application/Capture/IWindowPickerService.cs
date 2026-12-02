@@ -29,4 +29,8 @@ public interface IWindowPickerService
         nint windowHandle,
         int size = 32,
         CancellationToken ct = default);
+
+    OpenWindowCandidate? GetCurrentForegroundWindow();
+
+    bool TryFocusWindow(nint windowHandle);
 }

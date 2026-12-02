@@ -429,6 +429,9 @@ public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCata
     public void SetDefaultCaptureSourceFromSettings(CaptureSource source) =>
         Update(settings => settings with { CaptureSource = source });
 
+    public void SetFocusSharedWindowOnStart(bool value) =>
+        UpdateIfChanged(settings => settings with { FocusSharedWindowOnStart = value });
+
     public void SetTheme(AppearanceTheme theme) => Update(settings => settings with { Theme = theme });
 
     public void SetCloseBehavior(CloseBehavior behavior) => Update(settings => settings with { CloseBehavior = behavior });

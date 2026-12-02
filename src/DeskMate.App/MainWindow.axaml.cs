@@ -221,13 +221,16 @@ public partial class MainWindow : Window
             IsVisible,
             WindowState == WindowState.Minimized,
             IsActive);
+        var currentWorkingWindow = _services.WindowPickerService.GetCurrentForegroundWindow();
 
         if (!isBackgroundTrigger && !ReferenceEquals(PageContent.Content, _homeView))
         {
             NavigateTo("Home");
         }
 
-        _homeView.TriggerSessionShortcut(triggeredFromBackground: isBackgroundTrigger);
+        _homeView.TriggerSessionShortcut(
+            triggeredFromBackground: isBackgroundTrigger,
+            currentWorkingWindow: currentWorkingWindow);
     }
 
     private bool TryBringActiveModalToFront()

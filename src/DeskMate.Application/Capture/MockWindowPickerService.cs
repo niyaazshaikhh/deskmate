@@ -14,21 +14,49 @@ public sealed class MockWindowPickerService : IWindowPickerService
     private readonly Func<IReadOnlyList<OpenWindowCandidate>> _candidatesFactory;
     private readonly TimeSpan _simulatedDelay;
 
+    public OpenWindowCandidate? CurrentForegroundWindow { get; set; }
+
+    public List<nint> FocusedWindowHandles { get; } = [];
+
     public MockWindowPickerService(
         IReadOnlyList<OpenWindowCandidate>? candidates = null,
-        TimeSpan? simulatedDelay = null)
+        TimeSpan? simulatedDelay = null,
+        OpenWindowCandidate? currentForegroundWindow = null)
         : this(
             candidates is null ? static () => DefaultCandidates : () => candidates,
-            simulatedDelay ?? TimeSpan.Zero)
+            simulatedDelay ?? TimeSpan.Zero,
+            currentForegroundWindow)
     {
     }
 
     public MockWindowPickerService(
         Func<IReadOnlyList<OpenWindowCandidate>> candidatesFactory,
-        TimeSpan simulatedDelay)
+        TimeSpan simulatedDelay,
+        OpenWindowCandidate? currentForegroundWindow = null)
     {
         _candidatesFactory = candidatesFactory ?? throw new ArgumentNullException(nameof(candidatesFactory));
         _simulatedDelay = simulatedDelay < TimeSpan.Zero ? TimeSpan.Zero : simulatedDelay;
+        CurrentForegroundWindow = currentForegroundWindow;
+    }
+
+    public OpenWindowCandidate? GetCurrentForegroundWindow() => CurrentForegroundWindow;
+
+    public bool TryFocusWindow(nint windowHandle)
+    {
+        if (windowHandle == nint.Zero)
+        {
+            return false;
+        }
+
+        var exists = _candidatesFactory().Any(item => item.Handle == windowHandle) ||
+                     CurrentForegroundWindow?.Handle == windowHandle;
+        if (!exists)
+        {
+            return false;
+        }
+
+        FocusedWindowHandles.Add(windowHandle);
+        return true;
     }
 
     public async Task<IReadOnlyList<OpenWindowCandidate>> GetOpenWindowsAsync(CancellationToken ct = default)

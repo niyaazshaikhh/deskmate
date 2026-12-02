@@ -23,6 +23,7 @@ public partial class WindowPickerDialog : Window
     private const int MaxConcurrentCaptures = 4;
 
     private readonly IWindowPickerService _windowPickerService;
+    private readonly OpenWindowCandidate? _currentWorkingWindow;
     private readonly List<Bitmap> _ownedBitmaps = [];
     private readonly List<CardVisualEntry> _cards = [];
 
@@ -35,22 +36,29 @@ public partial class WindowPickerDialog : Window
     private bool _isClosing;
     private bool _isClosed;
 
-    public WindowPickerDialog() : this(new MockWindowPickerService())
+    public WindowPickerDialog() : this(new MockWindowPickerService(), currentWorkingWindow: null)
     {
     }
 
-    public WindowPickerDialog(IWindowPickerService windowPickerService)
+    public WindowPickerDialog(
+        IWindowPickerService windowPickerService,
+        OpenWindowCandidate? currentWorkingWindow = null)
     {
         _windowPickerService = windowPickerService ?? throw new ArgumentNullException(nameof(windowPickerService));
+        _currentWorkingWindow = currentWorkingWindow;
         InitializeComponent();
         DeskMateWindowIcon.Apply(this);
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
         ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
+        InitializeCurrentWindowBanner();
         Closed += OnDialogClosed;
     }
 
     /// <summary>Gets the currently selected candidate window in tests or inspection.</summary>
     public OpenWindowCandidate? SelectedCandidate => _selectedCandidate;
+
+    /// <summary>Gets the active third-party window detected immediately before the shortcut opened the picker.</summary>
+    public OpenWindowCandidate? CurrentWorkingWindow => _currentWorkingWindow;
 
     /// <summary>
     /// Shows the picker as a standalone unowned popup centered in the active monitor's working area
@@ -164,6 +172,59 @@ public partial class WindowPickerDialog : Window
         }
     }
 
+    private void OnShareCurrentWindowClick(object? sender, RoutedEventArgs e)
+    {
+        if (_currentWorkingWindow is null)
+        {
+            return;
+        }
+
+        _selectedCandidate = _currentWorkingWindow;
+        BeginClose(_currentWorkingWindow);
+    }
+
+    private void InitializeCurrentWindowBanner()
+    {
+        if (_currentWorkingWindow is null)
+        {
+            CurrentWindowBanner.IsVisible = false;
+            return;
+        }
+
+        CurrentWindowTitleText.Text = _currentWorkingWindow.Title;
+        CurrentWindowBanner.IsVisible = true;
+    }
+
+    private async Task LoadCurrentWindowIconAsync(OpenWindowCandidate currentWindow, CancellationToken ct)
+    {
+        try
+        {
+            var iconBytes = await _windowPickerService.GetAppIconAsync(currentWindow.Handle, AppIconSize, ct);
+            if (iconBytes is not { BgraPixels.Length: > 0, Width: > 0, Height: > 0 } ||
+                ct.IsCancellationRequested || _isClosing || _isClosed)
+            {
+                return;
+            }
+
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (ct.IsCancellationRequested || _isClosing || _isClosed)
+                {
+                    return;
+                }
+
+                var iconBitmap = CreateWriteableBitmap(iconBytes, AlphaFormat.Unpremul);
+                _ownedBitmaps.Add(iconBitmap);
+                CurrentWindowIconImage.Source = iconBitmap;
+                CurrentWindowIconImage.IsVisible = true;
+                CurrentWindowFallbackIcon.IsVisible = false;
+            });
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
     private void OnScrollViewerSizeChanged(object? sender, SizeChangedEventArgs e) =>
         UpdateGridColumns(e.NewSize.Width);
 
@@ -196,6 +257,11 @@ public partial class WindowPickerDialog : Window
         var cts = new CancellationTokenSource();
         _loadCts = cts;
         var ct = cts.Token;
+
+        if (_currentWorkingWindow is { } currentWindow)
+        {
+            _ = LoadCurrentWindowIconAsync(currentWindow, ct);
+        }
 
         SetSelectedCandidate(null);
         EmptyStatePanel.IsVisible = false;
@@ -633,6 +699,10 @@ public partial class WindowPickerDialog : Window
     private void ClearOwnedCardsAndBitmaps()
     {
         CancelPendingLoads();
+
+        CurrentWindowIconImage.Source = null;
+        CurrentWindowIconImage.IsVisible = false;
+        CurrentWindowFallbackIcon.IsVisible = true;
 
         foreach (var entry in _cards)
         {
