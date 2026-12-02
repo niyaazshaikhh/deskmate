@@ -46,4 +46,42 @@ public sealed class VerifiedWindowsInstaller
         verified = new VerifiedWindowsInstaller(artifact);
         return true;
     }
+
+    public static bool TryVerifyFile(
+        Uri trustedOrigin,
+        Uri requestedUri,
+        Uri responseUri,
+        Sha256Digest expectedDigest,
+        ReadOnlySpan<byte> installerBytes,
+        string filePath,
+        IAuthenticodeVerifier authenticodeVerifier,
+        IReadOnlyCollection<string> allowedPublisherThumbprints,
+        [NotNullWhen(true)] out VerifiedWindowsInstaller? verified,
+        out string? errorMessage)
+    {
+        verified = null;
+        errorMessage = null;
+        ArgumentNullException.ThrowIfNull(authenticodeVerifier);
+
+        if (allowedPublisherThumbprints is null || allowedPublisherThumbprints.Count == 0)
+        {
+            errorMessage = "No approved installer publisher thumbprints are configured.";
+            return false;
+        }
+
+        if (!VerifiedArtifactMetadata.TryVerify(trustedOrigin, requestedUri, responseUri, expectedDigest, installerBytes, out var artifact))
+        {
+            errorMessage = "Verification failed — installer did not match expected HTTPS origin or SHA-256 checksum.";
+            return false;
+        }
+
+        if (!authenticodeVerifier.VerifySignedFile(filePath, allowedPublisherThumbprints, out errorMessage))
+        {
+            errorMessage ??= "Installer failed Windows Authenticode publisher verification.";
+            return false;
+        }
+
+        verified = new VerifiedWindowsInstaller(artifact);
+        return true;
+    }
 }

@@ -15,6 +15,18 @@ public static class ProviderEndpointPolicy
         StringComparer.OrdinalIgnoreCase.Equals(first.IdnHost, second.IdnHost) &&
         first.Port == second.Port;
 
+    public static bool IsPlaceholderHost(Uri uri)
+    {
+        if (!uri.IsAbsoluteUri || string.IsNullOrEmpty(uri.IdnHost))
+        {
+            return false;
+        }
+
+        var host = uri.IdnHost.TrimEnd('.');
+        return host.Equals("example.com", StringComparison.OrdinalIgnoreCase) ||
+               host.EndsWith(".example.com", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static bool IsPublicHost(Uri uri)
     {
         var host = uri.IdnHost.TrimEnd('.');

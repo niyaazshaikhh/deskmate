@@ -180,6 +180,9 @@ public partial class ModelView : UserControl
 
         var wasOffline = OfflineCacheBanner.IsVisible;
         OfflineCacheBanner.IsVisible = _catalogService.IsOfflineCache;
+        OfflineCacheBannerText.Text = string.IsNullOrWhiteSpace(_catalogService.RegistryStatusMessage)
+            ? "Offline — showing cached providers"
+            : _catalogService.RegistryStatusMessage;
         if (_catalogService.IsOfflineCache && !wasOffline)
         {
             WindowMotion.AnimatePanelEnter(OfflineCacheBanner, MotionTokens.PanelEnter, MotionTokens.PanelEnterFromTransform);
@@ -458,6 +461,40 @@ public partial class ModelView : UserControl
 
     private void RenderBrowseCatalog()
     {
+        if (_catalogService.RemoteCatalogProviders.Count == 0)
+        {
+            var emptyText = !_catalogService.IsRegistryConfigured
+                ? "Remote registry endpoint is not configured yet. Verified external packs in your local providers folder are still loaded automatically."
+                : "No remote providers are currently listed. Check your internet connection or refresh the catalog.";
+
+            ModelCards.Children.Add(new Border
+            {
+                Classes = { "model-card" },
+                Child = new StackPanel
+                {
+                    Spacing = 4,
+                    Children =
+                    {
+                        new TextBlock
+                        {
+                            Text = "No remote providers available",
+                            FontSize = 16,
+                            FontWeight = FontWeight.SemiBold,
+                            Classes = { "model-name" }
+                        },
+                        new TextBlock
+                        {
+                            Text = emptyText,
+                            FontSize = 13,
+                            TextWrapping = TextWrapping.Wrap,
+                            Classes = { "model-description" }
+                        }
+                    }
+                }
+            });
+            return;
+        }
+
         foreach (var provider in _catalogService.RemoteCatalogProviders)
         {
             var leftColumn = new StackPanel
@@ -695,10 +732,41 @@ public partial class ModelView : UserControl
         return button;
     }
 
-    private Task ExecuteCatalogActionAsync(
+    private async Task ExecuteCatalogActionAsync(
         Func<CancellationToken, Task<CatalogInstallResult>> operation,
-        string successToast) =>
-        ExecuteCatalogActionAsync(async token => (await operation(token)).Succeeded, successToast);
+        string successToast)
+    {
+        CancelPendingCatalogOperation();
+        var cts = new CancellationTokenSource();
+        _catalogOperationCts = cts;
+        try
+        {
+            var result = await operation(cts.Token);
+            if (!cts.IsCancellationRequested)
+            {
+                var toast = result.Succeeded
+                    ? successToast
+                    : (string.IsNullOrWhiteSpace(result.ErrorMessage) ? "Provider operation failed." : result.ErrorMessage);
+                if (!string.IsNullOrWhiteSpace(toast))
+                {
+                    (_owner as MainWindow)?.ShowToast(toast);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // View detached or superseded by a newer operation.
+        }
+        finally
+        {
+            if (ReferenceEquals(_catalogOperationCts, cts))
+            {
+                _catalogOperationCts = null;
+            }
+
+            cts.Dispose();
+        }
+    }
 
     private async Task ExecuteCatalogActionAsync(
         Func<CancellationToken, Task<bool>> operation,

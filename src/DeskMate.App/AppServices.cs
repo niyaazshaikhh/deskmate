@@ -3,6 +3,7 @@ using DeskMate.App.Audio;
 using DeskMate.App.Capture;
 using DeskMate.App.Credentials;
 using DeskMate.App.Storage;
+using DeskMate.App.Updates;
 using DeskMate.Application;
 using DeskMate.Application.Audio;
 using DeskMate.Application.Capture;
@@ -10,6 +11,7 @@ using DeskMate.Application.Catalog;
 using DeskMate.Application.Credentials;
 using DeskMate.Application.History;
 using DeskMate.Application.Hotkeys;
+using DeskMate.Application.Network;
 using DeskMate.Application.Providers;
 using DeskMate.Application.Session;
 using DeskMate.Application.Updates;
@@ -23,6 +25,7 @@ namespace DeskMate.App;
 public sealed class AppServices : IDisposable
 {
     private readonly IDisposable? _preferencesDisposable;
+    private readonly VerifiedHttpDownloader? _ownedHttpDownloader;
     private readonly SessionWindowWatchdog _windowWatchdog;
     private readonly DispatcherTimer? _historyRetentionTimer;
     private readonly WindowsAudioDeviceWatcher? _audioDevices;
@@ -35,6 +38,7 @@ public sealed class AppServices : IDisposable
     public IModelCatalogService ModelCatalogService { get; }
     public IExternalModelPackHost? ExternalModelPackHost { get; }
     public IUpdateCheckService UpdateCheckService { get; }
+    public IAuthenticodeVerifier AuthenticodeVerifier { get; }
     public IGlobalHotkeyService GlobalHotkeyService { get; }
     public IWindowPickerService WindowPickerService { get; }
     public IScreenCaptureService ScreenCaptureService { get; }
@@ -63,18 +67,52 @@ public sealed class AppServices : IDisposable
         IScreenCaptureService? screenCaptureService = null,
         IAudioPlaybackService? audioPlaybackService = null,
         IAudioCaptureService? audioCaptureService = null,
-        IExternalModelPackHost? externalModelPackHost = null)
+        IExternalModelPackHost? externalModelPackHost = null,
+        VerifiedHttpDownloader? httpDownloader = null,
+        IAuthenticodeVerifier? authenticodeVerifier = null,
+        IReadOnlyCollection<string>? trustedMaintainerPublicKeys = null,
+        IReadOnlyCollection<string>? allowedInstallerThumbprints = null,
+        Uri? registryIndexUrl = null,
+        Uri? updateManifestUrl = null)
     {
         ProtocolAdapterRegistry = protocolAdapterRegistry ?? CreateDefaultProtocolAdapterRegistry();
+        AuthenticodeVerifier = authenticodeVerifier ?? CreateDefaultAuthenticodeVerifier();
+        var useLiveNetworkServices = preferencesStore is not NullUserPreferencesStore;
+        if (useLiveNetworkServices && httpDownloader is null && (modelCatalogService is null || updateCheckService is null))
+        {
+            _ownedHttpDownloader = new VerifiedHttpDownloader();
+            httpDownloader = _ownedHttpDownloader;
+        }
+
         Func<string, bool> isProviderInUse = providerId => SessionCoordinator?.IsProviderInActiveSession(providerId) == true;
         if (modelCatalogService is null)
         {
-            ExternalModelPackHost = externalModelPackHost ?? (preferencesStore is NullUserPreferencesStore
-                ? CreateDebugLocalOnlyPackHost(ProtocolAdapterRegistry, isProviderInUse)
-                : CreateDefaultExternalPackHost(ProtocolAdapterRegistry, isProviderInUse));
-            ModelCatalogService = new MockModelCatalogService(
-                externalPackHost: ExternalModelPackHost,
-                isProviderInUse: isProviderInUse);
+            if (useLiveNetworkServices)
+            {
+                var packVerifier = CreatePackVerifier(trustedMaintainerPublicKeys);
+                var validator = new ProviderManifestValidator(ProtocolAdapterRegistry);
+                ExternalModelPackHost = externalModelPackHost ?? CreateDefaultExternalPackHost(
+                    ProtocolAdapterRegistry,
+                    packVerifier,
+                    validator,
+                    isProviderInUse);
+                ModelCatalogService = new RemoteModelCatalogService(
+                    ExternalModelPackHost,
+                    packVerifier,
+                    validator,
+                    httpDownloader!,
+                    registryIndexUrl ?? ResolveRegistryIndexUrl(),
+                    isProviderInUse: isProviderInUse);
+            }
+            else
+            {
+                ExternalModelPackHost = externalModelPackHost ?? CreateDebugLocalOnlyPackHost(
+                    ProtocolAdapterRegistry,
+                    isProviderInUse);
+                ModelCatalogService = new MockModelCatalogService(
+                    externalPackHost: ExternalModelPackHost,
+                    isProviderInUse: isProviderInUse);
+            }
         }
         else
         {
@@ -86,7 +124,13 @@ public sealed class AppServices : IDisposable
             JsonFileUserPreferencesStore.DefaultDebounceDelay,
             ModelCatalogService.FindInstalledModel);
         _preferencesDisposable = PreferencesStore as IDisposable;
-        UpdateCheckService = updateCheckService ?? new MockUpdateCheckService();
+        UpdateCheckService = updateCheckService ?? (useLiveNetworkServices
+            ? new RemoteUpdateCheckService(
+                httpDownloader!,
+                updateManifestUrl ?? ResolveUpdateManifestUrl(),
+                AuthenticodeVerifier,
+                allowedInstallerThumbprints)
+            : new MockUpdateCheckService(TimeSpan.Zero));
         GlobalHotkeyService = globalHotkeyService ?? CreateDefaultGlobalHotkeyService();
         CaptureScopeGuard = captureScopeGuard ?? sessionCoordinator?.CaptureScopeGuard ?? new CaptureScopeGuard();
         WindowPickerService = windowPickerService ?? CreateDefaultWindowPickerService(CaptureScopeGuard);
@@ -177,6 +221,7 @@ public sealed class AppServices : IDisposable
         SharedState.Dispose();
         PreferencesStore.Flush();
         _preferencesDisposable?.Dispose();
+        _ownedHttpDownloader?.Dispose();
     }
 
     internal void DisposeAudio()
@@ -270,21 +315,74 @@ public sealed class AppServices : IDisposable
         return registry;
     }
 
+    private static IAuthenticodeVerifier CreateDefaultAuthenticodeVerifier() =>
+        OperatingSystem.IsWindows()
+            ? new WindowsAuthenticodeVerifier()
+            : UnsupportedAuthenticodeVerifier.Instance;
+
+    private static IAdapterPackVerifier CreatePackVerifier(IReadOnlyCollection<string>? trustedMaintainerPublicKeys)
+    {
+#if DEBUG
+        return new EcdsaAdapterPackVerifier(trustedMaintainerPublicKeys, allowUnsignedLocalDevPacks: true);
+#else
+        return new EcdsaAdapterPackVerifier(trustedMaintainerPublicKeys, allowUnsignedLocalDevPacks: false);
+#endif
+    }
+
+    private static Uri ResolveRegistryIndexUrl()
+    {
+#if DEBUG
+        if (TryGetDebugOverrideUri("DESKMATE_DEBUG_REGISTRY_URL", out var debugUri))
+        {
+            return debugUri!;
+        }
+#endif
+        return new Uri(AppLinks.RegistryIndexUrl, UriKind.Absolute);
+    }
+
+    private static Uri ResolveUpdateManifestUrl()
+    {
+#if DEBUG
+        if (TryGetDebugOverrideUri("DESKMATE_DEBUG_UPDATE_URL", out var debugUri))
+        {
+            return debugUri!;
+        }
+#endif
+        return new Uri(AppLinks.UpdateManifestUrl, UriKind.Absolute);
+    }
+
+#if DEBUG
+    private static bool TryGetDebugOverrideUri(string envVarName, out Uri? uri)
+    {
+        uri = null;
+        var raw = Environment.GetEnvironmentVariable(envVarName);
+        if (!string.IsNullOrWhiteSpace(raw) &&
+            Uri.TryCreate(raw.Trim(), UriKind.Absolute, out var parsed) &&
+            VerifiedHttpDownloader.IsTrustedHttpsUrl(parsed))
+        {
+            uri = parsed;
+            return true;
+        }
+
+        return false;
+    }
+#endif
+
     private static IExternalModelPackHost CreateDefaultExternalPackHost(
         IModelProtocolAdapterRegistry registry,
+        IAdapterPackVerifier verifier,
+        ProviderManifestValidator validator,
         Func<string, bool> isProviderInUse)
     {
 #if DEBUG
-        var verifier = new EcdsaAdapterPackVerifier(allowUnsignedLocalDevPacks: true);
         var debugProvidersDir = Path.Combine(AppContext.BaseDirectory, "providers");
 #else
-        var verifier = new EcdsaAdapterPackVerifier(allowUnsignedLocalDevPacks: false);
         string? debugProvidersDir = null;
 #endif
         return new ExternalModelPackLoader(
             registry,
             verifier,
-            new ProviderManifestValidator(registry),
+            validator,
             userProvidersDirectory: ExternalModelPackLoader.GetDefaultUserProvidersDirectory(),
             debugLocalProvidersDirectory: debugProvidersDir,
             isProviderInUse: isProviderInUse);

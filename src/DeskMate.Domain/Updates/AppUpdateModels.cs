@@ -9,7 +9,8 @@ public enum AppUpdateStatus
     Checking,
     UpToDate,
     UpdateAvailable,
-    OfflineOrError
+    OfflineOrError,
+    Unconfigured
 }
 
 /// <summary>Immutable metadata describing an available update binary and checksum.</summary>

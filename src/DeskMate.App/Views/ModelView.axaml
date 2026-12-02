@@ -124,7 +124,8 @@
                                          IconData="{StaticResource IconAlertCircle}"
                                          Foreground="{DynamicResource WarningBrush}"
                                          VerticalAlignment="Center" />
-                    <TextBlock Text="Offline — showing cached providers"
+                    <TextBlock x:Name="OfflineCacheBannerText"
+                               Text="Offline — showing cached providers"
                                FontSize="12.5"
                                Foreground="{DynamicResource SecondaryTextBrush}"
                                TextWrapping="Wrap"

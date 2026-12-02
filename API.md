@@ -4,9 +4,9 @@
 >
 > **Related docs:** [Contributing](./CONTRIBUTING.md) · [Model guide](./MODEL_IMPLEMENTATION_GUIDE.md) · [Security](./SECURITY.md) · [Architecture](./ARCHITECTURE.md) · [Copy deck](./COPY.md) · [Draft Terms](./TERMS.md) · [UI context](./RESOURCES/UI/deskmate_ui_context.md) · [Tasks](./TODO.md)
 
-> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1–6A complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
+> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1–6B complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
 
-DeskMate implements provider-neutral contracts, manifest validation, verified collectible external pack loading, local credential storage and Windows capture. Phase 4 Milestone 6A decouples the host binary from `DeskMate.Providers.GeminiLive` using `ExternalModelPackLoader` and `EcdsaAdapterPackVerifier`. Public availability of live providers still requires provider clearance, and Milestone 6B remote HTTP registry downloads remain gated. [Phase gates](./DEVELOPMENT_GUIDE.md#phase-readiness-artifacts) · [Security controls](./SECURITY.md)
+DeskMate implements provider-neutral contracts, manifest validation, verified collectible external pack loading, verified HTTPS remote registry/update checks (`RemoteModelCatalogService`, `RemoteUpdateCheckService`, failing closed on placeholder `example.com` URLs), local credential storage and Windows capture. Phase 4 Milestone 6A decouples the host binary from `DeskMate.Providers.GeminiLive`, and Milestone 6B implements live SHA-256 + ECDSA + Authenticode verification boundaries. Public availability of live providers still requires provider clearance, and Milestone 6C overlay verification remains gated. [Phase gates](./DEVELOPMENT_GUIDE.md#phase-readiness-artifacts) · [Security controls](./SECURITY.md)
 
 ## Provider-neutral BYOK boundary
 
@@ -93,38 +93,51 @@ In Phase 3, the installer preview and Settings use local format validation, and 
 - Redact credentials and provider auth headers from SDK/network exceptions. Do not log request bodies, response bodies, prompts, image/audio payloads, or raw event streams.
 - The local process must access the selected key during use; OS storage does not protect it from the local machine owner, same-user malware, or a compromised DeskMate build.
 
-## Modular Provider Registry & Plugin Architecture (Planned)
+## Modular Provider Registry & Plugin Architecture
 
-Phase 3 uses `MockModelCatalogService` and sample registry entries in memory. Live remote downloads and `RemoteModelCatalogService` are **Planned (Phase 4/5)**. [Catalog port](./src/DeskMate.Application/Catalog/IModelCatalogService.cs) · [Registry plan](./DEVELOPMENT_GUIDE.md#feature-2--remote-provider--model-registry-imodelcatalogservice) · [Preview UI](./DESIGN.md#modelview-remote-registry)
+Live runtime services use [`RemoteModelCatalogService`](./src/DeskMate.Application/Catalog/RemoteModelCatalogService.cs) over [`VerifiedHttpDownloader`](./src/DeskMate.Application/Network/VerifiedHttpDownloader.cs) (in-memory tests retain `MockModelCatalogService`). When `AppLinks.RegistryIndexUrl` is still a placeholder (`example.com`), `RemoteModelCatalogService` fails closed without network requests and serves local packs plus any cached `registry-cache.json`. [Catalog port](./src/DeskMate.Application/Catalog/IModelCatalogService.cs) · [Registry plan](./DEVELOPMENT_GUIDE.md#feature-2--remote-provider--model-registry-imodelcatalogservice) · [Preview UI](./DESIGN.md#modelview-remote-registry)
 
-- **Contributor walkthrough:** See [`./MODEL_IMPLEMENTATION_GUIDE.md`](./MODEL_IMPLEMENTATION_GUIDE.md) for the step-by-step developer guide covering Path 1 declarative JSON manifests, planned Path 2 C# protocol adapters, automatic `ProviderDisclosureDialog` & `SettingsView` propagation, and the verification checklist.
+- **Contributor walkthrough:** See [`./MODEL_IMPLEMENTATION_GUIDE.md`](./MODEL_IMPLEMENTATION_GUIDE.md) for the step-by-step developer guide covering Path 1 declarative JSON manifests, Path 2 verified collectible C# protocol adapter packs, automatic `ProviderDisclosureDialog` & `SettingsView` propagation, and the verification checklist.
 
 ### Git-backed registry workflow
 
-**Planned (Phase 4/5).** Contributors submit manifests for review in a separate registry repository. Its CI validates manifests and adapter compatibility before publishing a static `index.json` with SHA-256 digests.
+Contributors submit manifests for review in a separate registry repository. Its CI validates manifests and adapter compatibility before publishing a static `registry.json` with SHA-256 digests and optional ECDSA P-256 pack signatures.
 
 ### Tier 1 — Declarative JSON Provider Manifests
 
-Tier 1 pairs declarative JSON (`schemaVersion: 1`) with reviewed protocol adapters. The validator tolerates unknown fields within its input limits. The app composition root registers `mock-guided` in both builds and `gemini-live-bidi` in Debug. [Manifest validator](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs) · [Adapter interfaces](./src/DeskMate.Application/Providers/ModelProtocolContracts.cs) · [Schema and example](./MODEL_IMPLEMENTATION_GUIDE.md)
+Tier 1 pairs declarative JSON (`schemaVersion: 1`) with reviewed protocol adapters. The validator tolerates unknown fields within its input limits. The app composition root registers `mock-guided` statically and loads external Tier 1/Tier 2 packs dynamically. [Manifest validator](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs) · [Adapter interfaces](./src/DeskMate.Application/Providers/ModelProtocolContracts.cs) · [Schema and example](./MODEL_IMPLEMENTATION_GUIDE.md)
 
-Remote catalog `index.json` example:
+Remote catalog `registry.json` example ([`RemoteRegistryIndex`](./src/DeskMate.Domain/Catalog/RemoteRegistryModels.cs)):
 
 ```json
 {
   "schemaVersion": 1,
-  "generatedAtUtc": "2027-01-31T12:00:00Z",
+  "publishedAtUtc": "2027-01-31T12:00:00Z",
   "providers": [
     {
-      "id": "example-provider-a",
+      "providerId": "example-provider-a",
       "displayName": "Example Provider A",
-      "manifestVersion": "1.2.0",
+      "version": "1.2.0",
+      "summary": "Fast screen vision and deep reasoning provider.",
+      "manifestUrl": "https://providers.deskmate.dev/providers/example-provider-a.json",
+      "manifestSha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "adapterPackUrl": "https://providers.deskmate.dev/providers/DeskMate.Providers.ExampleA.dll",
+      "adapterPackSha256": "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+      "adapterPackSignature": "<base64-ecdsa-p256-signature>",
       "minAppVersion": "0.1.0",
       "protocolAdapter": "openai-compatible",
-      "manifestUrl": "https://providers.example.test/providers/example-provider-a.json",
-      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-      "termsUrl": "https://provider.example.test/terms",
-      "modelCount": 1,
-      "capabilities": ["Text", "Vision", "Streaming", "Extended reasoning"]
+      "termsUrl": "https://provider.deskmate.dev/terms",
+      "models": [
+        {
+          "id": "example-a-guided",
+          "displayName": "Aster Guided",
+          "description": "Multimodal screen guidance.",
+          "capabilities": ["Text", "Vision", "Streaming", "Extended reasoning"],
+          "supportedExtendedThinkingLevels": ["Low", "Medium", "High"],
+          "defaultExtendedThinkingLevel": "Low",
+          "isRecommended": true
+        }
+      ]
     }
   ]
 }
@@ -180,7 +193,7 @@ Individual provider manifest (`<provider-id>.json`) example:
 1. **Manifest `adapterPack` contract:** Optional `AdapterPackDescriptor` (`assemblyFile` filename-only `.dll` with no separators or traversal, 64-hex `sha256`, optional base64 ECDSA P-256 `signature`, optional SemVer `minContractVersion`). Manifests declaring `adapterPack` validate cleanly before dynamic registration; the loader then verifies the loaded assembly exports `manifest.ProtocolAdapter`.
 2. **In-memory SHA-256 + ECDSA P-256 verification before load:** The loader enforces an 8 MiB assembly size cap and reparse-point checks on directories/files, reads the `.dll` bytes into memory, verifies constant-time `Sha256Digest` equality and NIST P-256 ECDSA (`HashAlgorithmName.SHA256`) signature against trusted maintainer public keys via `EcdsaAdapterPackVerifier`, and loads from memory via `LoadFromStream` inside a collectible `AssemblyLoadContext(isCollectible: true)` (zero disk file locks).
 3. **Strict Release policy & clean unload:** Release (`!DEBUG`) builds unconditionally reject missing signatures, empty trusted key lists, digest mismatches, or invalid signatures — zero fallback to unsigned `.dll` execution. `#if DEBUG` permits unsigned local testing packs only when `allowUnsignedLocalDevPacks: true` and `isLocalDevPack: true` (flagged with `IsVerifiedSigned == false`). Unloading/removing a pack is blocked while an active session uses that provider; once stopped, `UnloadPack` unregisters its adapter(s) from `IModelProtocolAdapterRegistry` and unloads the collectible `AssemblyLoadContext`.
-4. **Milestone 6B gate:** Remote HTTP registry downloads, CI-built pack distribution, and explicit UI trust prompts remain gated for Milestone 6B.
+4. **Verified remote install/update pipeline (Milestone 6B):** [`RemoteModelCatalogService`](./src/DeskMate.Application/Catalog/RemoteModelCatalogService.cs) downloads manifests and optional `.dll` packs over [`VerifiedHttpDownloader`](./src/DeskMate.Application/Network/VerifiedHttpDownloader.cs) (HTTPS only, no cross-origin redirects, streaming byte caps, constant-time SHA-256 check), validates manifests and ECDSA P-256 signatures before staging to `.staging-<guid>`, swaps atomically into `%LocalAppData%\DeskMate\providers\<providerId>\`, hot-loads via `IExternalModelPackHost`, and blocks install/update/remove while an active session uses that provider. Pinning production registry/signing keys in [`AppLinks`](./src/DeskMate.App/AppLinks.cs) / [`AppServices`](./src/DeskMate.App/AppServices.cs) remains gated until public release.
 
 ## Gemini reference notes
 

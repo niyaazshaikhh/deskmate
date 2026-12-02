@@ -1,12 +1,20 @@
+using DeskMate.Domain;
+
 namespace DeskMate.App;
 
 /// <summary>
-/// Centralized external links displayed on the About screen.
+/// Centralized external links displayed on the About screen and live catalog/update endpoints.
 /// Replace these <c>https://example.com/</c> pre-release placeholder URLs with approved
 /// owner destinations in this single file before shipping a public release.
 /// </summary>
 public static class AppLinks
 {
+    /// <summary>Pre-release placeholder for the pinned remote model pack registry index JSON URL.</summary>
+    public const string RegistryIndexUrl = "https://example.com/deskmate/providers/registry.json";
+
+    /// <summary>Pre-release placeholder for the pinned remote update manifest JSON URL.</summary>
+    public const string UpdateManifestUrl = "https://example.com/deskmate/updates/latest.json";
+
     /// <summary>Pre-release placeholder for the official DeskMate GitHub repository URL.</summary>
     public const string GitHubUrl = "https://example.com/deskmate/github";
 
@@ -40,7 +48,7 @@ public static class AppLinks
     public static bool IsPlaceholderUrl(string? url) =>
         !string.IsNullOrWhiteSpace(url) &&
         Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
-        string.Equals(uri.Host, "example.com", StringComparison.OrdinalIgnoreCase);
+        ProviderEndpointPolicy.IsPlaceholderHost(uri);
 
     /// <summary>Formats the hover tooltip for a centralized external destination button.</summary>
     public static string FormatDestinationToolTip(string label, string? url, bool isDebugBuild)

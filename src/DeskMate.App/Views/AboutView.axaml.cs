@@ -237,6 +237,16 @@ public partial class AboutView : UserControl
                 UpdateFeedback.IsVisible = true;
                 break;
 
+            case AppUpdateStatus.Unconfigured:
+                _pendingAvailableUpdate = null;
+                RestoreIdleUpdateButton();
+                UpdateHelperText.IsVisible = false;
+                UpdateFeedback.Text = string.IsNullOrWhiteSpace(result.ErrorMessage)
+                    ? PreviewUpdateNotice
+                    : result.ErrorMessage;
+                UpdateFeedback.IsVisible = true;
+                break;
+
             default:
                 _pendingAvailableUpdate = null;
                 RestoreIdleUpdateButton();
@@ -244,7 +254,7 @@ public partial class AboutView : UserControl
         }
     }
 
-    private void OnMockDownloadUpdateClick(object? sender, RoutedEventArgs e)
+    private async void OnMockDownloadUpdateClick(object? sender, RoutedEventArgs e)
     {
         if (_pendingAvailableUpdate is null)
         {
@@ -254,6 +264,64 @@ public partial class AboutView : UserControl
         var formattedVersion = _pendingAvailableUpdate.Version.StartsWith('v')
             ? _pendingAvailableUpdate.Version
             : $"v{_pendingAvailableUpdate.Version}";
+
+        if (_updateCheckService is RemoteUpdateCheckService remoteUpdater)
+        {
+            if (_updateCheckCts is not null)
+            {
+                return;
+            }
+
+            var cts = new CancellationTokenSource();
+            _updateCheckCts = cts;
+            MockDownloadUpdateButton.IsEnabled = false;
+            UpdateAvailableBadge.IsVisible = false;
+            UpdateFeedback.Classes.Remove("update-status-error");
+            UpdateFeedback.Classes.Remove("update-status-success");
+            UpdateFeedback.Text = $"Downloading and verifying {formattedVersion}...";
+            UpdateFeedback.IsVisible = true;
+
+            try
+            {
+                var downloadResult = await remoteUpdater.DownloadAndVerifyInstallerAsync(
+                    _pendingAvailableUpdate,
+                    cancellationToken: cts.Token);
+                if (cts.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                if (downloadResult.Succeeded)
+                {
+                    UpdateFeedback.Classes.Add("update-status-success");
+                    UpdateFeedback.Text = $"Verified {formattedVersion} (SHA-256 & Authenticode). Ready for manual install.";
+                    _ownerWindow?.ShowToast($"Verified installer {formattedVersion}");
+                }
+                else
+                {
+                    UpdateFeedback.Classes.Add("update-status-error");
+                    UpdateFeedback.Text = downloadResult.ErrorMessage ?? "Installer verification failed.";
+                    _ownerWindow?.ShowToast("Installer verification failed");
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                UpdateFeedback.Text = "Update download cancelled.";
+            }
+            finally
+            {
+                MockDownloadUpdateButton.IsEnabled = true;
+                if (ReferenceEquals(_updateCheckCts, cts))
+                {
+                    _updateCheckCts = null;
+                }
+
+                cts.Dispose();
+            }
+
+            return;
+        }
+
         UpdateAvailableBadge.IsVisible = false;
         UpdateFeedback.Classes.Remove("update-status-error");
         UpdateFeedback.Classes.Remove("update-status-success");

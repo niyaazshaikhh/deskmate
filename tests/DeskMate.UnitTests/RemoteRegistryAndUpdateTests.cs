@@ -1,0 +1,757 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
+using DeskMate.App.Updates;
+using DeskMate.Application;
+using DeskMate.Application.Catalog;
+using DeskMate.Application.Credentials;
+using DeskMate.Application.History;
+using DeskMate.Application.Network;
+using DeskMate.Application.Providers;
+using DeskMate.Application.Session;
+using DeskMate.Application.Updates;
+using DeskMate.Domain;
+using DeskMate.Domain.Updates;
+using DeskMate.Providers.GeminiLive;
+using Xunit;
+
+namespace DeskMate.UnitTests;
+
+public sealed class RemoteRegistryAndUpdateTests
+{
+    private static readonly Uri TrustedRegistryOrigin = new("https://providers.deskmate.dev/");
+    private static readonly Uri TrustedRegistryIndexUrl = new("https://providers.deskmate.dev/registry.json");
+    private static readonly Uri TrustedUpdateOrigin = new("https://releases.deskmate.dev/");
+    private static readonly Uri TrustedUpdateManifestUrl = new("https://releases.deskmate.dev/latest.json");
+
+    private static string GeminiFixturePath => Path.Combine(AppContext.BaseDirectory, "Fixtures", "google-gemini.json");
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData("http://providers.deskmate.dev/registry.json")]
+    [InlineData("https://example.com/registry.json")]
+    [InlineData("https://cdn.example.com/registry.json")]
+    [InlineData("https://user:pass@providers.deskmate.dev/registry.json")]
+    [InlineData("https://127.0.0.1/registry.json")]
+    [InlineData("https://localhost/registry.json")]
+    [InlineData("https://10.0.0.5/registry.json")]
+    [InlineData("https://192.168.1.10/registry.json")]
+    [InlineData("https://169.254.169.254/latest/meta-data")]
+    public async Task VerifiedHttpDownloader_RejectsUntrustedUrlsWithoutNetworkCalls(string badUrl)
+    {
+        var handler = new FakeHttpMessageHandler(_ => throw new InvalidOperationException("Network should not be called."));
+        using var downloader = new VerifiedHttpDownloader(handler);
+
+        var jsonResult = await downloader.DownloadJsonAsync(
+            new Uri(badUrl, UriKind.Absolute),
+            TrustedRegistryOrigin,
+            VerifiedHttpDownloader.MaxRegistryOrUpdateJsonBytes,
+            Token);
+
+        Assert.False(jsonResult.Succeeded);
+        Assert.Equal(VerifiedDownloadError.UntrustedUrl, jsonResult.Error);
+        Assert.Equal(0, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task VerifiedHttpDownloader_RejectsRedirectsOversizedPayloadsAndSha256Mismatches()
+    {
+        var validPayload = "verified-pack-bytes"u8.ToArray();
+        var validDigest = new Sha256Digest(Sha256Digest.ComputeHex(validPayload));
+
+        // 1. 302 redirect rejected.
+        var redirectHandler = new FakeHttpMessageHandler(_ =>
+        {
+            var resp = new HttpResponseMessage(HttpStatusCode.Found);
+            resp.Headers.Location = new Uri("https://evil.deskmate.dev/pack.dll");
+            return resp;
+        });
+        using (var downloader = new VerifiedHttpDownloader(redirectHandler))
+        {
+            var res = await downloader.DownloadVerifiedBytesAsync(
+                new Uri(TrustedRegistryOrigin, "/pack.dll"),
+                TrustedRegistryOrigin,
+                validDigest,
+                1024,
+                Token);
+            Assert.False(res.Succeeded);
+            Assert.Equal(VerifiedDownloadError.CrossOriginOrRedirect, res.Error);
+        }
+
+        // 2. Response effective URI swapped across origins rejected.
+        var crossOriginHandler = new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            RequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://other.deskmate.dev/pack.dll"),
+            Content = new ByteArrayContent(validPayload)
+        });
+        using (var downloader = new VerifiedHttpDownloader(crossOriginHandler))
+        {
+            var res = await downloader.DownloadVerifiedBytesAsync(
+                new Uri(TrustedRegistryOrigin, "/pack.dll"),
+                TrustedRegistryOrigin,
+                validDigest,
+                1024,
+                Token);
+            Assert.False(res.Succeeded);
+            Assert.Equal(VerifiedDownloadError.CrossOriginOrRedirect, res.Error);
+        }
+
+        // 3. Oversized streaming payload (no Content-Length header) aborted at cap.
+        var oversizedBytes = new byte[2048];
+        var oversizedHandler = new FakeHttpMessageHandler(req => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            RequestMessage = req,
+            Content = new StreamContent(new MemoryStream(oversizedBytes))
+        });
+        using (var downloader = new VerifiedHttpDownloader(oversizedHandler))
+        {
+            var res = await downloader.DownloadVerifiedBytesAsync(
+                new Uri(TrustedRegistryOrigin, "/pack.dll"),
+                TrustedRegistryOrigin,
+                new Sha256Digest(Sha256Digest.ComputeHex(oversizedBytes)),
+                maxBytes: 1024,
+                Token);
+            Assert.False(res.Succeeded);
+            Assert.Equal(VerifiedDownloadError.PayloadTooLarge, res.Error);
+        }
+
+        // 4. 1-byte tampered payload fails SHA-256.
+        var tamperedPayload = validPayload.ToArray();
+        tamperedPayload[0] ^= 0xFF;
+        var tamperHandler = new FakeHttpMessageHandler(req => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            RequestMessage = req,
+            Content = new ByteArrayContent(tamperedPayload)
+        });
+        using (var downloader = new VerifiedHttpDownloader(tamperHandler))
+        {
+            var res = await downloader.DownloadVerifiedBytesAsync(
+                new Uri(TrustedRegistryOrigin, "/pack.dll"),
+                TrustedRegistryOrigin,
+                validDigest,
+                1024,
+                Token);
+            Assert.False(res.Succeeded);
+            Assert.Equal(VerifiedDownloadError.Sha256Mismatch, res.Error);
+            Assert.Null(res.Bytes);
+        }
+
+        // 5. Valid payload succeeds.
+        var okHandler = new FakeHttpMessageHandler(req => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            RequestMessage = req,
+            Content = new ByteArrayContent(validPayload)
+        });
+        using (var downloader = new VerifiedHttpDownloader(okHandler))
+        {
+            var res = await downloader.DownloadVerifiedBytesAsync(
+                new Uri(TrustedRegistryOrigin, "/pack.dll"),
+                TrustedRegistryOrigin,
+                validDigest,
+                1024,
+                Token);
+            Assert.True(res.Succeeded);
+            Assert.Equal(validPayload, res.Bytes);
+            Assert.Equal(validDigest, res.Artifact?.Digest);
+        }
+    }
+
+    [Fact]
+    public async Task RemoteModelCatalogService_InstallsUpdatesAndRemovesVerifiedTier1AndTier2Packs()
+    {
+        var tempRoot = Directory.CreateTempSubdirectory("DeskMateRemoteCatalog_");
+        try
+        {
+            var cachePath = Path.Combine(tempRoot.FullName, "registry-cache.json");
+            var providersDir = Path.Combine(tempRoot.FullName, "providers");
+
+            // Prepare Tier 1 JSON manifest (v1.0.0 & v1.1.0).
+            var tier1V1Bytes = Encoding.UTF8.GetBytes(BuildTier1ManifestJson("acme-tier1", "1.0.0"));
+            var tier1V1Sha = Sha256Digest.ComputeHex(tier1V1Bytes);
+            var tier1V2Bytes = Encoding.UTF8.GetBytes(BuildTier1ManifestJson("acme-tier1", "1.1.0"));
+            var tier1V2Sha = Sha256Digest.ComputeHex(tier1V2Bytes);
+
+            // Prepare Tier 2 ECDSA-signed GeminiLive pack.
+            var dllBytes = await File.ReadAllBytesAsync(typeof(GeminiLiveBidiAdapter).Assembly.Location, Token);
+            var dllSha = Sha256Digest.ComputeHex(dllBytes);
+            using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            var publicPem = ecdsa.ExportSubjectPublicKeyInfoPem();
+            var dllSignature = Convert.ToBase64String(ecdsa.SignData(dllBytes, HashAlgorithmName.SHA256));
+            var geminiManifestBytes = Encoding.UTF8.GetBytes(BuildGeminiPackManifestJson("1.0.0", dllSha, dllSignature));
+            var geminiManifestSha = Sha256Digest.ComputeHex(geminiManifestBytes);
+
+            var serveV2 = false;
+            var handler = new FakeHttpMessageHandler(req =>
+            {
+                var path = req.RequestUri!.AbsolutePath;
+                byte[]? body = path switch
+                {
+                    "/registry.json" => Encoding.UTF8.GetBytes(BuildRegistryIndexJson(
+                        tier1Version: serveV2 ? "1.1.0" : "1.0.0",
+                        tier1Sha: serveV2 ? tier1V2Sha : tier1V1Sha,
+                        tier1Url: serveV2 ? "https://providers.deskmate.dev/acme-v2.json" : "https://providers.deskmate.dev/acme-v1.json",
+                        geminiManifestSha: geminiManifestSha,
+                        geminiDllSha: dllSha,
+                        geminiDllSig: dllSignature)),
+                    "/acme-v1.json" => tier1V1Bytes,
+                    "/acme-v2.json" => tier1V2Bytes,
+                    "/google-gemini.json" => geminiManifestBytes,
+                    "/DeskMate.Providers.GeminiLive.dll" => dllBytes,
+                    _ => null
+                };
+
+                if (body is null)
+                {
+                    return new HttpResponseMessage(HttpStatusCode.NotFound) { RequestMessage = req };
+                }
+
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    RequestMessage = req,
+                    Content = new ByteArrayContent(body)
+                };
+            });
+
+            var registry = new ModelProtocolAdapterRegistry();
+            registry.Register(new MockProtocolAdapter());
+            var packVerifier = new EcdsaAdapterPackVerifier([publicPem], allowUnsignedLocalDevPacks: false);
+            var manifestValidator = new ProviderManifestValidator(registry, "0.1.0");
+            MockSessionCoordinator? coordinator = null;
+            using var packHost = new ExternalModelPackLoader(
+                registry,
+                packVerifier,
+                manifestValidator,
+                userProvidersDirectory: providersDir,
+                isProviderInUse: id => coordinator?.IsProviderInActiveSession(id) == true);
+            using var downloader = new VerifiedHttpDownloader(handler);
+
+            var catalog = new RemoteModelCatalogService(
+                packHost,
+                packVerifier,
+                manifestValidator,
+                downloader,
+                TrustedRegistryIndexUrl,
+                cachePath,
+                providersDir,
+                isProviderInUse: id => coordinator?.IsProviderInActiveSession(id) == true);
+
+            using var state = new MockUiStateStore(
+                NullUserPreferencesStore.Instance,
+                catalog,
+                new InMemoryCredentialVault(),
+                new InMemoryHistoryRepository());
+            coordinator = new MockSessionCoordinator(state);
+
+            // 1. Refresh fetches remote index and caches atomically.
+            await catalog.RefreshCatalogAsync(Token);
+            Assert.False(catalog.IsOfflineCache);
+            Assert.True(File.Exists(cachePath));
+            Assert.Equal(2, catalog.RemoteCatalogProviders.Count);
+
+            // 2. Install Tier 1 pack.
+            var tier1Install = await catalog.InstallProviderAsync("acme-tier1", Token);
+            Assert.True(tier1Install.Succeeded);
+            Assert.Equal(CatalogInstallStatus.VerifiedInstalled, tier1Install.Status);
+            Assert.Contains(catalog.InstalledProviders, p => p.Id == "acme-tier1" && p.ManifestVersion == "1.0.0");
+
+            // 3. Update Tier 1 pack to v1.1.0.
+            serveV2 = true;
+            await catalog.RefreshCatalogAsync(Token);
+            var browseTier1 = Assert.Single(catalog.RemoteCatalogProviders, p => p.Id == "acme-tier1");
+            Assert.Equal(ProviderInstallState.UpdateAvailable, browseTier1.InstallState);
+            Assert.Equal("1.1.0", browseTier1.AvailableVersion);
+
+            var tier1Update = await catalog.UpdateProviderAsync("acme-tier1", Token);
+            Assert.True(tier1Update.Succeeded);
+            Assert.Contains(catalog.InstalledProviders, p => p.Id == "acme-tier1" && p.ManifestVersion == "1.1.0");
+
+            // 4. Install Tier 2 ECDSA-signed pack and verify adapter registration + active-session guard + clean removal.
+            var tier2Install = await catalog.InstallProviderAsync("google-gemini", Token);
+            Assert.True(tier2Install.Succeeded);
+            Assert.True(registry.TryResolve("gemini-live-bidi", out _));
+
+            state.SelectModelFromModelPage("google-gemini/gemini-3.8-live-extended-thinking", ExtendedThinkingLevel.Low);
+            state.SaveProviderCredential("google-gemini", "test-key", out _);
+            Assert.Equal(
+                SessionPreflightOutcome.SourceSelectionRequired,
+                coordinator.BeginPreflight("google-gemini/gemini-3.8-live-extended-thinking", true, CaptureSource.FullScreen, false, DateTimeOffset.UtcNow));
+            Assert.True(coordinator.ChooseSource(CaptureSource.FullScreen, false));
+            coordinator.ConfirmDisclosure();
+
+            // Active session blocks removal and install/update.
+            Assert.False(await catalog.RemoveProviderAsync("google-gemini", Token));
+            var activeUpdateAttempt = await catalog.UpdateProviderAsync("google-gemini", Token);
+            Assert.False(activeUpdateAttempt.Succeeded);
+            Assert.Equal(CatalogInstallStatus.ActiveSessionInProgress, activeUpdateAttempt.Status);
+
+            coordinator.CancelConnecting();
+
+            Assert.True(await catalog.RemoveProviderAsync("google-gemini", Token));
+            Assert.False(registry.TryResolve("gemini-live-bidi", out _));
+            Assert.False(Directory.Exists(Path.Combine(providersDir, "google-gemini")));
+            Assert.NotEqual("google-gemini/gemini-3.8-live-extended-thinking", state.Settings.SelectedModelId);
+
+            Assert.True(await catalog.RemoveProviderAsync("acme-tier1", Token));
+            Assert.False(Directory.Exists(Path.Combine(providersDir, "acme-tier1")));
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot.FullName))
+            {
+                Directory.Delete(tempRoot.FullName, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task RemoteModelCatalogService_RejectsTamperedAndUnsignedPacks_AndFallsBackOffline()
+    {
+        var tempRoot = Directory.CreateTempSubdirectory("DeskMateRemoteFail_");
+        try
+        {
+            var cachePath = Path.Combine(tempRoot.FullName, "registry-cache.json");
+            var providersDir = Path.Combine(tempRoot.FullName, "providers");
+
+            var dllBytes = await File.ReadAllBytesAsync(typeof(GeminiLiveBidiAdapter).Assembly.Location, Token);
+            var dllSha = Sha256Digest.ComputeHex(dllBytes);
+            using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            var publicPem = ecdsa.ExportSubjectPublicKeyInfoPem();
+            var validSig = Convert.ToBase64String(ecdsa.SignData(dllBytes, HashAlgorithmName.SHA256));
+
+            var unsignedManifestBytes = Encoding.UTF8.GetBytes(BuildGeminiPackManifestJson("1.0.0", dllSha, signature: null));
+            var unsignedManifestSha = Sha256Digest.ComputeHex(unsignedManifestBytes);
+            var signedManifestBytes = Encoding.UTF8.GetBytes(BuildGeminiPackManifestJson("1.0.0", dllSha, signature: validSig));
+            var signedManifestSha = Sha256Digest.ComputeHex(signedManifestBytes);
+
+            var offline = false;
+            var serveTamperedDll = false;
+            var serveUnsignedManifest = true;
+
+            var handler = new FakeHttpMessageHandler(req =>
+            {
+                if (offline)
+                {
+                    throw new HttpRequestException("Simulated offline");
+                }
+
+                var path = req.RequestUri!.AbsolutePath;
+                if (path == "/registry.json")
+                {
+                    var tier1Sha = Sha256Digest.ComputeHex(Encoding.UTF8.GetBytes(BuildTier1ManifestJson("acme-tier1", "1.0.0")));
+                    var json = BuildRegistryIndexJson(
+                        "1.0.0",
+                        tier1Sha,
+                        "https://providers.deskmate.dev/acme-v1.json",
+                        serveUnsignedManifest ? unsignedManifestSha : signedManifestSha,
+                        dllSha,
+                        serveUnsignedManifest ? null : validSig);
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        RequestMessage = req,
+                        Content = new ByteArrayContent(Encoding.UTF8.GetBytes(json))
+                    };
+                }
+
+                if (path == "/google-gemini.json")
+                {
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        RequestMessage = req,
+                        Content = new ByteArrayContent(serveUnsignedManifest ? unsignedManifestBytes : signedManifestBytes)
+                    };
+                }
+
+                if (path == "/DeskMate.Providers.GeminiLive.dll")
+                {
+                    var bytes = dllBytes.ToArray();
+                    if (serveTamperedDll)
+                    {
+                        bytes[^1] ^= 0xFF;
+                    }
+
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        RequestMessage = req,
+                        Content = new ByteArrayContent(bytes)
+                    };
+                }
+
+                return new HttpResponseMessage(HttpStatusCode.NotFound) { RequestMessage = req };
+            });
+
+            var registry = new ModelProtocolAdapterRegistry();
+            // Even when allowUnsignedLocalDevPacks is true in Debug, remote packs pass isLocalDevPack: false and must be signed.
+            var verifier = new EcdsaAdapterPackVerifier([publicPem], allowUnsignedLocalDevPacks: true);
+            var validator = new ProviderManifestValidator(registry, "0.1.0");
+            using var packHost = new ExternalModelPackLoader(registry, verifier, validator, userProvidersDirectory: providersDir);
+            using var downloader = new VerifiedHttpDownloader(handler);
+
+            var catalog = new RemoteModelCatalogService(
+                packHost,
+                verifier,
+                validator,
+                downloader,
+                TrustedRegistryIndexUrl,
+                cachePath,
+                providersDir);
+
+            await catalog.RefreshCatalogAsync(Token);
+            Assert.False(catalog.IsOfflineCache);
+
+            // 1. Missing ECDSA signature rejected on remote install.
+            var unsignedResult = await catalog.InstallProviderAsync("google-gemini", Token);
+            Assert.False(unsignedResult.Succeeded);
+            Assert.Equal(CatalogInstallStatus.VerificationFailed, unsignedResult.Status);
+            Assert.False(registry.TryResolve("gemini-live-bidi", out _));
+
+            // 2. Signed manifest with tampered DLL rejected before touching disk.
+            serveUnsignedManifest = false;
+            serveTamperedDll = true;
+            await catalog.RefreshCatalogAsync(Token);
+
+            var tamperResult = await catalog.InstallProviderAsync("google-gemini", Token);
+            Assert.False(tamperResult.Succeeded);
+            Assert.Equal(CatalogInstallStatus.VerificationFailed, tamperResult.Status);
+            Assert.False(Directory.Exists(Path.Combine(providersDir, "google-gemini")));
+
+            // 3. Offline refresh falls back cleanly to registry-cache.json.
+            offline = true;
+            await catalog.RefreshCatalogAsync(Token);
+            Assert.True(catalog.IsOfflineCache);
+            Assert.Equal(2, catalog.RemoteCatalogProviders.Count);
+
+            // 4. Placeholder example.com URL fails closed without hitting network.
+            var zeroCallHandler = new FakeHttpMessageHandler(_ => throw new InvalidOperationException("Must not make network request."));
+            using var zeroCallDownloader = new VerifiedHttpDownloader(zeroCallHandler);
+            var placeholderCatalog = new RemoteModelCatalogService(
+                packHost,
+                verifier,
+                validator,
+                zeroCallDownloader,
+                new Uri("https://example.com/deskmate/providers/registry.json"),
+                cachePath,
+                providersDir);
+
+            Assert.False(placeholderCatalog.IsRegistryConfigured);
+            await placeholderCatalog.RefreshCatalogAsync(Token);
+            Assert.True(placeholderCatalog.IsOfflineCache);
+            Assert.Equal(0, zeroCallHandler.RequestCount);
+            Assert.Equal(2, placeholderCatalog.RemoteCatalogProviders.Count);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot.FullName))
+            {
+                Directory.Delete(tempRoot.FullName, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task RemoteUpdateCheckService_ValidatesVersionsDigestsPlaceholderAndAuthenticode()
+    {
+        var installerBytes = "fake-signed-installer-payload"u8.ToArray();
+        var installerSha = Sha256Digest.ComputeHex(installerBytes);
+        var manifestVersion = "0.2.0";
+        var downloadUrl = "https://releases.deskmate.dev/downloads/DeskMate-0.2.0-x64.exe";
+        var manifestSha = installerSha;
+
+        var handler = new FakeHttpMessageHandler(req =>
+        {
+            if (req.RequestUri!.AbsolutePath == "/latest.json")
+            {
+                var json = $$"""
+                    {
+                      "schemaVersion": 1,
+                      "version": "{{manifestVersion}}",
+                      "publishedAtUtc": "2026-12-03T00:00:00Z",
+                      "releaseNotesUrl": "https://releases.deskmate.dev/releases/{{manifestVersion}}",
+                      "assets": {
+                        "x64": {
+                          "url": "{{downloadUrl}}",
+                          "sha256": "{{manifestSha}}"
+                        },
+                        "arm64": {
+                          "url": "{{downloadUrl}}",
+                          "sha256": "{{manifestSha}}"
+                        }
+                      }
+                    }
+                    """;
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    RequestMessage = req,
+                    Content = new ByteArrayContent(Encoding.UTF8.GetBytes(json))
+                };
+            }
+
+            if (req.RequestUri!.AbsolutePath == "/downloads/DeskMate-0.2.0-x64.exe")
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    RequestMessage = req,
+                    Content = new ByteArrayContent(installerBytes)
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound) { RequestMessage = req };
+        });
+
+        using var downloader = new VerifiedHttpDownloader(handler);
+
+        // 1. Placeholder URL returns Unconfigured with zero network calls.
+        var placeholderHandler = new FakeHttpMessageHandler(_ => throw new InvalidOperationException("Must not call network."));
+        using var placeholderDownloader = new VerifiedHttpDownloader(placeholderHandler);
+        var unconfiguredService = new RemoteUpdateCheckService(
+            placeholderDownloader,
+            new Uri("https://example.com/deskmate/updates/latest.json"));
+        var unconfiguredResult = await unconfiguredService.CheckForUpdatesAsync("v0.1.0", Token);
+        Assert.Equal(AppUpdateStatus.Unconfigured, unconfiguredResult.Status);
+        Assert.True(unconfiguredResult.IsPreview);
+        Assert.Equal(0, placeholderHandler.RequestCount);
+
+        // 2. Newer SemVer + valid SHA-256 -> UpdateAvailable (live, non-preview).
+        var tempDir = Directory.CreateTempSubdirectory("DeskMateUpdateVerify_");
+        try
+        {
+            var stubAuthenticode = new StubAuthenticodeVerifier(approvedThumbprint: "ABCDEF1234567890");
+            var liveService = new RemoteUpdateCheckService(
+                downloader,
+                TrustedUpdateManifestUrl,
+                stubAuthenticode,
+                ["ABCDEF1234567890"],
+                architecture: "x64");
+
+            var available = await liveService.CheckForUpdatesAsync("v0.1.0", Token);
+            Assert.Equal(AppUpdateStatus.UpdateAvailable, available.Status);
+            Assert.False(available.IsPreview);
+            Assert.NotNull(available.AvailableUpdate);
+            Assert.Equal("0.2.0", available.AvailableUpdate!.Version);
+
+            // Equal / older SemVer -> UpToDate.
+            var upToDate = await liveService.CheckForUpdatesAsync("v0.2.0", Token);
+            Assert.Equal(AppUpdateStatus.UpToDate, upToDate.Status);
+            Assert.False(upToDate.IsPreview);
+
+            var ahead = await liveService.CheckForUpdatesAsync("v0.3.0", Token);
+            Assert.Equal(AppUpdateStatus.UpToDate, ahead.Status);
+
+            // Download + SHA-256 + Authenticode succeeds when thumbprint matches.
+            var verifiedDownload = await liveService.DownloadAndVerifyInstallerAsync(
+                available.AvailableUpdate,
+                tempDir.FullName,
+                Token);
+            Assert.True(verifiedDownload.Succeeded);
+            Assert.True(File.Exists(verifiedDownload.FilePath));
+
+            // Wrong thumbprint deletes staged file and fails closed.
+            var wrongThumbprintService = new RemoteUpdateCheckService(
+                downloader,
+                TrustedUpdateManifestUrl,
+                stubAuthenticode,
+                ["1111111111111111"],
+                architecture: "x64");
+            var wrongThumbResult = await wrongThumbprintService.DownloadAndVerifyInstallerAsync(
+                available.AvailableUpdate,
+                tempDir.FullName,
+                Token);
+            Assert.False(wrongThumbResult.Succeeded);
+            Assert.Single(Directory.GetFiles(tempDir.FullName)); // Only the previously verified file remains.
+
+            // Untrusted cross-origin downloadUrl rejected.
+            downloadUrl = "https://other-host.deskmate.dev/DeskMate-0.2.0-x64.exe";
+            var untrustedAsset = await liveService.CheckForUpdatesAsync("v0.1.0", Token);
+            Assert.Equal(AppUpdateStatus.OfflineOrError, untrustedAsset.Status);
+
+            // Invalid SHA-256 rejected.
+            downloadUrl = "https://releases.deskmate.dev/downloads/DeskMate-0.2.0-x64.exe";
+            manifestSha = "not-a-valid-sha256";
+            var invalidSha = await liveService.CheckForUpdatesAsync("v0.1.0", Token);
+            Assert.Equal(AppUpdateStatus.OfflineOrError, invalidSha.Status);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir.FullName))
+            {
+                Directory.Delete(tempDir.FullName, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void AuthenticodeVerifier_FailsClosedWhenAllowedThumbprintsEmpty()
+    {
+        var tempFile = Path.GetTempFileName();
+        try
+        {
+            IAuthenticodeVerifier verifier = OperatingSystem.IsWindows()
+                ? new WindowsAuthenticodeVerifier()
+                : UnsupportedAuthenticodeVerifier.Instance;
+
+            Assert.False(verifier.VerifySignedFile(tempFile, Array.Empty<string>(), out var error));
+            Assert.False(string.IsNullOrWhiteSpace(error));
+
+            var bytes = "unsigned-bytes"u8.ToArray();
+            var digest = new Sha256Digest(Sha256Digest.ComputeHex(bytes));
+            Assert.False(VerifiedWindowsInstaller.TryVerifyFile(
+                TrustedUpdateOrigin,
+                TrustedUpdateManifestUrl,
+                TrustedUpdateManifestUrl,
+                digest,
+                bytes,
+                tempFile,
+                verifier,
+                Array.Empty<string>(),
+                out _,
+                out var fileError));
+            Assert.False(string.IsNullOrWhiteSpace(fileError));
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+            {
+                File.Delete(tempFile);
+            }
+        }
+    }
+
+    private static string BuildTier1ManifestJson(string id, string version) =>
+        $$"""
+        {
+          "schemaVersion": 1,
+          "id": "{{id}}",
+          "displayName": "Acme Tier 1",
+          "manifestVersion": "{{version}}",
+          "minAppVersion": "0.1.0",
+          "protocolAdapter": "mock-guided",
+          "endpoint": "https://api.acme-tier1.deskmate.dev/v1",
+          "auth": { "credentialKey": "{{id}}", "mode": "BearerHeader" },
+          "termsUrl": "https://acme-tier1.deskmate.dev/terms",
+          "summary": "Tier 1 remote test provider.",
+          "models": [
+            {
+              "id": "acme-guided",
+              "displayName": "Acme Guided {{version}}",
+              "description": "Guided vision model.",
+              "capabilities": ["Text", "Vision"]
+            }
+          ]
+        }
+        """;
+
+    private string BuildGeminiPackManifestJson(string version, string dllSha256, string? signature)
+    {
+        var root = JsonNode.Parse(File.ReadAllText(GeminiFixturePath))!.AsObject();
+        root["manifestVersion"] = version;
+        var pack = new JsonObject
+        {
+            ["assemblyFile"] = "DeskMate.Providers.GeminiLive.dll",
+            ["sha256"] = dllSha256,
+            ["minContractVersion"] = "1.0.0"
+        };
+        if (signature is not null)
+        {
+            pack["signature"] = signature;
+        }
+
+        root["adapterPack"] = pack;
+        return root.ToJsonString();
+    }
+
+    private static string BuildRegistryIndexJson(
+        string tier1Version,
+        string tier1Sha,
+        string tier1Url,
+        string geminiManifestSha,
+        string geminiDllSha,
+        string? geminiDllSig)
+    {
+        var sigLine = geminiDllSig is null ? string.Empty : $"""
+            "adapterPackSignature": "{geminiDllSig}",
+            """;
+
+        return $$"""
+        {
+          "schemaVersion": 1,
+          "publishedAtUtc": "2026-12-03T00:00:00Z",
+          "providers": [
+            {
+              "providerId": "acme-tier1",
+              "displayName": "Acme Tier 1",
+              "version": "{{tier1Version}}",
+              "summary": "Tier 1 remote test provider.",
+              "manifestUrl": "{{tier1Url}}",
+              "manifestSha256": "{{tier1Sha}}",
+              "minAppVersion": "0.1.0",
+              "protocolAdapter": "mock-guided",
+              "termsUrl": "https://acme-tier1.deskmate.dev/terms",
+              "models": [
+                {
+                  "id": "acme-guided",
+                  "displayName": "Acme Guided {{tier1Version}}",
+                  "description": "Guided vision model.",
+                  "capabilities": ["Text", "Vision"]
+                }
+              ]
+            },
+            {
+              "providerId": "google-gemini",
+              "displayName": "Google Gemini (Remote Test)",
+              "version": "1.0.0",
+              "summary": "Tier 2 remote test provider.",
+              "manifestUrl": "https://providers.deskmate.dev/google-gemini.json",
+              "manifestSha256": "{{geminiManifestSha}}",
+              "adapterPackUrl": "https://providers.deskmate.dev/DeskMate.Providers.GeminiLive.dll",
+              "adapterPackSha256": "{{geminiDllSha}}",
+              {{sigLine}}
+              "minAppVersion": "0.1.0",
+              "protocolAdapter": "gemini-live-bidi",
+              "termsUrl": "https://ai.google.dev/gemini-api/terms",
+              "models": [
+                {
+                  "id": "gemini-3.8-live-extended-thinking",
+                  "displayName": "Gemini 3.8 Live (Extended Thinking)",
+                  "description": "Live multimodal assistant.",
+                  "capabilities": ["Live audio", "Text + images", "Extended reasoning"],
+                  "supportedExtendedThinkingLevels": ["Low", "Medium", "High"],
+                  "defaultExtendedThinkingLevel": "Low"
+                }
+              ]
+            }
+          ]
+        }
+        """;
+    }
+
+    private sealed class FakeHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
+    {
+        public int RequestCount { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            RequestCount++;
+            return Task.FromResult(responder(request));
+        }
+    }
+
+    private sealed class StubAuthenticodeVerifier(string approvedThumbprint) : IAuthenticodeVerifier
+    {
+        public bool VerifySignedFile(
+            string filePath,
+            IReadOnlyCollection<string> allowedPublisherThumbprints,
+            out string? errorMessage)
+        {
+            if (File.Exists(filePath) &&
+                allowedPublisherThumbprints.Contains(approvedThumbprint, StringComparer.OrdinalIgnoreCase))
+            {
+                errorMessage = null;
+                return true;
+            }
+
+            errorMessage = "Thumbprint mismatch.";
+            return false;
+        }
+    }
+}

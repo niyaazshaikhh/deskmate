@@ -2,7 +2,7 @@
 
 > [Overview](./README.md) · [Architecture](./ARCHITECTURE.md) · [API & Registry](./API.md) · [Security](./SECURITY.md) · [Development Guide](./DEVELOPMENT_GUIDE.md) · [Contributing](./CONTRIBUTING.md) · [Tasks](./TODO.md)
 
-DeskMate provides manifest validation, verified collectible external pack loading, a flat `Model > Installed` list and synchronized model selection. Phase 4 Milestone 1 adds Windows Credential Manager storage. Milestone 4 adds Gemini Live in Debug. Milestone 5 adds Windows voice playback and opt-in microphone capture. Milestone 6A decouples `DeskMate.App` from `DeskMate.Providers.GeminiLive` using `ExternalModelPackLoader` and `EcdsaAdapterPackVerifier`. Milestone 6B live remote registry downloads and public provider integration remain gated. [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-6a--decoupled-external-model-pack-loader)
+DeskMate provides manifest validation, verified collectible external pack loading, verified HTTPS remote registry & update checks, a flat `Model > Installed` list and synchronized model selection. Phase 4 Milestone 1 adds Windows Credential Manager storage. Milestone 4 adds Gemini Live in Debug. Milestone 5 adds Windows voice playback and opt-in microphone capture. Milestone 6A decouples `DeskMate.App` from `DeskMate.Providers.GeminiLive` using `ExternalModelPackLoader` and `EcdsaAdapterPackVerifier`. Milestone 6B adds [`VerifiedHttpDownloader`](./src/DeskMate.Application/Network/VerifiedHttpDownloader.cs), [`RemoteModelCatalogService`](./src/DeskMate.Application/Catalog/RemoteModelCatalogService.cs), and [`RemoteUpdateCheckService`](./src/DeskMate.Application/Updates/RemoteUpdateCheckService.cs) (failing closed on placeholder `example.com` endpoints until production URLs/keys are pinned). [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-6b--verified-remote-registry-and-update-checks)
 
 ---
 
@@ -120,26 +120,36 @@ Keep the manifest within 128 KiB of UTF-8, JSON depth 16, 64 models, and 16 sett
 }
 ```
 
-### Registry `index.json` Format (Static Deployment)
+### Registry `registry.json` Format (Static Deployment)
 
-**Planned (Phase 4/5).** The registry pipeline will publish an `index.json` with the SHA-256 digest of each manifest. [Registry workflow](./API.md#git-backed-registry-workflow)
+Published static `registry.json` entries conform to [`RemoteRegistryIndex`](./src/DeskMate.Domain/Catalog/RemoteRegistryModels.cs) and [`RemoteRegistryIndexParser`](./src/DeskMate.Application/Catalog/RemoteRegistryIndexParser.cs). [Registry workflow](./API.md#git-backed-registry-workflow)
 
 ```json
 {
   "schemaVersion": 1,
-  "generatedAtUtc": "2027-01-31T12:00:00Z",
+  "publishedAtUtc": "2027-01-31T12:00:00Z",
   "providers": [
     {
-      "id": "acme-ai",
+      "providerId": "acme-ai",
       "displayName": "Acme AI",
-      "manifestVersion": "1.0.0",
+      "version": "1.0.0",
+      "summary": "Fast screen vision and deep reasoning models.",
+      "manifestUrl": "https://providers.deskmate.dev/providers/acme-ai.json",
+      "manifestSha256": "<64-hex-lowercase-sha256-of-acme-ai.json>",
       "minAppVersion": "0.1.0",
       "protocolAdapter": "openai-compatible",
-      "manifestUrl": "https://providers.example.test/providers/acme-ai.json",
-      "sha256": "<64-hex-lowercase-sha256-of-acme-ai.json>",
-      "termsUrl": "https://acme-ai.example.test/legal/api-terms",
-      "modelCount": 2,
-      "capabilities": ["Text", "Vision", "Streaming", "Extended reasoning"]
+      "termsUrl": "https://acme-ai.deskmate.dev/legal/api-terms",
+      "models": [
+        {
+          "id": "acme-guided-reasoner",
+          "displayName": "Acme Guided Reasoner",
+          "description": "Multimodal screen guidance.",
+          "capabilities": ["Text", "Vision", "Streaming", "Extended reasoning"],
+          "supportedExtendedThinkingLevels": ["Low", "Medium", "High"],
+          "defaultExtendedThinkingLevel": "Low",
+          "isRecommended": true
+        }
+      ]
     }
   ]
 }
@@ -151,7 +161,7 @@ Keep the manifest within 128 KiB of UTF-8, JSON depth 16, 64 models, and 16 sett
 
 Choose Path 2 when the provider uses a wire protocol that no reviewed built-in adapter supports.
 
-> **Security boundary:** `AssemblyLoadContext` provides no OS sandbox. Milestone 6A loads external `.dll` adapter packs via [`ExternalModelPackLoader`](./src/DeskMate.Application/Catalog/ExternalModelPackLoader.cs) (`isCollectible: true`, `LoadFromStream`, zero file locks) only after [`EcdsaAdapterPackVerifier`](./src/DeskMate.Application/Catalog/AdapterPackVerifier.cs) verifies SHA-256 and a NIST P-256 ECDSA signature over the in-memory bytes (Release unconditionally rejects unsigned `.dll` packs; see [`./API.md#tier-2--verified-collectible-net-adapter-packs-milestone-6a`](./API.md#tier-2--verified-collectible-net-adapter-packs-milestone-6a)). Remote downloads remain gated for Milestone 6B.
+> **Security boundary:** `AssemblyLoadContext` provides no OS sandbox. Milestone 6A/6B loads external `.dll` adapter packs via [`ExternalModelPackLoader`](./src/DeskMate.Application/Catalog/ExternalModelPackLoader.cs) (`isCollectible: true`, `LoadFromStream`, zero file locks) only after [`VerifiedHttpDownloader`](./src/DeskMate.Application/Network/VerifiedHttpDownloader.cs) and [`EcdsaAdapterPackVerifier`](./src/DeskMate.Application/Catalog/AdapterPackVerifier.cs) verify SHA-256 and a NIST P-256 ECDSA signature over the in-memory bytes (Release and all remote downloads unconditionally reject unsigned `.dll` packs; see [`./API.md#tier-2--verified-collectible-net-adapter-packs-milestone-6a`](./API.md#tier-2--verified-collectible-net-adapter-packs-milestone-6a)).
 
 ### Implementation Rules for Custom C# Adapters
 
@@ -271,7 +281,7 @@ Because session orchestration talks strictly to [`IModelProtocolAdapter`](./src/
 
 ### Staging Local Provider Packs (`%LocalAppData%\DeskMate\providers\`)
 
-- **Active in Milestone 6A:** External Tier 1 JSON manifests and signed Tier 2 `.dll` packs load from `%LocalAppData%\DeskMate\providers\<provider-id>\` (and `#if DEBUG`-only bundled testing packs from `AppContext.BaseDirectory\providers\<provider-id>\`). Live remote HTTP downloads (`registry-cache.json`) remain gated for Milestone 6B:
+- **Active in Milestone 6A/6B:** External Tier 1 JSON manifests and signed Tier 2 `.dll` packs load from `%LocalAppData%\DeskMate\providers\<provider-id>\` (and `#if DEBUG`-only bundled testing packs from `AppContext.BaseDirectory\providers\<provider-id>\`). [`RemoteModelCatalogService`](./src/DeskMate.Application/Catalog/RemoteModelCatalogService.cs) caches validated remote registry indexes atomically in `registry-cache.json` and fails closed when `AppLinks.RegistryIndexUrl` is still a placeholder (`DESKMATE_DEBUG_REGISTRY_URL` overrides only in `#if DEBUG`):
   ```text
   %LocalAppData%\DeskMate\
   ├── settings.json                     (User preferences & window/overlay placement — non-secret only)
