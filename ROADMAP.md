@@ -7,11 +7,11 @@
 
 The detailed requirements and acceptance rules live in [`DeskMate_Context.md`](DeskMate_Context.md). The coding-agent workflow and live status live in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md). Track open actions in [`TODO.md`](TODO.md) and completed changes in [`CHANGELOG.md`](CHANGELOG.md); those records should link back to this phase plan.
 
-> **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
+> **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
 
 ## Current status
 
-**Phase 0 — repository and design audit: Complete (2026-11-30).** The owner accepted the Windows 11 build 26100+ technical floor subject to active Microsoft servicing, approved the Phase 1 Avalonia package set, and authorized UI-shell scaffolding. Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke-check evidence is recorded in [`ARCHITECTURE.md`](ARCHITECTURE.md#native-windows-verification-2026-11-30). Native ARM64 device validation and production subsystems remain future gates. The prototype audit remains source-level only; runtime/security behavior is unverified and reuse is not approved. Review rights/publication of the reference material and prototype before public handoff.
+**Phase 0 — repository and design audit: Complete (2026-11-30).** The owner accepted the Windows 11 build 26100+ technical floor subject to active Microsoft servicing, approved the Phase 1 Avalonia package set, and authorized UI-shell scaffolding. Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke-check evidence is recorded in [`ARCHITECTURE.md`](ARCHITECTURE.md#native-windows-verification-2026-11-30). Native ARM64 device validation and production subsystems remain future gates. The legacy Phase 0 Python prototype originally inspected during Phase 0 has been permanently removed; review publication rights for supplied reference material before public handoff.
 
 **Phase 1 — UI foundation: Awaiting user review.** The .NET 10 solution, Inter/brand resources, reusable controls/icons, mock shell, primary-screen sizing, work-area clamping, and explicit keyboard focus order are implemented. Manual desktop verification of Tab traversal, focus appearance, and display scaling remains open because the available Windows UI automation bridges could not connect. `DeskMateTaskbarIcon.ico` (`ApplicationIcon` + `AvaloniaResource`) and `DeskMateTaskbarIcon256.png` (`AvaloniaResource`) are now packaged and applied to windows/dialogs via [`DeskMateWindowIcon.Apply`](src/DeskMate.App/MainWindow.axaml.cs), pending visual desktop sign-off. The owner explicitly authorized Phase 2 and Phase 3 mock-screen work while these review items remained open; this does not approve the UI lock or integrations.
 
@@ -27,7 +27,7 @@ The detailed requirements and acceptance rules live in [`DeskMate_Context.md`](D
 
 | Phase | Goal | Status |
 |---|---|---|
-| 0. Inspect and plan | Audit repository, prototype, dependencies, resources, screens, and open decisions | Complete (2026-11-30) |
+| 0. Inspect and plan | Audit repository, initial prototype baseline (since removed), dependencies, resources, screens, and open decisions | Complete (2026-11-30) |
 | 1. UI foundation | Design tokens, app shell, reusable components, navigation skeleton | Awaiting user review |
 | 2. Static screens | Complete agreed screens with mock data | Awaiting user review |
 | 3. UI states | Loading, empty, error, success, interrupted/disconnected, permission-denied, capture-loss, and explicit recovery states | Awaiting user review |

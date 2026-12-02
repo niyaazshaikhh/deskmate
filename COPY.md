@@ -6,7 +6,7 @@
 > **Related docs:** [Contributing](./CONTRIBUTING.md) · [Security](./SECURITY.md) · [Design](./DESIGN.md) · [UI context](./RESOURCES/UI/deskmate_ui_context.md) · [Draft Terms](./TERMS.md) · [API contracts](./API.md) · [Architecture](./ARCHITECTURE.md) · [Tasks](./TODO.md)
 
 
-> **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
+> **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
 
 **Status:** Skeleton; copy is not yet approved. Use [`DeskMate_Context.md`](DeskMate_Context.md) for product rules and [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md) for the phase gate. Screen assets link to their copy sections through the [`DESIGN.md` crosswalk](DESIGN.md#screen-to-copy-crosswalk). Do not treat placeholder labels as final copy.
 
@@ -63,7 +63,7 @@
 ### About
 
 - The About sample shows the installed app version, **Check for updates**, **Buy me a coffee**, developer social destinations, and the DeskMate website.
-- The About sample shows `v0.1.0`. The Python prototype reads its numeric version from the root `VERSION` file and safely falls back to `0.1.0`; the installed .NET app must derive its About/tray/CLI display and packaging metadata from that same file through generated build metadata, never from hardcoded display strings. The SVG is still a static mock. Use clearly marked `https://example.com/` placeholder destinations for the initial build; replace them before public release. Updates are manual: checking is user-initiated, and the user chooses whether to download/run an update. Never silently download or install an update. Developer support/donations are optional and do not unlock provider usage or core features.
+- The About sample shows `v0.1.0`. The installed .NET app derives its About/tray/CLI display and packaging metadata from the root `VERSION` file through generated build metadata, never from hardcoded display strings. The SVG is still a static mock. Use clearly marked `https://example.com/` placeholder destinations for the initial build; replace them before public release. Updates are manual: checking is user-initiated, and the user chooses whether to download/run an update. Never silently download or install an update. Developer support/donations are optional and do not unlock provider usage or core features.
 
 <a id="copy-close-behavior"></a>
 ### General close-button behavior

@@ -8,9 +8,13 @@
 
 All notable project changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow the DeskMate rules in [CONTRIBUTING.md](CONTRIBUTING.md#versioning-and-release-workflow), based on [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Project progress and phase approvals are tracked in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md); planned milestones and open actions are tracked in [`ROADMAP.md`](ROADMAP.md) and [`TODO.md`](TODO.md). Historical entries are kept as written for their original dates.
 
-> **Current baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 is closed; no functional integration is authorized before UI lock. `live_desktop.py` is a user-tested prototype only, not the production application. Historical entries below are retained as recorded.
+> **Current baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 is closed; no functional integration is authorized before UI lock. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation (the legacy Phase 0 Python prototype has been permanently removed). Historical entries below are retained as recorded.
 
 ## [Unreleased]
+
+### Removed
+
+- Permanently removed the legacy Phase 0 Python prototype so [`DeskMate.sln`](./DeskMate.sln) (`.NET 10` / Avalonia 12) is the sole supported implementation and security boundary, and cleaned up prototype references across repository documentation.
 
 ### Fixed
 
@@ -72,10 +76,10 @@ All notable project changes are documented here. The format follows [Keep a Chan
 - Audited and recorded Phase 1 runtime bounds, startup sizing/resizing math, applied tokens, Avalonia custom chrome, keyboard/accessibility declarations, and packaged SVG/Lucide assets. Debug/Release locked builds pass with 0 warnings/errors and all 10 tests pass. Phase 1 is Awaiting user review; live keyboard/focus/DPI review and native `Window.Icon` assignment remain open. Phase 2 has not started.
 - Finalized Phase 1 shell sizing with primary-work-area startup placement, dynamic maximum bounds, a 768×432 logical minimum, 16:9 resizing, and responsive navigation positioning. Added explicit Tab/Shift+Tab order and visible focus borders; updated runtime-bound/accessibility records. Debug/Release locked builds and tests pass; native GUI keyboard/scaling review remains pending.
 - Configured separate Debug and Release lock files for the App so `AvaloniaUI.DiagnosticsSupport` remains Debug-only, and updated the startup hook to the package's `AttachDeveloperTools()` API. Both configurations restore in locked mode and build cleanly; the Release dependency manifest contains no diagnostics package.
-- Synchronized the active documentation baseline (`v0.1.0`, Phase 0, owner-locked C#/.NET 10 LTS + Avalonia 12.2 core) and retained the `live_desktop.py` prototype caveat. Corrected current `.gitignore` descriptions without changing the empty file, added navigation and architecture/provider/planning cross-links plus a 23-sample UI-to-copy crosswalk, and removed completed items from the open-work-only TODO. Historical changelog and progress entries were preserved. Documentation only; local Markdown link/anchor check found no broken references.
+- Synchronized the active documentation baseline (`v0.1.0`, Phase 0, owner-locked C#/.NET 10 LTS + Avalonia 12.2 core) and noted the Phase 0 Python prototype caveat (since removed). Corrected current `.gitignore` descriptions without changing the empty file, added navigation and architecture/provider/planning cross-links plus a 23-sample UI-to-copy crosswalk, and removed completed items from the open-work-only TODO. Historical changelog and progress entries were preserved. Documentation only; local Markdown link/anchor check found no broken references.
 - Completed a temporary Windows x86_64 Phase 0 verification spike for the owner-locked .NET 10/Avalonia 12.2 stack: SDK 10.0.404, runtime 10.0.15, Avalonia.Templates 12.2.0; `net10.0` Release build succeeded with 0 warnings/errors and framework-dependent `win-x64` publish succeeded. Exact package references and environment evidence are in `ARCHITECTURE.md`. ARM64, native interop, minimum supported Windows build, and production dependency approval remain pending; no repository project or integration was created.
 - Owner-locked the production stack: C#/.NET 10 LTS, Avalonia 12.2 core, modular-monolith project boundaries, built-in .NET networking, SQLite, OS-native credential vaults, and isolated Windows WinRT/Win32 interop. Updated canonical architecture, phase gates, and README status. Documentation only; native x86_64/ARM64 validation, minimum serviced Windows-build selection, and exact dependency pinning remain open; no application projects or integrations were created.
-- Added the root `VERSION` source (`0.1.0`) and changed the Python prototype startup banner to read it dynamically with a safe `0.1.0` fallback. Updated the About sample and copy/UI guidance to `v0.1.0`; documented the future .NET build binding. No app project or executable exists yet.
+- Added the root `VERSION` source (`0.1.0`) and updated the earlier Phase 0 prototype startup banner (since removed) to read it dynamically with a safe `0.1.0` fallback. Updated the About sample and copy/UI guidance to `v0.1.0`; documented the future .NET build binding. No app project or executable exists yet.
 - Refined the standalone tray sample: moved the compact context menu beside and level with the notification-area flyout, tightened the menu width to its content, and aligned the app-window, settings-gear, and doorway-exit icons with their labels. Updated tray layout guidance; SVG/documentation only.
 - Fixed the About screen's overlapping version badge and GitHub icon/label. Replaced rough symbols with clearer social-brand marks and compact coffee, refresh, and external-link icons, with consistent spacing in the link chips. Updated the UI context and design inventory; SVG/documentation only.
 - Added a post-MVP contributor backlog for optional local language/tone/name/work-context preferences and separately controlled conversation memory. Documented local storage boundaries, user controls, prompt-safety requirements, and explicit disclosure/consent before any context is sent to a cloud provider. Planning documentation only; no feature implementation or MVP scope change.
@@ -153,7 +157,7 @@ All notable project changes are documented here. The format follows [Keep a Chan
 - Consolidated the product context with model, UI, privacy, usability, Windows-first, and Ubuntu portability requirements.
 - Added phase gates and a separate development progress guide.
 - Added starter project documentation required from day one.
-- Recorded the user-reported `live_desktop.py` prototype milestone: basic screen sharing and assistant responses work.
+- Recorded the user-reported Phase 0 prototype milestone (since removed): basic screen sharing and assistant responses work.
 - Added repo-level coding-agent instructions and a UI copy-deck skeleton; mapped design, window-size, coding-standard, state/error, installer, security, and release artifacts to the phase where they are first needed.
 - Historical planning assumptions, superseded: an assistant mode selector and final website URL were once listed as phase prerequisites. The MVP has no modes and uses example.com placeholders; replace them before public release.
 - Separated the eight required root project documents from companion agent/progress files and made Phase 0, phase-report, Windows portability, Linux-readiness, and pre-publication licensing deliverables explicit.
@@ -177,7 +181,7 @@ All notable project changes are documented here. The format follows [Keep a Chan
 
 - Initial Phase 0 planning baseline: product requirements and UI specifications; provider-neutral architecture, security/privacy boundaries, Windows x86_64/ARM64 targets, proposed .NET/Avalonia stack, and phased implementation/release gates.
 - Static UI specifications for Home through About, the Windows tray, first-run setup, provider disclosure, capture, settings, history, session overlay, and recovery states. These are design references, not a functioning desktop UI.
-- `live_desktop.py`, a user-tested Python prototype for single-window Gemini Live screen/audio sharing with a global shortcut. The user reports basic sharing and assistant responses; the prototype is not approved as the production application or validated as an MVP release.
+- Added a user-tested Phase 0 Python prototype for single-window Gemini Live screen/audio sharing with a global shortcut (permanently removed in later cleanup; superseded by `DeskMate.sln`).
 
 This records the repository's initial planning/versioning baseline; it does not claim that an executable or installer was published. Native x86_64/ARM64 builds and the proposed application project do not exist yet.
 

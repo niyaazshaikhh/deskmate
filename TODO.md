@@ -6,7 +6,7 @@
 
 Keep this file limited to open actions, aligned with the active phase in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md) and phase plan in [`ROADMAP.md`](ROADMAP.md). Completed work belongs in the guide's progress log and, when notable, in [`CHANGELOG.md`](CHANGELOG.md). Do not treat a planning task as implemented functionality.
 
-> **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
+> **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
 
 ## Phase 1 and 3 — UI foundation, states, and review
 

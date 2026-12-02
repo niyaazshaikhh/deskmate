@@ -4,7 +4,7 @@
 >
 > **Related docs:** [Design](../../DESIGN.md) · [Copy deck](../../COPY.md) · [Architecture](../../ARCHITECTURE.md) · [API contracts](../../API.md) · [Tasks](../../TODO.md)
 >
-> **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
+> **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](../../DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
 
 DeskMate is for adults **18+** and is a provider-neutral BYOK interface. Display only providers/models exposed by reviewed provider plug-ins shipped in an official release; do not imply that every market API works without an adapter. Open-source contributors may propose provider plug-ins as source changes for review; users do not install executable plug-in packages at runtime in the MVP. Users pay their provider directly. The DeskMate core is intended to stay free to use, with optional donations/support.
 

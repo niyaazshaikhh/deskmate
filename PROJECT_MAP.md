@@ -4,7 +4,7 @@
 >
 > **Related docs:** [README](./README.md) · [Contributing](./CONTRIBUTING.md) · [Security](./SECURITY.md) · [Development guide](./DEVELOPMENT_GUIDE.md) · [Design](./DESIGN.md) · [Architecture](./ARCHITECTURE.md) · [API contracts](./API.md) · [Tasks](./TODO.md)
 >
-> **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
+> **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
 
 This is the navigation index for the current DeskMate working tree. Use it to find source, requirements, UI references, brand assets, and fonts. It records locations and authority; it does not override product decisions or the active phase. The tree below is what exists today; the current Avalonia UI shell and future module layout are described in [`ARCHITECTURE.md`](ARCHITECTURE.md#source-layout-phase-1-scaffold).
 
@@ -27,7 +27,7 @@ For every task, read these in order:
 3. [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md) and [`TODO.md`](TODO.md) for the active phase, blockers, and next authorized work.
 4. This map for exact paths, then the task-specific source of truth: `DESIGN.md` for UI, `COPY.md` for words and interaction states, `ARCHITECTURE.md` for system design/security/modules/platforms, or `API.md` for providers.
 
-When changing a requirement, update the canonical context first and sync affected design/copy/architecture documents. When adding, moving, or renaming a file, update this map and its inbound links in the same change. Keep the current prototype separate from the supported application entry point. Do not infer product behavior from old screenshots or mark a proposed directory as existing.
+When changing a requirement, update the canonical context first and sync affected design/copy/architecture documents. When adding, moving, or renaming a file, update this map and its inbound links in the same change. [`DeskMate.sln`](DeskMate.sln) is the sole supported codebase; do not infer product behavior from old screenshots or mark a proposed directory as existing.
 
 `ARCHITECTURE.md` and `API.md` are living proposal/decision records for module boundaries and provider contracts. `DeskMate_Context.md` remains authoritative for product rules; `DEVELOPMENT_GUIDE.md` is authoritative for phase/status. Provider and model examples, UI mock data, and catalog schemas remain proposals until reviewed and implemented.
 
@@ -59,7 +59,6 @@ deskmate/
 ├── global.json                        Pins .NET SDK 10.0.404 and selects the .NET 10 test runner
 ├── Directory.Build.props              Shared .NET 10, nullable, implicit-using, and version settings
 ├── Directory.Packages.props            Central Avalonia package versions and lock-file policy
-├── live_desktop.py                   User-tested prototype; audit before reuse
 ├── src/
 │   ├── DeskMate.App/                  Avalonia UI shell, styles, icons, and bundled assets
 │   │   ├── Capture/                   Win32 EnumWindows + PrintWindow window discovery/thumbnail & scope-guard adapter (`WindowsWindowPickerService`)
@@ -114,7 +113,6 @@ deskmate/
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Contributor start steps and working rules | Follow `AGENTS.md` and current phase gates. |
 | [`SECURITY.md`](SECURITY.md) | Private vulnerability disclosure and BYOK/manifest security policy | Report security bugs privately via GitHub Security Advisories; never commit secrets. |
 | [`README.md`](README.md) | Project overview, status, documentation entry points | Start page for people; this map is the detailed navigator. |
-| [`live_desktop.py`](live_desktop.py) | Existing prototype reported to share a screen and return basic assistant responses | User-reported prototype only. Audit before reuse; not proof of security, portability, completeness, or production readiness. |
 | [`.gitignore`](.gitignore) | Local Git ignore configuration | Excludes .NET build output, the full `.vscode/` directory, Visual Studio/Windows local state, `PublishProfiles/`, and local database files; keeps NuGet lock files trackable. |
 
 ## Supplied brand assets
@@ -197,5 +195,5 @@ The selected family is **Inter**, in `RESOURCES/Font/inter/`. The directory cont
 ## Inventory and maintenance notes
 
 - Inventory captured from the working tree on 2026-11-30: 112 files excluding `.git`, including 15 Markdown files, 26 SVGs (23 refined UI samples plus three supplied brand marks), 10 PNG references, 56 Inter TTF font files, and the Inter license/readme.
-- `.gitignore` now contains standard .NET, IDE, Windows, and local database exclusions. Root Markdown, `RESOURCES/`, and `live_desktop.py` remain trackable; inspect `git status` and applicable global excludes before public handoff, and review rights for the AI-generated reference images and prototype.
+- `.gitignore` now contains standard .NET, IDE, Windows, and local database exclusions. Root Markdown, [`DeskMate.sln`](DeskMate.sln), and `RESOURCES/` remain trackable; inspect `git status` and applicable global excludes before public handoff, and review rights for the AI-generated reference images.
 - Update this map and the related `DESIGN.md` inventory whenever files are added, renamed, moved, or retired. Fix stale references in the document that owns the link.

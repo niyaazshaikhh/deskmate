@@ -34,7 +34,7 @@ dotnet run --project src/DeskMate.App/DeskMate.App.csproj
 
 - **Launches the mock-only Avalonia shell** (`308` passing Release tests: `280` across `19` files in `tests/DeskMate.UnitTests` plus `28` headless UI smoke & layout tests in `tests/DeskMate.UiTests`).
 - Debug-only mock state switchers and preview shortcuts (`Ctrl+Shift+F12` installer preview, `Ctrl+Shift+F11` tray preview) are compiled behind `#if DEBUG` and omitted from `Release` builds.
-- Note: [`./live_desktop.py`](./live_desktop.py) is an unverified standalone prototype kept only for historical context; it is not the production `.NET` application or approved architecture.
+- [`./DeskMate.sln`](./DeskMate.sln) (`.NET 10` / Avalonia 12) is the sole supported application codebase; the legacy Phase 0 Python prototype has been permanently removed.
 
 ---
 
