@@ -101,6 +101,11 @@ public sealed record ProviderManifest(
 /// <summary>Single security helper blocking API keys, tokens, and credential secrets from non-secret model options.</summary>
 public static class ModelOptionSecurity
 {
+    public const int MaxModelBuckets = 32;
+    public const int MaxOptionsPerModel = 16;
+    public const int MaxKeyLength = 64;
+    public const int MaxValueLength = 256;
+
     private static readonly HashSet<string> ForbiddenExactTokens = new(StringComparer.Ordinal)
     {
         "apikey",
@@ -161,61 +166,104 @@ public static class ModelOptionSecurity
                tokens.Any(token => SecretKeyQualifiers.Contains(token));
     }
 
-    public static void ThrowIfForbiddenSecretKey(string key, string paramName = "key")
+    public static ModelSettingDefinition? FindDefinition(ModelCatalogEntry model, string? key)
     {
-        if (IsForbiddenSecretKey(key))
-        {
-            throw new ArgumentException(
-                $"Option key '{key}' is not permitted in non-secret settings because it resembles a credential or token.",
-                paramName);
-        }
-    }
-
-    public static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? SanitizeModelOptions(
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? rawOptions)
-    {
-        if (rawOptions is null || rawOptions.Count == 0)
+        if (string.IsNullOrWhiteSpace(key) || key.Length > MaxKeyLength || IsForbiddenSecretKey(key))
         {
             return null;
         }
 
+        var trimmed = key.Trim();
+        return model.SettingDefinitions?.FirstOrDefault(definition => StringComparer.Ordinal.Equals(definition.Key, trimmed));
+    }
+
+    /// <summary>Normalizes a declared option. An empty value clears the override.</summary>
+    public static bool TryNormalizeValue(ModelSettingDefinition definition, string? value, out string? normalized)
+    {
+        normalized = null;
+        if (value is { Length: > MaxValueLength })
+        {
+            return false;
+        }
+
+        var trimmed = value?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return true;
+        }
+
+        switch (definition.Kind)
+        {
+            case ModelSettingKind.Text:
+                break;
+            case ModelSettingKind.Choice when definition.AllowedValues is { Count: > 0 }:
+                break;
+            case ModelSettingKind.Boolean when bool.TryParse(trimmed, out var parsed):
+                trimmed = parsed ? "true" : "false";
+                break;
+            default:
+                return false;
+        }
+
+        if (definition.AllowedValues is { Count: > 0 } allowed &&
+            !allowed.Contains(trimmed, definition.Kind == ModelSettingKind.Boolean ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal))
+        {
+            return false;
+        }
+
+        normalized = trimmed;
+        return true;
+    }
+
+    public static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? SanitizeModelOptions(
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? rawOptions,
+        Func<string, ModelCatalogEntry?> findInstalledModel) =>
+        rawOptions is null ? null : SanitizeModelOptions(
+            rawOptions.Where(pair => pair.Value is not null)
+                .Select(pair => (pair.Key, pair.Value.Select(option => (option.Key, (string?)option.Value)))),
+            findInstalledModel);
+
+    public static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? SanitizeModelOptions(
+        IEnumerable<(string ModelId, IEnumerable<(string Key, string? Value)> Options)> rawOptions,
+        Func<string, ModelCatalogEntry?> findInstalledModel)
+    {
         var cleanedModels = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
         foreach (var (modelId, options) in rawOptions)
         {
-            if (string.IsNullOrWhiteSpace(modelId) || options is null || options.Count == 0)
+            if (string.IsNullOrWhiteSpace(modelId) ||
+                findInstalledModel(modelId.Trim()) is not { SettingDefinitions.Count: > 0 } model ||
+                cleanedModels.ContainsKey(model.Id))
             {
                 continue;
             }
 
-            var cleanedEntries = SanitizeFlatOptions(options);
-            if (cleanedEntries is { Count: > 0 })
+            var cleanedEntries = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var (key, value) in options)
             {
-                cleanedModels[modelId.Trim()] = cleanedEntries;
+                if (FindDefinition(model, key) is { } definition &&
+                    TryNormalizeValue(definition, value, out var normalized) &&
+                    normalized is not null)
+                {
+                    cleanedEntries.TryAdd(definition.Key, normalized);
+                    if (cleanedEntries.Count == MaxOptionsPerModel)
+                    {
+                        break;
+                    }
+                }
+            }
+            if (cleanedEntries.Count == 0)
+            {
+                continue;
+            }
+
+            cleanedModels.Add(model.Id, new ReadOnlyDictionary<string, string>(cleanedEntries));
+            if (cleanedModels.Count == MaxModelBuckets)
+            {
+                break;
             }
         }
 
         return cleanedModels.Count == 0 ? null : new ReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>(cleanedModels);
-    }
-
-    public static IReadOnlyDictionary<string, string>? SanitizeFlatOptions(IReadOnlyDictionary<string, string>? rawOptions)
-    {
-        if (rawOptions is null || rawOptions.Count == 0)
-        {
-            return null;
-        }
-
-        var cleaned = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (key, value) in rawOptions)
-        {
-            if (string.IsNullOrWhiteSpace(key) || value is null || IsForbiddenSecretKey(key))
-            {
-                continue;
-            }
-
-            cleaned[key.Trim()] = value;
-        }
-
-        return cleaned.Count == 0 ? null : new ReadOnlyDictionary<string, string>(cleaned);
     }
 
     private static List<string> TokenizeKey(string key)

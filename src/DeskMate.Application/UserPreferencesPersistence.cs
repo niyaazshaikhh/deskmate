@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using DeskMate.Domain;
@@ -22,9 +25,10 @@ public sealed record PersistedUserState
 /// <summary>Port for loading, saving, and flushing non-secret local user preferences.</summary>
 public interface IUserPreferencesStore
 {
+    event Action? AutomaticWriteFailed;
     PersistedUserState? Load();
     void Save(PersistedUserState state);
-    void Flush();
+    bool Flush();
 }
 
 /// <summary>No-op preference store used by unit tests and pure in-memory sessions.</summary>
@@ -42,9 +46,9 @@ public sealed class NullUserPreferencesStore : IUserPreferencesStore
     {
     }
 
-    public void Flush()
-    {
-    }
+    public event Action? AutomaticWriteFailed { add { } remove { } }
+
+    public bool Flush() => true;
 }
 
 /// <summary>
@@ -55,6 +59,9 @@ public sealed class NullUserPreferencesStore : IUserPreferencesStore
 public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDisposable
 {
     public static readonly TimeSpan DefaultDebounceDelay = TimeSpan.FromMilliseconds(250);
+    private const int MaxFileBytes = 256 * 1024;
+    private const int MaxJsonDepth = 16;
+    private static readonly TimeSpan PathLockTimeout = TimeSpan.FromMilliseconds(500);
 
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
@@ -63,6 +70,8 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
     };
 
     private readonly string _filePath;
+    private readonly string _directory;
+    private readonly string _mutexName;
     private readonly TimeSpan _debounceDelay;
     private readonly Func<string, ModelCatalogEntry?> _modelLookup;
     private readonly object _stateLock = new();
@@ -70,8 +79,10 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
     private Timer? _debounceTimer;
     private PersistedUserState? _pendingState;
     private bool _disposed;
+    private bool _finalFlushSucceeded = true;
 
     public string FilePath => _filePath;
+    public event Action? AutomaticWriteFailed;
 
     public JsonFileUserPreferencesStore()
         : this(GetDefaultFilePath(), DefaultDebounceDelay, null)
@@ -89,6 +100,11 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
         }
 
         _filePath = Path.GetFullPath(filePath);
+        _directory = Path.GetDirectoryName(_filePath) ??
+            throw new ArgumentException("A settings file name is required.", nameof(filePath));
+        var lockPath = OperatingSystem.IsWindows() ? _filePath.ToUpperInvariant() : _filePath;
+        var scope = OperatingSystem.IsWindows() ? @"Global\" : string.Empty;
+        _mutexName = scope + "DeskMatePreferences-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(lockPath)));
         _debounceDelay = debounceDelay is { } delay && delay > TimeSpan.Zero
             ? delay
             : TimeSpan.Zero;
@@ -105,54 +121,9 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
     {
         lock (_ioLock)
         {
-            if (!File.Exists(_filePath))
-            {
-                return null;
-            }
-
             try
             {
-                byte[] bytes;
-                using (var stream = new FileStream(_filePath, FileMode.Open, FileAccess.Read, FileShare.Read))
-                {
-                    bytes = new byte[stream.Length];
-                    var offset = 0;
-                    while (offset < bytes.Length)
-                    {
-                        var read = stream.Read(bytes, offset, bytes.Length - offset);
-                        if (read == 0)
-                        {
-                            break;
-                        }
-
-                        offset += read;
-                    }
-
-                    if (offset != bytes.Length)
-                    {
-                        Array.Resize(ref bytes, offset);
-                    }
-                }
-
-                if (bytes.Length == 0)
-                {
-                    TryBackupCorruptFile();
-                    return null;
-                }
-
-                using var document = JsonDocument.Parse(bytes);
-                if (document.RootElement.ValueKind != JsonValueKind.Object)
-                {
-                    TryBackupCorruptFile();
-                    return null;
-                }
-
-                return SanitizeLoadedDocument(document.RootElement);
-            }
-            catch (JsonException)
-            {
-                TryBackupCorruptFile();
-                return null;
+                return WithPathLock(ReadSnapshot, fallback: null);
             }
             catch (IOException)
             {
@@ -162,6 +133,58 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
             {
                 return null;
             }
+            catch (WaitHandleCannotBeOpenedException)
+            {
+                return null;
+            }
+        }
+    }
+
+    private PersistedUserState? ReadSnapshot()
+    {
+        EnsureSafePaths();
+        var file = new FileInfo(_filePath);
+        if (!file.Exists)
+        {
+            return null;
+        }
+
+        try
+        {
+            if (file.Length is <= 0 or > MaxFileBytes)
+            {
+                throw new JsonException();
+            }
+
+            byte[] bytes;
+            using (var stream = new FileStream(_filePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                var length = stream.Length;
+                if (length is <= 0 or > MaxFileBytes)
+                {
+                    throw new JsonException();
+                }
+
+                bytes = new byte[(int)length];
+                stream.ReadExactly(bytes);
+                if (stream.ReadByte() != -1)
+                {
+                    throw new JsonException();
+                }
+            }
+
+            using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = MaxJsonDepth });
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                throw new JsonException();
+            }
+
+            return SanitizeLoadedDocument(document.RootElement);
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
+        {
+            TryBackupCorruptFile();
+            return null;
         }
     }
 
@@ -177,11 +200,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
             }
 
             _pendingState = state;
-            if (_debounceDelay == TimeSpan.Zero)
-            {
-                _debounceTimer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-            }
-            else
+            if (_debounceDelay > TimeSpan.Zero)
             {
                 if (_debounceTimer is null)
                 {
@@ -196,32 +215,37 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
             }
         }
 
-        Flush();
+        FlushAutomatically();
     }
 
-    public void Flush()
+    public bool Flush()
     {
         lock (_ioLock)
         {
             PersistedUserState? snapshot;
             lock (_stateLock)
             {
-                if (!_disposed)
+                if (_disposed)
                 {
-                    _debounceTimer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                    return _finalFlushSucceeded;
                 }
 
+                _debounceTimer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
                 snapshot = _pendingState;
                 _pendingState = null;
             }
 
-            if (snapshot is not null && !TryWriteSnapshotAtomically(snapshot))
+            if (snapshot is null || TryWriteSnapshotAtomically(snapshot))
             {
-                lock (_stateLock)
-                {
-                    _pendingState ??= snapshot;
-                }
+                return true;
             }
+
+            lock (_stateLock)
+            {
+                _pendingState ??= snapshot;
+            }
+
+            return false;
         }
     }
 
@@ -245,33 +269,23 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
                 _pendingState = null;
             }
 
-            try
-            {
-                timerToDispose?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-            }
-            catch (ObjectDisposedException)
-            {
-                // Already disposed by concurrent shutdown.
-            }
-
             timerToDispose?.Dispose();
 
-            if (finalSnapshot is not null)
+            _finalFlushSucceeded = finalSnapshot is null || TryWriteSnapshotAtomically(finalSnapshot);
+            if (!_finalFlushSucceeded)
             {
-                _ = TryWriteSnapshotAtomically(finalSnapshot);
+                Trace.TraceWarning("DeskMate could not persist local preferences during shutdown.");
             }
         }
     }
 
-    private void OnDebounceTick(object? _)
+    private void OnDebounceTick(object? _) => FlushAutomatically();
+
+    private void FlushAutomatically()
     {
-        try
+        if (!Flush())
         {
-            Flush();
-        }
-        catch
-        {
-            // Keep an unexpected background write failure from terminating the UI process.
+            AutomaticWriteFailed?.Invoke();
         }
     }
 
@@ -279,63 +293,136 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
     {
         try
         {
-            WriteSnapshotAtomically(snapshot);
-            return true;
+            return WithPathLock(() => WriteSnapshotAtomically(snapshot), fallback: false);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+            WaitHandleCannotBeOpenedException or JsonException or ArgumentException)
         {
             // Keep the current snapshot pending so the next save or shutdown can retry.
             return false;
         }
     }
 
-    private void WriteSnapshotAtomically(PersistedUserState snapshot)
+    private bool WriteSnapshotAtomically(PersistedUserState snapshot)
     {
-        var directory = Path.GetDirectoryName(_filePath);
-        if (!string.IsNullOrWhiteSpace(directory))
+        EnsureSafePaths();
+        var payload = JsonSerializer.SerializeToUtf8Bytes(ToWireDto(snapshot), SerializerOptions);
+        if (payload.Length > MaxFileBytes)
         {
-            Directory.CreateDirectory(directory);
+            return false;
         }
 
-        var dto = ToWireDto(snapshot);
-        var payload = JsonSerializer.SerializeToUtf8Bytes(dto, SerializerOptions);
-        var tempPath = _filePath + ".tmp";
-
-        using (var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+        Directory.CreateDirectory(_directory);
+        EnsureSafePaths();
+        var tempPath = Path.Combine(_directory, $"{Path.GetFileNameWithoutExtension(_filePath)}.{Guid.NewGuid():N}.tmp");
+        var ownsTempFile = false;
+        try
         {
-            stream.Write(payload, 0, payload.Length);
-            stream.Flush(flushToDisk: true);
-        }
+            using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                ownsTempFile = true;
+                stream.Write(payload);
+                stream.Flush(flushToDisk: true);
+            }
 
-        File.Move(tempPath, _filePath, overwrite: true);
+            EnsureSafePaths();
+            File.Move(tempPath, _filePath, overwrite: true);
+            ownsTempFile = false;
+            return true;
+        }
+        finally
+        {
+            if (ownsTempFile)
+            {
+                try
+                {
+                    EnsureSafeDirectories();
+                    File.Delete(tempPath);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    Trace.TraceWarning("DeskMate could not remove a local preferences temporary file.");
+                }
+            }
+        }
     }
 
     private void TryBackupCorruptFile()
     {
         try
         {
-            if (!File.Exists(_filePath))
-            {
-                return;
-            }
-
-            var corruptPath = _filePath + ".corrupt";
-            File.Move(_filePath, corruptPath, overwrite: true);
+            EnsureSafePaths();
+            var timestamp = DateTimeOffset.UtcNow.ToString("yyyyMMddHHmmssfff", System.Globalization.CultureInfo.InvariantCulture);
+            var corruptPath = Path.Combine(_directory, $"{Path.GetFileNameWithoutExtension(_filePath)}.{timestamp}.{Guid.NewGuid():N}.corrupt");
+            File.Move(_filePath, corruptPath);
         }
-        catch
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            try
+            // Loading still falls back to defaults if the damaged file cannot be moved.
+        }
+    }
+
+    // A reader must quarantine the file it examined before another DeskMate process can replace it.
+    private T WithPathLock<T>(Func<T> action, T fallback)
+    {
+        using var mutex = new Mutex(initiallyOwned: false, _mutexName);
+        try
+        {
+            if (!mutex.WaitOne(PathLockTimeout))
             {
-                File.Copy(_filePath, _filePath + ".corrupt", overwrite: true);
+                return fallback;
             }
-            catch
+        }
+        catch (AbandonedMutexException)
+        {
+            // The previous process exited and this thread now owns the mutex.
+        }
+
+        try
+        {
+            return action();
+        }
+        finally
+        {
+            mutex.ReleaseMutex();
+        }
+    }
+
+    private void EnsureSafePaths()
+    {
+        EnsureSafeDirectories();
+        var attributes = ReadAttributes(_filePath);
+        if (attributes is { } file && (file & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
+        {
+            throw new IOException("The preferences path must refer to a regular file.");
+        }
+    }
+
+    private void EnsureSafeDirectories()
+    {
+        for (var directory = new DirectoryInfo(_directory); directory is not null; directory = directory.Parent)
+        {
+            if (ReadAttributes(directory.FullName) is { } attributes &&
+                ((attributes & FileAttributes.ReparsePoint) != 0 || (attributes & FileAttributes.Directory) == 0))
             {
-                // Swallow backup IO failures cleanly so startup falls back to defaults without crashing.
+                throw new IOException("The preferences directory must be a regular directory.");
             }
         }
     }
 
-    private static PersistedSettingsWireDto ToWireDto(PersistedUserState state)
+    private static FileAttributes? ReadAttributes(string path)
+    {
+        try
+        {
+            return File.GetAttributes(path);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    private PersistedSettingsWireDto ToWireDto(PersistedUserState state)
     {
         var settings = state.Settings;
         return new PersistedSettingsWireDto(
@@ -355,27 +442,9 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
             MainWindowPlacement: state.MainWindowPlacement is { } placement
                 ? new WindowPlacementWireDto(placement.X, placement.Y, placement.Width, placement.Height)
                 : null,
-            ModelOptions: ToWireModelOptions(settings.ModelOptions),
+            ModelOptions: ModelOptionSecurity.SanitizeModelOptions(settings.ModelOptions, _modelLookup),
             FocusSharedWindowOnStart: settings.FocusSharedWindowOnStart,
             AcknowledgedDisclosureModelIds: state.AcknowledgedDisclosureModelIds);
-    }
-
-    private static Dictionary<string, Dictionary<string, string>>? ToWireModelOptions(
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? modelOptions)
-    {
-        var sanitized = ModelOptionSecurity.SanitizeModelOptions(modelOptions);
-        if (sanitized is null || sanitized.Count == 0)
-        {
-            return null;
-        }
-
-        var result = new Dictionary<string, Dictionary<string, string>>(sanitized.Count, StringComparer.Ordinal);
-        foreach (var (modelId, options) in sanitized)
-        {
-            result[modelId] = new Dictionary<string, string>(options, StringComparer.Ordinal);
-        }
-
-        return result;
     }
 
     private PersistedUserState SanitizeLoadedDocument(JsonElement root)
@@ -600,7 +669,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
         return new WindowPlacement(x.Value, y.Value, width, height);
     }
 
-    private static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReadModelOptions(JsonElement root)
+    private IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReadModelOptions(JsonElement root)
     {
         JsonElement optionsProp;
         if (!root.TryGetProperty("ModelOptions", out optionsProp) &&
@@ -614,46 +683,22 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
             return null;
         }
 
-        var parsed = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
-        foreach (var modelEntry in optionsProp.EnumerateObject())
-        {
-            if (string.IsNullOrWhiteSpace(modelEntry.Name) || modelEntry.Value.ValueKind != JsonValueKind.Object)
-            {
-                continue;
-            }
-
-            var modelValues = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var optionEntry in modelEntry.Value.EnumerateObject())
-            {
-                if (string.IsNullOrWhiteSpace(optionEntry.Name) ||
-                    ModelOptionSecurity.IsForbiddenSecretKey(optionEntry.Name))
-                {
-                    continue;
-                }
-
-                string? value = optionEntry.Value.ValueKind switch
-                {
-                    JsonValueKind.String => optionEntry.Value.GetString(),
-                    JsonValueKind.True => "true",
-                    JsonValueKind.False => "false",
-                    JsonValueKind.Number => optionEntry.Value.GetRawText(),
-                    _ => null
-                };
-
-                if (value is not null)
-                {
-                    modelValues[optionEntry.Name.Trim()] = value;
-                }
-            }
-
-            if (modelValues.Count > 0)
-            {
-                parsed[modelEntry.Name.Trim()] = modelValues;
-            }
-        }
-
-        return ModelOptionSecurity.SanitizeModelOptions(parsed);
+        return ModelOptionSecurity.SanitizeModelOptions(
+            optionsProp.EnumerateObject()
+                .Where(entry => entry.Value.ValueKind == JsonValueKind.Object)
+                .Select(entry => (entry.Name, ReadOptions(entry.Value))),
+            _modelLookup);
     }
+
+    private static IEnumerable<(string Key, string? Value)> ReadOptions(JsonElement model) =>
+        model.EnumerateObject().Select(option => (option.Name, option.Value.ValueKind switch
+        {
+            JsonValueKind.String => option.Value.GetString(),
+            JsonValueKind.True => "true",
+            JsonValueKind.False => "false",
+            JsonValueKind.Number => option.Value.GetRawText(),
+            _ => null
+        }));
 
     private sealed record OverlayPositionWireDto(int X, int Y);
 
@@ -674,6 +719,6 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
         WindowPlacementWireDto? MainWindowPlacement,
         IReadOnlyList<string> AcknowledgedDisclosureModelIds,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        Dictionary<string, Dictionary<string, string>>? ModelOptions = null,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ModelOptions = null,
         bool FocusSharedWindowOnStart = true);
 }

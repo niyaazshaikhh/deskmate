@@ -18,6 +18,8 @@ All notable project changes are documented here. The format follows [Keep a Chan
 
 ### Fixed
 
+- Bounded local preferences loading, guarded settings paths and concurrent writes, and surfaced failed persistence in the shell. Saved model options now follow installed model settings definitions, and session-start diagnostics redact credentials. [Preference storage hardening](./DEVELOPMENT_GUIDE.md#phase-3-preference-storage-hardening-2026-12-02)
+
 - Scoped window picker access to the window handle and live owning process, bounded picker work across refreshes, and added background recovery when a shared window closes or changes owners. Elapsed time tolerates clock rollbacks, and unexpected update-check errors use the existing retry state. [Runtime safety changes](DEVELOPMENT_GUIDE.md#phase-3-runtime-safety-hardening-2026-12-02)
 
 - Saved model disclosure acknowledgements locally. An acknowledged model now goes directly to Connecting after source selection. Replacing or removing a provider key clears only that provider’s model acknowledgements. Removed the repeat-session review card. [Disclosure flow](DESIGN.md)

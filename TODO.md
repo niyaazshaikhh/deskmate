@@ -25,6 +25,8 @@ Keep this file limited to open actions, aligned with the active phase in [`DEVEL
 
 ## Phase gates and later work
 
+- [ ] During native UI review, verify the preference-save warning after disclosure confirmation and credential replacement when the settings location is unwritable. Confirm the warning appears in the main window after modal close or restore. [Preference storage hardening](./DEVELOPMENT_GUIDE.md#phase-3-preference-storage-hardening-2026-12-02)
+
 - [ ] During native Windows UI review, exercise rapid picker refresh/reopen and a selected target closing while the shell is minimized or hidden. Confirm the existing modal transitions and recovery controls, and check the icon fallback when a source exceeds the thumbnail size limit. See the [Phase 3 runtime safety changes](DEVELOPMENT_GUIDE.md#phase-3-runtime-safety-hardening-2026-12-02).
 
 - [ ] Reconcile the live Git worktree before UI-lock closeout: review current dirty and untracked files, preserve unrelated user changes, and commit documentation/source changes only as approved scoped commits. The earlier expected four-source-file/untracked-`LucideIcon.cs` state is not the current live state; the current audit found dirty Markdown files and no untracked `LucideIcon.cs`.

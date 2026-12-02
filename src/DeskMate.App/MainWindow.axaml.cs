@@ -30,6 +30,7 @@ namespace DeskMate.App;
 
 public partial class MainWindow : Window
 {
+    private const string PreferencesWarningMessage = "Couldn't save settings. Recent changes may be lost after restart.";
     private readonly AppServices _services;
     private readonly bool _ownsServices;
     private readonly MockUiStateStore _mockState;
@@ -52,6 +53,7 @@ public partial class MainWindow : Window
     private bool _isExitConfirmationInProgress;
     private bool _isWindowClosed;
     private bool _hotkeyReleased;
+    private bool _pendingPreferencesWarning;
 
     internal MockUiStateStore SharedStateStore => _mockState;
     public AppServices Services => _services;
@@ -126,6 +128,7 @@ public partial class MainWindow : Window
         UpdateResponsiveState(Width, Height);
 
         _mockState.SettingsChanged += OnSharedSettingsChanged;
+        _mockState.PersistenceError += OnPreferencesWriteFailed;
         _services.GlobalHotkeyService.HotkeyPressed += OnGlobalHotkeyPressed;
         _services.GlobalHotkeyService.RegistrationFailed += OnGlobalHotkeyRegistrationFailed;
         _shellActions.RegisterShutdownCleanup(ReleaseGlobalHotkey);
@@ -321,12 +324,14 @@ public partial class MainWindow : Window
 
     private void OnMainWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property != WindowStateProperty)
+        if (e.Property == WindowStateProperty)
         {
-            return;
+            UpdateShellForegroundState();
         }
-
-        UpdateShellForegroundState();
+        else if (e.Property == IsVisibleProperty)
+        {
+            TryShowPreferencesWarning();
+        }
     }
 
     private void UpdateShellForegroundState()
@@ -337,6 +342,8 @@ public partial class MainWindow : Window
         {
             activeCapture.SetShellForegroundActive(foregroundActive);
         }
+
+        TryShowPreferencesWarning();
     }
 
     private void OnMainWindowPositionChanged(object? sender, PixelPointEventArgs e) =>
@@ -947,6 +954,7 @@ public partial class MainWindow : Window
 #endif
         ReleaseGlobalHotkey();
         _mockState.SettingsChanged -= OnSharedSettingsChanged;
+        _mockState.PersistenceError -= OnPreferencesWriteFailed;
         _homeView.SessionStateChanged -= OnHomeSessionStateChanged;
         _services.LockedWindowLost -= OnLockedWindowLost;
         _services.CaptureScopeGuard.ReleaseLock();
@@ -1182,6 +1190,7 @@ public partial class MainWindow : Window
             }
 
             _modalGate.Exit();
+            TryShowPreferencesWarning();
             if (useMainWindowChrome)
             {
                 RestoreFocusAfterModal(fallbackFocus);
@@ -1215,7 +1224,27 @@ public partial class MainWindow : Window
         }, DispatcherPriority.Input);
     }
 
-    public void ShowToast(string message)
+    private void OnPreferencesWriteFailed() =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_isWindowClosed && !_forceApplicationShutdown)
+            {
+                _pendingPreferencesWarning = true;
+                TryShowPreferencesWarning();
+            }
+        });
+
+    private void TryShowPreferencesWarning()
+    {
+        if (_pendingPreferencesWarning && _isShellInitialized && !_isWindowClosed &&
+            IsVisible && WindowState != WindowState.Minimized && !IsModalOpen)
+        {
+            _pendingPreferencesWarning = false;
+            ShowToast(PreferencesWarningMessage, isWarning: true);
+        }
+    }
+
+    public void ShowToast(string message, bool isWarning = false)
     {
         if (string.IsNullOrWhiteSpace(message))
         {
@@ -1224,14 +1253,14 @@ public partial class MainWindow : Window
 
         if (!Dispatcher.UIThread.CheckAccess())
         {
-            Dispatcher.UIThread.Post(() => ShowToast(message));
+            Dispatcher.UIThread.Post(() => ShowToast(message, isWarning));
             return;
         }
 
-        ShowToastCoreAsync(message.Trim());
+        ShowToastCoreAsync(message.Trim(), isWarning);
     }
 
-    private async void ShowToastCoreAsync(string message)
+    private async void ShowToastCoreAsync(string message, bool isWarning)
     {
         CancelPendingToast();
         var cts = new CancellationTokenSource();
@@ -1239,6 +1268,7 @@ public partial class MainWindow : Window
         var suppressMotion = Classes.Contains(MotionPolicy.ReducedMotionClass) || MotionPolicy.ShouldSuppressTransitions();
 
         ToastTextBlock.Text = message;
+        ToastOverlay.Classes.Set("warning", isWarning);
         ToastOverlay.RenderTransform = suppressMotion
             ? null
             : TransformOperations.Parse("translateY(6px)");

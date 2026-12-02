@@ -60,7 +60,10 @@ public sealed class MockUiStateStore : IDisposable
         var persisted = _preferencesStore.Load();
         if (persisted is not null)
         {
-            _settings = persisted.Settings;
+            _settings = persisted.Settings with
+            {
+                ModelOptions = ModelOptionSecurity.SanitizeModelOptions(persisted.Settings.ModelOptions, _catalogService.FindInstalledModel)
+            };
             _sessionOverlayPosition = persisted.SessionOverlayPosition;
             _mainWindowPlacement = persisted.MainWindowPlacement;
             _acknowledgedDisclosureModelIds.UnionWith(persisted.AcknowledgedDisclosureModelIds);
@@ -70,6 +73,7 @@ public sealed class MockUiStateStore : IDisposable
         _settings = EnsureValidSelectedModel(_settings, _catalogService);
 
         _catalogService.CatalogChanged += OnCatalogServiceChanged;
+        _preferencesStore.AutomaticWriteFailed += OnAutomaticPreferencesWriteFailed;
     }
 
     public IModelCatalogService CatalogService => _catalogService;
@@ -144,6 +148,7 @@ public sealed class MockUiStateStore : IDisposable
     public event Action<WindowPlacement>? MainWindowPlacementChanged;
     public event Action<string?>? SelectedHistorySessionChanged;
     public event EventHandler? CatalogChanged;
+    public event Action? PersistenceError;
 
     public ModelCatalogEntry? FindInstalledModel(string? modelId) =>
         string.IsNullOrWhiteSpace(modelId) ? null : _catalogService.FindInstalledModel(modelId);
@@ -278,7 +283,18 @@ public sealed class MockUiStateStore : IDisposable
         return true;
     }
 
-    public void FlushPreferences() => _preferencesStore.Flush();
+    public bool FlushPreferences()
+    {
+        var succeeded = _preferencesStore.Flush();
+        if (!succeeded)
+        {
+            PersistenceError?.Invoke();
+        }
+
+        return succeeded;
+    }
+
+    private void OnAutomaticPreferencesWriteFailed() => PersistenceError?.Invoke();
 
     public bool HasAcknowledgedModelDisclosure(string modelId)
     {
@@ -297,11 +313,15 @@ public sealed class MockUiStateStore : IDisposable
 
         lock (_sync)
         {
-            if (_acknowledgedDisclosureModelIds.Add(model.Id))
+            if (!_acknowledgedDisclosureModelIds.Add(model.Id))
             {
-                SavePreferencesLocked(flush: true);
+                return;
             }
+
+            SavePreferencesLocked();
         }
+
+        FlushPreferences();
     }
 
     public void ClearProviderDisclosureAcknowledgements(string providerId)
@@ -310,28 +330,29 @@ public sealed class MockUiStateStore : IDisposable
         {
             var provider = Providers.FirstOrDefault(candidate =>
                 StringComparer.OrdinalIgnoreCase.Equals(candidate.Id, providerId));
-            if (provider is null)
+            if (provider is null || !ClearProviderDisclosureAcknowledgementsLocked(provider))
             {
                 return;
             }
-
-            var countBefore = _acknowledgedDisclosureModelIds.Count;
-            _acknowledgedDisclosureModelIds.ExceptWith(provider.Models.Select(model => model.Id));
-            if (_acknowledgedDisclosureModelIds.Count != countBefore)
-            {
-                SavePreferencesLocked(flush: true);
-            }
         }
+
+        FlushPreferences();
     }
 
-    private void SavePreferencesLocked(bool flush = false)
+    private bool ClearProviderDisclosureAcknowledgementsLocked(ProviderCatalogEntry provider)
     {
-        _preferencesStore.Save(CreatePersistedStateLocked());
-        if (flush)
+        var countBefore = _acknowledgedDisclosureModelIds.Count;
+        _acknowledgedDisclosureModelIds.ExceptWith(provider.Models.Select(model => model.Id));
+        if (_acknowledgedDisclosureModelIds.Count == countBefore)
         {
-            _preferencesStore.Flush();
+            return false;
         }
+
+        SavePreferencesLocked();
+        return true;
     }
+
+    private void SavePreferencesLocked() => _preferencesStore.Save(CreatePersistedStateLocked());
 
     public bool HasConfiguredCredential(string? providerId)
     {
@@ -393,6 +414,7 @@ public sealed class MockUiStateStore : IDisposable
             ?? throw new ArgumentException("The provider is not in the reviewed mock catalog.", nameof(providerId));
 
         ConfiguredProviderCredential saved;
+        bool acknowledgementChanged;
         lock (_sync)
         {
             var isReplacement = _configuredCredentials.ContainsKey(provider.Id);
@@ -400,10 +422,12 @@ public sealed class MockUiStateStore : IDisposable
             _providerCredentialRevisions[provider.Id] = nextRevision;
             saved = new ConfiguredProviderCredential(provider.Id, provider.DisplayName, nextRevision);
             _configuredCredentials[provider.Id] = saved;
-            if (isReplacement)
-            {
-                ClearProviderDisclosureAcknowledgements(provider.Id);
-            }
+            acknowledgementChanged = isReplacement && ClearProviderDisclosureAcknowledgementsLocked(provider);
+        }
+
+        if (acknowledgementChanged)
+        {
+            FlushPreferences();
         }
 
         CredentialsChanged?.Invoke();
@@ -422,18 +446,25 @@ public sealed class MockUiStateStore : IDisposable
         }
 
         bool removed;
+        var acknowledgementChanged = false;
         lock (_sync)
         {
             removed = _configuredCredentials.Remove(providerId);
             if (removed)
             {
                 _providerCredentialRevisions[providerId] = _providerCredentialRevisions.GetValueOrDefault(providerId) + 1;
-                ClearProviderDisclosureAcknowledgements(providerId);
+                var provider = Providers.FirstOrDefault(candidate => StringComparer.OrdinalIgnoreCase.Equals(candidate.Id, providerId));
+                acknowledgementChanged = provider is not null && ClearProviderDisclosureAcknowledgementsLocked(provider);
             }
         }
 
         if (removed)
         {
+            if (acknowledgementChanged)
+            {
+                FlushPreferences();
+            }
+
             CredentialsChanged?.Invoke();
         }
 
@@ -547,42 +578,14 @@ public sealed class MockUiStateStore : IDisposable
             throw new ArgumentException("Model ID is required.", nameof(modelId));
         }
 
-        if (string.IsNullOrWhiteSpace(key))
-        {
-            throw new ArgumentException("Option key is required.", nameof(key));
-        }
-
-        var trimmedModelId = modelId.Trim();
-        var trimmedKey = key.Trim();
-        ModelOptionSecurity.ThrowIfForbiddenSecretKey(trimmedKey, nameof(key));
-
-        var model = _catalogService.FindInstalledModel(trimmedModelId)
+        var model = _catalogService.FindInstalledModel(modelId.Trim())
             ?? throw new ArgumentException("The model is not in the installed catalog.", nameof(modelId));
 
-        string? normalizedValue = value is null ? null : value.Trim();
-        if (!string.IsNullOrEmpty(normalizedValue) &&
-            model.SettingDefinitions?.FirstOrDefault(item => StringComparer.Ordinal.Equals(item.Key, trimmedKey)) is { } definition)
+        var definition = ModelOptionSecurity.FindDefinition(model, key)
+            ?? throw new ArgumentException("The option must be a declared non-secret setting.", nameof(key));
+        if (!ModelOptionSecurity.TryNormalizeValue(definition, value, out var normalizedValue))
         {
-            if (definition.Kind == ModelSettingKind.Choice &&
-                definition.AllowedValues is { Count: > 0 } allowed &&
-                !allowed.Contains(normalizedValue, StringComparer.Ordinal))
-            {
-                throw new ArgumentException(
-                    $"Value '{normalizedValue}' is not valid for option '{trimmedKey}'.",
-                    nameof(value));
-            }
-
-            if (definition.Kind == ModelSettingKind.Boolean)
-            {
-                if (!bool.TryParse(normalizedValue, out var parsedBool))
-                {
-                    throw new ArgumentException(
-                        $"Option '{trimmedKey}' requires a boolean value ('true' or 'false').",
-                        nameof(value));
-                }
-
-                normalizedValue = parsedBool ? "true" : "false";
-            }
+            throw new ArgumentException("The value does not satisfy the setting definition.", nameof(value));
         }
 
         UpdateIfChanged(settings =>
@@ -591,38 +594,44 @@ public sealed class MockUiStateStore : IDisposable
                 ? new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal)
                 : settings.ModelOptions.ToDictionary(
                     pair => pair.Key,
-                    pair => (IReadOnlyDictionary<string, string>)new Dictionary<string, string>(pair.Value, StringComparer.Ordinal),
+                    pair => pair.Value,
                     StringComparer.Ordinal);
 
-            var existingModelOptions = nextModels.TryGetValue(trimmedModelId, out var currentEntries)
+            var existingModelOptions = nextModels.TryGetValue(model.Id, out var currentEntries)
                 ? new Dictionary<string, string>(currentEntries, StringComparer.Ordinal)
                 : new Dictionary<string, string>(StringComparer.Ordinal);
 
-            if (string.IsNullOrEmpty(normalizedValue))
+            if (normalizedValue is null)
             {
-                if (!existingModelOptions.Remove(trimmedKey))
+                if (!existingModelOptions.Remove(definition.Key))
                 {
                     return settings;
                 }
             }
             else
             {
-                if (existingModelOptions.TryGetValue(trimmedKey, out var existingVal) &&
+                if (existingModelOptions.TryGetValue(definition.Key, out var existingVal) &&
                     StringComparer.Ordinal.Equals(existingVal, normalizedValue))
                 {
                     return settings;
                 }
 
-                existingModelOptions[trimmedKey] = normalizedValue;
+                if ((currentEntries is null && nextModels.Count == ModelOptionSecurity.MaxModelBuckets) ||
+                    (!existingModelOptions.ContainsKey(definition.Key) && existingModelOptions.Count == ModelOptionSecurity.MaxOptionsPerModel))
+                {
+                    throw new InvalidOperationException("The saved model option limit was reached.");
+                }
+
+                existingModelOptions[definition.Key] = normalizedValue;
             }
 
             if (existingModelOptions.Count == 0)
             {
-                nextModels.Remove(trimmedModelId);
+                nextModels.Remove(model.Id);
             }
             else
             {
-                nextModels[trimmedModelId] = new ReadOnlyDictionary<string, string>(existingModelOptions);
+                nextModels[model.Id] = new ReadOnlyDictionary<string, string>(existingModelOptions);
             }
 
             return settings with
@@ -744,6 +753,16 @@ public sealed class MockUiStateStore : IDisposable
 
             _installedModels = updatedInstalledModels;
             var normalized = EnsureValidSelectedModel(_settings, _catalogService);
+            if (normalized.ModelOptions is { } previous)
+            {
+                var sanitized = ModelOptionSecurity.SanitizeModelOptions(previous, _catalogService.FindInstalledModel);
+                if (sanitized is null || sanitized.Count != previous.Count ||
+                    sanitized.Any(pair => !previous.TryGetValue(pair.Key, out var entries) || !entries.SequenceEqual(pair.Value)))
+                {
+                    normalized = normalized with { ModelOptions = sanitized };
+                }
+            }
+
             if (normalized != _settings)
             {
                 updatedSettings = normalized;
@@ -773,6 +792,7 @@ public sealed class MockUiStateStore : IDisposable
         }
 
         _catalogService.CatalogChanged -= OnCatalogServiceChanged;
+        _preferencesStore.AutomaticWriteFailed -= OnAutomaticPreferencesWriteFailed;
     }
 }
 

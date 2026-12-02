@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace DeskMate.Domain.Session;
 
 /// <summary>Asynchronous turn/reasoning activity state reported by a live or turn-based model session.</summary>
@@ -16,7 +18,16 @@ public sealed record ModelSessionStartRequest(
     string? CredentialSecret,
     ExtendedThinkingLevel? ThinkingLevel,
     bool MicrophoneEnabled,
-    IReadOnlyDictionary<string, string> ModelOptions);
+    IReadOnlyDictionary<string, string> ModelOptions)
+{
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("CredentialSecret = ").Append(string.IsNullOrWhiteSpace(CredentialSecret) ? "<empty>" : "[REDACTED]");
+        builder.Append(", ThinkingLevel = ").Append(ThinkingLevel);
+        builder.Append(", MicrophoneEnabled = ").Append(MicrophoneEnabled);
+        return true;
+    }
+}
 
 /// <summary>Provider-neutral event emitted by an <c>IModelSessionClient</c> stream.</summary>
 public abstract record ModelSessionEvent;

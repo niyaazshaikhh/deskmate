@@ -53,6 +53,17 @@ public sealed class ExtensibilityContractsTests
                   "defaultValue": "Puck",
                   "allowedValues": ["Puck", "Charon", "Kore", "Fenrir", "Aoede"],
                   "description": "Prebuilt spoken voice used by Gemini Live audio responses."
+                },
+                {
+                  "key": "maxOutputTokens",
+                  "label": "Output limit",
+                  "kind": "Text"
+                },
+                {
+                  "key": "renderHints",
+                  "label": "Render hints",
+                  "kind": "Boolean",
+                  "defaultValue": "false"
                 }
               ],
               "adapterOptions": {
@@ -130,7 +141,7 @@ public sealed class ExtensibilityContractsTests
         Assert.Equal("models/gemini-3.8-live-extended-thinking", model.ApiModelPath);
         Assert.Equal(ExtendedThinkingLevel.Low, model.DefaultExtendedThinkingLevel);
         Assert.Equal([ExtendedThinkingLevel.Low, ExtendedThinkingLevel.Medium, ExtendedThinkingLevel.High], model.SupportedExtendedThinkingLevels);
-        var voiceSetting = Assert.Single(model.SettingDefinitions!);
+        var voiceSetting = Assert.Single(model.SettingDefinitions!, definition => definition.Key == "voiceName");
         Assert.Equal("voiceName", voiceSetting.Key);
         Assert.Equal(ModelSettingKind.Choice, voiceSetting.Kind);
         Assert.Equal("Puck", voiceSetting.DefaultValue);
@@ -241,6 +252,10 @@ public sealed class ExtensibilityContractsTests
                 Assert.Throws<ArgumentException>(() => store.SetModelOption("gemini-3.8-live-extended-thinking", "apiKey", "bad-secret"));
                 Assert.Throws<ArgumentException>(() => store.SetModelOption("gemini-3.8-live-extended-thinking", "token", "bad-token"));
                 Assert.Throws<ArgumentException>(() => store.SetModelOption("gemini-3.8-live-extended-thinking", "password", "bad-pass"));
+                Assert.Throws<ArgumentException>(() => store.SetModelOption("gemini-3.8-live-extended-thinking", "undeclared", "value"));
+                Assert.Throws<ArgumentException>(() => store.SetModelOption("gemini-3.8-live-extended-thinking", "voiceName", "invalid"));
+                Assert.Throws<ArgumentException>(() => store.SetModelOption("gemini-3.8-live-extended-thinking", "renderHints", "yes"));
+                Assert.Throws<ArgumentException>(() => store.SetModelOption("gemini-3.8-live-extended-thinking", "maxOutputTokens", new string('x', 257)));
 
                 store.SetModelOption("gemini-3.8-live-extended-thinking", "voiceName", "Fenrir");
                 store.SetModelOption("gemini-3.8-live-extended-thinking", "maxOutputTokens", "2048");
@@ -259,16 +274,21 @@ public sealed class ExtensibilityContractsTests
                 Assert.Equal("2048", reloaded.GetModelOptions("gemini-3.8-live-extended-thinking")["maxOutputTokens"]);
             }
 
-            // Inject secret-like keys on disk and confirm load strips them while retaining valid options.
+            // Legacy camelCase options and scalar values use the same schema as UI edits.
             var tampered = JsonSerializer.Deserialize<Dictionary<string, object>>(File.ReadAllText(filePath))!;
-            tampered["modelOptions"] = new Dictionary<string, Dictionary<string, string>>
+            tampered["modelOptions"] = new Dictionary<string, Dictionary<string, object>>
             {
                 ["gemini-3.8-live-extended-thinking"] = new()
                 {
-                    ["voiceName"] = "Kore",
+                    ["voiceName"] = "Invalid choice",
+                    ["renderHints"] = true,
+                    ["maxOutputTokens"] = new string('x', 257),
+                    ["undeclared"] = "injected option",
                     ["apiKey"] = "AIzaShouldBeStripped",
                     ["access_token"] = "BearerShouldBeStripped"
-                }
+                },
+                ["unknown-model"] = new() { ["voiceName"] = "Puck" },
+                ["example-a-guided"] = new() { ["voiceName"] = "Puck" }
             };
             tampered.Remove("ModelOptions");
             File.WriteAllText(filePath, JsonSerializer.Serialize(tampered));
@@ -276,10 +296,33 @@ public sealed class ExtensibilityContractsTests
             using (var strictReload = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero, catalog.FindInstalledModel))
             {
                 var loaded = strictReload.Load()!;
-                var loadedOpts = loaded.Settings.ModelOptions!["gemini-3.8-live-extended-thinking"];
-                Assert.Equal("Kore", loadedOpts["voiceName"]);
-                Assert.False(loadedOpts.ContainsKey("apiKey"));
-                Assert.False(loadedOpts.ContainsKey("access_token"));
+                var bucket = Assert.Single(loaded.Settings.ModelOptions!);
+                Assert.Equal("gemini-3.8-live-extended-thinking", bucket.Key);
+                Assert.Equal(new KeyValuePair<string, string>("renderHints", "true"), Assert.Single(bucket.Value));
+
+                // Direct persistence callers also get validation against installed definitions.
+                strictReload.Save(loaded with
+                {
+                    Settings = loaded.Settings with
+                    {
+                        ModelOptions = new Dictionary<string, IReadOnlyDictionary<string, string>>
+                        {
+                            [bucket.Key] = new Dictionary<string, string>
+                            {
+                                ["voiceName"] = "Kore",
+                                ["renderHints"] = "yes",
+                                ["undeclared"] = "injected option"
+                            },
+                            ["unknown-model"] = new Dictionary<string, string> { ["voiceName"] = "Puck" }
+                        }
+                    }
+                });
+                using var saved = JsonDocument.Parse(File.ReadAllText(filePath));
+                var savedModel = Assert.Single(saved.RootElement.GetProperty("ModelOptions").EnumerateObject());
+                Assert.Equal(bucket.Key, savedModel.Name);
+                var savedSetting = Assert.Single(savedModel.Value.EnumerateObject());
+                Assert.Equal("voiceName", savedSetting.Name);
+                Assert.Equal("Kore", savedSetting.Value.GetString());
             }
 
             // Legacy settings.json without ModelOptions/modelOptions loads cleanly with ModelOptions == null.
@@ -295,6 +338,61 @@ public sealed class ExtensibilityContractsTests
         {
             SafeDeleteDirectory(tempDir);
         }
+    }
+
+    [Fact]
+    public void ModelOptions_HydrationBoundsModelCountOptionCountAndKeyLength()
+    {
+        var filePath = CreateTempSettingsPath(out var directory);
+        try
+        {
+            var oversizedKey = new string('a', 65);
+            var keys = Enumerable.Range(0, 17).Select(index => "option" + index).Prepend(oversizedKey).ToArray();
+            var definitions = keys.Select(key => new ModelSettingDefinition(key, key, ModelSettingKind.Text, "")).ToArray();
+            var models = Enumerable.Range(0, 33).Select(index => MockModelCatalog.Providers[0].Models[0] with
+            {
+                Id = "test-model-" + index,
+                SettingDefinitions = definitions
+            }).ToDictionary(model => model.Id);
+            var options = keys.ToDictionary(key => key, _ => "valid text");
+            File.WriteAllText(filePath, JsonSerializer.Serialize(new
+            {
+                ModelOptions = models.Keys.ToDictionary(modelId => modelId, _ => options)
+            }));
+
+            using var store = new JsonFileUserPreferencesStore(filePath, modelLookup: modelId => models.GetValueOrDefault(modelId));
+            var hydrated = store.Load()!.Settings.ModelOptions!;
+            Assert.Equal(32, hydrated.Count);
+            Assert.All(hydrated.Values, values =>
+            {
+                Assert.Equal(16, values.Count);
+                Assert.DoesNotContain(oversizedKey, values.Keys);
+            });
+        }
+        finally
+        {
+            SafeDeleteDirectory(directory);
+        }
+    }
+
+    [Theory]
+    [InlineData(null, "<empty>")]
+    [InlineData(" \t", "<empty>")]
+    [InlineData("test-credential-should-never-appear", "[REDACTED]")]
+    public void SessionStartRequest_DiagnosticsRedactCredentialAndOmitRawOptions(string? secret, string display)
+    {
+        var provider = MockModelCatalog.Providers[0];
+        var request = new ModelSessionStartRequest(provider, provider.Models[0], secret, null, false,
+            new Dictionary<string, string> { ["voiceName"] = "test-option-should-never-appear" });
+
+        var diagnostic = request.ToString();
+        Assert.Contains($"CredentialSecret = {display}", diagnostic, StringComparison.Ordinal);
+        if (!string.IsNullOrWhiteSpace(secret))
+        {
+            Assert.DoesNotContain(secret, diagnostic, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("test-option-should-never-appear", diagnostic, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -200,12 +200,256 @@ public sealed class UserPreferencesPersistenceTests
                 store.Settings);
             Assert.Null(store.SessionOverlayPosition);
             Assert.Null(store.MainWindowPlacement);
-            Assert.True(File.Exists(filePath + ".corrupt"));
-            Assert.Equal(corruptPayload, File.ReadAllText(filePath + ".corrupt"));
+            var backup = Assert.Single(Directory.GetFiles(tempDir, "settings.*.corrupt"));
+            Assert.Equal(corruptPayload, File.ReadAllText(backup));
         }
         finally
         {
             SafeDeleteDirectory(tempDir);
+        }
+    }
+
+    [Fact]
+    public void Load_RejectsOversizedAndDeepFilesAndKeepsSeparateBackups()
+    {
+        var path = CreateTempSettingsPath(out var directory);
+        const int oversizedLength = 256 * 1024 + 1;
+        try
+        {
+            using (var stream = File.Create(path))
+            {
+                stream.SetLength(oversizedLength);
+            }
+
+            using var preferences = new JsonFileUserPreferencesStore(path);
+            Assert.Null(preferences.Load());
+            var oversizedBackup = Assert.Single(Directory.GetFiles(directory, "settings.*.corrupt"));
+            Assert.Equal(oversizedLength, new FileInfo(oversizedBackup).Length);
+
+            var deepJson = """{"Unknown":""" + new string('[', 17) + "0" + new string(']', 17) + "}";
+            File.WriteAllText(path, deepJson);
+            Assert.Null(preferences.Load());
+            var deepBackup = Assert.Single(Directory.GetFiles(directory, "settings.*.corrupt"), file => file != oversizedBackup);
+            Assert.Matches(@"^settings\.\d{17}\.[a-f0-9]{32}\.corrupt$", Path.GetFileName(deepBackup));
+            Assert.Equal(deepJson, File.ReadAllText(deepBackup));
+
+            File.WriteAllText(path, """{"SelectedModelId":"\uD800"}""");
+            Assert.Null(preferences.Load());
+            Assert.Equal(3, Directory.GetFiles(directory, "settings.*.corrupt").Length);
+        }
+        finally
+        {
+            SafeDeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public async Task ConcurrentStores_UseDistinctTemporaryFilesAndPublishWholeSnapshots()
+    {
+        var path = CreateTempSettingsPath(out var directory);
+        try
+        {
+            File.WriteAllText(path + ".tmp", "unrelated sidecar");
+            var observedFiles = new System.Collections.Concurrent.ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
+            var observedBoth = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var watcher = new FileSystemWatcher(directory, "settings.*.tmp") { NotifyFilter = NotifyFilters.FileName };
+            watcher.Created += (_, e) =>
+            {
+                observedFiles.TryAdd(e.Name!, 0);
+                if (observedFiles.Count >= 2)
+                {
+                    observedBoth.TrySetResult();
+                }
+            };
+            watcher.EnableRaisingEvents = true;
+
+            using var first = new JsonFileUserPreferencesStore(path, TimeSpan.FromHours(1));
+            using var second = new JsonFileUserPreferencesStore(path, TimeSpan.FromHours(1));
+            first.Save(new PersistedUserState { Settings = AppSettings.Defaults with { Theme = AppearanceTheme.Dark } });
+            second.Save(new PersistedUserState { Settings = AppSettings.Defaults with { Theme = AppearanceTheme.Light } });
+
+            var ct = TestContext.Current.CancellationToken;
+            Assert.All(await Task.WhenAll(Task.Run(first.Flush, ct), Task.Run(second.Flush, ct)), result => Assert.True(result));
+            await observedBoth.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+            Assert.Equal(2, observedFiles.Count);
+            Assert.All(observedFiles.Keys, name => Assert.Matches(@"^settings\.[a-f0-9]{32}\.tmp$", name));
+            Assert.Contains(first.Load()!.Settings.Theme, new[] { AppearanceTheme.Dark, AppearanceTheme.Light });
+            Assert.Equal(path + ".tmp", Assert.Single(Directory.GetFiles(directory, "settings.*.tmp")));
+            Assert.Equal("unrelated sidecar", File.ReadAllText(path + ".tmp"));
+        }
+        finally
+        {
+            SafeDeleteDirectory(directory);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReadAndWrite_RefuseReparsePoints(bool linkDirectory)
+    {
+        var path = CreateTempSettingsPath(out var directory);
+        var outside = Directory.CreateDirectory(Path.Combine(directory, "outside")).FullName;
+        var target = Path.Combine(outside, "settings.json");
+        const string original = """{"Theme":"Dark"}""";
+        File.WriteAllText(target, original);
+        var link = linkDirectory ? Path.Combine(directory, "redirect") : path;
+        try
+        {
+            try
+            {
+                if (linkDirectory)
+                {
+                    if (OperatingSystem.IsWindows())
+                    {
+                        CreateWindowsJunction(link, outside);
+                    }
+                    else
+                    {
+                        Directory.CreateSymbolicLink(link, outside);
+                    }
+
+                    path = Path.Combine(link, "settings.json");
+                }
+                else
+                {
+                    File.CreateSymbolicLink(link, target);
+                }
+            }
+            catch (IOException exception) when (OperatingSystem.IsWindows() && (exception.HResult & 0xffff) == 1314)
+            {
+                Assert.Skip("Creating a symbolic link requires Windows Developer Mode or the symbolic-link privilege.");
+            }
+
+            using var preferences = new JsonFileUserPreferencesStore(path, TimeSpan.FromHours(1));
+            Assert.Null(preferences.Load());
+            preferences.Save(new PersistedUserState());
+            Assert.False(preferences.Flush());
+            Assert.Equal(original, File.ReadAllText(target));
+            Assert.True(File.GetAttributes(link).HasFlag(FileAttributes.ReparsePoint));
+            Assert.Equal(target, Assert.Single(Directory.GetFiles(outside)));
+        }
+        finally
+        {
+            if (linkDirectory && Directory.Exists(link))
+            {
+                Directory.Delete(link);
+            }
+            else if (!linkDirectory)
+            {
+                File.Delete(link);
+            }
+
+            SafeDeleteDirectory(directory);
+        }
+    }
+
+    private static void CreateWindowsJunction(string link, string target)
+    {
+        // NTFS junctions exercise the directory reparse-point check without requiring symlink privileges.
+        var command = new System.Diagnostics.ProcessStartInfo(
+            Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+            "/d /v:off /c mklink /j \"%DESKMATE_TEST_LINK%\" \"%DESKMATE_TEST_TARGET%\"")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true
+        };
+        command.Environment["DESKMATE_TEST_LINK"] = link;
+        command.Environment["DESKMATE_TEST_TARGET"] = target;
+        using var process = System.Diagnostics.Process.Start(command)!;
+        Assert.True(process.WaitForExit(5000));
+        Assert.Equal(0, process.ExitCode);
+    }
+
+    [Fact]
+    public void FailedFlush_RetainsLatestAcknowledgementsAndReportsEachCriticalWrite()
+    {
+        var path = CreateTempSettingsPath(out var directory);
+        try
+        {
+            // A file at the parent path simulates an unwritable location without relying on host ACLs.
+            var occupiedDirectory = Path.Combine(directory, "occupied");
+            File.WriteAllText(occupiedDirectory, "sentinel");
+            path = Path.Combine(occupiedDirectory, "settings.json");
+            using var preferences = new JsonFileUserPreferencesStore(path, TimeSpan.FromHours(1));
+            using var state = new MockUiStateStore(preferences);
+            Assert.True(preferences.Flush());
+            var errors = 0;
+            state.PersistenceError += () => errors++;
+
+            state.MarkModelDisclosureAcknowledged("example-a-guided");
+            Assert.True(state.HasAcknowledgedModelDisclosure("example-a-guided"));
+            Assert.Equal(1, errors);
+            Assert.False(preferences.Flush());
+
+            state.ClearProviderDisclosureAcknowledgements("example-provider-a");
+            Assert.False(state.HasAcknowledgedModelDisclosure("example-a-guided"));
+            Assert.Equal(2, errors);
+            Assert.False(preferences.Flush());
+            Assert.Equal("sentinel", File.ReadAllText(occupiedDirectory));
+
+            File.Delete(occupiedDirectory);
+            Assert.True(state.FlushPreferences());
+            Assert.Empty(preferences.Load()!.AcknowledgedDisclosureModelIds);
+            Assert.Equal(2, errors);
+        }
+        finally
+        {
+            SafeDeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void FailedAtomicReplace_KeepsOriginalAndCleansUpOwnedTemporaryFile()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("This case uses Windows file sharing to deny replacement.");
+        }
+
+        var path = CreateTempSettingsPath(out var directory);
+        try
+        {
+            File.WriteAllText(path, """{"Theme":"Dark"}""");
+            using var preferences = new JsonFileUserPreferencesStore(path, TimeSpan.FromHours(1));
+            preferences.Save(new PersistedUserState { Settings = AppSettings.Defaults with { Theme = AppearanceTheme.Light } });
+
+            using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                Assert.False(preferences.Flush());
+                Assert.Empty(Directory.GetFiles(directory, "settings.*.tmp"));
+                Assert.Equal("""{"Theme":"Dark"}""", File.ReadAllText(path));
+            }
+
+            Assert.True(preferences.Flush());
+            Assert.Equal(AppearanceTheme.Light, preferences.Load()!.Settings.Theme);
+        }
+        finally
+        {
+            SafeDeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public async Task FailedAutomaticWrite_ReachesSharedStateErrorEvent()
+    {
+        var path = CreateTempSettingsPath(out var directory);
+        try
+        {
+            Directory.CreateDirectory(path);
+            using var preferences = new JsonFileUserPreferencesStore(path, TimeSpan.FromMilliseconds(10));
+            using var state = new MockUiStateStore(preferences);
+            var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            state.PersistenceError += () => failed.TrySetResult();
+
+            state.SetTheme(AppearanceTheme.Dark);
+            await failed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            Assert.Equal(AppearanceTheme.Dark, state.Settings.Theme);
+        }
+        finally
+        {
+            SafeDeleteDirectory(directory);
         }
     }
 

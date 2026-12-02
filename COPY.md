@@ -136,6 +136,8 @@
 
 Create approved copy for each case in [`DeskMate_Context.md`](DeskMate_Context.md#11-standard-app-expectations). Each error needs a plain-language cause and a useful recovery action. Do not include secrets or private screen contents in copy, logs, or status messages. OS desktop / Windows Action Center push notifications remain out of the MVP (and [`DeskMate_Context.md`](DeskMate_Context.md#11-standard-app-expectations) prohibits OS notification permissions/services); distinct from OS notifications, DeskMate uses lightweight, non-blocking in-window confirmation toasts (`ToastOverlay`, ~2.4s) inside `MainWindow` for user-initiated preference changes (`"Default model updated"`, `"Default capture mode updated"`, `"Shortcut updated to …"`, `"API key saved"`, `"API key removed"`, `"Session icon settings updated"`) and an active-session close guard (`"End active session and exit?"` — `"A session is currently active. Closing DeskMate will end the session."` with **Cancel** / **End session & exit**) when exiting via `Close the application` during an Active or Connecting session.
 
+For a failed preferences write, show **Couldn't save settings. Recent changes may be lost after restart.** in the main window's warning toast. Show it after any open dialog closes or when the main window is next visible. [Persistence behavior](./DEVELOPMENT_GUIDE.md#phase-3-preference-storage-hardening-2026-12-02)
+
 #### Session error catalog
 
 These messages are UI proposals; Phase 3 uses only deterministic mock failures. Safe codes contain no provider payloads, key material, or captured content.

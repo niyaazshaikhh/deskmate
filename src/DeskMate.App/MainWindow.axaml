@@ -128,9 +128,7 @@
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <controls:LucideIcon Width="14"
                                          Height="14"
-                                         VerticalAlignment="Center"
-                                         Foreground="{DynamicResource AccentBrush}"
-                                         IconData="{StaticResource IconCheck}" />
+                                         VerticalAlignment="Center" />
                     <TextBlock x:Name="ToastTextBlock"
                                FontSize="12.5"
                                FontWeight="Medium"
@@ -218,6 +216,14 @@
         </Style>
         <Style Selector="Window.reduced-motion Border#ToastOverlay">
             <Setter Property="Transitions" Value="{x:Null}" />
+        </Style>
+        <Style Selector="Border#ToastOverlay controls|LucideIcon">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="IconData" Value="{StaticResource IconCheck}" />
+        </Style>
+        <Style Selector="Border#ToastOverlay.warning controls|LucideIcon">
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+            <Setter Property="IconData" Value="{StaticResource IconAlertTriangle}" />
         </Style>
         <Style Selector="ContentControl#PageContent views|HomeView">
             <Setter Property="VerticalAlignment" Value="Stretch" />

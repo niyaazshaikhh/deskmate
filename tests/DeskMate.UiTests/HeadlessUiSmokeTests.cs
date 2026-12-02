@@ -34,6 +34,49 @@ namespace DeskMate.UiTests;
 public sealed class HeadlessUiSmokeTests
 {
     [AvaloniaFact]
+    public async Task FailedDisclosureWrite_ShowsNonBlockingWarningAfterTheModalCloses()
+    {
+        var directory = Directory.CreateTempSubdirectory("DeskMatePreferencesUi-").FullName;
+        try
+        {
+            var blockedParent = System.IO.Path.Combine(directory, "occupied");
+            File.WriteAllText(blockedParent, "sentinel");
+            var preferences = new JsonFileUserPreferencesStore(System.IO.Path.Combine(blockedParent, "settings.json"), TimeSpan.FromHours(1));
+            using var services = new AppServices(preferencesStore: preferences, globalHotkeyService: NullGlobalHotkeyService.Instance);
+            var window = new MainWindow(services);
+            try
+            {
+                window.Show();
+                var dialog = new Window();
+                var modal = window.ShowModalDialogAsync<bool>(_ => dialog, suppressedResult: false);
+                var toast = window.FindControl<Border>("ToastOverlay")!;
+                services.SharedState.MarkModelDisclosureAcknowledged("example-a-guided");
+                Dispatcher.UIThread.RunJobs();
+                Assert.False(toast.IsVisible);
+
+                dialog.Close(true);
+                Assert.True(await modal);
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(toast.IsVisible);
+                Assert.Contains("warning", toast.Classes);
+                Assert.Equal("Couldn't save settings. Recent changes may be lost after restart.",
+                    window.FindControl<TextBlock>("ToastTextBlock")!.Text);
+                Assert.True(window.IsEnabled);
+            }
+            finally
+            {
+                window.ActiveModalWindow?.Close();
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
     public void MainWindow_RendersLightAndDarkThemes_WithExpectedBrushes()
     {
         var app = Avalonia.Application.Current ?? throw new InvalidOperationException("Avalonia application is not initialized.");
