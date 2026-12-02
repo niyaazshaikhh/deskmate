@@ -1,38 +1,86 @@
-# Instructions for Coding Agents
+# DeskMate — Agent Engineering Guide
 
-> [Overview](README.md) · [File index](PROJECT_MAP.md) · [Canonical rules](DeskMate_Context.md) · [Active phase](DEVELOPMENT_GUIDE.md)
+> [Overview](./README.md) · [File index](./PROJECT_MAP.md) · [Canonical rules](./DeskMate_Context.md) · [Active phase](./DEVELOPMENT_GUIDE.md) · [Contributing](./CONTRIBUTING.md)
 >
-> **Related docs:** [Architecture](ARCHITECTURE.md) · [Design](DESIGN.md) · [Copy deck](COPY.md) · [API contracts](API.md) · [Draft Terms](TERMS.md) · [Tasks](TODO.md) · [Contributing](CONTRIBUTING.md)
+> **Related docs:** [Architecture](./ARCHITECTURE.md) · [Design](./DESIGN.md) · [Copy deck](./COPY.md) · [API contracts](./API.md) · [Model guide](./MODEL_IMPLEMENTATION_GUIDE.md) · [Security](./SECURITY.md) · [Draft Terms](./TERMS.md) · [Tasks](./TODO.md)
 >
-> **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. `live_desktop.py` remains a user-tested prototype only; its runtime/security/portability are unverified and reuse is not approved.
+> **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core (`Build 26100+` Windows 11 floor).
 
+DeskMate is a Windows-first, BYOK desktop AI workspace built with **C# / .NET 10** and **Avalonia 12**. Every change must preserve clean modularity, flat long-running memory usage, strict cross-app state synchronization, plug-and-play API adaptability, zero redundant code, and synced documentation.
 
-## Read these first
+## 1. Repository & Architecture Map
 
-1. [`DeskMate_Context.md`](DeskMate_Context.md) is the canonical source for product requirements, privacy rules, supplied assets, platform targets, and acceptance criteria. [`TERMS.md`](TERMS.md) contains the draft end-user Terms displayed in installer setup; it is not legally approved for release.
-2. [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md) defines the active phase, progress status, prerequisites, UI lock gate, open decisions, and edit log.
-3. Read the relevant supporting documents (`DESIGN.md`, `COPY.md`, `TERMS.md`, `ARCHITECTURE.md`, `API.md`, and `TODO.md`) for the task at hand.
-4. Use [`PROJECT_MAP.md`](PROJECT_MAP.md) to locate repository files, supplied assets, UI samples, original sketches, fonts, and development references. The map is a navigation index, not a source of product requirements.
+- [`src/DeskMate.Domain/`](./src/DeskMate.Domain/DeskMate.Domain.csproj) — Pure, OS-agnostic domain records, enums, value objects, session state machine (`SessionTransitionRules`, `SessionState`, `SessionFailureCode`), manifest/session contracts (`ProviderManifest`, `ProviderManifestModel`, `ModelSessionEvent`, `ModelInteractionStatus`, `CaptureScopeLock`, `CaptureScopeViolationException`), settings (`AppSettings`), and operational history (`HistoryRecord`, `HistoryCaptureKind`, `HistoryRetention`). **Zero UI, IO, or Win32 dependencies.**
+- [`src/DeskMate.Application/`](./src/DeskMate.Application/DeskMate.Application.csproj) — OS-agnostic ports, orchestrators, validators, and mock implementations (`MockUiStateStore`, `MockSessionCoordinator`, `IUserPreferencesStore`, `JsonFileUserPreferencesStore`, `PersistedUserState`, `IModelCatalogService`, `MockModelCatalogService`, `IModelProtocolAdapter`, `IModelProtocolAdapterRegistry`, `IModelSessionClient`, `ProviderManifestValidator`, `IUpdateCheckService`, `MockUpdateCheckService`, `IGlobalHotkeyService`, `IWindowPickerService`, `MockWindowPickerService`, `ICaptureScopeGuard`, `CaptureScopeGuard`, `NavigationHistory`).
+- [`src/DeskMate.App/`](./src/DeskMate.App/DeskMate.App.csproj) — Avalonia 12 UI, [`AppServices.cs`](./src/DeskMate.App/AppServices.cs) (single zero-DI-framework composition root), Windows P/Invoke implementations ([`WindowsGlobalHotkeyService`](./src/DeskMate.App/Hotkeys/WindowsGlobalHotkeyService.cs), [`WindowsWindowPickerService`](./src/DeskMate.App/Capture/WindowsWindowPickerService.cs), [`NativeWindowsChrome`](./src/DeskMate.App/NativeWindowsChrome.cs)), `Motion/` (`MotionTokens`, `MotionPolicy`, `WindowMotion`), `Controls/` (`LucideIcon`), `Styles/` (`Tokens.axaml`, `Icons.axaml`, `Controls.axaml`), `DesktopUxPolicies`, `DesktopShellActionHandler`, `Views/`.
+- [`tests/DeskMate.UnitTests/`](./tests/DeskMate.UnitTests/DeskMate.UnitTests.csproj) & [`tests/DeskMate.UiTests/`](./tests/DeskMate.UiTests/DeskMate.UiTests.csproj) — Fast, deterministic unit tests and `Avalonia.Headless` UI smoke tests. Never read or write the user's real `%LocalAppData%\DeskMate\`.
 
-## Required working rules
+**Strict boundary rule:** Views and dialogs never instantiate concrete services, never call static mock catalogs directly, and never contain Win32 P/Invoke. Wire new capabilities via a port in `DeskMate.Application` and register once in [`src/DeskMate.App/AppServices.cs`](./src/DeskMate.App/AppServices.cs).
 
-- Work on the current phase only. Do not skip ahead or combine the UI phases with functional integration.
-- Keep the UI mock-only through Phases 1–3. Do not connect provider APIs or device/platform services before the user explicitly approves the UI lock gate.
-- Do not invent product behavior for unresolved decisions. Ask when the active phase depends on an answer; unrelated work may continue.
-- Use the supplied assets under `RESOURCES/` and the font rules in Section 8 of `DeskMate_Context.md`. Do not replace current branding with archived logos.
-- Keep shared application logic platform-independent; use platform adapters for Windows and Ubuntu services.
-- Keep provider-specific protocol, authentication, endpoints, policy interpretation, limits, and error mapping inside reviewed adapters. Use the maintained provider/model catalog for capability and disclosure metadata; do not hard-wire one vendor through shared layers, accept arbitrary endpoint URLs, or expose a catalog-only model without an adapter.
-- Prefer permissive, maintained dependencies where practical. Before adding a dependency or bundled asset, document its exact version/source, license, transitive/native components, Windows architecture support, and required notices; unclear terms require owner/legal review before adoption.
-- Describe privacy/compliance as concrete controls and review evidence, never as an automatic guarantee. Keep provider disclosures, consent, data minimization, secret handling, logging limits, and retention rules explicit; preserve unresolved eligibility/legal questions as blockers.
-- Treat `live_desktop.py` as a user-tested basic prototype only: the user reports basic screen sharing and assistant responses work. Audit it before reusing it; it is not proof of MVP security, completeness, or Linux portability.
-- Keep secrets out of source, logs, screenshots, sample data, and documentation.
-- Update `DEVELOPMENT_GUIDE.md` progress/edit log and relevant canonical documents after meaningful changes. Keep `ROADMAP.md`, `TODO.md`, and `CHANGELOG.md` consistent.
-- In Phase 0, produce the resource inventory and screen/navigation/component/design-token summary in `DESIGN.md`.
-- At every phase boundary, report the phase goal, files changed, visible outcome, blockers, and next authorized phase. Phase 3 also requires an explicit UI-lock completion report with unresolved decisions.
-- Throughout Windows implementation, update the portability checklist in `ARCHITECTURE.md` for every Windows-specific API/dependency, its isolation boundary, and its planned Linux equivalent or risk.
-- Before Linux implementation, complete the Ubuntu Wayland/X11 test matrix, `.deb` toolchain decision, GNOME 46 shortcut approach, and screen-capture path in `ARCHITECTURE.md`.
-- Before publishing any build, record the selected UI framework/runtime and bundled-font licensing/redistribution review, with an artifact-specific SBOM and third-party notices.
-- Treat community provider plug-ins as source modules that implement the reviewed provider contract and ship only in official DeskMate releases after code, security, API-policy, test, and license review. Keep the catalog non-executable; do not load user-installed plug-in packages or unsigned remote catalogs in the MVP. Any later runtime plug-in loading needs a separate approved security design.
-- Do not overwrite existing user work or change `.gitignore` without the owner's direction. The root `.gitignore` excludes standard .NET build output, the full `.vscode/` directory, Visual Studio/Windows local state, `PublishProfiles/`, and local database files; NuGet lock files, source, documentation, and supplied resources remain trackable. Check `git status`, `git check-ignore`, and applicable repository/global excludes before sharing or release. Review publication rights for the prototype and AI-generated references before publishing them.
+## 2. Core Engineering Invariants (Do Not Violate)
 
-If a repo-specific instruction conflicts with the product context, stop and explain the conflict instead of silently changing the product requirement.
+### Single Source of Truth & Cross-App Sync
+- [`MockUiStateStore`](./src/DeskMate.Application/MockUiStateStore.cs) is the single reactive state authority for `AppSettings` (`SelectedModelId`, `ExtendedThinkingLevel`, `CaptureSource`, `FocusSharedWindowOnStart`, `ModelOptions`, theme/close/shortcut/icon settings), `InstalledModels`, `SessionOverlayPosition`, `MainWindowPlacement`, and disclosure acknowledgements (`PersistedUserState.AcknowledgedDisclosureModelIds` queried/mutated via `HasAcknowledgedModelDisclosure`, `MarkModelDisclosureAcknowledged`, `ClearProviderDisclosureAcknowledgements`).
+- **Two-way sync:** Any model install/update/remove (`IModelCatalogService.CatalogChanged`) or default selection change MUST immediately sync `ModelView` (single unified flat `Installed` list — no pre-installed vs. plug-in split), `SettingsView` (`DefaultModelSelector` dropdown), `HomeView`, and `ApiKeySetupDialog`.
+- **Safe fallback:** Removing the active default model must automatically fall back to a valid remaining installed model and persist the change cleanly.
+- **Unified shell actions:** Route `OpenMainWindow`, `StopSession`, and `CloseApplicationCompletely` through [`DesktopShellActionHandler`](./src/DeskMate.App/DesktopShellActionHandler.cs) across `MainWindow`, `HomeView`, `SessionOverlayWindow`, and future tray hooks.
+
+### Plug-and-Play API Extensibility
+- New third-party models must work via **Tier 1 Declarative JSON Manifests** (`ProviderManifest` + `ProviderManifestValidator`) targeting registered `IModelProtocolAdapter` IDs (`openai-compatible`, `anthropic-messages`, `google-gemini-rest`, `gemini-live-bidi`, `ollama-local`, etc.). See [`./MODEL_IMPLEMENTATION_GUIDE.md`](./MODEL_IMPLEMENTATION_GUIDE.md) and [`./API.md`](./API.md).
+- Keep manifest parsing forward-compatible (ignore unknown future JSON properties; validate `minAppVersion`, HTTPS/WSS or `-local` loopback-only endpoints, and valid HTTPS `termsUrl`).
+- Session clients implement `IModelSessionClient` with `ModelInteractionStatus` (`Idle`, `Listening`, `InProgress`, `Speaking`) so both turn-based REST models and asynchronous live audio/video models (e.g., `gemini-3.8-live-extended-thinking`) share one coordinator lifecycle.
+- Non-secret per-model preferences belong in `AppSettings.ModelOptions`, never as bloated hard-coded properties on `AppSettings`.
+
+### Security, Privacy & Persistence Boundaries
+- Local preferences persist atomically to `%LocalAppData%\DeskMate\settings.json` (debounced + flushed on shutdown via [`JsonFileUserPreferencesStore`](./src/DeskMate.Application/UserPreferencesPersistence.cs)).
+- **NEVER** store API keys, tokens, secrets, transcripts, or captured media in `settings.json`, manifests, logs, screenshots, sample data, or `HistoryRecord`. Filter secret-like keys out of `ModelOptions`.
+- **History privacy:** Store `HistoryCaptureKind` (`Window` / `FullScreen`) only — never window titles or process names. Retain records for `90` days via `HistoryRetention`.
+- **Single-window isolation:** While a `Window` session is connecting, active, or interrupted on a transient disconnect, [`ICaptureScopeGuard`](./src/DeskMate.Application/Capture/ICaptureScopeGuard.cs) (`CaptureScopeLock`) locks access strictly to the chosen `(HWND, PID)` and forbids enumerating or capturing other windows, with zero automatic fallback on `CaptureSourceLost`. Phase 4 window capture must use `Windows.Graphics.Capture` (`CreateForWindow`), never `BitBlt` / `CopyFromScreen`.
+- **One-time disclosure:** Show `ProviderDisclosureDialog` strictly once per model (persisted in `PersistedUserState.AcknowledgedDisclosureModelIds`), clearing only when that provider's credential is explicitly edited or removed.
+
+### Desktop UX, Chrome, Motion & Theme Parity
+- **`MainWindow` chrome:** Keep opaque `WindowDecorations="BorderOnly"` + `ExtendClientAreaToDecorationsHint="True"` + [`NativeWindowsChrome`](./src/DeskMate.App/NativeWindowsChrome.cs) (`DwmwaUseImmersiveDarkMode`, `DwmwaWindowCornerPreference` / `DwmwcpRound`, theme `DwmwaBorderColor` hairline, `ApplyTaskbarChromeStyles`, `FitClientToFrame`) so Windows 11 native taskbar bounce and flicker-free minimize/restore work. Never re-add `TransparencyLevelHint="Transparent"` or custom minimize/restore opacity fades on `MainWindow`.
+- **Section switching:** Use a single-presenter `ContentControl#PageContent` with cancellable enter animation (NEVER `TransitioningContentControl` — causes dual-presenter ghosting on Windows).
+- **Motion & flicker guard:** Use [`MotionTokens`](./src/DeskMate.App/Motion/MotionTokens.cs) / [`MotionPolicy`](./src/DeskMate.App/Motion/MotionPolicy.cs) (`SPI_GETCLIENTAREAANIMATION` = `0x1042` reduced-motion instant fallback). Never animate `RenderTransform` on `:pointerover`, never change `BorderThickness` on hover, never animate `Width`/`Height` during resize, and always define baseline `RenderTransform="none"` if animating `:pressed` in [`Styles/Controls.axaml`](./src/DeskMate.App/Styles/Controls.axaml).
+- **Overlay & background shortcuts:** `SessionOverlayWindow` stays unowned, `ShowActivated="False"`, `ShowInTaskbar="False"`, `WS_EX_TOOLWINDOW`. Background global hotkeys open `WindowPickerDialog` / `ProviderDisclosureDialog` standalone (`BackgroundShortcutPolicy`) without waking `MainWindow`, honoring `FocusSharedWindowOnStart` (`PostSelectionFocusPolicy`).
+- **Themes & Release hygiene:** Every control must support Light and Dark via `DynamicResource` (`Tokens.axaml`, `UseLayoutRounding="True"`, responsive `768×432`–`960×540`+). Gate ALL mock preview controls/toggles strictly under `#if DEBUG`. Use in-window `ToastOverlay` only (no Windows OS Action Center toasts).
+
+### Memory & Lifecycle Hygiene (Zero UX Compromise)
+- **NO UI-thread `GC.Collect()` calls.** Keep `.NET` Workstation GC default.
+- Deterministically unsubscribe external events in `OnClosed` (windows/dialogs) and `OnDetachedFromVisualTree` (views).
+- Stop and dispose all timers, `CancellationTokenSource`s, Win32 GDI handles (`HDC`, `HBITMAP`, `HICON`), and Avalonia `Bitmap` / `WriteableBitmap` instances.
+- Reuse cached immutable assets (`DeskMateWindowIcon`, `LucideIcon` `Geometry`). Keep `NavigationHistory` bounded (`64`-entry FIFO) and `HistoryView` virtualized (`VirtualizingStackPanel`).
+
+## 3. Code Quality & Zero-Redundancy Rules
+
+- **Inspect before editing:** Read only the directly relevant files — avoid broad speculative rewrites.
+- **Reuse existing helpers:** Do not duplicate clamping (`WindowSizing`, `ResponsiveWindowSizing`), button/control styles (`Styles/Controls.axaml`), modal/shortcut gating (`SingleModalGate`, `LayeredEscapePolicy`, `WindowShortcutRouter`), motion (`MotionTokens`, `MotionPolicy`, `WindowMotion`), or Win32 interop. Remove dead/superseded code in the same change.
+- **Phase discipline:** Work on the active phase only. Keep UI mock-only through Phases 1–3; do not wire live third-party HTTP/WebSocket calls, OS credential vault, or SQLite until UI-lock approval and Phase 4/5 opening.
+
+## 4. Verification & Documentation Sync
+
+Run before finishing any code change:
+
+```powershell
+dotnet build DeskMate.sln -c Debug
+dotnet build DeskMate.sln -c Release
+dotnet test DeskMate.sln -c Release
+```
+
+- Add or update focused unit/UI tests in `tests/DeskMate.UnitTests/` and `tests/DeskMate.UiTests/` for every behavioral change or bug fix.
+- Update only the affected docs using **relative Markdown links** (`./DESIGN.md`), never `file:///` paths:
+  - Architecture / ports / persistence / memory / progress log -> [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md)
+  - Visual layout / chrome / motion / states -> [`./DESIGN.md`](./DESIGN.md)
+  - UI strings / labels / messages -> [`./COPY.md`](./COPY.md)
+  - Provider registry / manifest contract -> [`./API.md`](./API.md) & [`./MODEL_IMPLEMENTATION_GUIDE.md`](./MODEL_IMPLEMENTATION_GUIDE.md)
+  - Security / isolation / credential boundaries -> [`./SECURITY.md`](./SECURITY.md)
+  - Task status -> [`./TODO.md`](./TODO.md) (and [`./ROADMAP.md`](./ROADMAP.md) / [`./CHANGELOG.md`](./CHANGELOG.md) when applicable)
+- **NEVER** insert internal developer notes or repo links into [`./TERMS.md`](./TERMS.md) (it is bundled into app output for `InstallerWindow`).
+
+## 5. Canonical Product, Asset & Governance Rules
+
+- **Read canonical specs when needed:** [`./DeskMate_Context.md`](./DeskMate_Context.md) owns product requirements, privacy rules, supplied assets, and acceptance criteria; [`./PROJECT_MAP.md`](./PROJECT_MAP.md) indexes files/assets; [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md) owns phase status, open decisions, and UI-lock reporting. Do not invent product behavior for unresolved decisions.
+- **Branding, fonts & prototype boundary:** Use the supplied brand SVGs/icons under `RESOURCES/` and local Inter fonts (`OFL.txt`) per Section 8 of `DeskMate_Context.md` (do not replace current branding with archived logos). Treat [`./live_desktop.py`](./live_desktop.py) as an unverified prototype only; never copy its env-key or transport patterns into `.NET`.
+- **Dependencies, plugins & notices:** Record exact package versions, SPDX licenses, transitive/native dependencies, Windows x64/ARM64 support, and required third-party notices before adopting new packages; record framework/font redistribution review and an artifact SBOM before publishing binaries. Community providers are declarative manifests or reviewed source modules shipped in official releases — never enable unreviewed runtime `.dll` sideloading in MVP.
+- **Portability & Linux readiness:** Update the Windows portability checklist in [`./ARCHITECTURE.md`](./ARCHITECTURE.md#windows-portability-checklist) for every Windows-specific API/dependency and its adapter boundary; complete the Ubuntu Wayland/X11 test matrix, `.deb` toolchain decision, GNOME 46 shortcut path, and screen-capture path before Linux implementation.
+- **Worktree & conflict discipline:** Do not overwrite unrelated user work or modify `.gitignore` without owner direction (check `git status` and `git check-ignore` cleanly). If any task instruction conflicts with canonical product requirements, stop and explain the conflict rather than silently altering requirements.

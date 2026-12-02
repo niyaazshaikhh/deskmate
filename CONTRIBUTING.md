@@ -1,6 +1,6 @@
 # Contributing to DeskMate
 
-> [Overview](./README.md) · [Model guide](./MODEL_IMPLEMENTATION_GUIDE.md) · [Security](./SECURITY.md) · [Development guide](./DEVELOPMENT_GUIDE.md) · [API & registry](./API.md) · [Tasks](./TODO.md)
+> [Overview](./README.md) · [Agent rules](./AGENTS.md) · [Model guide](./MODEL_IMPLEMENTATION_GUIDE.md) · [Security](./SECURITY.md) · [Development guide](./DEVELOPMENT_GUIDE.md) · [API & registry](./API.md) · [Tasks](./TODO.md)
 
 Thank you for helping build **DeskMate** under **Apache-2.0** ([`./LICENSE`](./LICENSE)). The repository is currently at **`v0.1.0` · Phase 3 (mock-only; awaiting UI-lock sign-off)**. Phase 4/5 OS and provider adapters can be prototyped cleanly behind Application ports or discussed ahead of wiring—keep `main` strictly clean of live unreviewed secrets or network calls until UI-lock approval.
 
@@ -22,6 +22,8 @@ dotnet test DeskMate.sln -c Release --no-build
 ---
 
 ## Architecture & Engineering Rules
+
+Automated coding agents contributing to this repository follow [`./AGENTS.md`](./AGENTS.md) and [`.github/copilot-instructions.md`](./.github/copilot-instructions.md).
 
 1. **Clean layer boundaries:** Keep [`DeskMate.Domain`](./src/DeskMate.Domain/DeskMate.Domain.csproj) and [`DeskMate.Application`](./src/DeskMate.Application/DeskMate.Application.csproj) completely OS-agnostic. Place new ports (credentials, history storage, hotkeys, capture) in `DeskMate.Application`, implement platform/provider adapters cleanly, and wire dependencies through [`AppServices`](./src/DeskMate.App/AppServices.cs). Keep shared UI provider-neutral—never accept arbitrary user endpoint URLs or scatter vendor branches across shared layers.
 2. **Zero redundant implementations:** Reuse existing helpers and styles rather than duplicating logic—[`WindowSizing`](./src/DeskMate.App/MainWindow.axaml.cs) / [`ResponsiveWindowSizing`](./src/DeskMate.App/ResponsiveWindowSizing.cs) (`16:9` clamping), [`MotionTokens`](./src/DeskMate.App/Motion/MotionTokens.cs) / [`MotionPolicy`](./src/DeskMate.App/Motion/MotionPolicy.cs) (`70–160ms` reduced-motion-aware transitions), shared [`Tokens.axaml`](./src/DeskMate.App/Styles/Tokens.axaml) / [`Controls.axaml`](./src/DeskMate.App/Styles/Controls.axaml) styles, and [`DesktopShellActionHandler`](./src/DeskMate.App/DesktopShellActionHandler.cs) unified shell actions.
