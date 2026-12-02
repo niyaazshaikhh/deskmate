@@ -45,6 +45,7 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _pageTransitionCts;
     private ResponsiveState _responsiveState;
     private SessionShortcut _lastAppliedHotkey;
+    private Window? _activeModalWindow;
     private bool _isShellInitialized;
     private bool _modalDimTargetVisible;
     private bool _exitConfirmed;
@@ -56,6 +57,7 @@ public partial class MainWindow : Window
     internal MockUiStateStore SharedStateStore => _mockState;
     public AppServices Services => _services;
     public DesktopShellActionHandler ShellActions => _shellActions;
+    public Window? ActiveModalWindow => _activeModalWindow;
 
     public bool IsModalOpen => _modalGate.IsOpen || _modalDimTargetVisible;
 
@@ -210,22 +212,42 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (!IsVisible || WindowState == WindowState.Minimized || !IsActive)
-        {
-            _shellActions.OpenMainWindow();
-        }
-
-        if (IsModalOpen)
+        if (TryBringActiveModalToFront())
         {
             return;
         }
 
-        if (!ReferenceEquals(PageContent.Content, _homeView))
+        var isBackgroundTrigger = BackgroundShortcutPolicy.IsBackgroundTrigger(
+            IsVisible,
+            WindowState == WindowState.Minimized,
+            IsActive);
+
+        if (!isBackgroundTrigger && !ReferenceEquals(PageContent.Content, _homeView))
         {
             NavigateTo("Home");
         }
 
-        _homeView.TriggerSessionShortcut();
+        _homeView.TriggerSessionShortcut(triggeredFromBackground: isBackgroundTrigger);
+    }
+
+    private bool TryBringActiveModalToFront()
+    {
+        if (!IsModalOpen && _activeModalWindow is null)
+        {
+            return false;
+        }
+
+        if (_activeModalWindow is { IsVisible: true } activeModal)
+        {
+            if (activeModal.WindowState == WindowState.Minimized)
+            {
+                activeModal.WindowState = WindowState.Normal;
+            }
+
+            activeModal.Activate();
+        }
+
+        return true;
     }
 
     private void OnGlobalHotkeyRegistrationFailed(object? sender, string errorReason)
@@ -468,9 +490,9 @@ public partial class MainWindow : Window
         if (e.Key == Key.F12)
         {
             e.Handled = true;
-            var result = await RunModalAsync(
-                owner => new InstallerWindow(owner._mockState.Providers).ShowDialog<InstallerWizardResult?>(owner),
-                suppressedResult: (InstallerWizardResult?)null,
+            var result = await ShowModalDialogAsync<InstallerWizardResult?>(
+                owner => new InstallerWindow(owner._mockState.Providers),
+                suppressedResult: null,
                 returnFocusTo: HomeTab);
             if (result == InstallerWizardResult.Finished)
             {
@@ -895,6 +917,18 @@ public partial class MainWindow : Window
         CancelPendingModalDim();
         CancelPendingToast();
         CancelPendingPageTransition();
+        if (_activeModalWindow is { Owner: null } standaloneModal)
+        {
+            _activeModalWindow = null;
+            try
+            {
+                standaloneModal.Close();
+            }
+            catch
+            {
+                // Ignore standalone modal already closing or torn down.
+            }
+        }
 
         Activated -= OnMainWindowActivated;
         Deactivated -= OnMainWindowDeactivated;
@@ -1067,38 +1101,84 @@ public partial class MainWindow : Window
         Func<MainWindow, Window> dialogFactory,
         TResult suppressedResult,
         Control? returnFocusTo = null) =>
-        RunModalAsync(owner => dialogFactory(owner).ShowDialog<TResult>(owner), suppressedResult, returnFocusTo);
+        RunModalCoreAsync(
+            owner =>
+            {
+                var dialog = dialogFactory(owner);
+                owner._activeModalWindow = dialog;
+                return dialog.ShowDialog<TResult>(owner);
+            },
+            suppressedResult,
+            returnFocusTo,
+            useMainWindowChrome: true);
 
     public Task<TDialog?> ShowModalWindowAsync<TDialog>(Func<MainWindow, TDialog> dialogFactory, Control? returnFocusTo = null)
         where TDialog : Window =>
-        RunModalAsync(async owner =>
-        {
-            var dialog = dialogFactory(owner);
-            await dialog.ShowDialog(owner);
-            return dialog;
-        }, suppressedResult: (TDialog?)null, returnFocusTo);
+        RunModalCoreAsync(
+            async owner =>
+            {
+                var dialog = dialogFactory(owner);
+                owner._activeModalWindow = dialog;
+                await dialog.ShowDialog(owner);
+                return dialog;
+            },
+            suppressedResult: (TDialog?)null,
+            returnFocusTo,
+            useMainWindowChrome: true);
 
-    private async Task<TResult> RunModalAsync<TResult>(
+    /// <summary>
+    /// Runs an unowned standalone dialog under the shared <see cref="SingleModalGate"/> without
+    /// activating <see cref="MainWindow"/> or showing its modal backdrop dimmer.
+    /// </summary>
+    public Task<TResult> ShowStandaloneModalDialogAsync<TResult>(
+        Func<Window> dialogFactory,
+        Func<Window, Window?, Task<TResult>> showStandaloneAsync,
+        TResult suppressedResult) =>
+        RunModalCoreAsync(
+            owner =>
+            {
+                var dialog = dialogFactory();
+                owner._activeModalWindow = dialog;
+                return showStandaloneAsync(dialog, owner);
+            },
+            suppressedResult,
+            returnFocusTo: null,
+            useMainWindowChrome: false);
+
+    private async Task<TResult> RunModalCoreAsync<TResult>(
         Func<MainWindow, Task<TResult>> showAsync,
         TResult suppressedResult,
-        Control? returnFocusTo)
+        Control? returnFocusTo,
+        bool useMainWindowChrome)
     {
         if (IsModalOpen || !_modalGate.TryEnter())
         {
             return suppressedResult;
         }
 
-        var fallbackFocus = returnFocusTo ?? FocusedControl();
-        SetModalDimOverlayVisible(true);
+        var fallbackFocus = useMainWindowChrome ? (returnFocusTo ?? FocusedControl()) : null;
+        if (useMainWindowChrome)
+        {
+            SetModalDimOverlayVisible(true);
+        }
+
         try
         {
             return await showAsync(this);
         }
         finally
         {
-            SetModalDimOverlayVisible(false);
+            _activeModalWindow = null;
+            if (useMainWindowChrome)
+            {
+                SetModalDimOverlayVisible(false);
+            }
+
             _modalGate.Exit();
-            RestoreFocusAfterModal(fallbackFocus);
+            if (useMainWindowChrome)
+            {
+                RestoreFocusAfterModal(fallbackFocus);
+            }
         }
     }
 

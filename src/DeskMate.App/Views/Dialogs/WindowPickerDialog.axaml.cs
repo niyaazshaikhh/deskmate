@@ -28,6 +28,9 @@ public partial class WindowPickerDialog : Window
 
     private CancellationTokenSource? _loadCts;
     private OpenWindowCandidate? _selectedCandidate;
+    private OpenWindowCandidate? _standaloneResult;
+    private Window? _standaloneReferenceWindow;
+    private bool _isStandalone;
     private bool _allowClose;
     private bool _isClosing;
     private bool _isClosed;
@@ -49,6 +52,18 @@ public partial class WindowPickerDialog : Window
     /// <summary>Gets the currently selected candidate window in tests or inspection.</summary>
     public OpenWindowCandidate? SelectedCandidate => _selectedCandidate;
 
+    /// <summary>
+    /// Shows the picker as a standalone unowned popup centered in the active monitor's working area
+    /// so background global hotkey sessions do not restore the main window.
+    /// </summary>
+    public Task<OpenWindowCandidate?> ShowStandaloneAsync(Window? referenceWindow = null)
+    {
+        _isStandalone = true;
+        _standaloneReferenceWindow = referenceWindow;
+        _standaloneResult = null;
+        return WindowMotion.ShowStandaloneDialogAsync(this, () => _standaloneResult, referenceWindow);
+    }
+
     private sealed record CardVisualEntry(
         OpenWindowCandidate Candidate,
         Button Button,
@@ -66,6 +81,7 @@ public partial class WindowPickerDialog : Window
         }
 
         _isClosing = true;
+        _standaloneResult = result;
         CancelPendingLoads();
         _ = WindowMotion.CloseDialogWithResultAsync(
             this,
@@ -76,7 +92,15 @@ public partial class WindowPickerDialog : Window
 
     private void OnDialogOpened(object? sender, EventArgs e)
     {
-        ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
+        if (_isStandalone)
+        {
+            ResponsiveWindowSizing.CenterInActiveWorkArea(this, _standaloneReferenceWindow);
+        }
+        else
+        {
+            ResponsiveWindowSizing.FitToActiveWorkArea(this, Owner as Window);
+        }
+
         MotionPolicy.ApplyTo(this);
         UpdateGridColumns(WindowsScrollViewer.Bounds.Width);
         if (Owner is MainWindow mainWindow)

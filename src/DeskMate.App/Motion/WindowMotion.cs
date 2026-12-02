@@ -175,7 +175,7 @@ public static class WindowMotion
         if (effectiveDuration <= TimeSpan.Zero)
         {
             allowNextClose();
-            dialog.Close(result);
+            CommitDialogClose(dialog, result);
             return;
         }
 
@@ -193,6 +193,48 @@ public static class WindowMotion
         finally
         {
             allowNextClose();
+            CommitDialogClose(dialog, result);
+        }
+    }
+
+    /// <summary>
+    /// Displays an unowned dialog standalone above third-party windows (topmost, hidden from taskbar,
+    /// centered inside the active monitor's working area) and resolves when closed via <paramref name="getResult"/>.
+    /// </summary>
+    public static Task<TResult?> ShowStandaloneDialogAsync<TResult>(
+        Window dialog,
+        Func<TResult?> getResult,
+        Window? referenceWindow = null)
+    {
+        ArgumentNullException.ThrowIfNull(dialog);
+        ArgumentNullException.ThrowIfNull(getResult);
+
+        var tcs = new TaskCompletionSource<TResult?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        dialog.Topmost = true;
+        dialog.ShowInTaskbar = false;
+        ResponsiveWindowSizing.CenterInActiveWorkArea(dialog, referenceWindow);
+
+        EventHandler? closedHandler = null;
+        closedHandler = (_, _) =>
+        {
+            dialog.Closed -= closedHandler;
+            tcs.TrySetResult(getResult());
+        };
+        dialog.Closed += closedHandler;
+
+        dialog.Show();
+        dialog.Activate();
+        return tcs.Task;
+    }
+
+    private static void CommitDialogClose<TResult>(Window dialog, TResult result)
+    {
+        if (dialog.Owner is null)
+        {
+            dialog.Close();
+        }
+        else
+        {
             dialog.Close(result);
         }
     }

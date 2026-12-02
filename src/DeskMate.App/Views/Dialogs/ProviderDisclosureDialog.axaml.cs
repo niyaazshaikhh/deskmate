@@ -11,7 +11,11 @@ namespace DeskMate.App.Views.Dialogs;
 
 public partial class ProviderDisclosureDialog : Window
 {
+    private Window? _standaloneReferenceWindow;
+    private bool _isStandalone;
+    private bool _standaloneResult;
     private bool _allowClose;
+    private bool _isClosing;
 
     public ProviderDisclosureDialog()
     {
@@ -29,12 +33,33 @@ public partial class ProviderDisclosureDialog : Window
         MicrophoneText.Text = $"Microphone audio: {(context.MicrophoneEnabled ? "On (mock state)" : "Off")}";
     }
 
-    private void BeginClose(bool result) =>
+    /// <summary>
+    /// Shows provider disclosure as a standalone unowned popup centered in the active monitor's
+    /// working area when triggered from the background session shortcut.
+    /// </summary>
+    public Task<bool> ShowStandaloneAsync(Window? referenceWindow = null)
+    {
+        _isStandalone = true;
+        _standaloneReferenceWindow = referenceWindow;
+        _standaloneResult = false;
+        return WindowMotion.ShowStandaloneDialogAsync(this, () => _standaloneResult, referenceWindow);
+    }
+
+    private void BeginClose(bool result)
+    {
+        if (_isClosing)
+        {
+            return;
+        }
+
+        _isClosing = true;
+        _standaloneResult = result;
         _ = WindowMotion.CloseDialogWithResultAsync(
             this,
             result,
             () => _allowClose = true,
             () => (Owner as MainWindow)?.SetModalDimOverlayVisible(false));
+    }
 
     private void OnTermsLinkClick(object? sender, RoutedEventArgs e) => TermsLinkFeedback.IsVisible = true;
 
@@ -44,7 +69,15 @@ public partial class ProviderDisclosureDialog : Window
 
     private void OnDialogOpened(object? sender, EventArgs e)
     {
-        ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
+        if (_isStandalone)
+        {
+            ResponsiveWindowSizing.CenterInActiveWorkArea(this, _standaloneReferenceWindow);
+        }
+        else
+        {
+            ResponsiveWindowSizing.FitToActiveWorkArea(this, Owner as Window);
+        }
+
         MotionPolicy.ApplyTo(this);
         if (Owner is MainWindow mainWindow)
         {
@@ -73,6 +106,7 @@ public partial class ProviderDisclosureDialog : Window
 
     private void OnDialogClosed(object? sender, EventArgs e)
     {
+        _isClosing = true;
         WindowMotion.CancelInFlight(Content as Visual ?? this);
         Closed -= OnDialogClosed;
         if (Owner is MainWindow mainWindow)

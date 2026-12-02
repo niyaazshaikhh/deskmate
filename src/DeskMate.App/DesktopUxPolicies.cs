@@ -1,5 +1,6 @@
 using Avalonia.Input;
 using Avalonia.Styling;
+using DeskMate.Application.Session;
 using DeskMate.Domain;
 using DeskMate.Domain.Session;
 
@@ -158,4 +159,22 @@ public sealed class SingleModalGate
     }
 
     public void Exit() => IsOpen = false;
+}
+
+/// <summary>
+/// Pure routing policy determining when the global session shortcut runs standalone in the background
+/// versus when DeskMate must restore <see cref="MainWindow"/> for blocking setup steps.
+/// </summary>
+public static class BackgroundShortcutPolicy
+{
+    public static bool IsBackgroundTrigger(bool isVisible, bool isMinimized, bool isActive) =>
+        !isVisible || isMinimized || !isActive;
+
+    public static bool ShouldRestoreMainWindowForPreflight(SessionPreflightOutcome outcome, bool triggeredFromBackground) =>
+        triggeredFromBackground &&
+        outcome is SessionPreflightOutcome.ModelSelectionRequired or SessionPreflightOutcome.ApiSetupRequired;
+
+    public static bool ShouldRestoreMainWindowForSessionState(SessionState state, bool triggeredFromBackground) =>
+        triggeredFromBackground &&
+        state is not (SessionState.SelectingSource or SessionState.Disclosure or SessionState.Connecting or SessionState.Active);
 }

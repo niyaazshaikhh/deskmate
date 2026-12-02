@@ -1240,14 +1240,15 @@ public sealed class HeadlessUiSmokeTests
     }
 
     [AvaloniaFact]
-    public void MainWindow_GlobalHotkey_SuppressesInWindowDoubleFireAndRestoresMinimizedShell()
+    public async Task MainWindow_GlobalHotkey_TriggersStandaloneDialogsInBackground_AndRestoresOnlyForBlockingSetup()
     {
         var fakeHotkey = new FakeGlobalHotkeyService();
         using var services = new AppServices(
             NullUserPreferencesStore.Instance,
             new MockModelCatalogService(TimeSpan.Zero),
             new MockUpdateCheckService(TimeSpan.Zero),
-            fakeHotkey);
+            fakeHotkey,
+            windowPickerService: new MockWindowPickerService());
         services.SharedState.SaveMockProviderCredential("example-provider-a");
         services.SharedState.SelectModelFromModelPage("example-a-guided");
 
@@ -1269,36 +1270,101 @@ public sealed class HeadlessUiSmokeTests
             Assert.Equal(SessionState.Idle, services.SessionCoordinator.State);
             Assert.IsType<SettingsView>(window.FindControl<ContentControl>("PageContent")!.Content);
 
-            // Firing global hotkey while minimized restores MainWindow, navigates Home, and opens preflight.
+            // Firing global hotkey while minimized opens standalone WindowPickerDialog WITHOUT restoring MainWindow.
             window.WindowState = WindowState.Minimized;
             Dispatcher.UIThread.RunJobs();
 
             fakeHotkey.SimulatePressed();
             Dispatcher.UIThread.RunJobs();
 
-            Assert.NotEqual(WindowState.Minimized, window.WindowState);
-            Assert.True(window.IsVisible);
-            Assert.IsType<HomeView>(window.FindControl<ContentControl>("PageContent")!.Content);
+            Assert.Equal(WindowState.Minimized, window.WindowState);
+            Assert.IsType<SettingsView>(window.FindControl<ContentControl>("PageContent")!.Content);
             Assert.Equal(SessionState.SelectingSource, services.SessionCoordinator.State);
+            Assert.Empty(window.OwnedWindows.OfType<WindowPickerDialog>());
+            Assert.False(window.FindControl<Border>("ModalDimOverlay")!.IsVisible);
 
-            var picker = Assert.Single(window.OwnedWindows.OfType<WindowPickerDialog>());
-            PressKey(picker, Key.Escape, RawInputModifiers.None, PhysicalKey.Escape);
+            var standalonePicker = Assert.IsType<WindowPickerDialog>(window.ActiveModalWindow);
+            Assert.Null(standalonePicker.Owner);
+            Assert.True(standalonePicker.Topmost);
+            Assert.False(standalonePicker.ShowInTaskbar);
+            Assert.Equal(WindowStartupLocation.Manual, standalonePicker.WindowStartupLocation);
+
+            // Pressing the global hotkey again reuses SingleModalGate without spawning a duplicate picker or waking MainWindow.
+            fakeHotkey.SimulatePressed();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Same(standalonePicker, window.ActiveModalWindow);
+            Assert.Equal(WindowState.Minimized, window.WindowState);
+
+            // Picking a window opens ProviderDisclosureDialog standalone while MainWindow stays minimized.
+            var firstCard = Assert.IsType<Button>(standalonePicker.FindControl<UniformGrid>("WindowCardsGrid")!.Children[0]);
+            firstCard.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            standalonePicker.FindControl<Button>("ShareWindowButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(SessionState.Disclosure, services.SessionCoordinator.State);
+            Assert.Equal(WindowState.Minimized, window.WindowState);
+            Assert.Empty(window.OwnedWindows.OfType<ProviderDisclosureDialog>());
+            var standaloneDisclosure = Assert.IsType<ProviderDisclosureDialog>(window.ActiveModalWindow);
+            Assert.Null(standaloneDisclosure.Owner);
+            Assert.True(standaloneDisclosure.Topmost);
+            Assert.False(standaloneDisclosure.ShowInTaskbar);
+
+            // Confirming standalone disclosure connects and starts SessionOverlayWindow without restoring MainWindow.
+            var confirmButton = standaloneDisclosure.GetVisualDescendants()
+                .OfType<Button>()
+                .First(button => Equals(button.Content, "Confirm & Start Session"));
+            confirmButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Null(window.ActiveModalWindow);
+            Assert.Equal(SessionState.Connecting, services.SessionCoordinator.State);
+            Assert.Equal(WindowState.Minimized, window.WindowState);
+
+            await Task.Delay(950);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(SessionState.Active, services.SessionCoordinator.State);
+            Assert.True(SessionOverlayWindow.HasActiveSessionOverlay);
+            Assert.Equal(WindowState.Minimized, window.WindowState);
+
+            // Pressing the global shortcut while Active stops the session cleanly.
+            fakeHotkey.SimulatePressed();
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(350);
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(SessionState.Idle, services.SessionCoordinator.State);
 
-            // With FullScreen selected, global hotkey skips WindowPickerDialog and targets Main monitor automatically.
+            // Repeat session with FullScreen skips WindowPickerDialog and connects directly without restoring MainWindow.
             services.SharedState.SetDefaultCaptureSourceFromSettings(CaptureSource.FullScreen);
             Dispatcher.UIThread.RunJobs();
             fakeHotkey.SimulatePressed();
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Empty(window.OwnedWindows.OfType<WindowPickerDialog>());
-            Assert.Equal(SessionState.Disclosure, services.SessionCoordinator.State);
-            Assert.Equal(CaptureSource.FullScreen, services.SessionCoordinator.CurrentDisclosure?.Source);
-            Assert.Null(services.SessionCoordinator.SelectedWindowTarget);
+            Assert.Null(window.ActiveModalWindow);
+            Assert.Equal(WindowState.Minimized, window.WindowState);
+            Assert.Equal(SessionState.Connecting, services.SessionCoordinator.State);
+
+            fakeHotkey.SimulatePressed();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(SessionState.Idle, services.SessionCoordinator.State);
+
+            // Blocking setup errors (missing credential / model) restore MainWindow so user sees full setup UI.
+            services.SharedState.RemoveMockProviderCredential("example-provider-a");
+            Dispatcher.UIThread.RunJobs();
+            fakeHotkey.SimulatePressed();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.NotEqual(WindowState.Minimized, window.WindowState);
+            Assert.True(window.IsVisible);
+            Assert.Single(window.OwnedWindows.OfType<ApiKeySetupDialog>());
         }
         finally
         {
+            if (window.ActiveModalWindow is { IsVisible: true } activeModal)
+            {
+                activeModal.Close();
+            }
+
             window.Close();
             SessionOverlayWindow.CloseAllOpenOverlays();
             Dispatcher.UIThread.RunJobs();

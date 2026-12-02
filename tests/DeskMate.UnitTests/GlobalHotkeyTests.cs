@@ -1,6 +1,9 @@
+using DeskMate.App;
 using DeskMate.App.Hotkeys;
 using DeskMate.Application.Hotkeys;
+using DeskMate.Application.Session;
 using DeskMate.Domain;
+using DeskMate.Domain.Session;
 using Xunit;
 
 namespace DeskMate.UnitTests;
@@ -162,5 +165,38 @@ public sealed class GlobalHotkeyTests
         Assert.Contains("Ctrl + Alt + G", conflictMessage);
         Assert.Contains("already in use", conflictMessage, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Windows error 5", genericMessage);
+    }
+
+    [Theory]
+    [InlineData(true, false, true, false)]
+    [InlineData(false, false, false, true)]
+    [InlineData(true, true, false, true)]
+    [InlineData(true, false, false, true)]
+    [InlineData(false, true, false, true)]
+    public void BackgroundShortcutPolicy_IsBackgroundTrigger_DetectsHiddenMinimizedOrInactive(
+        bool isVisible,
+        bool isMinimized,
+        bool isActive,
+        bool expectedBackground)
+    {
+        Assert.Equal(
+            expectedBackground,
+            BackgroundShortcutPolicy.IsBackgroundTrigger(isVisible, isMinimized, isActive));
+    }
+
+    [Fact]
+    public void BackgroundShortcutPolicy_DoesNotRestoreMainWindowForSessionFlow_RestoresOnlyForBlockingSetup()
+    {
+        Assert.False(BackgroundShortcutPolicy.ShouldRestoreMainWindowForSessionState(SessionState.SelectingSource, triggeredFromBackground: true));
+        Assert.False(BackgroundShortcutPolicy.ShouldRestoreMainWindowForSessionState(SessionState.Disclosure, triggeredFromBackground: true));
+        Assert.False(BackgroundShortcutPolicy.ShouldRestoreMainWindowForSessionState(SessionState.Connecting, triggeredFromBackground: true));
+        Assert.False(BackgroundShortcutPolicy.ShouldRestoreMainWindowForSessionState(SessionState.Active, triggeredFromBackground: true));
+
+        Assert.False(BackgroundShortcutPolicy.ShouldRestoreMainWindowForPreflight(SessionPreflightOutcome.SourceSelectionRequired, triggeredFromBackground: true));
+        Assert.True(BackgroundShortcutPolicy.ShouldRestoreMainWindowForPreflight(SessionPreflightOutcome.ModelSelectionRequired, triggeredFromBackground: true));
+        Assert.True(BackgroundShortcutPolicy.ShouldRestoreMainWindowForPreflight(SessionPreflightOutcome.ApiSetupRequired, triggeredFromBackground: true));
+
+        Assert.False(BackgroundShortcutPolicy.ShouldRestoreMainWindowForPreflight(SessionPreflightOutcome.ModelSelectionRequired, triggeredFromBackground: false));
+        Assert.False(BackgroundShortcutPolicy.ShouldRestoreMainWindowForPreflight(SessionPreflightOutcome.ApiSetupRequired, triggeredFromBackground: false));
     }
 }

@@ -465,7 +465,7 @@ public partial class HomeView : UserControl
         }
     }
 
-    private async void BeginSessionPreflight(bool forceMissingCredential = false)
+    private async void BeginSessionPreflight(bool forceMissingCredential = false, bool triggeredFromBackground = false)
     {
         SetDebugStateSwitcherMessage(null);
         _connectionTimer.Stop();
@@ -482,15 +482,27 @@ public partial class HomeView : UserControl
             MockMicrophoneEnabled,
             DateTimeOffset.UtcNow);
 
+        var restoreForSetup = BackgroundShortcutPolicy.ShouldRestoreMainWindowForPreflight(outcome, triggeredFromBackground);
         switch (outcome)
         {
             case SessionPreflightOutcome.ApiSetupRequired:
                 SetDebugStateSwitcherMessage("Preflight stayed Idle. Open Set up API key; this mock does not connect or store real credentials.");
+                if (restoreForSetup)
+                {
+                    _ownerWindow?.ShellActions.OpenMainWindow();
+                    _navigate("Home");
+                }
+
                 RenderSessionState();
                 await OpenSettingsApiSetupAsync(providerId);
                 return;
             case SessionPreflightOutcome.ModelSelectionRequired:
                 SetDebugStateSwitcherMessage("Preflight stayed Idle. Choose a default model before continuing.");
+                if (restoreForSetup)
+                {
+                    _ownerWindow?.ShellActions.OpenMainWindow();
+                }
+
                 _navigate("Model");
                 break;
         }
@@ -500,7 +512,8 @@ public partial class HomeView : UserControl
             await ResolveAndContinueSourceSelectionAsync(
                 captureSource,
                 MockMicrophoneEnabled,
-                returnFocusTo: StartSessionButton);
+                returnFocusTo: StartSessionButton,
+                standaloneFromBackground: triggeredFromBackground);
             return;
         }
 
@@ -546,43 +559,65 @@ public partial class HomeView : UserControl
     private async Task ResolveAndContinueSourceSelectionAsync(
         CaptureSource source,
         bool microphoneEnabled,
-        Control returnFocusTo)
+        Control returnFocusTo,
+        bool standaloneFromBackground = false)
     {
         if (source == CaptureSource.FullScreen)
         {
-            await ContinueFromSourceSelectionAsync(CaptureSource.FullScreen, microphoneEnabled, windowTarget: null);
+            await ContinueFromSourceSelectionAsync(
+                CaptureSource.FullScreen,
+                microphoneEnabled,
+                windowTarget: null,
+                standaloneFromBackground: standaloneFromBackground);
             return;
         }
 
         RenderSessionState();
-        var selectedWindow = await ShowWindowPickerModalAsync(returnFocusTo);
+        var selectedWindow = await ShowWindowPickerModalAsync(returnFocusTo, standaloneFromBackground);
         if (selectedWindow is null)
         {
             if (_session.State is SessionState.SelectingSource or SessionState.ReselectingSource)
             {
                 _session.CancelSourceSelection();
                 RenderSessionState();
-                if (_session.State == SessionState.Interrupted)
+                if (!standaloneFromBackground)
                 {
-                    FocusFirstRecoveryAction();
-                }
-                else
-                {
-                    returnFocusTo.Focus();
+                    if (_session.State == SessionState.Interrupted)
+                    {
+                        FocusFirstRecoveryAction();
+                    }
+                    else
+                    {
+                        returnFocusTo.Focus();
+                    }
                 }
             }
 
             return;
         }
 
-        await ContinueFromSourceSelectionAsync(CaptureSource.Window, microphoneEnabled, selectedWindow);
+        await ContinueFromSourceSelectionAsync(
+            CaptureSource.Window,
+            microphoneEnabled,
+            selectedWindow,
+            standaloneFromBackground: standaloneFromBackground);
     }
 
-    private async Task<OpenWindowCandidate?> ShowWindowPickerModalAsync(Control returnFocusTo)
+    private async Task<OpenWindowCandidate?> ShowWindowPickerModalAsync(
+        Control returnFocusTo,
+        bool standaloneFromBackground = false)
     {
         var mainWindow = _ownerWindow ?? TopLevel.GetTopLevel(this) as MainWindow;
         if (mainWindow is not null)
         {
+            if (standaloneFromBackground)
+            {
+                return await mainWindow.ShowStandaloneModalDialogAsync<OpenWindowCandidate?>(
+                    () => new WindowPickerDialog(_windowPickerService),
+                    static (dialog, referenceWindow) => ((WindowPickerDialog)dialog).ShowStandaloneAsync(referenceWindow),
+                    suppressedResult: null);
+            }
+
             return await mainWindow.ShowModalDialogAsync<OpenWindowCandidate?>(
                 _ => new WindowPickerDialog(_windowPickerService),
                 suppressedResult: null,
@@ -600,7 +635,8 @@ public partial class HomeView : UserControl
     private async Task ContinueFromSourceSelectionAsync(
         CaptureSource source,
         bool microphoneEnabled,
-        OpenWindowCandidate? windowTarget = null)
+        OpenWindowCandidate? windowTarget = null,
+        bool standaloneFromBackground = false)
     {
         _selectedSource = source;
         var needsFullDisclosure = _session.ChooseSource(source, microphoneEnabled, windowTarget);
@@ -612,10 +648,20 @@ public partial class HomeView : UserControl
             bool confirmed;
             if (mainWindow is not null)
             {
-                confirmed = await mainWindow.ShowModalDialogAsync<bool>(
-                    _ => new ProviderDisclosureDialog(context),
-                    suppressedResult: false,
-                    returnFocusTo: StartSessionButton);
+                if (standaloneFromBackground)
+                {
+                    confirmed = await mainWindow.ShowStandaloneModalDialogAsync<bool>(
+                        () => new ProviderDisclosureDialog(context),
+                        static (dialog, referenceWindow) => ((ProviderDisclosureDialog)dialog).ShowStandaloneAsync(referenceWindow),
+                        suppressedResult: false);
+                }
+                else
+                {
+                    confirmed = await mainWindow.ShowModalDialogAsync<bool>(
+                        _ => new ProviderDisclosureDialog(context),
+                        suppressedResult: false,
+                        returnFocusTo: StartSessionButton);
+                }
             }
             else if (TopLevel.GetTopLevel(this) is Window owner)
             {
@@ -625,7 +671,11 @@ public partial class HomeView : UserControl
             {
                 _session.CancelDisclosure();
                 RenderSessionState();
-                StartSessionButton.Focus();
+                if (!standaloneFromBackground)
+                {
+                    StartSessionButton.Focus();
+                }
+
                 return;
             }
 
@@ -633,25 +683,40 @@ public partial class HomeView : UserControl
             {
                 _session.ConfirmDisclosure();
                 BeginMockConnection();
-                CancelConnectionButton.Focus();
+                if (!standaloneFromBackground)
+                {
+                    CancelConnectionButton.Focus();
+                }
             }
             else
             {
                 _session.CancelDisclosure();
                 RenderSessionState();
-                if (_session.State == SessionState.Interrupted)
+                if (!standaloneFromBackground)
                 {
-                    FocusFirstRecoveryAction();
-                }
-                else
-                {
-                    StartSessionButton.Focus();
+                    if (_session.State == SessionState.Interrupted)
+                    {
+                        FocusFirstRecoveryAction();
+                    }
+                    else
+                    {
+                        StartSessionButton.Focus();
+                    }
                 }
             }
         }
         else if (_session.State == SessionState.Disclosure)
         {
-            CancelInlineDisclosureButton.Focus();
+            if (standaloneFromBackground)
+            {
+                // Repeat session for an already-acknowledged context: connect directly and surface SessionOverlayWindow without waking MainWindow.
+                _session.ConfirmDisclosure();
+                BeginMockConnection();
+            }
+            else
+            {
+                CancelInlineDisclosureButton.Focus();
+            }
         }
     }
 
@@ -704,11 +769,11 @@ public partial class HomeView : UserControl
         RenderSessionState();
     }
 
-    public void TriggerSessionShortcut()
+    public void TriggerSessionShortcut(bool triggeredFromBackground = false)
     {
         if (_session.State == SessionState.Idle)
         {
-            BeginSessionPreflight();
+            BeginSessionPreflight(triggeredFromBackground: triggeredFromBackground);
             return;
         }
 
