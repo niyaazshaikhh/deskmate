@@ -140,29 +140,30 @@ public sealed class MockUiStateStoreTests
         var notifications = 0;
         store.CredentialsChanged += () => notifications++;
 
-        var savedA = store.SaveMockProviderCredential("example-provider-a");
+        Assert.True(store.SaveProviderCredential("example-provider-a", "sample-key", out _));
+        var savedA = Assert.Single(store.ConfiguredCredentials);
         Assert.Equal("Example Provider A", savedA.ProviderDisplayName);
         Assert.Equal(ConfiguredProviderCredential.FixedMaskPlaceholder, savedA.MaskedPlaceholder);
         Assert.Equal("Configured (preview · in-memory only)", savedA.StatusLabel);
         Assert.Equal(1, savedA.Revision);
         Assert.Equal(["example-provider-b"], store.GetUnconfiguredProviders().Select(p => p.Id));
 
-        var savedB = store.SaveMockProviderCredential("example-provider-b");
+        Assert.True(store.SaveProviderCredential("example-provider-b", "sample-key", out _));
         Assert.Equal(2, notifications);
         Assert.Empty(store.GetUnconfiguredProviders());
         Assert.Equal(["example-provider-a", "example-provider-b"], store.ConfiguredCredentials.Select(c => c.ProviderId));
         Assert.Equal(1, store.FindConfiguredCredential("example-provider-a")?.Revision);
-        Assert.Equal(1, savedB.Revision);
+        Assert.Equal(1, store.FindConfiguredCredential("example-provider-b")?.Revision);
     }
 
     [Fact]
     public void RemovingProviderCredential_ClearsOnlyTargetProviderAndAdvancesRevision()
     {
         var store = new MockUiStateStore();
-        store.SaveMockProviderCredential("example-provider-a");
-        store.SaveMockProviderCredential("example-provider-b");
+        Assert.True(store.SaveProviderCredential("example-provider-a", "sample-key", out _));
+        Assert.True(store.SaveProviderCredential("example-provider-b", "sample-key", out _));
 
-        Assert.True(store.RemoveMockProviderCredential("example-provider-a"));
+        Assert.True(store.RemoveProviderCredential("example-provider-a", out _));
         Assert.False(store.HasConfiguredCredential("example-provider-a"));
         Assert.Equal(2, store.GetProviderCredentialRevision("example-provider-a"));
 
@@ -170,16 +171,17 @@ public sealed class MockUiStateStoreTests
         Assert.Equal(1, store.GetProviderCredentialRevision("example-provider-b"));
         Assert.Single(store.ConfiguredCredentials);
 
-        Assert.False(store.RemoveMockProviderCredential("example-provider-a"));
+        Assert.False(store.RemoveProviderCredential("example-provider-a", out _));
         Assert.Equal(2, store.GetProviderCredentialRevision("example-provider-a"));
     }
 
     [Fact]
-    public void SavingUnknownProviderCredential_ThrowsArgumentException()
+    public void SavingUnknownProviderCredential_ReturnsAnError()
     {
         var store = new MockUiStateStore();
 
-        Assert.Throws<ArgumentException>(() => store.SaveMockProviderCredential("unreviewed-custom-endpoint"));
+        Assert.False(store.SaveProviderCredential("unreviewed-custom-endpoint", "sample-key", out var error));
+        Assert.NotNull(error);
     }
 
     [Fact]

@@ -43,7 +43,7 @@
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource PrimaryTextBrush}" />
                     <TextBlock x:Name="DialogSubtitleText"
-                               Text="Manage API keys for reviewed providers. Stored keys are never shown."
+                               Text="Manage locally stored provider keys. Stored keys stay masked."
                                FontSize="12.5"
                                Foreground="{DynamicResource SecondaryTextBrush}"
                                TextWrapping="Wrap" />
@@ -113,7 +113,7 @@
                                            FontWeight="SemiBold"
                                            Foreground="{DynamicResource PrimaryTextBrush}"
                                            HorizontalAlignment="Center" />
-                                <TextBlock Text="Add a key for one of the reviewed providers shipped with DeskMate. Stored keys are masked and never shown again."
+                                <TextBlock Text="Add a key for a provider installed in DeskMate."
                                            FontSize="12.5"
                                            Foreground="{DynamicResource SecondaryTextBrush}"
                                            TextAlignment="Center"
@@ -155,7 +155,7 @@
 
                             <StackPanel x:Name="ConfiguredProvidersList" Spacing="10" />
 
-                            <TextBlock Text="Removing a key clears only DeskMate's local reference and requires fresh session disclosure. Complete key revocation directly in your provider's dashboard."
+                            <TextBlock Text="Remove deletes the local key. To revoke a key, use your provider's dashboard."
                                        FontSize="11.5"
                                        Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
                                        TextWrapping="Wrap" />
@@ -167,7 +167,7 @@
                                         Click="OnAddApiKeyClick"
                                         AutomationProperties.Name="Add API key" />
                                 <TextBlock x:Name="AllProvidersConfiguredHint"
-                                           Text="All reviewed providers have keys configured. Use Edit to replace a key."
+                                           Text="All installed providers have keys configured. Use Edit to replace a key."
                                            FontSize="11.5"
                                            Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
                                            VerticalAlignment="Center"
@@ -190,7 +190,7 @@
                                       HorizontalAlignment="Stretch"
                                       AutomationProperties.Name="Provider" />
                             <TextBlock x:Name="ProviderHelperText"
-                                       Text="Fictional provider examples for this mock. No provider is connected."
+                                       Text="Use a sample key with the example providers."
                                        FontSize="11.5"
                                        Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
                                        TextWrapping="Wrap" />
@@ -209,10 +209,6 @@
                                      MinHeight="42"
                                      PlaceholderText="Enter API key"
                                      AutomationProperties.Name="API key (masked)" />
-                            <TextBlock Text="Use sample text to try the local format check."
-                                       FontSize="11.5"
-                                       Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
-                                       TextWrapping="Wrap" />
                         </StackPanel>
 
                         <Border Background="{DynamicResource MutedSurfaceBrush}"
@@ -228,11 +224,11 @@
                                                      Foreground="{DynamicResource SuccessBrush}"
                                                      VerticalAlignment="Top" />
                                 <StackPanel Grid.Column="1" Spacing="4">
-                                    <TextBlock Text="Preview credential setup"
+                                    <TextBlock Text="Local credential storage"
                                                FontSize="13"
                                                FontWeight="SemiBold"
                                                Foreground="{DynamicResource PrimaryTextBrush}" />
-                                    <TextBlock Text="Only the configured status is kept in memory. The entered key is discarded."
+                                    <TextBlock x:Name="CredentialStorageDescription"
                                                FontSize="12"
                                                Foreground="{DynamicResource SecondaryTextBrush}"
                                                TextWrapping="Wrap" />
@@ -240,7 +236,7 @@
                             </Grid>
                         </Border>
 
-                        <TextBlock Text="This preview makes no provider request and creates no credential store entry."
+                        <TextBlock Text="Saving a key makes no provider request."
                                    FontSize="12"
                                    Foreground="{DynamicResource SecondaryTextBrush}"
                                    TextWrapping="Wrap" />
@@ -281,7 +277,7 @@
                                 Classes="phase-primary dialog-footer-button"
                                 Content="Save"
                                 Click="OnSaveClick"
-                                AutomationProperties.Name="Save preview configuration" />
+                                AutomationProperties.Name="Save API key" />
                     </StackPanel>
                 </Grid>
             </Grid>
@@ -434,9 +430,6 @@
 
         <Style Selector="TextBlock.api-validation-message">
             <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
-        </Style>
-        <Style Selector="TextBlock.api-validation-message.pending">
-            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
         </Style>
     </Window.Styles>
 </Window>

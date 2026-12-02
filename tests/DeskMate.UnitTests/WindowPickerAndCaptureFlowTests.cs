@@ -100,7 +100,7 @@ public sealed class WindowPickerAndCaptureFlowTests
     public void SessionCoordinator_WindowTargetIsLockedIntoDisclosureAndClearedOnCancelOrStop()
     {
         var store = new MockUiStateStore();
-        store.SaveMockProviderCredential("example-provider-a");
+        Assert.True(store.SaveProviderCredential("example-provider-a", "sample-key", out _));
         var coordinator = new MockSessionCoordinator(store);
         var target = new OpenWindowCandidate(0x4242, "Design Spec.md — VS Code", "Code", IsMinimized: false, ProcessId: 4242);
 
@@ -278,7 +278,7 @@ public sealed class WindowPickerAndCaptureFlowTests
     {
         var now = DateTimeOffset.Parse("2026-12-02T10:10:00Z");
         var store = new MockUiStateStore(NullUserPreferencesStore.Instance);
-        store.SaveMockProviderCredential("example-provider-a");
+        Assert.True(store.SaveProviderCredential("example-provider-a", "sample-key", out _));
         store.SelectModelFromModelPage("example-a-guided");
 
         var guard = new CaptureScopeGuard();
@@ -361,7 +361,7 @@ public sealed class WindowPickerAndCaptureFlowTests
     {
         var now = DateTimeOffset.Parse("2026-12-02T10:20:00Z");
         var store = new MockUiStateStore(NullUserPreferencesStore.Instance);
-        store.SaveMockProviderCredential("example-provider-a");
+        Assert.True(store.SaveProviderCredential("example-provider-a", "sample-key", out _));
         store.SelectModelFromModelPage("example-a-guided");
 
         var guard = new CaptureScopeGuard();

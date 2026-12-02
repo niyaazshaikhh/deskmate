@@ -8,7 +8,7 @@
 
 This document records the proposed and evolving design system; it does not imply UI lock or runtime implementation. Product direction is defined in [Section 8 of `DeskMate_Context.md`](./DeskMate_Context.md#8-ui--brand-direction); supplied screen notes are in [`RESOURCES/UI/deskmate_ui_context.md`](./RESOURCES/UI/deskmate_ui_context.md).
 
-> **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
+> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestone 1 complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
 
 ## Current direction
 
@@ -251,7 +251,7 @@ Debug and Release locked builds pass cleanly, and `dotnet test DeskMate.sln -c R
 
 Known pre-UI-lock polish/cleanup items tracked in [`TODO.md`](TODO.md) and [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md#open-decision-queue): `HomeView`'s mock state switcher (`StateSwitcherToggle` / `InitializeMockStateSwitcher`) is not yet `#if DEBUG`-gated; `InstallerWindow.axaml`'s title-bar DeskMate mark uses hardcoded `#000000`/`#FFFFFF` path fills (reducing Dark-mode contrast); `InstallerWindow.axaml` and `TrayMenuPreviewWindow.axaml` rely on the global `App.axaml` `Window` style for `UseLayoutRounding="True"` rather than setting it explicitly; and `https://example.com/` placeholders remain in `AboutView.axaml`, `ProviderDisclosureDialog.axaml`, and `MockSessionCoordinator.cs`.
 
-Copy review found no new user-facing copy/legal approval. `TERMS.md` remains a draft requiring legal review, the owner/contact/governing-law/effective-date fields remain open, and provider eligibility/policy copy remains fictional. The UI-lock gate is still awaiting owner review.
+Copy review found no new user-facing copy/legal approval. `TERMS.md` remains a draft requiring legal review, the owner/contact/governing-law/effective-date fields remain open, and provider eligibility/policy copy remains fictional. The owner subsequently approved the Phase 3 UI lock on 2026-12-02. [Approval](./DEVELOPMENT_GUIDE.md#phase-3--ui-lock-completion-report--approved-2026-12-02)
 
 Review the shell and all screens at 100%, 125%, and 150% display scaling; check minimum-size layout, keyboard traversal, focus visibility, contrast, icon names, and reduced-motion behavior. Compare the six app pages together and all installer step/state samples together to catch spacing, icon, and footer drift. Review both unchecked/accepted consent states, provider-disclosure cancel/confirm paths, **Set up API key**, **Session icon** (`Opacity 10–100%`, `Size 75–150%`, `White`/`Black`), and the overlay's drag bounds, caption-control usability, capture exclusion, and accessible in-app/tray status. Record the user review and explicit UI-lock decision in DEVELOPMENT_GUIDE.md.
 

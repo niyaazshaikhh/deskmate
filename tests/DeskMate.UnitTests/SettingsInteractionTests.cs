@@ -279,11 +279,11 @@ public sealed class SettingsInteractionTests
     }
 
     [Fact]
-    public void MockApiKeyManagerLogic_PreservesExistingAndUnrelatedCredentialsAcrossValidationAndReplacement()
+    public void ApiKeySetupLogic_PreservesExistingAndUnrelatedCredentialsAcrossValidationAndReplacement()
     {
         var store = new DeskMate.Application.MockUiStateStore();
-        var initialA = MockApiKeyManagerLogic.TryValidateAndSave(store, "example-provider-a", "initial.valid_key_A");
-        var initialB = MockApiKeyManagerLogic.TryValidateAndSave(store, "example-provider-b", "initial.valid_key_B");
+        var initialA = ApiKeySetupLogic.TryValidateAndSave(store, "example-provider-a", "initial.valid_key_A");
+        var initialB = ApiKeySetupLogic.TryValidateAndSave(store, "example-provider-b", "initial.valid_key_B");
 
         Assert.True(initialA.Succeeded);
         Assert.True(initialB.Succeeded);
@@ -291,10 +291,10 @@ public sealed class SettingsInteractionTests
         Assert.Equal(1, store.GetProviderCredentialRevision("example-provider-b"));
 
         const string invalidSecretWithControl = "secretValue\n1234";
-        var controlFailure = MockApiKeyManagerLogic.TryValidateAndSave(store, "example-provider-a", invalidSecretWithControl);
+        var controlFailure = ApiKeySetupLogic.TryValidateAndSave(store, "example-provider-a", invalidSecretWithControl);
         const string invalidShortSecret = "bad!secret";
-        var malformedFailure = MockApiKeyManagerLogic.TryValidateAndSave(store, "example-provider-a", invalidShortSecret);
-        var emptyFailure = MockApiKeyManagerLogic.TryValidateAndSave(store, "example-provider-a", "   ");
+        var malformedFailure = ApiKeySetupLogic.TryValidateAndSave(store, "example-provider-a", invalidShortSecret);
+        var emptyFailure = ApiKeySetupLogic.TryValidateAndSave(store, "example-provider-a", "   ");
 
         Assert.False(controlFailure.Succeeded);
         Assert.False(malformedFailure.Succeeded);
@@ -307,7 +307,7 @@ public sealed class SettingsInteractionTests
         Assert.True(store.HasConfiguredCredential("example-provider-b"));
         Assert.Equal(1, store.GetProviderCredentialRevision("example-provider-b"));
 
-        var replacedA = MockApiKeyManagerLogic.TryValidateAndSave(store, "example-provider-a", "replacement.valid_key_123456");
+        var replacedA = ApiKeySetupLogic.TryValidateAndSave(store, "example-provider-a", "replacement.valid_key_123456");
         Assert.True(replacedA.Succeeded);
         Assert.Equal(2, replacedA.SavedCredential?.Revision);
         Assert.Equal(DeskMate.Application.ConfiguredProviderCredential.FixedMaskPlaceholder, replacedA.SavedCredential?.MaskedPlaceholder);

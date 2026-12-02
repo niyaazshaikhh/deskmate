@@ -1,7 +1,9 @@
 using Avalonia.Threading;
+using DeskMate.App.Credentials;
 using DeskMate.Application;
 using DeskMate.Application.Capture;
 using DeskMate.Application.Catalog;
+using DeskMate.Application.Credentials;
 using DeskMate.Application.Hotkeys;
 using DeskMate.Application.Providers;
 using DeskMate.Application.Session;
@@ -40,7 +42,8 @@ public sealed class AppServices : IDisposable
         MockSessionCoordinator? sessionCoordinator = null,
         IWindowPickerService? windowPickerService = null,
         IModelProtocolAdapterRegistry? protocolAdapterRegistry = null,
-        ICaptureScopeGuard? captureScopeGuard = null)
+        ICaptureScopeGuard? captureScopeGuard = null,
+        ICredentialVault? credentialVault = null)
     {
         ModelCatalogService = modelCatalogService ?? new MockModelCatalogService();
         PreferencesStore = preferencesStore ?? new JsonFileUserPreferencesStore(
@@ -53,7 +56,8 @@ public sealed class AppServices : IDisposable
         CaptureScopeGuard = captureScopeGuard ?? sessionCoordinator?.CaptureScopeGuard ?? new CaptureScopeGuard();
         WindowPickerService = windowPickerService ?? CreateDefaultWindowPickerService(CaptureScopeGuard);
         ProtocolAdapterRegistry = protocolAdapterRegistry ?? CreateDefaultProtocolAdapterRegistry();
-        SharedState = sharedState ?? new MockUiStateStore(PreferencesStore, ModelCatalogService);
+        SharedState = sharedState ?? new MockUiStateStore(
+            PreferencesStore, ModelCatalogService, credentialVault ?? CreateDefaultCredentialVault());
         SessionCoordinator = sessionCoordinator ?? new MockSessionCoordinator(SharedState, CaptureScopeGuard);
         _windowWatchdog = new SessionWindowWatchdog(CaptureScopeGuard, WindowPickerService.ValidateWindowIntegrity,
             target => Dispatcher.UIThread.Post(() =>
@@ -80,7 +84,8 @@ public sealed class AppServices : IDisposable
             sharedState,
             windowPickerService: new MockWindowPickerService(scopeGuard: captureScopeGuard),
             protocolAdapterRegistry: CreateDefaultProtocolAdapterRegistry(),
-            captureScopeGuard: captureScopeGuard);
+            captureScopeGuard: captureScopeGuard,
+            credentialVault: new InMemoryCredentialVault());
     }
 
     public void Dispose()
@@ -108,6 +113,9 @@ public sealed class AppServices : IDisposable
         OperatingSystem.IsWindows()
             ? new Capture.WindowsWindowPickerService(captureScopeGuard)
             : new MockWindowPickerService(scopeGuard: captureScopeGuard);
+
+    private static ICredentialVault CreateDefaultCredentialVault() =>
+        OperatingSystem.IsWindows() ? new WindowsCredentialVault() : new InMemoryCredentialVault();
 
     private static IModelProtocolAdapterRegistry CreateDefaultProtocolAdapterRegistry()
     {

@@ -21,6 +21,7 @@ using DeskMate.App.Views.Overlay;
 using DeskMate.Application;
 using DeskMate.Application.Capture;
 using DeskMate.Application.Catalog;
+using DeskMate.Application.Credentials;
 using DeskMate.Application.Hotkeys;
 using DeskMate.Application.Updates;
 using DeskMate.Domain;
@@ -37,7 +38,7 @@ public sealed class HeadlessUiSmokeTests
     public void ApiKeySetupDialog_ShowsPreviewCredentialStatus()
     {
         using var store = new MockUiStateStore();
-        store.SaveMockProviderCredential("example-provider-a");
+        Assert.True(store.SaveProviderCredential("example-provider-a", "sample-key", out _));
         var dialog = new ApiKeySetupDialog(store);
         try
         {
@@ -57,6 +58,43 @@ public sealed class HeadlessUiSmokeTests
     }
 
     [AvaloniaFact]
+    public void ApiKeySetupDialog_SavesTrimmedInputAndClearsDraftWhenSavingAndClosing()
+    {
+        using var store = new MockUiStateStore();
+        var dialog = new ApiKeySetupDialog(store);
+        try
+        {
+            dialog.Show();
+            Dispatcher.UIThread.RunJobs();
+            var input = dialog.FindControl<TextBox>("ApiKeyInput")!;
+            dialog.FindControl<Button>("EmptyAddApiKeyButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            input.Text = "  sample-key  ";
+            dialog.FindControl<Button>("SaveButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+            Assert.True(string.IsNullOrEmpty(input.Text));
+            Assert.True(store.TryGetProviderSecret("example-provider-a", out var saved));
+            Assert.Equal("sample-key", saved);
+
+            var providers = dialog.FindControl<StackPanel>("ConfiguredProvidersList")!;
+            var remove = Assert.Single(providers.GetVisualDescendants().OfType<Button>(), button => Equals(button.Content, "Remove"));
+            remove.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.False(store.HasConfiguredCredential("example-provider-a"));
+            Assert.Empty(providers.Children);
+
+            dialog.FindControl<Button>("EmptyAddApiKeyButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            input.Text = "discarded-draft";
+            dialog.Close();
+            Assert.True(string.IsNullOrEmpty(input.Text));
+            Assert.Empty(store.ConfiguredCredentials);
+        }
+        finally
+        {
+            dialog.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task FailedDisclosureWrite_ShowsNonBlockingWarningAfterTheModalCloses()
     {
         var directory = Directory.CreateTempSubdirectory("DeskMatePreferencesUi-").FullName;
@@ -65,7 +103,8 @@ public sealed class HeadlessUiSmokeTests
             var blockedParent = System.IO.Path.Combine(directory, "occupied");
             File.WriteAllText(blockedParent, "sentinel");
             var preferences = new JsonFileUserPreferencesStore(System.IO.Path.Combine(blockedParent, "settings.json"), TimeSpan.FromHours(1));
-            using var services = new AppServices(preferencesStore: preferences, globalHotkeyService: NullGlobalHotkeyService.Instance);
+            using var services = new AppServices(preferencesStore: preferences,
+                globalHotkeyService: NullGlobalHotkeyService.Instance, credentialVault: new InMemoryCredentialVault());
             var window = new MainWindow(services);
             try
             {
@@ -671,7 +710,7 @@ public sealed class HeadlessUiSmokeTests
     {
         var store = new MockUiStateStore();
         store.SelectModelFromModelPage("example-a-guided");
-        store.SaveMockProviderCredential("example-provider-a");
+        Assert.True(store.SaveProviderCredential("example-provider-a", "sample-key", out _));
 
         var window = new MainWindow(store);
         try
@@ -1408,8 +1447,9 @@ public sealed class HeadlessUiSmokeTests
             new MockModelCatalogService(TimeSpan.Zero),
             new MockUpdateCheckService(TimeSpan.Zero),
             fakeHotkey,
-            windowPickerService: new MockWindowPickerService());
-        services.SharedState.SaveMockProviderCredential("example-provider-a");
+            windowPickerService: new MockWindowPickerService(),
+            credentialVault: new InMemoryCredentialVault());
+        Assert.True(services.SharedState.SaveProviderCredential("example-provider-a", "sample-key", out _));
         services.SharedState.SelectModelFromModelPage("example-a-guided");
 
         var window = new MainWindow(services);
@@ -1509,7 +1549,7 @@ public sealed class HeadlessUiSmokeTests
             Assert.Equal(SessionState.Idle, services.SessionCoordinator.State);
 
             // Blocking setup errors (missing credential / model) restore MainWindow so user sees full setup UI.
-            services.SharedState.RemoveMockProviderCredential("example-provider-a");
+            services.SharedState.RemoveProviderCredential("example-provider-a", out _);
             Dispatcher.UIThread.RunJobs();
             fakeHotkey.SimulatePressed();
             Dispatcher.UIThread.RunJobs();
@@ -1678,8 +1718,9 @@ public sealed class HeadlessUiSmokeTests
             new MockUpdateCheckService(TimeSpan.Zero),
             fakeHotkey,
             windowPickerService: mockPicker,
-            captureScopeGuard: scopeGuard);
-        services.SharedState.SaveMockProviderCredential("example-provider-a");
+            captureScopeGuard: scopeGuard,
+            credentialVault: new InMemoryCredentialVault());
+        Assert.True(services.SharedState.SaveProviderCredential("example-provider-a", "sample-key", out _));
         services.SharedState.SelectModelFromModelPage("example-a-guided");
 
         var window = new MainWindow(services);
@@ -1761,7 +1802,7 @@ public sealed class HeadlessUiSmokeTests
     public void MainWindow_FullScreenStartShowsOwnedDisclosureOnlyOnFirstConfirmation()
     {
         using var services = AppServices.CreateInMemory();
-        services.SharedState.SaveMockProviderCredential("example-provider-a");
+        Assert.True(services.SharedState.SaveProviderCredential("example-provider-a", "sample-key", out _));
         services.SharedState.SelectModelFromModelPage("example-a-guided");
         services.SharedState.SetDefaultCaptureSourceFromSettings(CaptureSource.FullScreen);
         var window = new MainWindow(services);
@@ -1808,7 +1849,7 @@ public sealed class HeadlessUiSmokeTests
     public void MainWindow_StartSession_WithWindowCapture_OpensPickerAndLocksTargetIntoDisclosure()
     {
         using var services = AppServices.CreateInMemory();
-        services.SharedState.SaveMockProviderCredential("example-provider-a");
+        Assert.True(services.SharedState.SaveProviderCredential("example-provider-a", "sample-key", out _));
         services.SharedState.SelectModelFromModelPage("example-a-guided");
         services.SharedState.SetDefaultCaptureSourceFromSettings(CaptureSource.Window);
 
@@ -1878,8 +1919,9 @@ public sealed class HeadlessUiSmokeTests
             new MockUpdateCheckService(TimeSpan.Zero),
             NullGlobalHotkeyService.Instance,
             windowPickerService: pickerService,
-            captureScopeGuard: scopeGuard);
-        services.SharedState.SaveMockProviderCredential("example-provider-a");
+            captureScopeGuard: scopeGuard,
+            credentialVault: new InMemoryCredentialVault());
+        Assert.True(services.SharedState.SaveProviderCredential("example-provider-a", "sample-key", out _));
         services.SharedState.SelectModelFromModelPage("example-a-guided");
         services.SharedState.SetDefaultCaptureSourceFromSettings(CaptureSource.Window);
 

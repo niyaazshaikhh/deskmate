@@ -8,9 +8,13 @@
 
 All notable project changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow the DeskMate rules in [CONTRIBUTING.md](CONTRIBUTING.md#versioning-and-release-workflow), based on [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Project progress and phase approvals are tracked in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md); planned milestones and open actions are tracked in [`ROADMAP.md`](ROADMAP.md) and [`TODO.md`](TODO.md). Historical entries are kept as written for their original dates.
 
-> **Current baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 is closed; no functional integration is authorized before UI lock. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation (the legacy Phase 0 Python prototype has been permanently removed). Historical entries below are retained as recorded.
+> **Current baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestone 1 complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 is closed; no functional integration is authorized before UI lock. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation (the legacy Phase 0 Python prototype has been permanently removed). Historical entries below are retained as recorded.
 
 ## [Unreleased]
+
+### Added
+
+- Phase 4 Milestone 1 uses Windows Credential Manager to save, replace, and remove provider keys. The Phase 3 UI lock was approved on 2026-12-02. [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-1--windows-credential-manager)
 
 ### Removed
 

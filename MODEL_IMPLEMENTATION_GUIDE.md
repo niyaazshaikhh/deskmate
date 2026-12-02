@@ -2,7 +2,7 @@
 
 > [Overview](./README.md) · [Architecture](./ARCHITECTURE.md) · [API & Registry](./API.md) · [Security](./SECURITY.md) · [Development Guide](./DEVELOPMENT_GUIDE.md) · [Contributing](./CONTRIBUTING.md) · [Tasks](./TODO.md)
 
-Phase 3 (`v0.1.0`) provides manifest validation, the mock catalog, a flat `Model > Installed` list, and the synchronized Settings model selector. Live downloads, loading manifests from disk, credential vault storage, and provider transport are **Planned (Phase 4/5)** and require owner UI-lock approval.
+DeskMate provides manifest validation, the mock catalog, a flat `Model > Installed` list, and the synchronized Settings model selector. Phase 4 Milestone 1 adds Windows Credential Manager storage. Live downloads, loading manifests from disk, and provider transport require separate authorization.
 
 ---
 
@@ -261,7 +261,7 @@ Because session orchestration talks strictly to [`IModelProtocolAdapter`](./src/
 
 ## 5. Security, Legal & Privacy Rules (Mandatory Gate)
 
-- The Phase 3 credential preview keeps only non-secret status in memory. **Planned (Phase 4/5).** Store live keys in the Windows OS Credential Store. Keep secrets out of manifests, preferences, artifacts, and logs. [Credentials and diagnostics](./SECURITY.md#credentials-local-data-and-diagnostics)
+- Settings saves local keys through `ICredentialVault`. When authorized, live adapters will retrieve only the credential for their reviewed provider. Keep secrets out of manifests, preferences, artifacts, and logs. [Credentials and diagnostics](./SECURITY.md#credentials-local-data-and-diagnostics)
 - Supply the official `termsUrl` and preserve the provider/model consent boundary. **Planned (Phase 4/5).** Before enabling a provider, review its fixed hosts, billing, data use, human review, age/region limits, and eligibility. Keep model output advisory and exclude execution or application-control tools in the MVP. [Consent and artifact rules](./SECURITY.md#provider-manifests-consent-and-artifacts) · [Provider review](./API.md)
 
 ---

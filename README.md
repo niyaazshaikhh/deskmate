@@ -1,6 +1,6 @@
 # DeskMate
 
-> **Status:** `v0.1.0` · Phase 3 UI preview, awaiting owner review. Live capture, the OS credential vault, provider sessions, and remote downloads are **Planned (Phase 4/5)** after UI-lock approval.
+> **Status:** `v0.1.0` · Phase 3 UI lock approved. Phase 4 is active with Windows Credential Manager storage. Live capture, provider sessions, and remote downloads require separate authorization.
 
 A **privacy-first, provider-neutral BYOK (Bring Your Own Key)** desktop workspace built with **C# / .NET 10 LTS** and **Avalonia 12.2** for guided, visual assistance over your screen.
 
@@ -22,7 +22,7 @@ A **privacy-first, provider-neutral BYOK (Bring Your Own Key)** desktop workspac
 - DeskMate has no telemetry or hidden analytics and saves no transcripts or captured media. Preview History shows operational metadata only and excludes window titles and process names.
 - The first session with a model requires its provider disclosure. DeskMate remembers that choice for the provider/model pair and clears it when that provider’s credential changes.
 - Provider manifests use declarative JSON and reviewed adapters. The MVP excludes unreviewed third-party DLLs.
-- Debug and Release both identify simulated capture, credential setup, and update checks as previews. The simulation sends no provider traffic and stores no API keys.
+- Both Windows builds store API keys in Windows Credential Manager. The installer preview discards key drafts. Capture, sessions, and update checks run in preview mode.
 
 [Current safeguards, planned live controls, and private reporting](./SECURITY.md)
 
@@ -50,10 +50,10 @@ Debug adds developer-only state switchers and shortcuts for the installer (`Ctrl
 deskmate/
 ├── src/
 │   ├── DeskMate.Domain/         OS-agnostic models (Settings, History, Session, MockCatalog, Catalog manifests, Updates)
-│   ├── DeskMate.Application/    Ports (IUpdateCheckService, IModelCatalogService, IModelProtocolAdapterRegistry, IUserPreferencesStore, IGlobalHotkeyService, IWindowPickerService),
+│   ├── DeskMate.Application/    Ports (ICredentialVault, IUpdateCheckService, IModelCatalogService, IModelProtocolAdapterRegistry, IUserPreferencesStore, IGlobalHotkeyService, IWindowPickerService),
 │   │                            ProviderManifestValidator, MockProtocolAdapter, MockUiStateStore (InstalledModels, ModelOptions & fallback), MockSessionCoordinator
 │   └── DeskMate.App/            Avalonia 12.2 UI shell, AppServices composition root, Capture/ (WindowsWindowPickerService),
-│                                Hotkeys/ (WindowsGlobalHotkeyService), 6 primary views, 6 modals (incl. WindowPickerDialog), Motion/, previews
+│                                Credentials/ (WindowsCredentialVault), Hotkeys/ (WindowsGlobalHotkeyService), 6 primary views, 6 modals, Motion/, previews
 ├── tests/
 │   ├── DeskMate.UnitTests/      xUnit v3 + Microsoft Testing Platform suite
 │   └── DeskMate.UiTests/        Avalonia.Headless.XUnit UI smoke & layout tests

@@ -1,6 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\Brand\DeskMateTaskbarIcon.ico</ApplicationIcon>
     <NuGetLockFilePath>packages.$(Configuration).lock.json</NuGetLockFilePath>

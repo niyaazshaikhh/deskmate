@@ -1,11 +1,12 @@
 using System.Collections.ObjectModel;
 using DeskMate.Application.Catalog;
+using DeskMate.Application.Credentials;
 using DeskMate.Domain;
 
 namespace DeskMate.Application;
 
 /// <summary>
-/// Non-secret metadata describing a provider credential configured in mock storage.
+/// Non-secret metadata describing a locally configured provider credential.
 /// Never stores, exposes, or derives from raw API key characters or length.
 /// </summary>
 public sealed record ConfiguredProviderCredential(
@@ -17,6 +18,7 @@ public sealed record ConfiguredProviderCredential(
 {
     public const string FixedMaskPlaceholder = "••••••••";
     public const string DefaultStatusLabel = "Configured (preview · in-memory only)";
+    public const string WindowsStatusLabel = "Configured · Stored in Windows Credential Manager";
 }
 
 /// <summary>Pixel coordinates remembered for the floating session overlay within a mock run.</summary>
@@ -31,7 +33,8 @@ public sealed class MockUiStateStore : IDisposable
     private readonly object _sync = new();
     private readonly IUserPreferencesStore _preferencesStore;
     private readonly IModelCatalogService _catalogService;
-    private readonly Dictionary<string, ConfiguredProviderCredential> _configuredCredentials = new(StringComparer.Ordinal);
+    private readonly ICredentialVault _credentialVault;
+    private readonly HashSet<string> _configuredCredentialKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _providerCredentialRevisions = new(StringComparer.Ordinal);
     private readonly HashSet<string> _acknowledgedDisclosureModelIds = new(StringComparer.OrdinalIgnoreCase);
     private AppSettings _settings = AppSettings.Defaults;
@@ -53,10 +56,18 @@ public sealed class MockUiStateStore : IDisposable
     {
     }
 
-    public MockUiStateStore(IUserPreferencesStore preferencesStore, IModelCatalogService? catalogService)
+    public MockUiStateStore(IUserPreferencesStore preferencesStore, IModelCatalogService? catalogService,
+        ICredentialVault? credentialVault = null)
     {
         _preferencesStore = preferencesStore ?? throw new ArgumentNullException(nameof(preferencesStore));
         _catalogService = catalogService ?? new MockModelCatalogService(TimeSpan.Zero);
+        _credentialVault = credentialVault ?? new InMemoryCredentialVault();
+        foreach (var key in _credentialVault.ListStoredCredentialKeys())
+        {
+            _configuredCredentialKeys.Add(key);
+            _providerCredentialRevisions[key] = 1;
+        }
+
         var persisted = _preferencesStore.Load();
         if (persisted is not null)
         {
@@ -78,6 +89,7 @@ public sealed class MockUiStateStore : IDisposable
     }
 
     public IModelCatalogService CatalogService => _catalogService;
+    public bool UsesOsCredentialVault => _credentialVault.IsOsBacked;
 
     public AppSettings Settings
     {
@@ -132,9 +144,9 @@ public sealed class MockUiStateStore : IDisposable
                 var ordered = new List<ConfiguredProviderCredential>();
                 foreach (var provider in installedProviders)
                 {
-                    if (_configuredCredentials.TryGetValue(provider.Id, out var entry))
+                    if (_configuredCredentialKeys.Contains(provider.Id))
                     {
-                        ordered.Add(entry);
+                        ordered.Add(CreateCredentialMetadataLocked(provider));
                     }
                 }
 
@@ -367,7 +379,7 @@ public sealed class MockUiStateStore : IDisposable
 
         lock (_sync)
         {
-            return _configuredCredentials.ContainsKey(providerId);
+            return _configuredCredentialKeys.Contains(providerId);
         }
     }
 
@@ -380,7 +392,10 @@ public sealed class MockUiStateStore : IDisposable
 
         lock (_sync)
         {
-            return _configuredCredentials.TryGetValue(providerId, out var entry) ? entry : null;
+            var provider = FindCredentialProvider(providerId);
+            return provider is not null && _configuredCredentialKeys.Contains(providerId)
+                ? CreateCredentialMetadataLocked(provider)
+                : null;
         }
     }
 
@@ -403,30 +418,31 @@ public sealed class MockUiStateStore : IDisposable
         lock (_sync)
         {
             return installedProviders
-                .Where(provider => !_configuredCredentials.ContainsKey(provider.Id))
+                .Where(provider => !_configuredCredentialKeys.Contains(provider.Id))
                 .ToArray();
         }
     }
 
-    /// <summary>
-    /// Records non-secret configuration metadata for a reviewed catalog provider after mock format
-    /// checks pass, leaving unrelated providers untouched and advancing only this provider's revision.
-    /// </summary>
-    public ConfiguredProviderCredential SaveMockProviderCredential(string providerId)
+    public bool SaveProviderCredential(string providerId, string secret, out string? errorMessage)
     {
-        var provider = _catalogService.InstalledProviders.FirstOrDefault(item => StringComparer.Ordinal.Equals(item.Id, providerId))
-            ?? throw new ArgumentException("The provider is not in the reviewed mock catalog.", nameof(providerId));
-
-        ConfiguredProviderCredential saved;
         bool acknowledgementChanged;
         lock (_sync)
         {
-            var isReplacement = _configuredCredentials.ContainsKey(provider.Id);
-            var nextRevision = _providerCredentialRevisions.GetValueOrDefault(provider.Id) + 1;
-            _providerCredentialRevisions[provider.Id] = nextRevision;
-            saved = new ConfiguredProviderCredential(provider.Id, provider.DisplayName, nextRevision);
-            _configuredCredentials[provider.Id] = saved;
-            acknowledgementChanged = isReplacement && ClearProviderDisclosureAcknowledgementsLocked(provider);
+            var provider = FindCredentialProvider(providerId);
+            if (provider is null)
+            {
+                errorMessage = "Choose an installed provider before continuing.";
+                return false;
+            }
+
+            if (!_credentialVault.TrySaveSecret(provider.Id, secret, out errorMessage))
+            {
+                return false;
+            }
+
+            _configuredCredentialKeys.Add(provider.Id);
+            _providerCredentialRevisions[provider.Id] = _providerCredentialRevisions.GetValueOrDefault(provider.Id) + 1;
+            acknowledgementChanged = ClearProviderDisclosureAcknowledgementsLocked(provider);
         }
 
         if (acknowledgementChanged)
@@ -435,45 +451,56 @@ public sealed class MockUiStateStore : IDisposable
         }
 
         CredentialsChanged?.Invoke();
-        return saved;
+        return true;
     }
 
-    /// <summary>
-    /// Removes only the specified provider's local mock credential and advances its revision so any
-    /// prior disclosure acknowledgements require re-confirmation on the next session.
-    /// </summary>
-    public bool RemoveMockProviderCredential(string? providerId)
+    public bool RemoveProviderCredential(string providerId, out string? errorMessage)
     {
-        if (string.IsNullOrWhiteSpace(providerId))
-        {
-            return false;
-        }
-
-        bool removed;
-        var acknowledgementChanged = false;
+        bool acknowledgementChanged;
         lock (_sync)
         {
-            removed = _configuredCredentials.Remove(providerId);
-            if (removed)
+            var provider = FindCredentialProvider(providerId);
+            if (provider is null)
             {
-                _providerCredentialRevisions[providerId] = _providerCredentialRevisions.GetValueOrDefault(providerId) + 1;
-                var provider = Providers.FirstOrDefault(candidate => StringComparer.OrdinalIgnoreCase.Equals(candidate.Id, providerId));
-                acknowledgementChanged = provider is not null && ClearProviderDisclosureAcknowledgementsLocked(provider);
+                errorMessage = "Choose an installed provider before continuing.";
+                return false;
             }
+
+            if (!_credentialVault.TryDeleteSecret(provider.Id, out errorMessage) &&
+                (errorMessage is not null || !_configuredCredentialKeys.Contains(provider.Id)))
+            {
+                return false;
+            }
+
+            _configuredCredentialKeys.Remove(provider.Id);
+            _providerCredentialRevisions[provider.Id] = _providerCredentialRevisions.GetValueOrDefault(provider.Id) + 1;
+            acknowledgementChanged = ClearProviderDisclosureAcknowledgementsLocked(provider);
         }
 
-        if (removed)
+        if (acknowledgementChanged)
         {
-            if (acknowledgementChanged)
-            {
-                FlushPreferences();
-            }
-
-            CredentialsChanged?.Invoke();
+            FlushPreferences();
         }
 
-        return removed;
+        CredentialsChanged?.Invoke();
+        return true;
     }
+
+    public bool TryGetProviderSecret(string providerId, out string? secret)
+    {
+        lock (_sync)
+        {
+            secret = null;
+            return FindCredentialProvider(providerId) is not null && _credentialVault.TryGetSecret(providerId, out secret);
+        }
+    }
+
+    private ProviderCatalogEntry? FindCredentialProvider(string providerId) =>
+        Providers.FirstOrDefault(provider => StringComparer.Ordinal.Equals(provider.Id, providerId));
+
+    private ConfiguredProviderCredential CreateCredentialMetadataLocked(ProviderCatalogEntry provider) =>
+        new(provider.Id, provider.DisplayName, _providerCredentialRevisions[provider.Id],
+            StatusLabel: UsesOsCredentialVault ? ConfiguredProviderCredential.WindowsStatusLabel : ConfiguredProviderCredential.DefaultStatusLabel);
 
     public void SelectModelFromModelPage(string modelId, ExtendedThinkingLevel? thinkingLevel = null) =>
         SetDefaultModelFromSettings(modelId, thinkingLevel);

@@ -441,8 +441,7 @@ public partial class HomeView : UserControl
 
     private bool IsCredentialAvailable(string? providerId) =>
         (IsDebugBuild && MockCredentialToggle.IsChecked == true) ||
-        _sharedState.HasConfiguredCredential(providerId) ||
-        MockCredentialAvailability.IsConfigured(providerId);
+        _sharedState.HasConfiguredCredential(providerId);
 
     private void OnSessionCapsuleClick(object? sender, RoutedEventArgs e)
     {
@@ -481,7 +480,7 @@ public partial class HomeView : UserControl
         switch (outcome)
         {
             case SessionPreflightOutcome.ApiSetupRequired:
-                SetDebugStateSwitcherMessage("Preflight stayed Idle. Open Set up API key; this mock does not connect or store real credentials.");
+                SetDebugStateSwitcherMessage("Preflight stayed Idle. Open Set up API key to configure a key for this provider.");
                 if (restoreForSetup)
                 {
                     _ownerWindow?.ShellActions.OpenMainWindow();
@@ -899,7 +898,7 @@ public partial class HomeView : UserControl
         switch (action)
         {
             case "setup-api":
-                SetDebugStateSwitcherMessage("Opened Set up API key. Key setup remains a mock and cannot create a real credential.");
+                SetDebugStateSwitcherMessage("Opened Set up API key. The session preview makes no provider requests.");
                 await OpenSettingsApiSetupAsync(ResolveProviderId(EffectiveSelectedModelId));
                 return;
             case "model":

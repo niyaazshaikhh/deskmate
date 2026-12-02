@@ -108,7 +108,9 @@ public sealed class UserPreferencesPersistenceTests
         {
             File.WriteAllText(path, """{ "SchemaVersion": 1, "Theme": "Dark" }""");
             using var preferences = new JsonFileUserPreferencesStore(path, TimeSpan.FromHours(1));
-            using var initial = new MockUiStateStore(preferences);
+            var vault = new DeskMate.Application.Credentials.InMemoryCredentialVault();
+            using var initial = new MockUiStateStore(preferences, catalogService: null, credentialVault: vault);
+            Assert.True(initial.SaveProviderCredential("example-provider-a", "sample-key", out _));
             var now = DateTimeOffset.UtcNow;
             var coordinator = new MockSessionCoordinator(initial);
             Assert.False(initial.HasAcknowledgedModelDisclosure("example-a-guided"));
@@ -119,12 +121,11 @@ public sealed class UserPreferencesPersistenceTests
             initial.MarkModelDisclosureAcknowledged("EXAMPLE-A-GUIDED");
 
             using var restartedPreferences = new JsonFileUserPreferencesStore(path);
-            using var restarted = new MockUiStateStore(restartedPreferences);
+            using var restarted = new MockUiStateStore(restartedPreferences, catalogService: null, credentialVault: vault);
             Assert.Equal(new[] { "example-provider-a/example-a-guided" }, restartedPreferences.Load()!.AcknowledgedDisclosureModelIds);
             Assert.Equal(AppearanceTheme.Dark, restarted.Settings.Theme);
             Assert.True(restarted.HasAcknowledgedModelDisclosure("EXAMPLE-A-GUIDED"));
 
-            restarted.SaveMockProviderCredential("example-provider-a");
             var restartedCoordinator = new MockSessionCoordinator(restarted);
             _ = restartedCoordinator.BeginPreflight(
                 "example-a-guided", restarted.HasConfiguredCredential("example-provider-a"), CaptureSource.FullScreen, false, now);
@@ -147,23 +148,23 @@ public sealed class UserPreferencesPersistenceTests
         {
             using var preferences = new JsonFileUserPreferencesStore(path, TimeSpan.FromHours(1));
             using var store = new MockUiStateStore(preferences);
-            store.SaveMockProviderCredential("example-provider-a");
-            store.SaveMockProviderCredential("example-provider-b");
+            Assert.True(store.SaveProviderCredential("example-provider-a", "sample-key", out _));
+            Assert.True(store.SaveProviderCredential("example-provider-b", "sample-key", out _));
             store.MarkModelDisclosureAcknowledged("example-a-guided");
             store.MarkModelDisclosureAcknowledged("example-b-guided");
 
-            Assert.False(MockApiKeyManagerLogic.TryValidateAndSave(store, "example-provider-a", "invalid").Succeeded);
+            Assert.False(ApiKeySetupLogic.TryValidateAndSave(store, "example-provider-a", "invalid").Succeeded);
             Assert.True(store.HasAcknowledgedModelDisclosure("example-a-guided"));
 
             if (remove)
             {
-                Assert.True(store.RemoveMockProviderCredential("example-provider-a"));
+                Assert.True(store.RemoveProviderCredential("example-provider-a", out _));
                 Assert.False(store.HasConfiguredCredential("example-provider-a"));
-                store.SaveMockProviderCredential("example-provider-a");
+                Assert.True(store.SaveProviderCredential("example-provider-a", "sample-key", out _));
             }
             else
             {
-                Assert.True(MockApiKeyManagerLogic.TryValidateAndSave(store, "example-provider-a", "mock-replacement").Succeeded);
+                Assert.True(ApiKeySetupLogic.TryValidateAndSave(store, "example-provider-a", "mock-replacement").Succeeded);
             }
 
             Assert.Equal(new[] { "example-provider-b/example-b-guided" }, preferences.Load()!.AcknowledgedDisclosureModelIds);
@@ -225,7 +226,7 @@ public sealed class UserPreferencesPersistenceTests
                 firstStore.SetSessionIconColor(OverlayIconColor.Black);
                 firstStore.SetSessionOverlayPosition(1180, 112);
                 firstStore.SetMainWindowPlacement(180, 96, 1120, 630);
-                firstStore.SaveMockProviderCredential("example-provider-a");
+                Assert.True(firstStore.SaveProviderCredential("example-provider-a", "sample-key", out _));
 
                 firstStore.FlushPreferences();
             }

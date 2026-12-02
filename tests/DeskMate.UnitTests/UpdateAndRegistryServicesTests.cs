@@ -332,7 +332,7 @@ public sealed class UpdateAndRegistryServicesTests
         var catalog = new MockModelCatalogService(TimeSpan.Zero);
         await catalog.InstallProviderAsync("example-provider-c", ct);
         using var store = new MockUiStateStore(catalog);
-        store.SaveMockProviderCredential("example-provider-c");
+        Assert.True(store.SaveProviderCredential("example-provider-c", "sample-key", out _));
 
         var coordinator = new MockSessionCoordinator(store);
         var now = new DateTimeOffset(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);

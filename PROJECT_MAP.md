@@ -4,7 +4,7 @@
 >
 > **Related docs:** [README](./README.md) · [Contributing](./CONTRIBUTING.md) · [Security](./SECURITY.md) · [Development guide](./DEVELOPMENT_GUIDE.md) · [Design](./DESIGN.md) · [Architecture](./ARCHITECTURE.md) · [API contracts](./API.md) · [Tasks](./TODO.md)
 >
-> **Baseline:** `v0.1.0` · Phase 3 — UI states and accessibility (Awaiting user review; mock-only) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
+> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestone 1 complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
 
 This is the navigation index for the current DeskMate working tree. Use it to find source, requirements, UI references, brand assets, and fonts. It records locations and authority; it does not override product decisions or the active phase. The tree below is what exists today; the current Avalonia UI shell and future module layout are described in [`ARCHITECTURE.md`](ARCHITECTURE.md#source-layout-phase-1-scaffold).
 
@@ -62,6 +62,7 @@ deskmate/
 ├── src/
 │   ├── DeskMate.App/                  Avalonia UI shell, styles, icons, and bundled assets
 │   │   ├── Capture/                   Win32 EnumWindows + PrintWindow window discovery/thumbnail & scope-guard adapter (`WindowsWindowPickerService`)
+│   │   ├── Credentials/               Windows Credential Manager adapter (`WindowsCredentialVault.cs`)
 │   │   ├── Hotkeys/                   Win32 RegisterHotKey + WndProc global shortcut service (`WindowsGlobalHotkeyService`)
 │   │   ├── Styles/Controls.axaml      Reusable control/form/card state styles
 │   │   ├── Styles/Icons.axaml         Static Lucide-style shell/UI Geometry resources
@@ -73,11 +74,13 @@ deskmate/
 │   ├── DeskMate.Domain/               Platform-independent domain project (`MockCatalog`, `Catalog/ProviderManifestModels`, `Session/CaptureScopeLock`, `Session/ModelSessionContracts`, `Settings`)
 │   │   └── packages.lock.json         NuGet lock file
 │   ├── DeskMate.Application/          Application layer referencing Domain; mock state, capture (`Capture/`, `ICaptureScopeGuard`), catalog (`Catalog/` + `ProviderManifestValidator`), providers (`Providers/`), updates, hotkeys (`Hotkeys/`), navigation history
+│   │   ├── Credentials/               `ICredentialVault.cs`, `CredentialKeyNormalizer.cs`, and `InMemoryCredentialVault.cs`
 │   │   └── packages.lock.json         NuGet lock file
 │   └── DeskMate.App/Controls/         Shared Avalonia controls
 │       └── LucideIcon.cs              Lucide-style icon binding control
 ├── tests/
 │   └── DeskMate.UnitTests/            xUnit v3 version and pure 16:9 sizing tests
+│       ├── CredentialVaultTests.cs    Vault validation, hydration, persistence and provider isolation
 │       ├── VersionSourceTests.cs       Single-source version binding test
 │       ├── WindowSizingTests.cs        Work-area, DPI, centering, and resize bounds
 │       └── packages.lock.json         NuGet lock file

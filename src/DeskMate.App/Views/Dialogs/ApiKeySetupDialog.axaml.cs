@@ -1,4 +1,3 @@
-using System.Threading;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -17,28 +16,14 @@ namespace DeskMate.App.Views.Dialogs;
 public partial class ApiKeySetupDialog : Window
 {
     private readonly MockUiStateStore _state;
-    private readonly IReadOnlyList<ProviderCatalogEntry>? _overrideProviders;
-    private readonly bool _syncLegacyAvailability;
-    private CancellationTokenSource? _validationCancellation;
     private string? _editingProviderId;
     private string? _pendingOwnerToast;
     private bool _openedDirectlyInAddForm;
     private bool _hasAnyCredentialChange;
-    private bool _isValidating;
     private bool _allowClose;
 
-    private IReadOnlyList<ProviderCatalogEntry> ActiveProviders => _overrideProviders ?? _state.Providers;
-
     public ApiKeySetupDialog()
-        : this(new MockUiStateStore(), null, preferredProviderId: null, startInAddMode: false, syncLegacyAvailability: false)
-    {
-    }
-
-    public ApiKeySetupDialog(
-        IReadOnlyList<ProviderCatalogEntry> providers,
-        string? preferredProviderId = null,
-        bool startInAddMode = false)
-        : this(CreateSeededLegacyStore(providers), providers, preferredProviderId, startInAddMode, syncLegacyAvailability: true)
+        : this(new MockUiStateStore())
     {
     }
 
@@ -46,30 +31,18 @@ public partial class ApiKeySetupDialog : Window
         MockUiStateStore state,
         string? preferredProviderId = null,
         bool startInAddMode = false)
-        : this(state ?? throw new ArgumentNullException(nameof(state)), null, preferredProviderId, startInAddMode, syncLegacyAvailability: true)
     {
-    }
-
-    private ApiKeySetupDialog(
-        MockUiStateStore state,
-        IReadOnlyList<ProviderCatalogEntry>? overrideProviders,
-        string? preferredProviderId,
-        bool startInAddMode,
-        bool syncLegacyAvailability)
-    {
-        _state = state;
-        _overrideProviders = overrideProviders;
-        _syncLegacyAvailability = syncLegacyAvailability;
+        _state = state ?? throw new ArgumentNullException(nameof(state));
 
         InitializeComponent();
+        CredentialStorageDescription.Text = _state.UsesOsCredentialVault
+            ? "Windows Credential Manager stores the key for your Windows account."
+            : "This preview keeps the key in memory until DeskMate closes.";
         DeskMateWindowIcon.Apply(this);
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
         ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
         ApiKeyInput.KeyDown += OnApiKeyInputKeyDown;
-        if (_overrideProviders is null)
-        {
-            _state.CatalogChanged += OnCatalogChanged;
-        }
+        _state.CatalogChanged += OnCatalogChanged;
 
         if (startInAddMode)
         {
@@ -106,34 +79,19 @@ public partial class ApiKeySetupDialog : Window
         {
             var currentId = (ProviderSelector.SelectedItem as ComboBoxItem)?.Tag as string;
             var unconfigured = _state.GetUnconfiguredProviders();
-            var options = unconfigured.Count > 0 ? unconfigured : ActiveProviders;
+            var options = unconfigured.Count > 0 ? unconfigured : _state.Providers;
             PopulateProviderSelector(options, currentId);
         }
     }
 
-    private static MockUiStateStore CreateSeededLegacyStore(IReadOnlyList<ProviderCatalogEntry> providers)
-    {
-        var store = new MockUiStateStore();
-        foreach (var provider in providers)
-        {
-            if (MockCredentialAvailability.IsConfigured(provider.Id))
-            {
-                store.SaveMockProviderCredential(provider.Id);
-            }
-        }
-
-        return store;
-    }
-
     private void ShowListView(string? feedbackMessage = null, bool isSuccessFeedback = true)
     {
-        CancelPendingValidation();
         ApiKeyInput.Clear();
         SaveFeedback.IsVisible = false;
         _editingProviderId = null;
 
         DialogTitleText.Text = "Set up API key";
-        DialogSubtitleText.Text = "Manage API keys for reviewed providers. Stored keys are never shown.";
+        DialogSubtitleText.Text = "Manage locally stored provider keys. Stored keys stay masked.";
 
         FormViewPanel.IsVisible = false;
         FormFooterPanel.IsVisible = false;
@@ -165,7 +123,7 @@ public partial class ApiKeySetupDialog : Window
         EmptyStatePanel.IsVisible = !hasConfigured;
         ConfiguredKeysPanel.IsVisible = hasConfigured;
 
-        ConfiguredCountText.Text = $"{configured.Count} of {ActiveProviders.Count} configured";
+        ConfiguredCountText.Text = $"{configured.Count} of {_state.Providers.Count} configured";
 
         foreach (var entry in configured)
         {
@@ -256,7 +214,7 @@ public partial class ApiKeySetupDialog : Window
             Height = 32,
             CornerRadius = new CornerRadius(16)
         };
-        AutomationProperties.SetName(removeButton, $"Remove preview configuration for {credential.ProviderDisplayName}");
+        AutomationProperties.SetName(removeButton, $"Remove API key for {credential.ProviderDisplayName}");
         removeButton.Click += (_, _) => HandleRemoveProvider(credential.ProviderId, credential.ProviderDisplayName);
 
         var actionButtons = new StackPanel
@@ -282,18 +240,17 @@ public partial class ApiKeySetupDialog : Window
 
     private void ShowAddForm(string? preferredProviderId = null)
     {
-        CancelPendingValidation();
         ApiKeyInput.Clear();
         SaveFeedback.IsVisible = false;
         _editingProviderId = null;
 
         DialogTitleText.Text = "Set up API key";
-        DialogSubtitleText.Text = "Choose a reviewed provider and enter its key.";
+        DialogSubtitleText.Text = "Choose a provider and enter a key.";
         ApiKeyFieldLabel.Text = "API key";
-        ProviderHelperText.Text = "Select a reviewed provider shipped with DeskMate. Fictional examples for this mock; no provider is connected.";
+        ProviderHelperText.Text = "Use a sample key with the example providers.";
 
         var unconfigured = _state.GetUnconfiguredProviders();
-        var options = unconfigured.Count > 0 ? unconfigured : ActiveProviders;
+        var options = unconfigured.Count > 0 ? unconfigured : _state.Providers;
         PopulateProviderSelector(options, preferredProviderId);
         ProviderSelector.IsEnabled = true;
 
@@ -307,13 +264,12 @@ public partial class ApiKeySetupDialog : Window
 
     private void ShowEditForm(string providerId)
     {
-        var provider = ActiveProviders.FirstOrDefault(item => StringComparer.Ordinal.Equals(item.Id, providerId));
+        var provider = _state.Providers.FirstOrDefault(item => StringComparer.Ordinal.Equals(item.Id, providerId));
         if (provider is null)
         {
             return;
         }
 
-        CancelPendingValidation();
         ApiKeyInput.Clear();
         SaveFeedback.IsVisible = false;
         _editingProviderId = provider.Id;
@@ -361,34 +317,18 @@ public partial class ApiKeySetupDialog : Window
 
     private void HandleRemoveProvider(string providerId, string providerDisplayName)
     {
-        if (!_state.RemoveMockProviderCredential(providerId))
+        if (!_state.RemoveProviderCredential(providerId, out var errorMessage))
         {
+            ShowListView(errorMessage ?? "The key is already absent.", isSuccessFeedback: false);
+            FocusPrimaryListControl();
             return;
         }
 
         _hasAnyCredentialChange = true;
-        _pendingOwnerToast = "API key preview removed";
-        if (_syncLegacyAvailability)
-        {
-            MockCredentialAvailability.MarkRemoved(providerId);
-        }
+        _pendingOwnerToast = "API key removed";
 
-        ShowListView(
-            $"Removed the preview configuration for {providerDisplayName}.",
-            isSuccessFeedback: false);
-
-        if (EmptyStatePanel.IsVisible)
-        {
-            EmptyAddApiKeyButton.Focus();
-        }
-        else if (AddApiKeyButton.IsEnabled)
-        {
-            AddApiKeyButton.Focus();
-        }
-        else
-        {
-            DoneButton.Focus();
-        }
+        ShowListView($"Removed the key for {providerDisplayName}.");
+        FocusPrimaryListControl();
     }
 
     private void OnAddApiKeyClick(object? sender, RoutedEventArgs e)
@@ -404,11 +344,11 @@ public partial class ApiKeySetupDialog : Window
         FocusPrimaryListControl();
     }
 
-    private async void OnSaveClick(object? sender, RoutedEventArgs e) => await SaveFormAsync();
+    private void OnSaveClick(object? sender, RoutedEventArgs e) => SaveForm();
 
-    private async Task SaveFormAsync()
+    private void SaveForm()
     {
-        if (_isValidating)
+        if (!SaveButton.IsEnabled || !FormViewPanel.IsVisible)
         {
             return;
         }
@@ -420,39 +360,9 @@ public partial class ApiKeySetupDialog : Window
             return;
         }
 
-        var cts = new CancellationTokenSource();
-        _validationCancellation = cts;
-        _isValidating = true;
-        SaveButton.IsEnabled = false;
-        FormBackButton.IsEnabled = false;
-        ProviderSelector.IsEnabled = false;
-        SaveFeedback.Classes.Add("pending");
-        SaveFeedback.Text = "Checking the mock key format…";
-        SaveFeedback.IsVisible = true;
-
-        try
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(500), cts.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-        finally
-        {
-            if (ReferenceEquals(_validationCancellation, cts))
-            {
-                _validationCancellation = null;
-            }
-
-            cts.Dispose();
-        }
-
-        var outcome = MockApiKeyManagerLogic.TryValidateAndSave(_state, providerId, ApiKeyInput.Text);
-        _isValidating = false;
-        SaveButton.IsEnabled = true;
-        FormBackButton.IsEnabled = true;
-        ProviderSelector.IsEnabled = _editingProviderId is null;
+        var key = ApiKeyInput.Text?.Trim();
+        ApiKeyInput.Clear();
+        var outcome = ApiKeySetupLogic.TryValidateAndSave(_state, providerId, key);
 
         if (!outcome.Succeeded)
         {
@@ -461,13 +371,7 @@ public partial class ApiKeySetupDialog : Window
         }
 
         _hasAnyCredentialChange = true;
-        _pendingOwnerToast = "API key preview configured";
-        if (_syncLegacyAvailability)
-        {
-            MockCredentialAvailability.MarkConfigured(providerId);
-        }
-
-        ApiKeyInput.Clear();
+        _pendingOwnerToast = "API key saved";
 
         if (_openedDirectlyInAddForm)
         {
@@ -477,24 +381,25 @@ public partial class ApiKeySetupDialog : Window
 
         var providerName = outcome.SavedCredential?.ProviderDisplayName ?? providerId;
         var feedback = _editingProviderId is null
-            ? $"Preview configured for {providerName}. Only the configuration status is kept in memory."
-            : $"Preview configuration updated for {providerName}. The next session with each model will show the disclosure.";
-        ShowListView(
-            feedback,
-            isSuccessFeedback: true);
+            ? $"Saved the key for {providerName}."
+            : $"Replaced the key for {providerName}. The next session with each model will show the disclosure.";
+        ShowListView(feedback);
         DoneButton.Focus();
     }
 
-    private void BeginClose(bool result) =>
+    private void BeginClose(bool result)
+    {
+        ApiKeyInput.Clear();
+        SaveButton.IsEnabled = false;
         _ = WindowMotion.CloseDialogWithResultAsync(
             this,
             result,
             () => _allowClose = true,
             () => (Owner as MainWindow)?.SetModalDimOverlayVisible(false));
+    }
 
     private void OnCancelClick(object? sender, RoutedEventArgs e)
     {
-        CancelPendingValidation();
         if (_openedDirectlyInAddForm)
         {
             BeginClose(_hasAnyCredentialChange);
@@ -505,39 +410,15 @@ public partial class ApiKeySetupDialog : Window
         FocusPrimaryListControl();
     }
 
-    private void OnDoneClick(object? sender, RoutedEventArgs e)
-    {
-        CancelPendingValidation();
-        BeginClose(_hasAnyCredentialChange);
-    }
+    private void OnDoneClick(object? sender, RoutedEventArgs e) => BeginClose(_hasAnyCredentialChange);
 
-    private void OnCloseClick(object? sender, RoutedEventArgs e)
-    {
-        CancelPendingValidation();
-        BeginClose(_hasAnyCredentialChange);
-    }
+    private void OnCloseClick(object? sender, RoutedEventArgs e) => BeginClose(_hasAnyCredentialChange);
 
     private void ShowValidationError(string message)
     {
-        _isValidating = false;
-        SaveButton.IsEnabled = true;
-        FormBackButton.IsEnabled = true;
-        ProviderSelector.IsEnabled = _editingProviderId is null;
-        SaveFeedback.Classes.Remove("pending");
         SaveFeedback.Text = message;
         SaveFeedback.IsVisible = true;
         ApiKeyInput.Focus();
-    }
-
-    private void CancelPendingValidation()
-    {
-        var cancellation = _validationCancellation;
-        _validationCancellation = null;
-        cancellation?.Cancel();
-        _isValidating = false;
-        SaveButton.IsEnabled = true;
-        FormBackButton.IsEnabled = true;
-        ProviderSelector.IsEnabled = _editingProviderId is null;
     }
 
     private void FocusPrimaryListControl()
@@ -558,10 +439,10 @@ public partial class ApiKeySetupDialog : Window
 
     private void OnApiKeyInputKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && FormViewPanel.IsVisible && !_isValidating)
+        if (e.Key == Key.Enter && FormViewPanel.IsVisible && SaveButton.IsEnabled)
         {
             e.Handled = true;
-            _ = SaveFormAsync();
+            SaveForm();
         }
     }
 
@@ -571,7 +452,6 @@ public partial class ApiKeySetupDialog : Window
         if (!_allowClose && !isAppOrOsShutdown && !MotionPolicy.ShouldSuppressTransitions())
         {
             e.Cancel = true;
-            CancelPendingValidation();
             BeginClose(_hasAnyCredentialChange);
             return;
         }
@@ -582,7 +462,6 @@ public partial class ApiKeySetupDialog : Window
     private void OnDialogClosed(object? sender, EventArgs e)
     {
         WindowMotion.CancelInFlight(Content as Visual ?? this);
-        CancelPendingValidation();
         ApiKeyInput.Clear();
         ApiKeyInput.KeyDown -= OnApiKeyInputKeyDown;
         _state.CatalogChanged -= OnCatalogChanged;
@@ -645,7 +524,6 @@ public partial class ApiKeySetupDialog : Window
         }
 
         e.Handled = true;
-        CancelPendingValidation();
         if (FormViewPanel.IsVisible && !_openedDirectlyInAddForm)
         {
             ShowListView();
@@ -679,9 +557,8 @@ public enum MockApiKeyValidationResult
     ControlCharacter
 }
 
-public readonly record struct MockApiKeySaveOutcome(
+public readonly record struct ApiKeySaveOutcome(
     bool Succeeded,
-    MockApiKeyValidationResult ValidationResult,
     string Message,
     ConfiguredProviderCredential? SavedCredential = null);
 
@@ -711,87 +588,39 @@ public static class MockApiKeyValidator
 }
 
 /// <summary>Shared validation-before-save helper; preserves existing credentials on failure without echoing secrets.</summary>
-public static class MockApiKeyManagerLogic
+public static class ApiKeySetupLogic
 {
-    public static MockApiKeySaveOutcome TryValidateAndSave(
+    public static ApiKeySaveOutcome TryValidateAndSave(
         MockUiStateStore store,
         string? providerId,
-        string? rawKeyInput)
+        string? key)
     {
         ArgumentNullException.ThrowIfNull(store);
         if (string.IsNullOrWhiteSpace(providerId))
         {
-            return new MockApiKeySaveOutcome(
-                Succeeded: false,
-                MockApiKeyValidationResult.Empty,
-                "Choose a provider before continuing.");
+            return new ApiKeySaveOutcome(false, "Choose a provider before continuing.");
         }
 
-        var result = MockApiKeyValidator.Validate(rawKeyInput);
-        switch (result)
+        if (!store.UsesOsCredentialVault)
         {
-            case MockApiKeyValidationResult.Empty:
-                return new MockApiKeySaveOutcome(false, result, "Enter a key before selecting Save.");
-            case MockApiKeyValidationResult.ControlCharacter:
-                return new MockApiKeySaveOutcome(false, result, "Remove control characters from the key, then try again.");
-            case MockApiKeyValidationResult.Malformed:
-                return new MockApiKeySaveOutcome(
-                    false,
-                    result,
-                    "This mock accepts 8–256 letters, numbers, dots, underscores, or hyphens. Check the value and try again.");
+            var formatError = MockApiKeyValidator.Validate(key) switch
+            {
+                MockApiKeyValidationResult.Empty => "Enter a key before selecting Save.",
+                MockApiKeyValidationResult.ControlCharacter => "Remove control characters from the key, then try again.",
+                MockApiKeyValidationResult.Malformed => "This preview accepts 8–256 letters, numbers, dots, underscores, or hyphens.",
+                _ => null
+            };
+            if (formatError is not null)
+            {
+                return new ApiKeySaveOutcome(false, formatError);
+            }
         }
 
-        var saved = store.SaveMockProviderCredential(providerId);
-        return new MockApiKeySaveOutcome(
-            Succeeded: true,
-            MockApiKeyValidationResult.Accepted,
-            $"Preview format check passed for {saved.ProviderDisplayName}. The key was neither sent nor saved.",
-            saved);
-    }
-}
-
-/// <summary>Process-local mock credential availability flags; raw key text is never stored.</summary>
-public static class MockCredentialAvailability
-{
-    private static readonly object Sync = new();
-    private static readonly HashSet<string> ConfiguredProviders = new(StringComparer.Ordinal);
-
-    public static bool IsConfigured(string? providerId)
-    {
-        if (string.IsNullOrWhiteSpace(providerId))
+        if (!store.SaveProviderCredential(providerId, key ?? string.Empty, out var errorMessage))
         {
-            return false;
+            return new ApiKeySaveOutcome(false, errorMessage ?? "DeskMate could not save the key. Try again.");
         }
 
-        lock (Sync)
-        {
-            return ConfiguredProviders.Contains(providerId);
-        }
-    }
-
-    public static void MarkConfigured(string? providerId)
-    {
-        if (string.IsNullOrWhiteSpace(providerId))
-        {
-            return;
-        }
-
-        lock (Sync)
-        {
-            ConfiguredProviders.Add(providerId);
-        }
-    }
-
-    public static void MarkRemoved(string? providerId)
-    {
-        if (string.IsNullOrWhiteSpace(providerId))
-        {
-            return;
-        }
-
-        lock (Sync)
-        {
-            ConfiguredProviders.Remove(providerId);
-        }
+        return new ApiKeySaveOutcome(true, string.Empty, store.FindConfiguredCredential(providerId));
     }
 }

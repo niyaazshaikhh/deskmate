@@ -123,7 +123,7 @@ public sealed partial class ProviderManifestValidator
         return providerId + ".json";
     }
 
-    private static bool IsSafeProviderId(string providerId) =>
+    internal static bool IsSafeProviderId(string providerId) =>
         providerId.Length <= MaxIdentifierLength &&
         ProviderSlugRegex.IsMatch(providerId) &&
         !IsReservedDeviceName(providerId);
@@ -962,7 +962,7 @@ public sealed partial class ProviderManifestValidator
     private static bool ReadOptionalBool(JsonElement obj, string propertyName) =>
         obj.TryGetProperty(propertyName, out var prop) && prop.ValueKind == JsonValueKind.True;
 
-    [GeneratedRegex("^[a-z0-9]+(?:-[a-z0-9]+)*$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\A[a-z0-9]+(?:-[a-z0-9]+)*\z", RegexOptions.CultureInvariant)]
     private static partial Regex CreateSlugRegex();
 
     [GeneratedRegex("^[a-zA-Z0-9][a-zA-Z0-9._-]*$", RegexOptions.CultureInvariant)]
