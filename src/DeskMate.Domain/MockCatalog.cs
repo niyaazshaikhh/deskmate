@@ -30,7 +30,8 @@ public sealed record ModelCatalogEntry(
 public enum ProviderOrigin
 {
     BuiltIn,
-    Registry
+    Registry,
+    LocalTesting
 }
 
 /// <summary>Installation lifecycle state of a catalog provider.</summary>

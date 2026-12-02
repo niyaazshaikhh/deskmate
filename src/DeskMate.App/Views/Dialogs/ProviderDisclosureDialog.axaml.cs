@@ -11,6 +11,7 @@ namespace DeskMate.App.Views.Dialogs;
 
 public partial class ProviderDisclosureDialog : Window
 {
+    private readonly Uri? _termsUri;
     private Window? _standaloneReferenceWindow;
     private bool _isStandalone;
     private bool _standaloneResult;
@@ -31,6 +32,18 @@ public partial class ProviderDisclosureDialog : Window
         ProviderModelText.Text = $"{context.ProviderName} · {context.ModelName}";
         SourceText.Text = $"Selected source: {context.SourceLabel}";
         MicrophoneText.Text = $"Microphone audio: {(context.MicrophoneEnabled ? "On (mock state)" : "Off")}";
+        if (context.IsLocalTesting)
+        {
+            RecipientText.Text = $"Recipient: {context.ProviderName} · Live API";
+            ProviderDataUseText.Text = context.ProviderDataUse ?? ProviderDataUseText.Text;
+            ContentSharingText.Text = "Local professional testing only. By continuing, confirm you are 18 or older, your plan and region are eligible under the provider terms, and you will share only non-sensitive test content. While active, DeskMate sends JPEG frames from the selected source and the prompts you submit. Microphone audio stays off.";
+            if (Uri.TryCreate(context.TermsUrl, UriKind.Absolute, out var terms) && terms.Scheme == Uri.UriSchemeHttps &&
+                ProviderEndpointPolicy.HasOrigin(terms) && ProviderEndpointPolicy.IsPublicHost(terms))
+            {
+                _termsUri = terms;
+                TermsLinkButton.Content = "Open provider terms and data-use policy ↗";
+            }
+        }
     }
 
     /// <summary>
@@ -61,7 +74,20 @@ public partial class ProviderDisclosureDialog : Window
             () => (Owner as MainWindow)?.SetModalDimOverlayVisible(false));
     }
 
-    private void OnTermsLinkClick(object? sender, RoutedEventArgs e) => TermsLinkFeedback.IsVisible = true;
+    private async void OnTermsLinkClick(object? sender, RoutedEventArgs e)
+    {
+        if (_termsUri is null)
+        {
+            TermsLinkFeedback.IsVisible = true;
+            return;
+        }
+
+        if (!await Launcher.LaunchUriAsync(_termsUri))
+        {
+            TermsLinkFeedback.Text = "Could not open the provider terms in your browser.";
+            TermsLinkFeedback.IsVisible = true;
+        }
+    }
 
     private void OnCancelClick(object? sender, RoutedEventArgs e) => BeginClose(false);
 

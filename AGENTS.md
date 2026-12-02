@@ -4,7 +4,7 @@
 >
 > **Related docs:** [Architecture](./ARCHITECTURE.md) · [Design](./DESIGN.md) · [Copy deck](./COPY.md) · [API contracts](./API.md) · [Model guide](./MODEL_IMPLEMENTATION_GUIDE.md) · [Security](./SECURITY.md) · [Draft Terms](./TERMS.md) · [Tasks](./TODO.md)
 >
-> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Windows Credential Manager, SQLite History, and local Windows capture complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core (`Build 26100+` Windows 11 floor).
+> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 Milestones 1–4 complete, including Debug-only live provider testing · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core (`Build 26100+` Windows 11 floor).
 
 DeskMate is a Windows-first, BYOK desktop AI workspace built with **C# / .NET 10** and **Avalonia 12**. Every change must preserve clean modularity, flat long-running memory usage, strict cross-app state synchronization, plug-and-play API adaptability, zero redundant code, and synced documentation.
 
@@ -26,7 +26,7 @@ Wire new capabilities through a port in `DeskMate.Application` and register the 
 - **Unified shell actions:** Route `OpenMainWindow`, `StopSession`, and `CloseApplicationCompletely` through [`DesktopShellActionHandler`](./src/DeskMate.App/DesktopShellActionHandler.cs) across `MainWindow`, `HomeView`, `SessionOverlayWindow`, and future tray hooks.
 
 ### Plug-and-Play API Extensibility
-- New third-party models use **Tier 1 declarative JSON manifests** (`ProviderManifest` and `ProviderManifestValidator`) and require a registered, reviewed `IModelProtocolAdapter`. Phase 3 registers only `MockProtocolAdapter` (`mock-guided`). `openai-compatible`, `anthropic-messages`, `google-gemini-rest`, `gemini-live-bidi`, and `ollama-local` are planned adapter IDs. [Model guide](./MODEL_IMPLEMENTATION_GUIDE.md) · [API contracts](./API.md)
+- New third-party models use **Tier 1 declarative JSON manifests** (`ProviderManifest` and `ProviderManifestValidator`) and require a registered, reviewed `IModelProtocolAdapter`. Both builds register `mock-guided`. Debug also registers `gemini-live-bidi` from the [isolated adapter project](./src/DeskMate.Providers.GeminiLive/DeskMate.Providers.GeminiLive.csproj) and loads its [local testing manifest](./providers/google-gemini.json). [Model guide](./MODEL_IMPLEMENTATION_GUIDE.md) · [API contracts](./API.md)
 - Keep manifest parsing forward-compatible (ignore unknown future JSON properties; validate `minAppVersion`, HTTPS/WSS or `-local` loopback-only endpoints, and valid HTTPS `termsUrl`).
 - Session clients implement `IModelSessionClient` and report `ModelInteractionStatus` (`Idle`, `Listening`, `InProgress`, `Speaking`) through the shared lifecycle for turn-based REST and asynchronous live audio/video. The model guide uses `gemini-3.8-live-extended-thinking` as a worked example.
 - Keep provider-specific protocols, authentication, endpoints, limits, and error mapping in reviewed adapters. Use the catalog for capabilities and disclosures. Reject arbitrary endpoint overrides and require an eligible, registered adapter before exposing an integration.
@@ -57,7 +57,7 @@ Wire new capabilities through a port in `DeskMate.Application` and register the 
 
 - **Inspect before editing:** Read only the directly relevant files — avoid broad speculative rewrites.
 - **Reuse existing helpers:** Do not duplicate clamping (`WindowSizing`, `ResponsiveWindowSizing`), button/control styles (`Styles/Controls.axaml`), modal/shortcut gating (`SingleModalGate`, `LayeredEscapePolicy`, `WindowShortcutRouter`), motion (`MotionTokens`, `MotionPolicy`, `WindowMotion`), or Win32 interop. Remove dead/superseded code in the same change.
-- **Phase discipline.** The owner approved the Phase 3 UI lock and authorized Phase 4 Milestones 1–3. Windows Credential Manager, SQLite History, and local Windows Graphics Capture are active. Milestones 4–6, including live provider transports and remote registry downloads, require explicit authorization. Keep the floating overlay suppressed during live capture until frame exclusion is verified. [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-3--local-windows-capture)
+- **Phase discipline.** Phase 3 UI lock is approved and Phase 4 Milestones 1–4 are complete. Windows Credential Manager, SQLite History and local Windows Graphics Capture are active in both builds. Gemini Live is available for private, eligible Debug testing pending public provider clearance. Milestone 5 audio I/O and Milestone 6 live registry and updates require explicit authorization. Keep the floating overlay suppressed during live capture until frame exclusion is verified. [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-4--debug-only-live-provider)
 
 ## 4. Verification & Documentation Sync
 

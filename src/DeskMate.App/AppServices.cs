@@ -11,6 +11,9 @@ using DeskMate.Application.Hotkeys;
 using DeskMate.Application.Providers;
 using DeskMate.Application.Session;
 using DeskMate.Application.Updates;
+#if DEBUG
+using DeskMate.Providers.GeminiLive;
+#endif
 
 namespace DeskMate.App;
 
@@ -54,7 +57,8 @@ public sealed class AppServices : IDisposable
         IHistoryRepository? historyRepository = null,
         IScreenCaptureService? screenCaptureService = null)
     {
-        ModelCatalogService = modelCatalogService ?? new MockModelCatalogService();
+        ProtocolAdapterRegistry = protocolAdapterRegistry ?? CreateDefaultProtocolAdapterRegistry();
+        ModelCatalogService = modelCatalogService ?? CreateDefaultCatalog(ProtocolAdapterRegistry);
         PreferencesStore = preferencesStore ?? new JsonFileUserPreferencesStore(
             JsonFileUserPreferencesStore.GetDefaultFilePath(),
             JsonFileUserPreferencesStore.DefaultDebounceDelay,
@@ -67,7 +71,6 @@ public sealed class AppServices : IDisposable
         ScreenCaptureService = screenCaptureService ?? (OperatingSystem.IsWindows()
             ? new WindowsScreenCaptureService(CaptureScopeGuard, WindowPickerService.ValidateWindowIntegrity)
             : new MockScreenCaptureService(CaptureScopeGuard));
-        ProtocolAdapterRegistry = protocolAdapterRegistry ?? CreateDefaultProtocolAdapterRegistry();
         if (sharedState is null)
         {
             historyRepository ??= new SqliteHistoryRepository(
@@ -191,6 +194,19 @@ public sealed class AppServices : IDisposable
     {
         var registry = new ModelProtocolAdapterRegistry();
         registry.Register(new MockProtocolAdapter());
+#if DEBUG
+        registry.Register(new GeminiLiveBidiAdapter());
+#endif
         return registry;
+    }
+
+    private static IModelCatalogService CreateDefaultCatalog(IModelProtocolAdapterRegistry registry)
+    {
+#if DEBUG
+        return new MockModelCatalogService(localManifestLoader: new LocalProviderManifestLoader(
+            Path.Combine(AppContext.BaseDirectory, "providers"), new ProviderManifestValidator(registry)));
+#else
+        return new MockModelCatalogService();
+#endif
     }
 }

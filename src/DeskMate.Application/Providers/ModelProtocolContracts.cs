@@ -39,6 +39,7 @@ public interface IModelSessionClient : IAsyncDisposable
 /// </summary>
 public interface IModelProtocolAdapter
 {
+    bool IsLive => false;
     string AdapterId { get; }
     bool SupportsLiveAudio { get; }
     bool SupportsScreenFrames { get; }

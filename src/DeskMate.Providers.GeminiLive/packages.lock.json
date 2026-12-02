@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net10.0": {
+      "deskmate.application": {
+        "type": "Project",
+        "dependencies": {
+          "DeskMate.Domain": "[0.1.0, )"
+        }
+      },
+      "deskmate.domain": {
+        "type": "Project"
+      }
+    }
+  }
+}

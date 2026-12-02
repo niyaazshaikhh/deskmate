@@ -40,6 +40,8 @@ public sealed record ModelInteractionStatusEvent(ModelInteractionStatus Status) 
 
 public sealed record ModelTurnCompletedEvent() : ModelSessionEvent;
 
+public sealed record ModelTurnInterruptedEvent() : ModelSessionEvent;
+
 public sealed record ModelSessionResumptionEvent(string ResumptionHandle) : ModelSessionEvent;
 
 public sealed record ModelSessionFaultEvent(SessionFailureCode Code, string Message, bool IsRecoverable) : ModelSessionEvent;

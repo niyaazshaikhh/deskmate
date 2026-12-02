@@ -21,7 +21,9 @@ public sealed record ProviderDisclosureContext(
     bool MicrophoneEnabled,
     string TierStatus,
     string TermsUrl,
-    OpenWindowCandidate? WindowTarget = null)
+    OpenWindowCandidate? WindowTarget = null,
+    bool IsLocalTesting = false,
+    string? ProviderDataUse = null)
 {
     public string QualifiedModelId => ProviderModelIdentity.Create(ProviderId, ModelId);
 
@@ -37,8 +39,7 @@ public sealed record ProviderDisclosureContext(
 }
 
 /// <summary>
-/// UI-only session coordinator. It owns legal transitions and a mock active-time clock, but never
-/// connects a provider, requests OS access, or captures content.
+/// Owns session transitions and operational history. Provider and capture work run through application ports.
 /// </summary>
 public sealed class MockSessionCoordinator
 {
@@ -233,7 +234,10 @@ public sealed class MockSessionCoordinator
         }
     }
 
-    public void CompleteMockConnection(DateTimeOffset nowUtc)
+    public void CompleteMockConnection(DateTimeOffset nowUtc) =>
+        CompleteConnection(nowUtc, "Mock connection ready; no provider or capture service is connected.");
+
+    private void CompleteConnection(DateTimeOffset nowUtc, string? notice)
     {
         EnsureState(SessionState.Connecting);
         if (_hasBeenActive)
@@ -256,57 +260,122 @@ public sealed class MockSessionCoordinator
         _historyDraft?.Add(HistoryLifecycleKind.CaptureStarted, nowUtc);
         _hasBeenActive = true;
         Failure = null;
-        Notice = "Mock connection ready; no provider or capture service is connected.";
+        Notice = notice;
         TransitionTo(SessionState.Active);
     }
 
-    public async Task<bool> TryActivateCaptureAsync(IScreenCaptureService capture, CancellationToken cancellationToken = default)
+    public Task<bool> TryActivateCaptureAsync(IScreenCaptureService capture, CancellationToken cancellationToken = default) =>
+        TryActivateCaptureAsync(capture, null, null, cancellationToken);
+
+    public async Task<bool> TryActivateCaptureAsync(IScreenCaptureService capture, LiveModelSession? liveSession,
+        ModelSessionStartRequest? request, CancellationToken cancellationToken = default)
     {
         EnsureState(SessionState.Connecting);
         var attempt = ConnectionAttempt;
         var window = SelectedWindowTarget;
         var options = new CaptureStartOptions(SelectedSource, window?.Handle ?? 0, window?.ProcessId ?? 0, TimeSpan.FromSeconds(1));
-        try
+        using var startup = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var providerStart = liveSession is null ? Task.FromResult<SessionFailureCode?>(null) : StartProviderAsync();
+        var captureStart = StartCaptureAsync();
+        await Task.WhenAll(providerStart, captureStart);
+        var failure = await providerStart ?? await captureStart;
+
+        if (failure is null && !startup.IsCancellationRequested && capture.IsCapturing &&
+            State == SessionState.Connecting && ConnectionAttempt == attempt)
         {
-            await capture.StartAsync(options, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (State != SessionState.Connecting || ConnectionAttempt != attempt)
-            {
-                return false;
-            }
-
-            if (!capture.IsCapturing)
-            {
-                FailCaptureStart(SessionFailureCode.CaptureSourceLost);
-                return false;
-            }
-
-            CompleteMockConnection(DateTimeOffset.UtcNow);
+            CompleteConnection(DateTimeOffset.UtcNow, null);
             return true;
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+
+        await Task.WhenAll(RollBackAsync(() => capture.StopAsync()),
+            liveSession is null ? Task.CompletedTask : RollBackAsync(liveSession.StopAsync));
+        if (State == SessionState.Connecting && ConnectionAttempt == attempt)
         {
-            return false;
-        }
-        catch (Exception error) when (error is not OutOfMemoryException)
-        {
-#if DEBUG
-            var code = error is ScreenCaptureException diagnosed ? diagnosed.NativeError : error.HResult;
-            Debug.WriteLine($"DeskMate capture start failed: {options.Source}, code 0x{code:X8}.");
-#endif
-            if (!cancellationToken.IsCancellationRequested && State == SessionState.Connecting && ConnectionAttempt == attempt)
+            if (cancellationToken.IsCancellationRequested)
             {
-                var failure = error switch
+                CancelConnecting();
+            }
+            else if (failure == SessionFailureCode.ConnectionFailed)
+            {
+                FailConnection();
+            }
+            else
+            {
+                FailCaptureStart(failure ?? SessionFailureCode.CaptureSourceLost);
+            }
+        }
+
+        return false;
+
+        async Task<SessionFailureCode?> StartProviderAsync()
+        {
+            if (request is null || string.IsNullOrWhiteSpace(request.CredentialSecret))
+            {
+                await startup.CancelAsync();
+                return SessionFailureCode.CredentialRequired;
+            }
+
+            try
+            {
+                await liveSession!.ConnectAsync(request, startup.Token);
+                return null;
+            }
+            catch (OperationCanceledException) when (startup.IsCancellationRequested)
+            {
+                return null;
+            }
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                await startup.CancelAsync();
+                return SessionFailureCode.ConnectionFailed;
+            }
+        }
+
+        async Task<SessionFailureCode?> StartCaptureAsync()
+        {
+            try
+            {
+                startup.Token.ThrowIfCancellationRequested();
+                await capture.StartAsync(options, startup.Token);
+                if (capture.IsCapturing)
+                {
+                    return null;
+                }
+
+                await startup.CancelAsync();
+                return SessionFailureCode.CaptureSourceLost;
+            }
+            catch (OperationCanceledException) when (startup.IsCancellationRequested)
+            {
+                return null;
+            }
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+#if DEBUG
+                var code = error is ScreenCaptureException diagnosed ? diagnosed.NativeError : error.HResult;
+                Debug.WriteLine($"DeskMate capture start failed: {options.Source}, code 0x{code:X8}.");
+#endif
+                await startup.CancelAsync();
+                return error switch
                 {
                     ScreenCaptureException captureError => captureError.Failure,
                     UnauthorizedAccessException => SessionFailureCode.PermissionDenied,
                     CaptureScopeViolationException => SessionFailureCode.CaptureSourceLost,
                     _ => SessionFailureCode.SourceUnavailable
                 };
-                FailCaptureStart(failure);
             }
+        }
+    }
 
-            return false;
+    private static async Task RollBackAsync(Func<Task> stop)
+    {
+        try
+        {
+            await stop().ConfigureAwait(false);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            // Release the scope and surface the startup failure even when a side is already closed.
         }
     }
 
@@ -726,7 +795,9 @@ public sealed class MockSessionCoordinator
             microphoneEnabled,
             "Unverified",
             provider.TermsUrl ?? "https://example.com/",
-            windowTarget);
+            windowTarget,
+            provider.Origin == ProviderOrigin.LocalTesting && !_isDebugPreview,
+            provider.Summary);
     }
 
     private void TransitionTo(SessionState target)

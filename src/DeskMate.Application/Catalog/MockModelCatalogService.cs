@@ -13,6 +13,8 @@ public sealed class MockModelCatalogService : IModelCatalogService
     private readonly TimeSpan _simulatedDelay;
     private readonly List<ProviderCatalogEntry> _builtInProviders;
     private readonly List<ProviderCatalogEntry> _registryProviders;
+    private readonly IProviderManifestLoader? _localManifestLoader;
+    private IReadOnlyList<ProviderCatalogEntry> _localProviders;
     private readonly HashSet<string> _updatingProviderIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _conflictingProviderIds = new(StringComparer.OrdinalIgnoreCase);
     private bool _isOfflineCache;
@@ -21,7 +23,8 @@ public sealed class MockModelCatalogService : IModelCatalogService
     public MockModelCatalogService(
         TimeSpan? simulatedDelay = null,
         IReadOnlyList<ProviderCatalogEntry>? builtInProviders = null,
-        IReadOnlyList<ProviderCatalogEntry>? registryProviders = null)
+        IReadOnlyList<ProviderCatalogEntry>? registryProviders = null,
+        IProviderManifestLoader? localManifestLoader = null)
     {
         _simulatedDelay = simulatedDelay is { } delay && delay > TimeSpan.Zero
             ? delay
@@ -64,6 +67,9 @@ public sealed class MockModelCatalogService : IModelCatalogService
                 _registryProviders[index] = _registryProviders[index] with { InstallState = ProviderInstallState.Available };
             }
         }
+
+        _localManifestLoader = localManifestLoader;
+        _localProviders = LoadLocalProviders();
     }
 
     public IReadOnlyList<ProviderCatalogEntry> InstalledProviders
@@ -115,8 +121,13 @@ public sealed class MockModelCatalogService : IModelCatalogService
     }
 
     private IEnumerable<ProviderCatalogEntry> EnumerateInstalledProvidersLocked() =>
-        _builtInProviders.Concat(_registryProviders.Where(provider =>
+        _builtInProviders.Concat(_localProviders).Concat(_registryProviders.Where(provider =>
             provider.IsInstalled || _updatingProviderIds.Contains(provider.Id)));
+
+    private IReadOnlyList<ProviderCatalogEntry> LoadLocalProviders() =>
+        _localManifestLoader?.LoadProviders().Where(provider =>
+            !_builtInProviders.Any(existing => StringComparer.OrdinalIgnoreCase.Equals(existing.Id, provider.Id)) &&
+            !_registryProviders.Any(existing => StringComparer.OrdinalIgnoreCase.Equals(existing.Id, provider.Id))).ToArray() ?? [];
 
     public void SetOfflineCacheMode(bool isOffline)
     {
@@ -175,6 +186,7 @@ public sealed class MockModelCatalogService : IModelCatalogService
         lock (_sync)
         {
             _isOfflineCache = _simulateOfflineOnRefresh;
+            _localProviders = LoadLocalProviders();
         }
 
         OnCatalogChanged();

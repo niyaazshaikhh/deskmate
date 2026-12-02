@@ -10,6 +10,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\DeskMate.Providers.GeminiLive\DeskMate.Providers.GeminiLive.csproj" Condition="'$(Configuration)' == 'Debug'" />
+    <Content Include="..\..\providers\*.json" Link="providers\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
+             Condition="'$(Configuration)' == 'Debug'" />
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent2" />

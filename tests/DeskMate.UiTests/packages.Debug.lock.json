@@ -385,6 +385,7 @@
           "Avalonia.Themes.Fluent2": "[12.2.0, )",
           "AvaloniaUI.DiagnosticsSupport": "[2.2.3, )",
           "DeskMate.Application": "[0.1.0, )",
+          "DeskMate.Providers.GeminiLive": "[0.1.0, )",
           "Microsoft.Data.Sqlite": "[10.0.15, )"
         }
       },
@@ -396,6 +397,13 @@
       },
       "deskmate.domain": {
         "type": "Project"
+      },
+      "deskmate.providers.geminilive": {
+        "type": "Project",
+        "dependencies": {
+          "DeskMate.Application": "[0.1.0, )",
+          "DeskMate.Domain": "[0.1.0, )"
+        }
       },
       "Avalonia": {
         "type": "CentralTransitive",

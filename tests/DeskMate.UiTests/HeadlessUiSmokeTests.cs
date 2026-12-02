@@ -25,6 +25,7 @@ using DeskMate.Application.Catalog;
 using DeskMate.Application.Credentials;
 using DeskMate.Application.History;
 using DeskMate.Application.Hotkeys;
+using DeskMate.Application.Session;
 using DeskMate.Application.Updates;
 using DeskMate.Domain;
 using DeskMate.Domain.Session;
@@ -36,6 +37,23 @@ namespace DeskMate.UiTests;
 
 public sealed class HeadlessUiSmokeTests
 {
+    [AvaloniaFact]
+    public void ProviderDisclosureDialog_LocalTestingIdentifiesLiveSharingAndProviderTerms()
+    {
+        var dialog = new ProviderDisclosureDialog(new ProviderDisclosureContext(
+            "test-provider", "Test provider (local testing)", "test-model", "Test model",
+            CaptureSource.FullScreen, false, "Unverified", "https://example.com/current-terms",
+            IsLocalTesting: true, ProviderDataUse: "Paid requests can incur charges."));
+
+        Assert.Contains("Live API", dialog.FindControl<TextBlock>("RecipientText")!.Text);
+        Assert.Contains("Windows Main monitor", dialog.FindControl<TextBlock>("SourceText")!.Text);
+        Assert.Equal("Microphone audio: Off", dialog.FindControl<TextBlock>("MicrophoneText")!.Text);
+        Assert.Contains("sends JPEG frames", dialog.FindControl<TextBlock>("ContentSharingText")!.Text);
+        Assert.Contains("incur charges", dialog.FindControl<TextBlock>("ProviderDataUseText")!.Text);
+        Assert.Equal("Open provider terms and data-use policy ↗", dialog.FindControl<Button>("TermsLinkButton")!.Content);
+        dialog.Close();
+    }
+
     [AvaloniaFact]
     public void ApiKeySetupDialog_ShowsPreviewCredentialStatus()
     {

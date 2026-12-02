@@ -6,7 +6,7 @@
 
 Track open actions and completed baseline checks here. Keep implementation evidence in the progress log. [Development guide](./DEVELOPMENT_GUIDE.md) · [Roadmap](./ROADMAP.md)
 
-> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1–3 complete · C#/.NET 10 LTS and Avalonia 12.2 · Windows 11 build 26100+ on an actively serviced release. [Phase record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-2--sqlite-history)
+> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1–4 complete · C#/.NET 10 LTS and Avalonia 12.2 · Windows 11 build 26100+ on an actively serviced release. [Phase record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-2--sqlite-history)
 
 ## Phase 1 and 3 — UI foundation, states, and review
 
@@ -49,7 +49,10 @@ Track open actions and completed baseline checks here. Keep implementation evide
 - [x] Phase 4 Milestone 2. Persist operational History to SQLite through `IHistoryRepository`, preserve the original time zone, and automatically prune sessions and events after 90 days. [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-2--sqlite-history)
 - [ ] Verify SQLite History on native Windows ARM64 before release. [Portability checklist](./ARCHITECTURE.md#windows-portability-checklist)
 - [x] Phase 4 Milestone 3. Implement local Windows Graphics Capture for one locked window and the Main display. [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-3--local-windows-capture)
-- [ ] Obtain explicit authorization before starting Milestones 4–6, including live provider transports and remote registry downloads.
+- [x] Phase 4 Milestone 4. Add the separate private Debug Gemini Live integration and guarded live JPEG and prompt forwarding. [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-4--debug-only-live-provider)
+- [ ] Run the private Debug Gemini smoke test on Windows with an eligible account and non-sensitive content. Check both models, Window and Main capture, prompts, replies, status and stop/retry.
+- [ ] Complete provider eligibility and data-use clearance before bundling a live provider in public Release.
+- [ ] Obtain explicit authorization before Milestone 5 audio I/O or Milestone 6 live registry and update downloads.
 
 ## Phase 3 security hardening
 

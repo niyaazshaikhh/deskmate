@@ -4,9 +4,9 @@
 >
 > **Related docs:** [Contributing](./CONTRIBUTING.md) · [Model guide](./MODEL_IMPLEMENTATION_GUIDE.md) · [Security](./SECURITY.md) · [Architecture](./ARCHITECTURE.md) · [Copy deck](./COPY.md) · [Draft Terms](./TERMS.md) · [UI context](./RESOURCES/UI/deskmate_ui_context.md) · [Tasks](./TODO.md)
 
-> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1–3 complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
+> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1–4 complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
 
-DeskMate implements provider-neutral contracts, manifest validation, and a mock adapter. Phase 4 Milestone 1 stores local keys through `ICredentialVault`. Live provider sessions and remote registry downloads require separate authorization and provider review. [Phase gates](./DEVELOPMENT_GUIDE.md#phase-readiness-artifacts) · [Security controls](./SECURITY.md)
+DeskMate implements provider-neutral contracts, manifest validation, local credential storage and Windows capture. Phase 4 Milestone 4 adds Gemini Live for private, eligible Debug testing. Public availability still requires provider clearance. Remote catalog downloads remain gated. [Phase gates](./DEVELOPMENT_GUIDE.md#phase-readiness-artifacts) · [Security controls](./SECURITY.md)
 
 ## Provider-neutral BYOK boundary
 
@@ -16,7 +16,7 @@ DeskMate implements provider-neutral contracts, manifest validation, and a mock 
 - MVP use is direct from DeskMate to the selected provider. DeskMate does not proxy/resell calls, supply model credits, or make provider charges on the user's behalf. A future relay/hosted service is a separate product and requires explicit product, security, privacy, cost, operational, and licensing review.
 - Vision-capable hosted APIs and open-weight models are different integration types. Open-weight support needs a separately reviewed runtime/provider adapter; model weights are not bundled by default and each weight license must be assessed independently.
 
-Gemini Live is one planned integration/reference. The current catalog examples and API notes in [Section 7 of `DeskMate_Context.md`](DeskMate_Context.md#7-provider-and-model-support) are not a commitment to make Gemini the only provider or to preserve model identifiers indefinitely.
+Gemini Live is a separate source adapter with a [standalone testing manifest](./providers/google-gemini.json). Removing the file from the Debug app output and refreshing the catalog or restarting DeskMate removes its models from the synchronized selection surfaces.
 
 Architecture and dependency direction are specified in [`ARCHITECTURE.md`](ARCHITECTURE.md#modularity-provider-catalog-and-growth). The implementation phase gate and current authorization are tracked in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md#phase-readiness-artifacts).
 
@@ -30,7 +30,7 @@ Architecture and dependency direction are specified in [`ARCHITECTURE.md`](ARCHI
 
 ## Adapter contract and data boundary
 
-The session state machine is exercised by the mock coordinator. Real provider transport, media acquisition, and the native capture consent flow are **Planned (Phase 4/5)**. [Current capture boundary](./SECURITY.md#capture-privacy-and-single-window-isolation)
+The session coordinator starts the provider handshake and approved Windows capture during Connecting. Active requires provider readiness and a running capture source. DeskMate subscribes to JPEG frames and enables prompt sending only after both steps succeed. A failure or cancellation stops both paths. [Current capture boundary](./SECURITY.md#capture-privacy-and-single-window-isolation)
 
 Each provider adapter owns authentication, endpoint selection, payload encoding, capability negotiation, response/event parsing, cancellation, provider errors, and provider-specific policy metadata. Shared UI, application state, session lifecycle, history, and settings remain provider-neutral. Model output is untrusted and remains guidance-only; do not enable tools, shell actions, or control of other applications in the MVP.
 
@@ -38,7 +38,13 @@ Each provider adapter owns authentication, endpoint selection, payload encoding,
 
 The session coordinator is the sole transition owner and exposes typed states/events such as `Idle`, `Preflight`, `SelectingSource`, `Disclosure`, `Connecting`, `Active`, `Interrupted`, `ReselectingSource`, and `Stopping`. A connection attempt records whether it is creating a new session or resuming an interrupted one so cancellation/failure returns to `Idle` or back to `Interrupted`, respectively. Provider adapters must support cancellation and map connection loss to a safe typed event; they must not auto-reconnect or replay queued media. The UI's explicit Retry & Resume action is required before a new transport can send live media. Capture adapters report target closure/capture loss to the same coordinator; cancelling a recovery source picker preserves the interrupted logical session and its existing History record. No screen/audio/prompt content is queued before the user confirms the current provider disclosure and the provider/capture paths are ready. Hiding the main window under the default **Hide to tray** policy is not a session transition. **Close the application** and tray **Exit DeskMate** request a coordinated stop, await resource release, and then exit; a window hide or minimize must never invoke stop implicitly.
 
-**Planned (Phase 4/5).** Keep native source selection and OS consent inside the Windows adapter. Window mode binds capture to the selected window. Full Screen targets only the Windows primary monitor and requires programmatic capture consent. A denied request, missing source, or target-creation failure returns a recoverable result before capture or provider connection. [Windows capture plan](./ARCHITECTURE.md#session-and-media-flow) · [Single-window capture rule](./SECURITY.md#capture-privacy-and-single-window-isolation)
+The Windows adapter owns native source selection and programmatic consent. Window mode binds capture to the selected window. Full Screen targets the Windows primary monitor. A denied request, missing source or target-creation failure rolls back startup before forwarding any content. [Windows capture flow](./ARCHITECTURE.md#session-and-media-flow) · [Single-window capture rule](./SECURITY.md#capture-privacy-and-single-window-isolation)
+
+### Gemini Live Debug wire contract
+
+- `gemini-live-bidi` uses the reviewed TLS WebSocket endpoint, a provider-scoped vault entry and one `setup` message. `setupComplete` is required within 20 seconds. Both models request `AUDIO` with output transcription. Only the extended model sends `thinkingConfig` with `low`, `medium` or `high`.
+- `realtimeInput.video` carries JPEGs from the approved source. `realtimeInput.text` carries the submitted prompt. Sends are serialized, the pending slot keeps the latest JPEG, and fragmented responses are bounded to 4 MiB.
+- Output transcription and typed interaction status drive Home. Incoming 24 kHz PCM is parsed for future playback. Resumption handles stay in memory for the connection lifetime. Explicit retry opens a fresh transport. [Implementation](./src/DeskMate.Providers.GeminiLive/GeminiLiveSessionClient.cs) · [Google Live API reference](https://aistudio.google.com/api-reference/live)
 
 The shortcut recorder accepts only `Ctrl + Alt + one additional non-modifier key`, with `Ctrl + Alt + G` as the default. After recording and conflict validation, apply the new binding immediately and unregister the old DeskMate binding. If OS registration fails or another shortcut conflicts, keep the current DeskMate binding and all other assignments unchanged; explain the conflict and allow retry. No confirmation step or global keyboard hook is used.
 
@@ -99,7 +105,7 @@ Phase 3 uses `MockModelCatalogService` and sample registry entries in memory. Li
 
 ### Tier 1 — Declarative JSON Provider Manifests
 
-Tier 1 pairs declarative JSON (`schemaVersion: 1`) with reviewed built-in protocol adapters. The validator tolerates unknown fields within its input limits and currently resolves `mock-guided` through the app composition root. Live protocol adapters are **Planned (Phase 4/5)**. [Manifest validator](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs) · [Adapter interfaces](./src/DeskMate.Application/Providers/ModelProtocolContracts.cs) · [Schema and example](./MODEL_IMPLEMENTATION_GUIDE.md)
+Tier 1 pairs declarative JSON (`schemaVersion: 1`) with reviewed protocol adapters. The validator tolerates unknown fields within its input limits. The app composition root registers `mock-guided` in both builds and `gemini-live-bidi` in Debug. [Manifest validator](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs) · [Adapter interfaces](./src/DeskMate.Application/Providers/ModelProtocolContracts.cs) · [Schema and example](./MODEL_IMPLEMENTATION_GUIDE.md)
 
 Remote catalog `index.json` example:
 

@@ -14,6 +14,7 @@ using DeskMate.App.Views.Dialogs;
 using DeskMate.App.Views.Overlay;
 using DeskMate.Application;
 using DeskMate.Application.Capture;
+using DeskMate.Application.Providers;
 using DeskMate.Application.Session;
 using DeskMate.Domain;
 using DeskMate.Domain.Session;
@@ -30,7 +31,12 @@ public partial class HomeView : UserControl
     private MockUiStateStore _sharedState = new();
     private IWindowPickerService _windowPickerService = new MockWindowPickerService();
     private IScreenCaptureService? _screenCapture;
+    private IModelProtocolAdapterRegistry? _protocolAdapters;
+    private LiveModelSession? _liveModel;
+    private Task _providerShutdown = Task.CompletedTask;
+    private string? _providerFailure;
     private CancellationTokenSource? _captureStartup;
+    private Task _startupFinished = Task.CompletedTask;
     private Task _captureShutdown = Task.CompletedTask;
     private bool _usesLiveCapture;
     private readonly DispatcherTimer _connectionTimer = new() { Interval = TimeSpan.FromMilliseconds(900) };
@@ -162,13 +168,15 @@ public partial class HomeView : UserControl
         MockSessionCoordinator? sessionCoordinator = null,
         IWindowPickerService? windowPickerService = null,
         IScreenCaptureService? screenCapture = null,
-        bool usesLiveCapture = false)
+        bool usesLiveCapture = false,
+        IModelProtocolAdapterRegistry? protocolAdapters = null)
     {
         UnsubscribeSharedSettings();
         _ownerWindow = ownerWindow;
         _sharedState = sharedState ?? throw new ArgumentNullException(nameof(sharedState));
         _screenCapture = screenCapture;
         _usesLiveCapture = usesLiveCapture;
+        _protocolAdapters = protocolAdapters;
         ApplyBuildModePresentation(IsDebugBuild);
         if (sessionCoordinator is not null)
         {
@@ -304,6 +312,7 @@ public partial class HomeView : UserControl
     public void ForceEndSessionOnExit()
     {
         DisposeSessionOnWindowClose();
+        _providerShutdown.GetAwaiter().GetResult();
         if (_session.State != SessionState.Idle)
         {
             _session.ResetPreview(DateTimeOffset.UtcNow);
@@ -477,8 +486,15 @@ public partial class HomeView : UserControl
     private bool MockMicrophoneEnabled => IsDebugBuild && MockMicrophoneToggle.IsChecked == true;
 
     private bool IsCredentialAvailable(string? providerId) =>
-        (IsDebugBuild && MockCredentialToggle.IsChecked == true) ||
-        _sharedState.HasConfiguredCredential(providerId);
+        _sharedState.Providers.FirstOrDefault(provider => provider.Id == providerId)?.Origin == ProviderOrigin.LocalTesting
+            ? providerId is not null && _sharedState.TryGetProviderSecret(providerId, out _)
+            : (IsDebugBuild && MockCredentialToggle.IsChecked == true) || _sharedState.HasConfiguredCredential(providerId);
+
+    private ProviderCatalogEntry? GetProvider(string? modelId)
+    {
+        var providerId = ResolveProviderId(modelId);
+        return _sharedState.Providers.FirstOrDefault(provider => provider.Id == providerId);
+    }
 
     private void OnSessionCapsuleClick(object? sender, RoutedEventArgs e)
     {
@@ -499,6 +515,7 @@ public partial class HomeView : UserControl
         OpenWindowCandidate? currentWorkingWindow = null)
     {
         SetDebugStateSwitcherMessage(null);
+        _providerFailure = null;
         _connectionTimer.Stop();
         _stopTimer.Stop();
         var captureSource = _sharedState.Settings.CaptureSource;
@@ -506,11 +523,12 @@ public partial class HomeView : UserControl
         var modelId = EffectiveSelectedModelId;
         var providerId = ResolveProviderId(modelId);
         var credentialAvailable = !forceMissingCredential && IsCredentialAvailable(providerId);
+        var microphoneEnabled = GetProvider(modelId)?.Origin != ProviderOrigin.LocalTesting && MockMicrophoneEnabled;
         var outcome = _session.BeginPreflight(
             modelId,
             credentialAvailable,
             captureSource,
-            MockMicrophoneEnabled,
+            microphoneEnabled,
             DateTimeOffset.UtcNow);
 
         var restoreForSetup = BackgroundShortcutPolicy.ShouldRestoreMainWindowForPreflight(outcome, triggeredFromBackground);
@@ -542,7 +560,7 @@ public partial class HomeView : UserControl
         {
             await ResolveAndContinueSourceSelectionAsync(
                 captureSource,
-                MockMicrophoneEnabled,
+                microphoneEnabled,
                 returnFocusTo: StartSessionButton,
                 standaloneFromBackground: triggeredFromBackground,
                 currentWorkingWindow: currentWorkingWindow);
@@ -812,10 +830,13 @@ public partial class HomeView : UserControl
         if (!_session.IsDebugPreview && _screenCapture is { } capture)
         {
             using var startup = new CancellationTokenSource();
+            var previousStartup = _startupFinished;
+            var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _captureStartup = startup;
+            _startupFinished = finished.Task;
             try
             {
-                await _captureShutdown;
+                await Task.WhenAll(previousStartup, _captureShutdown, _providerShutdown);
                 if (startup.IsCancellationRequested || _shellClosed)
                 {
                     return;
@@ -826,7 +847,44 @@ public partial class HomeView : UserControl
                     SessionOverlayWindow.CloseAllOpenOverlays();
                 }
 
-                var activated = await _session.TryActivateCaptureAsync(capture, startup.Token);
+                _providerFailure = null;
+                var model = _sharedState.FindInstalledModel(_session.SelectedModelId);
+                var provider = GetProvider(_session.SelectedModelId);
+                if (model is null || provider is null)
+                {
+                    _session.FailConnection();
+                    return;
+                }
+
+                var adapter = _protocolAdapters is { } registry && registry.TryResolve(provider, model, out var resolved)
+                    ? resolved : null;
+                if (provider.Origin == ProviderOrigin.LocalTesting && (!_usesLiveCapture || adapter?.IsLive != true))
+                {
+                    _providerFailure = "This local testing provider requires a supported Windows capture source and a reviewed adapter.";
+                    _session.FailConnection();
+                    return;
+                }
+
+                ModelSessionStartRequest? request = null;
+                if (adapter?.IsLive == true)
+                {
+                    if (!_sharedState.HasAcknowledgedModelDisclosure(model.QualifiedId))
+                    {
+                        _providerFailure = "Review the current provider disclosure before starting again. Nothing was shared.";
+                        _session.FailConnection();
+                        return;
+                    }
+
+                    _sharedState.TryGetProviderSecret(provider.Id, out var secret);
+                    var settings = _sharedState.Settings;
+                    var options = settings.ModelOptions?.GetValueOrDefault(model.QualifiedId)
+                        ?? System.Collections.ObjectModel.ReadOnlyDictionary<string, string>.Empty;
+                    request = new(provider, model, secret, settings.SelectedModelId == model.QualifiedId
+                        ? settings.ExtendedThinkingLevel : model.DefaultExtendedThinkingLevel, false, options);
+                    _liveModel = LiveModelSession.Create(adapter, provider.DisplayName);
+                }
+
+                var activated = await _session.TryActivateCaptureAsync(capture, _liveModel, request, startup.Token);
                 if (startup.IsCancellationRequested || _shellClosed)
                 {
                     return;
@@ -835,25 +893,42 @@ public partial class HomeView : UserControl
                 if (!activated)
                 {
                     StopCapture();
+                    if (_session.Failure == SessionFailureCode.CredentialRequired)
+                    {
+                        await OpenSettingsApiSetupAsync(provider.Id);
+                    }
                 }
-                else if (_usesLiveCapture)
+                else
                 {
-                    _ownerWindow?.ShellActions.EnsureMainWindowVisibleIfNoTray();
+                    if (_liveModel is { } live)
+                    {
+                        live.Disconnected += OnLiveModelDisconnected;
+                        live.StreamingStarted += OnLiveStreamingStarted;
+                        live.StartForwarding(capture);
+                        RefreshLiveReply();
+                    }
+
+                    if (_usesLiveCapture)
+                    {
+                        _ownerWindow?.ShellActions.EnsureMainWindowVisibleIfNoTray();
+                    }
                 }
             }
             finally
             {
+                finished.SetResult();
                 if (ReferenceEquals(_captureStartup, startup))
                 {
                     _captureStartup = null;
                 }
-            }
-        }
-        else
-        {
-            _session.CompleteMockConnection(DateTimeOffset.UtcNow);
-        }
 
+                SyncActiveTimerState();
+                RenderSessionState();
+            }
+
+            return;
+        }
+        _session.CompleteMockConnection(DateTimeOffset.UtcNow);
         SyncActiveTimerState();
         RenderSessionState();
     }
@@ -862,6 +937,17 @@ public partial class HomeView : UserControl
     {
         _captureStartup?.Cancel();
         _captureStartup = null;
+        if (_liveModel is { } live)
+        {
+            live.Disconnected -= OnLiveModelDisconnected;
+            live.StreamingStarted -= OnLiveStreamingStarted;
+            _liveModel = null;
+            _providerShutdown = live.StopAsync();
+            LivePromptInput.Clear();
+            LiveReplyText.Text = null;
+            LiveInteractionText.Text = null;
+        }
+
         if (_screenCapture is { } capture && _captureShutdown.IsCompleted)
         {
             _captureShutdown = StopCaptureAsync(capture);
@@ -970,10 +1056,65 @@ public partial class HomeView : UserControl
         if (_session.State == SessionState.Active)
         {
             ActiveTimerText.Text = FormatElapsed(_session.ActiveElapsed(DateTimeOffset.UtcNow));
+            RefreshLiveReply();
         }
         else
         {
             _activeTimer.Stop();
+        }
+    }
+
+    internal string? StreamingProviderName => _liveModel?.StreamingProviderName;
+
+    private void OnLiveStreamingStarted(object? sender, EventArgs e) =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (ReferenceEquals(sender, _liveModel) && _session.State == SessionState.Active)
+            {
+                SessionStateChanged?.Invoke(this, EventArgs.Empty);
+            }
+        });
+
+    private void OnLiveModelDisconnected(object? sender, string message) =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!ReferenceEquals(sender, _liveModel) || _session.State != SessionState.Active)
+            {
+                return;
+            }
+
+            _providerFailure = message;
+            _session.Interrupt(SessionFailureCode.ProviderDisconnected, DateTimeOffset.UtcNow);
+            RefreshAfterLockedWindowLoss();
+        });
+
+    private void OnSendLivePromptClick(object? sender, RoutedEventArgs e)
+    {
+        if (_session.State == SessionState.Active && LivePromptInput.Text is { } text &&
+            _liveModel?.TrySendPrompt(text.Trim()) == true)
+        {
+            LivePromptInput.Clear();
+            RefreshLiveReply();
+        }
+    }
+
+    private void RefreshLiveReply()
+    {
+        if (_liveModel?.GetReplySnapshot() is not { } reply)
+        {
+            return;
+        }
+
+        LiveInteractionText.Text = reply.Status switch
+        {
+            ModelInteractionStatus.Listening => "Listening",
+            ModelInteractionStatus.InProgress => "Thinking…",
+            ModelInteractionStatus.Speaking => "Responding",
+            _ => "Ready"
+        };
+        if (LiveReplyText.Text != reply.Text)
+        {
+            LiveReplyText.Text = reply.Text;
         }
     }
 
@@ -1009,7 +1150,8 @@ public partial class HomeView : UserControl
         {
             case "setup-api":
                 SetDebugStateSwitcherMessage("Opened Set up API key. The session preview makes no provider requests.");
-                await OpenSettingsApiSetupAsync(ResolveProviderId(EffectiveSelectedModelId));
+                await OpenSettingsApiSetupAsync(ResolveProviderId(
+                    _session.State == SessionState.Interrupted ? _session.SelectedModelId : EffectiveSelectedModelId));
                 return;
             case "model":
                 _navigate("Model");
@@ -1069,7 +1211,7 @@ public partial class HomeView : UserControl
                 _session.ClearIdleFailure();
             }
 
-            SetDebugStateSwitcherMessage("Mock provider key configured. Select Start Session to continue.");
+            SetDebugStateSwitcherMessage("Provider key configured. Select Start Session to continue.");
             RenderSessionState();
             StartSessionButton.Focus();
             return;
@@ -1082,6 +1224,23 @@ public partial class HomeView : UserControl
     private async Task RetryAndResumeAsync()
     {
         var target = _session.SelectedWindowTarget;
+        if (GetProvider(_session.SelectedModelId) is { Origin: ProviderOrigin.LocalTesting } provider)
+        {
+            if (!IsCredentialAvailable(provider.Id))
+            {
+                await OpenSettingsApiSetupAsync(provider.Id);
+                return;
+            }
+
+            if (_session.CurrentDisclosure is null || !_sharedState.HasAcknowledgedModelDisclosure(_session.SelectedModelId!))
+            {
+                var source = _session.SelectedSource;
+                _session.BeginSourceReselection();
+                await ContinueFromSourceSelectionAsync(source, false, target);
+                return;
+            }
+        }
+
         var needsDrain = target is not null && !_session.CaptureScopeGuard.IsWindowLocked;
         using var pickerLease = needsDrain ? await _windowPickerService.DrainPendingWorkAsync(PickerDrainTimeout) : null;
         if (_shellClosed || _session.State != SessionState.Interrupted ||
@@ -1109,6 +1268,11 @@ public partial class HomeView : UserControl
         _firstRecoveryAction = null;
         var (iconKey, title, message, actions) = _session.Failure switch
         {
+            SessionFailureCode.CredentialRequired when _session.State == SessionState.Interrupted => (
+                "IconKey",
+                "Set up a provider key",
+                "The session stays paused until a provider key is available.",
+                new[] { ("Set up API key", "setup-api", true), ("Retry & Resume", "retry-resume", false), ("Stop Session", "stop", false) }),
             SessionFailureCode.CredentialRequired => (
                 "IconKey",
                 "Set up a provider key",
@@ -1146,19 +1310,19 @@ public partial class HomeView : UserControl
             SessionFailureCode.ConnectionFailed when _session.State == SessionState.Interrupted => (
                 "IconLinkOff",
                 "Could not resume connection",
-                "The retry failed. The logical session remains paused, active time is preserved, and no content was sent.",
+                _providerFailure ?? "The retry failed. The logical session remains paused, active time is preserved, and no content was sent.",
                 new[] { ("Retry & Resume", "retry-resume", true), ("Stop Session", "stop", false) }),
             SessionFailureCode.ConnectionFailed => (
                 "IconLinkOff",
                 "Could not connect",
-                IsDebugBuild
-                    ? "The session did not become active. The partial mock connection was closed; no capture, timer, or History record started."
-                    : "DeskMate couldn’t connect. No session was started and nothing was shared.",
+                _providerFailure ?? "DeskMate couldn’t connect. Check the provider key, model access, and quota, then try again. Nothing was shared.",
                 new[] { ("Retry", "retry-initial", true), ("Cancel · Home", "cancel-idle", false) }),
             SessionFailureCode.ProviderDisconnected => (
                 "IconPauseCircle",
                 "Connection interrupted",
-                "The logical session is retained. Media is stopped, active time is paused, and DeskMate will not reconnect automatically.",
+                _providerFailure is { } providerFailure
+                    ? $"{providerFailure} Sharing is paused. Use Retry & Resume to reconnect."
+                    : "The logical session is retained. Media is stopped, active time is paused, and DeskMate will not reconnect automatically.",
                 new[] { ("Retry & Resume", "retry-resume", true), ("Stop Session", "stop", false) }),
             SessionFailureCode.CaptureSourceLost when _session.State == SessionState.Interrupted => (
                 "IconMonitorX",
@@ -1448,8 +1612,12 @@ public partial class HomeView : UserControl
         ActiveStateDetails.IsVisible = state == SessionState.Active;
         SourceSelectionPanel.IsVisible = state == SessionState.ReselectingSource;
         var liveSession = _usesLiveCapture && !_session.IsDebugPreview;
-        SessionGuidancePanel.IsVisible = state == SessionState.Active && !liveSession;
-        SessionGuidanceMockBadge.IsVisible = ShouldShowMockChrome(IsDebugBuild);
+        var liveProvider = state == SessionState.Active && _liveModel is not null;
+        SessionGuidancePanel.IsVisible = state == SessionState.Active && (!liveSession || liveProvider);
+        SessionGuidanceSubtitle.Text = liveProvider ? _session.CurrentDisclosure?.ProviderName : "Session preview · No provider is connected.";
+        SessionGuidanceExample.IsVisible = !liveProvider;
+        SessionGuidanceMockBadge.IsVisible = !liveProvider && ShouldShowMockChrome(IsDebugBuild);
+        LiveGuidance.IsVisible = liveProvider;
         RecoveryCardHost.Content = _session.Failure is null ? null : BuildRecoveryCard();
         RecoveryCardHost.IsVisible = _session.Failure is not null;
         _lastRenderedRecoveryFailure = _session.Failure;
@@ -1458,7 +1626,9 @@ public partial class HomeView : UserControl
         ActiveTimerText.Text = FormatElapsed(_session.ActiveElapsed(DateTimeOffset.UtcNow));
         if (_session.CurrentDisclosure is { } activeContext && state == SessionState.Active)
         {
-            ActiveStateDetails.Text = liveSession
+            ActiveStateDetails.Text = liveProvider
+                ? $"{activeContext.SourceLabel} · Shared with {activeContext.ProviderName} · Microphone Off"
+                : liveSession
                 ? $"{activeContext.SourceLabel} · Capturing locally · Stop in DeskMate or use your session shortcut."
                 : $"{activeContext.ProviderName} · {activeContext.ModelName} · {activeContext.SourceLabel} · Microphone {(activeContext.MicrophoneEnabled ? "On" : "Off")}";
         }

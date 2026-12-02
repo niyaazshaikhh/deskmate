@@ -29,9 +29,10 @@ public readonly record struct CaptureSelectionPresentation(
 /// </summary>
 public static class CaptureViewLogic
 {
-    public static CaptureStatusInfo ResolveStatus(bool isMockSessionActive, bool isLocallyCapturing = false) =>
+    public static CaptureStatusInfo ResolveStatus(bool isMockSessionActive, bool isLocallyCapturing = false, string? streamingProvider = null) =>
         isLocallyCapturing
-            ? new CaptureStatusInfo("Capture active (local · provider preview)", IsActive: true)
+            ? new CaptureStatusInfo(streamingProvider is null ? "Capture active (local · provider preview)"
+                : $"Capture active · Streaming to {streamingProvider}", IsActive: true)
             : isMockSessionActive
             ? new CaptureStatusInfo("Capture active (preview)", IsActive: true)
             : new CaptureStatusInfo("Capture is off", IsActive: false);
@@ -67,6 +68,7 @@ public partial class CaptureView : UserControl
     private bool _isUpdatingFocusCheckBox;
     private IScreenCaptureService? _screenCapture;
     private bool _usesLiveCapture;
+    private Func<string?>? _streamingProvider;
 #if DEBUG
     private readonly DispatcherTimer _frameReadout = new() { Interval = TimeSpan.FromSeconds(1) };
 #endif
@@ -98,7 +100,7 @@ public partial class CaptureView : UserControl
     }
 
     public void Initialize(MockUiStateStore state, MainWindow? ownerWindow = null,
-        IScreenCaptureService? screenCapture = null, bool usesLiveCapture = false)
+        IScreenCaptureService? screenCapture = null, bool usesLiveCapture = false, Func<string?>? streamingProvider = null)
     {
         if (_state is not null)
         {
@@ -115,6 +117,7 @@ public partial class CaptureView : UserControl
         _ownerWindow = ownerWindow;
         _screenCapture = screenCapture;
         _usesLiveCapture = usesLiveCapture;
+        _streamingProvider = streamingProvider;
         _suppressMotion = MotionPolicy.ShouldSuppressTransitions();
         _state.SettingsChanged += OnSharedSettingsChanged;
         if (_ownerWindow?.ShellActions is { } shellActions)
@@ -259,7 +262,7 @@ public partial class CaptureView : UserControl
     private void UpdateCaptureStatus()
     {
         var local = _usesLiveCapture && _screenCapture?.IsCapturing == true;
-        var status = CaptureViewLogic.ResolveStatus(SessionOverlayWindow.HasActiveSessionOverlay, local);
+        var status = CaptureViewLogic.ResolveStatus(SessionOverlayWindow.HasActiveSessionOverlay, local, _streamingProvider?.Invoke());
         UpdateCaptureLabel(status.Label);
 #if DEBUG
         if (local && _isShellForegroundActive && this.IsAttachedToVisualTree())
@@ -303,9 +306,10 @@ public partial class CaptureView : UserControl
         if (_screenCapture is { IsCapturing: true } capture)
         {
             var count = capture.CapturedFrameCount;
+            var label = _streamingProvider?.Invoke() is { } provider ? $"Capture active · Streaming to {provider}" : "Capture active (local)";
             UpdateCaptureLabel(capture.LastFrameMetadata is { } frame
-                ? $"Capture active (local · {count} frames · {frame.Width}x{frame.Height} · {frame.ByteCount / 1024d:0.#} KB)"
-                : "Capture active (local · 0 frames)");
+                ? $"{label} · {count} frames · {frame.Width}x{frame.Height} · {frame.ByteCount / 1024d:0.#} KB"
+                : $"{label} · 0 frames");
         }
     }
 #endif

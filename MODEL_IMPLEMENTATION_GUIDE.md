@@ -2,7 +2,7 @@
 
 > [Overview](./README.md) · [Architecture](./ARCHITECTURE.md) · [API & Registry](./API.md) · [Security](./SECURITY.md) · [Development Guide](./DEVELOPMENT_GUIDE.md) · [Contributing](./CONTRIBUTING.md) · [Tasks](./TODO.md)
 
-DeskMate provides manifest validation, the mock catalog, a flat `Model > Installed` list, and the synchronized Settings model selector. Phase 4 Milestone 1 adds Windows Credential Manager storage. Live downloads, loading manifests from disk, and provider transport require separate authorization.
+DeskMate provides manifest validation, a flat `Model > Installed` list and synchronized model selection. Phase 4 Milestone 1 adds Windows Credential Manager storage. Milestone 4 adds local testing manifest loading and Gemini Live in Debug. Live downloads and public provider integration remain gated. [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-4--debug-only-live-provider)
 
 ---
 
@@ -29,7 +29,7 @@ When a provider is installed, updated, or removed via `IModelCatalogService`:
 
 ## 2. Path 1 — Declarative JSON Provider Manifest (Recommended)
 
-Tier 1 pairs declarative JSON with a reviewed built-in protocol adapter selected by `protocolAdapter`. Phase 3 registers `mock-guided`. The other rows describe **Planned (Phase 4/5)** adapter designs.
+Tier 1 pairs declarative JSON with a reviewed protocol adapter selected by `protocolAdapter`. Both builds register `mock-guided`. Debug also registers `gemini-live-bidi` for local testing. The remaining rows describe planned adapters.
 
 | `protocolAdapter` | Wire Protocol / Auth Pattern | Intended Providers |
 |---|---|---|
@@ -165,7 +165,7 @@ Keep the manifest within 128 KiB of UTF-8, JSON depth 16, 64 models, and 16 sett
 
 ## 4. Worked Example: Implementing `gemini-3.8-live-extended-thinking`
 
-**Planned (Phase 4/5).** This is a design example and requires an approved provider and registered adapter before it can be installed or run. [Manifest validator](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs)
+This design example includes future audio features. The checked-in Debug manifest is the contract for the current models. [Standalone manifest](./providers/google-gemini.json) · [Manifest validator](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs)
 
 ### Step 1 — Plug-and-Play JSON Manifest (`google-gemini-live.json`)
 
@@ -221,7 +221,7 @@ Keep the manifest within 128 KiB of UTF-8, JSON depth 16, 64 models, and 16 sett
 
 ### Step 2 — Exact C# Protocol Adapter Rules (`gemini-live-bidi`)
 
-Implement `GeminiLiveBidiAdapter : IModelProtocolAdapter` (`AdapterId => "gemini-live-bidi"`) and `GeminiLiveBidiSessionClient : IModelSessionClient` cleanly inside the Phase 5 provider project:
+Milestone 4 implements `GeminiLiveBidiAdapter` and `GeminiLiveSessionClient` in the isolated provider project. The following design also describes future audio I/O. [Provider implementation](./src/DeskMate.Providers.GeminiLive/GeminiLiveSessionClient.cs)
 
 1. Bind the connection and credential to the reviewed provider origin. Confirm the current authentication requirements with the provider before implementing the adapter. If query authentication is required and approved, keep the authenticated URI out of all diagnostics and prevent cross-origin redirects from forwarding the credential. [Credential and origin rules](./SECURITY.md#provider-manifests-consent-and-artifacts)
 2. **Handshake (`BidiGenerateContentSetup`):**

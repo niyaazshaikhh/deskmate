@@ -355,6 +355,13 @@
       "deskmate.domain": {
         "type": "Project"
       },
+      "deskmate.providers.geminilive": {
+        "type": "Project",
+        "dependencies": {
+          "DeskMate.Application": "[0.1.0, )",
+          "DeskMate.Domain": "[0.1.0, )"
+        }
+      },
       "Avalonia": {
         "type": "CentralTransitive",
         "requested": "[12.2.0, )",

@@ -6,7 +6,7 @@
 > **Related docs:** [Contributing](./CONTRIBUTING.md) · [Security](./SECURITY.md) · [Design](./DESIGN.md) · [UI context](./RESOURCES/UI/deskmate_ui_context.md) · [Draft Terms](./TERMS.md) · [API contracts](./API.md) · [Architecture](./ARCHITECTURE.md) · [Tasks](./TODO.md)
 
 
-> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1–3 complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
+> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1–4 complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
 
 **Status:** Skeleton; copy is not yet approved. Use [`DeskMate_Context.md`](DeskMate_Context.md) for product rules and [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md) for the phase gate. Screen assets link to their copy sections through the [`DESIGN.md` crosswalk](DESIGN.md#screen-to-copy-crosswalk). Do not treat placeholder labels as final copy.
 
@@ -197,6 +197,13 @@ All update and registry feedback stays strictly in-window as card status or in `
 - One **Finish** action completes the installer, closes setup, and launches the installed application to Home for the first time.
 - The installed app's Close behavior is owner-confirmed: default X hides to tray and preserves the running process, shortcut, and any active session; selecting **Close the application** in Settings makes X stop/cancel work, release resources, and exit. Tray **Exit DeskMate** always stops/cancels work and exits. Installer-cancel consequences remain to be decided before wiring. Do not add separate Launch, Exit, or Help buttons to the current mock.
 - About, HomeView, provider-disclosure, and support destinations currently use clearly marked `https://example.com/` placeholders in [`AboutView.axaml`](src/DeskMate.App/Views/AboutView.axaml), [`ProviderDisclosureDialog.axaml`](src/DeskMate.App/Views/Dialogs/ProviderDisclosureDialog.axaml), and [`MockSessionCoordinator.cs`](src/DeskMate.Application/Session/MockSessionCoordinator.cs) until owner and reviewed provider URLs are supplied; replace all three locations before public release.
+
+## Debug live provider copy
+
+- Model and credential setup identify Google Gemini as `local testing`. Use your own eligible provider account key in Settings.
+- The first-use disclosure names the recipient and exact source, states that JPEG frames and submitted prompts will be sent while active, and shows that microphone audio is off. It describes unpaid review and improvement, possible paid charges and retention, regional restrictions, and links the provider terms.
+- Home uses `Ask DeskMate about this screen…`, `Send`, and the statuses `Ready`, `Listening`, `Thinking…` and `Responding`. Replies are transient.
+- Capture uses `Capture active · Streaming to <ProviderName>` after the first successful frame send. Debug appends frame metadata. Local capture with an example provider uses `Capture active (local · provider preview)` in Release.
 
 ## Review record
 

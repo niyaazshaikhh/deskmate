@@ -30,6 +30,11 @@ public static class ProviderEndpointPolicy
             return uri.HostNameType == UriHostNameType.Dns && host.Contains('.');
         }
 
+        return IsPublicAddress(address);
+    }
+
+    public static bool IsPublicAddress(IPAddress address)
+    {
         if (address.IsIPv4MappedToIPv6)
         {
             address = address.MapToIPv4();
@@ -39,9 +44,11 @@ public static class ProviderEndpointPolicy
         if (bytes.Length == 4)
         {
             return bytes[0] is not (0 or 10 or 127 or >= 224) &&
+                   !(bytes[0] == 100 && bytes[1] is >= 64 and <= 127) &&
                    !(bytes[0] == 169 && bytes[1] == 254) &&
                    !(bytes[0] == 172 && bytes[1] is >= 16 and <= 31) &&
-                   !(bytes[0] == 192 && bytes[1] == 168);
+                   !(bytes[0] == 192 && bytes[1] == 168) &&
+                   !(bytes[0] == 198 && bytes[1] is 18 or 19);
         }
 
         // The global-unicast range excludes unspecified, loopback, ULA, link-local, and multicast.

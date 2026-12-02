@@ -106,7 +106,7 @@ public partial class MainWindow : Window
 
         _homeView = new HomeView();
         _homeView.Initialize(_mockState, this, _services.SessionCoordinator, _services.WindowPickerService,
-            _services.ScreenCaptureService, _services.UsesLiveCapture);
+            _services.ScreenCaptureService, _services.UsesLiveCapture, _services.ProtocolAdapterRegistry);
         _homeView.SetNavigationHandler(tab => NavigateTo(tab));
         _shellActions = new DesktopShellActionHandler(new MainWindowShellHost(this));
         _shellActions.RegisterShutdownCleanup(_services.DisposeScreenCapture);
@@ -805,7 +805,8 @@ public partial class MainWindow : Window
     private Control CreateCaptureView()
     {
         var view = new CaptureView();
-        view.Initialize(_mockState, this, _services.ScreenCaptureService, _services.UsesLiveCapture);
+        view.Initialize(_mockState, this, _services.ScreenCaptureService, _services.UsesLiveCapture,
+            () => _homeView.StreamingProviderName);
         view.ApplyReducedMotion(Classes.Contains(MotionPolicy.ReducedMotionClass));
         view.SetShellForegroundActive(!_isWindowClosed && IsVisible && WindowState != WindowState.Minimized);
         return view;
