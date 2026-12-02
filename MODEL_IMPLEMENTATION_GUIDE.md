@@ -1,8 +1,8 @@
 # DeskMate Model Implementation Guide
 
-> [Overview](./README.md) · [Architecture](./ARCHITECTURE.md) · [API & Registry](./API.md) · [Development Guide](./DEVELOPMENT_GUIDE.md) · [Contributing](./CONTRIBUTING.md) · [Tasks](./TODO.md)
+> [Overview](./README.md) · [Architecture](./ARCHITECTURE.md) · [API & Registry](./API.md) · [Security](./SECURITY.md) · [Development Guide](./DEVELOPMENT_GUIDE.md) · [Contributing](./CONTRIBUTING.md) · [Tasks](./TODO.md)
 
-**Scope & baseline (`v0.1.0`):** The schemas, domain models (`ProviderCatalogEntry`, `ModelCatalogEntry`, `ExtendedThinkingLevel`), `IModelCatalogService`, flattened `Model > Installed` UI, and synchronized `SettingsView` selector described in this guide are active in `v0.1.0`. Live network downloads, disk loading from `%LocalAppData%\DeskMate\providers\`, and runtime provider adapters remain **Planned (Phase 4/5 Blueprint)** and stay disabled until owner UI-lock approval.
+Phase 3 (`v0.1.0`) provides manifest validation, the mock catalog, a flat `Model > Installed` list, and the synchronized Settings model selector. Live downloads, loading manifests from disk, credential vault storage, and provider transport are **Planned (Phase 4/5)** and require owner UI-lock approval.
 
 ---
 
@@ -29,7 +29,7 @@ When a provider is installed, updated, or removed via `IModelCatalogService`:
 
 ## 2. Path 1 — Declarative JSON Provider Manifest (Recommended)
 
-Over **90%** of hosted HTTP and local-inference model providers fit **Tier 1 declarative JSON manifests**. Manifests contain **no executable code**—DeskMate pairs JSON metadata with one of its audited built-in protocol adapters (`protocolAdapter`):
+Tier 1 pairs declarative JSON with a reviewed built-in protocol adapter selected by `protocolAdapter`. Phase 3 registers `mock-guided`. The other rows describe **Planned (Phase 4/5)** adapter designs.
 
 | `protocolAdapter` | Wire Protocol / Auth Pattern | Intended Providers |
 |---|---|---|
@@ -40,7 +40,7 @@ Over **90%** of hosted HTTP and local-inference model providers fit **Tier 1 dec
 | `gemini-live-bidi` | Bidirectional `wss://` `BidiGenerateContent` WebSocket streaming audio + video + async thinking (`QueryParam: key`) | Gemini 3.8 Live Extended Thinking and Gemini Live APIs |
 | `ollama-local` | Localhost loopback HTTP (`http://127.0.0.1:11434` / `http://localhost:11434`, `auth.mode: "None"`) | Local Ollama vision/text models on Windows/Linux |
 
-> **Security note:** Built-in adapters resolve endpoints strictly from reviewed manifest/adapter hosts and pass [`ProviderManifestValidator`](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs). DeskMate rejects non-HTTPS/WSS remote URLs (except loopback HTTP/WS reserved exclusively for local runtime adapters such as `ollama-local`) and strips any secret-like property names (`apiKey`, `token`, `secret`, `password`).
+Run each manifest through `ProviderManifestValidator`. It rejects forbidden secret property names within the auth and option contracts. Keep all manifest metadata free of real secrets. [Manifest security checklist](./API.md#manifest-security-checklist)
 
 ### Manifest Schema (`<provider-id>.json`)
 
@@ -121,7 +121,7 @@ Keep the manifest within 128 KiB of UTF-8, JSON depth 16, 64 models, and 16 sett
 
 ### Registry `index.json` Format (Static Deployment)
 
-The CI pipeline in `deskmate-providers` publishes a top-level `index.json` summarizing available manifests and pinning exact SHA-256 hashes (see [`./API.md#git-backed-registry-workflow`](./API.md#git-backed-registry-workflow)):
+**Planned (Phase 4/5).** The registry pipeline will publish an `index.json` with the SHA-256 digest of each manifest. [Registry workflow](./API.md#git-backed-registry-workflow)
 
 ```json
 {
@@ -148,7 +148,7 @@ The CI pipeline in `deskmate-providers` publishes a top-level `index.json` summa
 
 ## 3. Path 2 — Custom Protocol Adapter (Planned Phase 5 C# Architecture)
 
-Choose Path 2 **only** when the provider uses a non-standard wire protocol that none of DeskMate's built-in declarative adapters handle—for example, bidirectional WebSockets (such as Gemini Live API), custom binary audio/video multiplexing, or stateful server-sent handshakes.
+**Planned (Phase 4/5).** Choose Path 2 when the provider uses a protocol that no reviewed built-in adapter supports.
 
 > **Important boundary:** Compiled external `.dll` plugins via `AssemblyLoadContext` remain **deferred and unapproved** for MVP (see [`./API.md#tier-2--deferred-compiled-net-dll-plugins`](./API.md#tier-2--deferred-compiled-net-dll-plugins)). Custom C# adapters ship as reviewed first-party source modules inside official DeskMate releases.
 
@@ -165,7 +165,7 @@ Choose Path 2 **only** when the provider uses a non-standard wire protocol that 
 
 ## 4. Worked Example: Implementing `gemini-3.8-live-extended-thinking`
 
-**Status:** **Reference implementation blueprint for Phase 5** (zero live HTTP/WebSocket transport runs in `v0.1.0`; manifest schema & validation are live in [`ProviderManifestValidator`](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs) and tested in unit tests).
+**Planned (Phase 4/5).** This is a design example and requires an approved provider and registered adapter before it can be installed or run. [Manifest validator](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs)
 
 ### Step 1 — Plug-and-Play JSON Manifest (`google-gemini-live.json`)
 
@@ -223,7 +223,7 @@ Choose Path 2 **only** when the provider uses a non-standard wire protocol that 
 
 Implement `GeminiLiveBidiAdapter : IModelProtocolAdapter` (`AdapterId => "gemini-live-bidi"`) and `GeminiLiveBidiSessionClient : IModelSessionClient` cleanly inside the Phase 5 provider project:
 
-1. **WebSocket URI & Redacted Auth:** Build the `ClientWebSocket` URI from `provider.Endpoint` appending `?{provider.Auth.HeaderOrParamName}={Uri.EscapeDataString(credentialSecret)}` (`?key=...`), and strip `?key=` in every exception message or log line before surfacing errors.
+1. Bind the connection and credential to the reviewed provider origin. Confirm the current authentication requirements with the provider before implementing the adapter. If query authentication is required and approved, keep the authenticated URI out of all diagnostics and prevent cross-origin redirects from forwarding the credential. [Credential and origin rules](./SECURITY.md#provider-manifests-consent-and-artifacts)
 2. **Handshake (`BidiGenerateContentSetup`):**
    - `setup.model`: `request.Model.ApiModelPath ?? $"models/{request.Model.Id}"` (`"models/gemini-3.8-live-extended-thinking"`).
    - `setup.generationConfig.responseModalities`: `["AUDIO"]` (plus optional `speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName` read from `request.ModelOptions["voiceName"]`).
@@ -251,7 +251,7 @@ Once registered/installed via `IModelCatalogService` and `IModelProtocolAdapterR
 2. **`ThinkingLevelDialog` & `AppSettings`:** Detects `SupportedExtendedThinkingLevels: [Low, Medium, High]`, defaults to `Low`, and opens `ThinkingLevelDialog` automatically when selecting the model.
 3. **`Settings > Default model` (`SettingsView`):** `MockUiStateStore.InstalledModels` rebuilds `DefaultModelSelector` automatically so two-way selection and `"Default model updated"` toasts work out of the box.
 4. **Credentials and disclosures.** The credential slot is `google-gemini-live`, matching the manifest ID. Consent for its model is stored as `google-gemini-live/gemini-3.8-live-extended-thinking`. The dialog shows the recipient, selected source and microphone, applicable account caveats, and official terms. [Disclosure dialog](./src/DeskMate.App/Views/Dialogs/ProviderDisclosureDialog.axaml)
-5. **`settings.json` (`JsonFileUserPreferencesStore`):** Persists non-secret `SelectedModelId`, `ExtendedThinkingLevel`, and `ModelOptions["gemini-3.8-live-extended-thinking"]["voiceName"] = "Puck"` while keeping API keys solely in the OS Credential Store and safely falling back to another installed model if the provider is removed.
+5. **Local settings.** Use `ModelOptions["google-gemini-live/gemini-3.8-live-extended-thinking"]["voiceName"] = "Puck"` for the declared voice option. The preferences store saves non-secret settings under qualified model IDs and revalidates options for installed models. [Local settings rules](./SECURITY.md#credentials-local-data-and-diagnostics)
 
 ### Step 4 — Future Extensibility Beyond Built-In C# Adapters
 
@@ -261,12 +261,8 @@ Because session orchestration talks strictly to [`IModelProtocolAdapter`](./src/
 
 ## 5. Security, Legal & Privacy Rules (Mandatory Gate)
 
-Every provider implementation (Path 1 manifest or Path 2 adapter) must preserve DeskMate's non-negotiable user guarantees:
-
-- **Direct BYOK only — Zero hardcoded or plaintext credentials:** Manifests declare *metadata* (`auth: { credentialKey, mode, headerOrParamName }`) only. Actual keys are collected strictly via `ApiKeySetupDialog` / Installer setup and stored in the **OS Credential Store** (`Windows Credential Manager` / `Linux Secret Service` in Phase 4). Never store keys inside manifest JSON, `settings.json`, `AppSettings.ModelOptions`, `registry-cache.json`, SQLite, or environment files.
-- **Provider disclosure.** Supply an accurate official `termsUrl` in every manifest. The first start of each model requires acknowledgement of the recipient, selected inputs, and data-use terms. Key replacement or removal resets this acknowledgement for the affected provider’s models. [API contract](API.md)
-- **Onboarding & Policy Review (`18+`):** Before shipping a new provider manifest or adapter, document official docs, fixed API hostnames, billing/free-tier training policy, human-review policy, region/age limits (`18+` adult requirement), and key-validation charge behavior in [`./API.md`](./API.md). Providers with unresolved eligibility stay unavailable.
-- **Untrusted Guided-Only Output:** Model output is strictly advisory text/guidance rendered inside DeskMate. Adapters must never expose local shell execution, filesystem writes, OS automation, or browser-control tools to remote models in the MVP.
+- The Phase 3 credential preview keeps only non-secret status in memory. **Planned (Phase 4/5).** Store live keys in the Windows OS Credential Store. Keep secrets out of manifests, preferences, artifacts, and logs. [Credentials and diagnostics](./SECURITY.md#credentials-local-data-and-diagnostics)
+- Supply the official `termsUrl` and preserve the provider/model consent boundary. **Planned (Phase 4/5).** Before enabling a provider, review its fixed hosts, billing, data use, human review, age/region limits, and eligibility. Keep model output advisory and exclude execution or application-control tools in the MVP. [Consent and artifact rules](./SECURITY.md#provider-manifests-consent-and-artifacts) · [Provider review](./API.md)
 
 ---
 
@@ -274,7 +270,7 @@ Every provider implementation (Path 1 manifest or Path 2 adapter) must preserve 
 
 ### Staging Local Provider Manifests (`%LocalAppData%\DeskMate\providers\`)
 
-- **Planned runtime directory (Phase 5 `RemoteModelCatalogService`):**
+- **Planned (Phase 4/5).** Storage layout for `RemoteModelCatalogService`:
   ```text
   %LocalAppData%\DeskMate\
   ├── settings.json                     (User preferences & window/overlay placement — non-secret only)
@@ -284,13 +280,7 @@ Every provider implementation (Path 1 manifest or Path 2 adapter) must preserve 
   ```
 - **Testing in `v0.1.0` today (Mock-only Phase 3):** Disk loading from `%LocalAppData%\DeskMate\providers\` is intentionally inactive while live networking is gated for Phase 5. To prototype and test a manifest end-to-end against `ModelView`, `SettingsView`, `HomeView`, `ApiKeySetupDialog`, and `MockUiStateStore` locally today:
   1. Add your candidate `ProviderCatalogEntry` / `ModelCatalogEntry` in a local test fixture (for example in [`MockCatalog.cs`](./src/DeskMate.Domain/MockCatalog.cs) on a local feature branch or directly inside a test constructing `new MockModelCatalogService(...)`).
-  2. Build and run the full solution tests across Debug & Release:
-     ```powershell
-     dotnet restore DeskMate.sln
-     dotnet build DeskMate.sln -c Debug --no-restore -p:RestoreLockedMode=true
-     dotnet build DeskMate.sln -c Release --no-restore -p:RestoreLockedMode=true
-     dotnet test DeskMate.sln -c Release --no-build -p:RestoreLockedMode=true
-     ```
+  2. Follow the locked restore, build, and Release test commands. [Local verification](./CONTRIBUTING.md#quick-setup--verification)
   3. Launch the desktop app locally and verify all affected surfaces visually in **Light** and **Dark** themes at both `768×432` (compact) and `960×540` (standard):
      - **`Model` > `Installed`**: Your model card renders cleanly in the single flat list without duplicate provider section headers, with `Recommended`, capability badges, and `ExtendedThinkingLevel` pills aligned cleanly.
      - **`Model` > `Browse`**: Provider summary, version badge, `termsUrl` indicator, and `Download` / `Remove` state transitions work smoothly.
@@ -303,10 +293,8 @@ Every provider implementation (Path 1 manifest or Path 2 adapter) must preserve 
 
 Before opening a PR (to `deskmate-providers` once live in Phase 5, or proposing an adapter RFC in `DeskMate`):
 
-- [ ] Manifest passes [`ProviderManifestValidator`](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs) (`schemaVersion == 1`, `id` slug uniqueness, valid `manifestVersion` and compatible `minAppVersion` SemVer, valid `auth` contract).
-- [ ] `endpoint` uses `https://` or `wss://` (`http://127.0.0.1` / `localhost` / `ws://localhost` allowed exclusively for `-local` runtime adapters such as `ollama-local`) matching the vendor's official host.
-- [ ] Zero secret-like property names or values appear inside `auth`, `settingDefinitions`, `adapterOptions`, or `AppSettings.ModelOptions`.
-- [ ] `termsUrl` uses `https://` and links directly to the provider's official API terms; vendor privacy/training/human-review/age (`18+`) behavior is reviewed and summarized accurately in [`./API.md`](./API.md).
+- [ ] Pass manifest validation, including provider-owned `credentialKey`, reviewed HTTPS/WSS endpoints with no user info or nonpublic IP literals, loopback-only local adapters, public HTTPS `termsUrl`, safe IDs, and payload/option caps. [Manifest checklist](./API.md#manifest-security-checklist) · [Exact validator limits](./SECURITY.md#provider-manifests-consent-and-artifacts)
+- [ ] **Planned (Phase 4/5).** Verify manifest bytes with `Sha256Digest` before activation and test that cross-origin redirects carry no credentials. [Live transport and artifact requirements](./SECURITY.md#provider-manifests-consent-and-artifacts)
 - [ ] Zero real API keys, bearer tokens, private URLs, or personal machine paths appear anywhere in manifests, code, screenshots, or tests.
 - [ ] Extended Thinking levels (`supportedExtendedThinkingLevels` + `defaultExtendedThinkingLevel`) and capability chips (`Vision`, `Text`, `Streaming`, `Extended reasoning`) accurately match the provider model's verified specification.
 - [ ] All unit and headless UI tests (`DeskMate.UnitTests` + `DeskMate.UiTests`) pass in `Release` with zero warnings (`dotnet test DeskMate.sln -c Release -p:RestoreLockedMode=true`).

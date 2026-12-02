@@ -1,6 +1,6 @@
 # DeskMate
 
-> **Status:** `v0.1.0` — UI & Modular Architecture Baseline (`Phase 3` awaiting owner review; mock-only). Core OS and AI provider integrations (`Phase 4/5`) are open for community implementation.
+> **Status:** `v0.1.0` · Phase 3 UI preview, awaiting owner review. Live capture, the OS credential vault, provider sessions, and remote downloads are **Planned (Phase 4/5)** after UI-lock approval.
 
 A **privacy-first, provider-neutral BYOK (Bring Your Own Key)** desktop workspace built with **C# / .NET 10 LTS** and **Avalonia 12.2** for guided, visual assistance over your screen.
 
@@ -12,11 +12,19 @@ A **privacy-first, provider-neutral BYOK (Bring Your Own Key)** desktop workspac
 
 ## Why DeskMate
 
-- **BYOK Privacy-First Design (18+):** Supply your own API keys for reviewed providers—no DeskMate accounts, middleman relays, or usage telemetry. The first session with each model confirms its provider disclosure. Later starts reuse that local acknowledgement and still require source selection and any required OS consent. Operational session history (`90`-day retention) excludes screenshots, prompts, audio, and keys.
 - **Borderless Avalonia Shell:** Custom `16:9` desktop chrome (`768×432` minimum to `960×540` design frame, `100%–150%` DPI scaling) with **System / Light / Dark** theming, an unowned draggable status overlay (`SessionOverlayWindow`), and configurable **Hide to tray** background residency.
 - **Fast Reduced-Motion-Aware Motion System:** Centralized GPU-composited transitions (`70–160ms` `Opacity` / `TransformOperations`) under [`./src/DeskMate.App/Motion/`](./src/DeskMate.App/Motion/MotionTokens.cs) that automatically honor Windows `SPI_GETCLIENTAREAANIMATION` and reduced-motion preferences.
-- **Local JSON Preferences Persistence:** Atomic, debounced on-device settings (`schemaVersion: 1`) stored at `%LocalAppData%\DeskMate\settings.json` for UI preferences, window bounds, and overlay position—strictly excluding API keys and session content.
-- **Planned `$0`-Cost Distribution & Modular Provider Registry:** Architecture ports [`IUpdateCheckService`](./src/DeskMate.Application/Updates/IUpdateCheckService.cs) and [`IModelCatalogService`](./src/DeskMate.Application/Catalog/IModelCatalogService.cs) are mock-wired today via [`AppServices`](./src/DeskMate.App/AppServices.cs) (zero network calls) so contributors can plug in GitHub Releases + Cloudflare/GitHub Pages static update manifests (`latest.json`) and SHA-256-verified declarative JSON provider manifests (`index.json`) in Phase 4/5. See [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md#planned-0-distribution--extensibility-architecture-phase-45-blueprint) and [`./API.md`](./API.md#modular-provider-registry--plugin-architecture-planned).
+- **Local preferences:** DeskMate saves UI preferences, window bounds, and overlay position on-device.
+
+## Security & Privacy
+
+- The picker renders thumbnails on-device. A window session locks to its selected `(HWND, PID)`. Losing that target ends sharing with no fallback to another window or the full screen.
+- DeskMate has no telemetry or hidden analytics and saves no transcripts or captured media. Preview History shows operational metadata only and excludes window titles and process names.
+- The first session with a model requires its provider disclosure. DeskMate remembers that choice for the provider/model pair and clears it when that provider’s credential changes.
+- Provider manifests use declarative JSON and reviewed adapters. The MVP excludes unreviewed third-party DLLs.
+- Debug and Release both identify simulated capture, credential setup, and update checks as previews. The simulation sends no provider traffic and stores no API keys.
+
+[Current safeguards, planned live controls, and private reporting](./SECURITY.md)
 
 ---
 
@@ -32,9 +40,7 @@ dotnet test DeskMate.sln -c Release
 dotnet run --project src/DeskMate.App/DeskMate.App.csproj
 ```
 
-- **Launches the mock-only Avalonia shell** (`308` passing Release tests: `280` across `19` files in `tests/DeskMate.UnitTests` plus `28` headless UI smoke & layout tests in `tests/DeskMate.UiTests`).
-- Debug-only mock state switchers and preview shortcuts (`Ctrl+Shift+F12` installer preview, `Ctrl+Shift+F11` tray preview) are compiled behind `#if DEBUG` and omitted from `Release` builds.
-- [`./DeskMate.sln`](./DeskMate.sln) (`.NET 10` / Avalonia 12) is the sole supported application codebase; the legacy Phase 0 Python prototype has been permanently removed.
+Debug adds developer-only state switchers and shortcuts for the installer (`Ctrl+Shift+F12`) and tray (`Ctrl+Shift+F11`) previews.
 
 ---
 
@@ -49,8 +55,8 @@ deskmate/
 │   └── DeskMate.App/            Avalonia 12.2 UI shell, AppServices composition root, Capture/ (WindowsWindowPickerService),
 │                                Hotkeys/ (WindowsGlobalHotkeyService), 6 primary views, 6 modals (incl. WindowPickerDialog), Motion/, previews
 ├── tests/
-│   ├── DeskMate.UnitTests/      xUnit v3 + Microsoft Testing Platform suite (280 tests across 19 files)
-│   └── DeskMate.UiTests/        Avalonia.Headless.XUnit UI smoke & layout tests (28 tests)
+│   ├── DeskMate.UnitTests/      xUnit v3 + Microsoft Testing Platform suite
+│   └── DeskMate.UiTests/        Avalonia.Headless.XUnit UI smoke & layout tests
 ├── RESOURCES/                   Supplied DeskMate marks, Inter OFL fonts, refined SVGs & UI sketches
 ├── .github/                     Windows CI workflow, issue forms, and pull request template
 ├── global.json                  Pins .NET SDK 10.0.404 and Microsoft Testing Platform
@@ -82,7 +88,7 @@ Owner-approved target baseline for the planned Windows MVP (cross-publish verifi
 | Area | Document | Purpose |
 |---|---|---|
 | Onboarding | [`./CONTRIBUTING.md`](./CONTRIBUTING.md) | Verification commands, clean boundaries, hygiene rules, versioning |
-| Security | [`./SECURITY.md`](./SECURITY.md) | Private vulnerability reporting, BYOK vault & SHA-256 verification rules |
+| Security | [`./SECURITY.md`](./SECURITY.md) | Current safeguards, planned live controls, and private vulnerability reporting |
 | Roadmap & Log | [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md) | Active phase, UI-lock gate, open decisions, `$0` architecture blueprint, progress log |
 | Technical Design | [`./ARCHITECTURE.md`](./ARCHITECTURE.md) | Module graph, threat model, Windows portability checklist, Linux plan |
 | API & Registry | [`./API.md`](./API.md) | Provider contract, disclosure rules, Tier 1 JSON manifest schema |
@@ -102,4 +108,4 @@ Owner-approved target baseline for the planned Windows MVP (cross-publish verifi
 ## License & How to Contribute
 
 - **License:** DeskMate-authored code and docs are licensed under **Apache-2.0** ([`./LICENSE`](./LICENSE)). Bundled Inter fonts retain their **SIL OFL 1.1** notice ([`./RESOURCES/Font/inter/OFL.txt`](./RESOURCES/Font/inter/OFL.txt)), and static Lucide icon geometries retain **ISC / MIT** notices ([`./src/DeskMate.App/Assets/Icons/LUCIDE-LICENSE.txt`](./src/DeskMate.App/Assets/Icons/LUCIDE-LICENSE.txt)).
-- **Start contributing:** Read [`./CONTRIBUTING.md`](./CONTRIBUTING.md), check [`./MODEL_IMPLEMENTATION_GUIDE.md`](./MODEL_IMPLEMENTATION_GUIDE.md) before implementing new models or providers, pick a starter **`good first issue`** or **`help wanted`** task from [`./TODO.md`](./TODO.md), and join **GitHub Discussions** before writing a new subsystem adapter. Once Phase 5 opens, adding a new OpenAI/Anthropic/Gemini-compatible provider will be as clean as submitting a **~30-line declarative JSON manifest** per [`./API.md`](./API.md#tier-1--declarative-json-provider-manifests).
+- **Start contributing:** Pick a starter **`good first issue`** or **`help wanted`** task. Discuss new subsystem adapters before implementation and follow the active phase gates. [Contributor guide](./CONTRIBUTING.md) · [Tasks](./TODO.md)

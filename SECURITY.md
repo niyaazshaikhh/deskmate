@@ -1,56 +1,54 @@
-# Security Policy
+# Security & Privacy
 
-> [Overview](./README.md) · [Contributing](./CONTRIBUTING.md) · [API & BYOK boundaries](./API.md#credentials-and-validation) · [Architecture security design](./ARCHITECTURE.md#security-design)
-
-DeskMate handles sensitive desktop screen context, optional microphone audio, and user-owned AI provider API keys (**BYOK**). Protecting user credentials and local data boundaries is core to every release.
+> [Overview](./README.md) · [Contributing](./CONTRIBUTING.md) · [API contracts](./API.md) · [Architecture](./ARCHITECTURE.md#security-design)
 
 ## Supported Versions
 
-| Version | Branch / Status | Security Support |
+[`DeskMate.sln`](./DeskMate.sln) (.NET / Avalonia) is the sole supported implementation and security boundary. We accept reports against `main`, currently the `v0.1.0` Phase 3 preview awaiting UI-lock approval. Historical copies of the removed Python prototype are unsupported.
+
+| Area | Current baseline (`v0.1.0`, Phase 3) | **Planned (Phase 4/5)** |
 |---|---|---|
-| `v0.1.0` | `main` (Phase 3 mock-only UI & port baseline) | Security reports accepted on `main` |
+| Capture and sessions | On-device Windows picker previews, single-window access guard, and a target-loss watchdog. Sessions and provider responses are simulated in Debug and Release. | Live Windows capture and provider sessions after explicit start, source selection, required OS consent, and provider/model disclosure. |
+| Credentials and data | Credential setup validates format locally and keeps only non-secret status in memory. Preferences and disclosure acknowledgements persist locally. History uses sample records. | Windows OS Credential Store for live keys and local operational History persistence, with the existing 90-day retention rule. |
+| Providers and updates | Mock catalog and update check, declarative JSON validation, credential-origin policy, and artifact verification contracts. The update result identifies itself as a preview. | Reviewed provider adapters, trusted remote catalog and update downloads, verification of downloaded bytes, and approved Windows installer publisher verification. |
 
-## Reporting a Vulnerability (Private Disclosure)
-
-**Please do not report security vulnerabilities in public GitHub Issues, Discussions, or Pull Requests.**
-
-Use **GitHub Security Advisories** (**Security → Advisories → Report a vulnerability** on the repository) to submit a confidential report. Please include:
-
-- A concise description of the issue and potential impact (e.g., credential leakage, unverified manifest execution, capture scope bypass, privilege escalation).
-- Step-by-step reproduction instructions, affected file paths, and Windows/Avalonia build details.
-- Any suggested remediation or mitigation, if available.
-
-We aim to acknowledge reports promptly, validate fixes in private, and credit reporters in release advisories if desired.
+The Debug installer preview clears the masked API key draft on step exit or close and blocks acceptance when it cannot display the bundled Terms. [App service wiring](./src/DeskMate.App/AppServices.cs) · [Installer](./src/DeskMate.App/Views/Installer/InstallerWindow.axaml.cs)
 
 ## Enforced Security Boundaries
 
-Contributors and reviewers must maintain these invariants across every PR:
+### Capture privacy and single-window isolation
 
-1. **Strict BYOK Credential Isolation:**
-   - API keys and auth tokens must **never** be persisted in `%LocalAppData%\DeskMate\settings.json` (`JsonFileUserPreferencesStore`), SQLite history databases, JSON provider manifests, logs, crash dumps, exception messages, or screenshots.
-   - Live keys live strictly in the OS-backed credential store (Windows Credential Manager / Linux Secret Service) behind a reviewed credential vault boundary.
-   - The Phase 3 credential manager keeps only configuration status in memory. The installer clears the masked draft on navigation or close and requires a readable bundled Terms document for acceptance. [API key dialog](./src/DeskMate.App/Views/Dialogs/ApiKeySetupDialog.axaml) · [Installer preview](./src/DeskMate.App/Views/Installer/InstallerWindow.axaml.cs)
-   - A manifest's credential slot is its own provider ID. Phase 4 adapters must look up keys for the reviewed provider and origin, disable automatic authenticated redirects, and discard credentials on any scheme, host, or port change. Validate resolved remote addresses at connection time to enforce the public-address policy across DNS changes. [Origin and credential policy](./src/DeskMate.Domain/Catalog/ProviderManifestModels.cs)
-   - Session-start request diagnostics redact the credential and omit raw model options. [Session request](./src/DeskMate.Domain/Session/ModelSessionContracts.cs)
-   - Local JSON preferences are capped at 256 KiB and depth 16. The store rejects reparse points, commits using unique same-directory temporary files, and moves corrupt input to a uniquely named backup when possible. Backups retain the original local file contents. Persistence failures use a fixed warning and leave the latest pending snapshot available for retry. [Preference storage](./src/DeskMate.Application/UserPreferencesPersistence.cs)
-   - Hydration and save accept only declared non-secret options for installed models. Runtime edits use the same definition and value checks. [Model option validation](./src/DeskMate.Domain/Catalog/ProviderManifestModels.cs)
-2. **SHA-256 Digest & HTTPS Verification:**
-   - Planned manual updates ([`IUpdateCheckService`](./src/DeskMate.Application/Updates/IUpdateCheckService.cs) via `latest.json`) and declarative remote provider manifests ([`IModelCatalogService`](./src/DeskMate.Application/Catalog/IModelCatalogService.cs) via `index.json`) must resolve only from reviewed HTTPS hosts and reject any payload failing exact `sha256` verification.
-   - Artifact verification checks the requested and effective download origins and compares all 32 digest bytes in constant time. Use the verified bytes for manifest activation. Windows installer launch requires the additional Authenticode and approved-publisher evidence represented by `VerifiedWindowsInstaller`. [Artifact contract](./src/DeskMate.Domain/Updates/AppUpdateModels.cs) · [Installer contract](./src/DeskMate.Application/Updates/IUpdateCheckService.cs)
-   - The [About update check](src/DeskMate.App/Views/AboutView.axaml.cs) maps unexpected nonfatal service failures to the existing offline/retry state without showing exception details. Cancellation returns to the idle button state.
-   - Never accept arbitrary user-supplied endpoint URLs or unverified HTTP redirects for provider calls.
-3. **No Unreviewed Binary Plugins (Tier 1 JSON First):**
-   - Community AI providers ship as declarative **Tier 1 JSON manifests** parsed safely against domain schemas (`ProviderCatalogEntry` / `ModelCatalogEntry`) or as human-reviewed C# adapter source compiled in official DeskMate releases.
-   - Untrusted `.dll` sideloading / arbitrary `AssemblyLoadContext` plugins are disabled and explicitly out of scope (see [`./API.md#tier-2--deferred-compiled-net-dll-plugins`](./API.md#tier-2--deferred-compiled-net-dll-plugins)).
-4. **Capture Consent & Sole Supported Codebase:**
-   - Live screen capture requires explicit session start, source selection, any required OS consent, and a saved model acknowledgement before any frame or audio is sent. The [first-use dialog](src/DeskMate.App/Views/Dialogs/ProviderDisclosureDialog.axaml) records the acknowledgement. A key replacement or removal resets only its provider’s models.
-   - Model acknowledgements use the provider and model pair. Bare legacy acknowledgements migrate only when the shipped owner can be established. Provider namespace collisions are rejected before installation. [Model identity](./src/DeskMate.Domain/Catalog/ProviderModelIdentity.cs) · [Mock catalog](./src/DeskMate.Application/Catalog/MockModelCatalogService.cs)
-   - `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` for the status overlay is treated as an OS composition aid requiring physical verification—never marketed as a cryptographic privacy guarantee.
-   - SEC-01 is closed by removal. Commit `17727bf` removed the obsolete Python prototype from the current tree. Treat historical copies as unsupported. The .NET solution is the sole supported security boundary. [DeskMate solution](./DeskMate.sln)
-   - The window picker creates thumbnails on-device for selection. The Phase 3 session preview sends no capture or microphone content. [Window picker](./src/DeskMate.App/Views/Dialogs/WindowPickerDialog.axaml)
-5. **Strict Single-Window Capture Isolation (`LockedCaptureScope`):**
-   - Before a `CaptureSource.Window` session enters `Connecting`, [`MockSessionCoordinator`](./src/DeskMate.Application/Session/MockSessionCoordinator.cs) engages an immutable [`CaptureScopeLock`](./src/DeskMate.Domain/Session/CaptureScopeLock.cs) (`LockedWindowHandle`, `LockedProcessId`, `LockedAtUtc`) in [`ICaptureScopeGuard`](./src/DeskMate.Application/Capture/ICaptureScopeGuard.cs) / [`CaptureScopeGuard`](./src/DeskMate.Application/Capture/CaptureScopeGuard.cs) until the session stops, fails, cancels, or the user explicitly initiates recovery re-selection (`BeginSourceReselection`).
-   - While locked, both [picker adapters](src/DeskMate.Application/Capture/IWindowPickerService.cs) refuse enumeration and foreground discovery. Focus, thumbnail, and icon access require the locked handle and its live owning PID to match the same lock snapshot. Windows queries the current owner with `GetWindowThreadProcessId` and discards media if the owner changes while a worker runs.
-   - Before engaging a window lock, [the picker queue](src/DeskMate.Application/Capture/PickerWorkQueue.cs) cancels and drains pending enumeration, thumbnail, and icon work and holds new workers out through the handoff. Each service shares four worker slots across refreshes and dialogs. Windows skips source bitmaps over 4096px on either side and shows the picker fallback. If a synchronous `PrintWindow` call outlasts the drain timeout, the session stays unlocked and the worker remains tracked until it returns.
-   - The [session watchdog](src/DeskMate.Application/Capture/SessionWindowWatchdog.cs) checks the locked handle and PID once a second even while the main window is minimized or hidden. The UI dispatcher releases that lock and enters `CaptureSourceLost` recovery without switching to full screen or another window. Releasing the lock stops the watchdog.
-   - **Phase 4 Live Capture Boundary:** Future Windows live window capture must bind `Windows.Graphics.Capture` strictly via `GraphicsCaptureItemInterop.CreateForWindow(LockedWindowHandle)`—desktop/monitor capture APIs (`BitBlt`, `CopyFromScreen`, `CreateForMonitor`) are prohibited during `CaptureSource.Window` sessions.
+- The picker renders thumbnails on-device to help users choose a window. Nothing is transmitted before session start, and the Phase 3 simulation sends no media after start either. The picker shares four background worker slots across refreshes and skips Windows source bitmaps above 4096 pixels on either side, falling back to an icon or placeholder. [Picker UI](./src/DeskMate.App/Views/Dialogs/WindowPickerDialog.axaml) · [Windows picker](./src/DeskMate.App/Capture/WindowsWindowPickerService.cs)
+- Before a window session locks, the picker cancels and drains pending enumeration, thumbnail, and icon work and blocks new work through the handoff. If a native preview call outlasts the drain timeout, session start is blocked and the worker stays tracked until it returns. [Start flow](./src/DeskMate.App/Views/HomeView.axaml.cs) · [Picker work queue](./src/DeskMate.Application/Capture/PickerWorkQueue.cs)
+- `ICaptureScopeGuard` holds an immutable `CaptureScopeLock` with the selected `(HWND, PID)`. It blocks enumeration and foreground discovery while locked. Window-specific picker access checks both the handle and the live owning PID. A one-second watchdog runs only while locked, including when DeskMate is minimized or hidden. Target closure or PID change releases the affected lock on the UI dispatcher and triggers `CaptureSourceLost` without switching to Full Screen or another window. [Guard](./src/DeskMate.Application/Capture/CaptureScopeGuard.cs) · [Watchdog](./src/DeskMate.Application/Capture/SessionWindowWatchdog.cs) · [Runtime tests](./tests/DeskMate.UnitTests/CaptureRuntimeSafetyTests.cs)
+- **Planned (Phase 4/5).** Live window sessions must use `Windows.Graphics.Capture` with `CreateForWindow` for single-surface isolation. Desktop-composited capture using `BitBlt` or `CopyFromScreen`, and monitor capture using `CreateForMonitor`, are prohibited in window mode. Overlay exclusion via `WDA_EXCLUDEFROMCAPTURE` requires verification against actual frames on supported Windows configurations. [Capture plan](./ARCHITECTURE.md#session-and-media-flow)
+
+### Credentials, local data, and diagnostics
+
+- DeskMate ships no telemetry, hidden analytics, or automatic crash uploads. It writes no transcripts, captured frames, or microphone audio to disk. `HistoryRecord` contains operational metadata and records the capture source solely as `HistoryCaptureKind.Window` or `HistoryCaptureKind.FullScreen`. Window titles and process names can appear in the local picker and are excluded from History. [History contract](./src/DeskMate.Domain/History.cs)
+- `%LocalAppData%\DeskMate\settings.json` is capped at 256 KiB with a JSON depth limit of 16. The store refuses reparse-point paths, writes via a unique same-directory temp file and atomic replacement, and uses a path-based mutex to serialize writes across instances. When possible it moves corrupt data to a unique timestamped backup that preserves the original bytes. `Flush()` reports failure, keeps the pending snapshot for retry, and the UI warns if saving a disclosure acknowledgement fails. [Preferences persistence](./src/DeskMate.Application/UserPreferencesPersistence.cs) · [Persistence tests](./tests/DeskMate.UnitTests/UserPreferencesPersistenceTests.cs)
+- API keys and tokens belong outside settings and manifests. Hydration, save, and runtime edits accept only options declared by installed models whose values pass validation. Secret-like keys are excluded. The bounds are 32 model buckets, 16 options per model, 64 characters per key, and 256 per value. `ModelSessionStartRequest.ToString()` redacts `CredentialSecret` and omits raw model options. [Option rules](./src/DeskMate.Domain/Catalog/ProviderManifestModels.cs) · [Diagnostic formatting](./src/DeskMate.Domain/Session/ModelSessionContracts.cs)
+- Both builds label configured credentials `Configured (preview · in-memory only)`. **Planned (Phase 4/5).** Live credentials will use the Windows OS Credential Store. Keep keys and tokens out of diagnostic output and persisted session data. [Credential state](./src/DeskMate.Application/MockUiStateStore.cs)
+
+### Provider manifests, consent, and artifacts
+
+- Tier 1 JSON manifests are declarative only and require a registered protocol adapter. Phase 3 registers the mock adapter. Unreviewed third-party DLL loading is outside the MVP. [Provider contract](./API.md#tier-1--declarative-json-provider-manifests) · [Adapter registration](./src/DeskMate.App/AppServices.cs)
+- `ProviderManifestValidator` requires authenticated manifests to bind `auth.credentialKey` to their own provider ID. Remote endpoints require HTTPS/WSS and reject URI user info, private, loopback, and link-local IP literals, and local hostnames. Adapters with a `-local` protocol ID can use HTTP/WS only on loopback, and secure schemes for those adapters are also loopback-only. `termsUrl` requires public HTTPS. These are static URL checks. [Manifest validator](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs) · [Endpoint and auth policy](./src/DeskMate.Domain/Catalog/ProviderManifestModels.cs)
+- Manifest limits include 128 KiB of UTF-8, JSON depth 16, 2048 characters per string, and 64 models with up to 16 setting definitions each. Provider and model IDs are limited to 64 characters. The validator rejects duplicate JSON property names and Windows reserved device names as provider IDs. Versions use the stable SemVer 2.0.0 core `MAJOR.MINOR.PATCH` with no leading zeros, prerelease, or build suffix. [Manifest and artifact tests](./tests/DeskMate.UnitTests/ExtensibilityContractsTests.cs)
+- The first start requires the model's disclosure acknowledgement. It is stored locally by `(providerId, modelId)`. Editing or removing a provider credential clears only that provider's acknowledgements. Legacy bare acknowledgements migrate only where the shipped provider ownership can be established. [Model identity](./src/DeskMate.Domain/Catalog/ProviderModelIdentity.cs) · [Acknowledgement state](./src/DeskMate.Application/MockUiStateStore.cs)
+- `Sha256Digest` compares all 32 digest bytes in constant time. Verification contracts check the requested and effective HTTPS origins and the digest of the supplied bytes. The Windows installer contract also requires signature and approved-publisher evidence. The current mock services perform no remote downloads. [Digest and origin contracts](./src/DeskMate.Domain/Updates/AppUpdateModels.cs) · [Installer verification contract](./src/DeskMate.Application/Updates/IUpdateCheckService.cs)
+- **Planned (Phase 4/5).** Live adapters must bind credential lookups to the reviewed provider and origin, check resolved remote addresses at connection time, and prevent HTTP redirects from forwarding credentials across changes to scheme, canonical host, or effective port. Activate only schema-validated manifest bytes verified against trusted registry metadata. Verify both SHA-256 and an approved Authenticode publisher on the downloaded installer before launch.
+
+### CI and preview controls
+
+CI grants `contents: read`, pins both GitHub Actions to full commit SHAs, disables checkout credential persistence, and restores NuGet dependencies with `--locked-mode` for Debug and Release. [Windows CI workflow](./.github/workflows/ci.yml)
+
+Developer-only mock state switchers, outcome controls, and installer/tray preview shortcuts are gated by `#if DEBUG`. Capture, credential, and update status describes the simulation in both builds. Unexpected nonfatal update-check errors show a retry state without exposing exception details. [Capture status](./src/DeskMate.App/Views/CaptureView.axaml.cs) · [Update status](./src/DeskMate.App/Views/AboutView.axaml.cs)
+
+## Reporting a Vulnerability (Private Disclosure)
+
+Use GitHub **Security → Advisories → Report a vulnerability** to send a private report when available. If private reporting is unavailable, ask a maintainer for a private contact channel without sharing vulnerability details publicly. Keep reports out of public Issues, Discussions, and pull requests.
+
+- Include the DeskMate version or commit, Windows version and build, and whether DeskMate was built in Debug or Release.
+- Describe how to reproduce the issue, the observed behavior, and who or what could be affected. Use redacted evidence and omit API keys, private window titles, and captured media.
+- Follow up through the same private channel. Maintainers aim to acknowledge reports promptly as availability permits. A fixed response window has yet to be published.

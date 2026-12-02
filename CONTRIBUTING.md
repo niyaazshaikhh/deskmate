@@ -2,7 +2,7 @@
 
 > [Overview](./README.md) · [Agent rules](./AGENTS.md) · [Model guide](./MODEL_IMPLEMENTATION_GUIDE.md) · [Security](./SECURITY.md) · [Development guide](./DEVELOPMENT_GUIDE.md) · [API & registry](./API.md) · [Tasks](./TODO.md)
 
-Thank you for helping build **DeskMate** under **Apache-2.0** ([`./LICENSE`](./LICENSE)). The repository is currently at **`v0.1.0` · Phase 3 (mock-only; awaiting UI-lock sign-off)**. Phase 4/5 OS and provider adapters can be prototyped cleanly behind Application ports or discussed ahead of wiring—keep `main` strictly clean of live unreviewed secrets or network calls until UI-lock approval.
+DeskMate is licensed under Apache-2.0. The active baseline is `v0.1.0` Phase 3, a mock-only preview awaiting UI-lock approval. Discuss live OS and provider adapters in design proposals until the owner approves UI lock and opens the applicable phase. [License](./LICENSE) · [Phase gates](./DEVELOPMENT_GUIDE.md)
 
 ---
 
@@ -11,13 +11,14 @@ Thank you for helping build **DeskMate** under **Apache-2.0** ([`./LICENSE`](./L
 **Prerequisites:** Windows 11 (`build 26100+`) and **.NET 10 SDK** (`10.0.404` pinned in [`./global.json`](./global.json)).
 
 ```powershell
-dotnet restore DeskMate.sln
+dotnet restore DeskMate.sln --locked-mode
 dotnet build DeskMate.sln -c Debug --no-restore
+dotnet restore DeskMate.sln --locked-mode -p:Configuration=Release
 dotnet build DeskMate.sln -c Release --no-restore
 dotnet test DeskMate.sln -c Release --no-build
 ```
 
-> **Note on NuGet lock files:** [`DeskMate.App.csproj`](./src/DeskMate.App/DeskMate.App.csproj) uses per-configuration lock files (`packages.Debug.lock.json` and `packages.Release.lock.json`) because `AvaloniaUI.DiagnosticsSupport` is Debug-only. To strictly verify the Release lockfile locally, run `dotnet restore DeskMate.sln -p:Configuration=Release -p:RestoreLockedMode=true`.
+The app uses separate Debug and Release lock files because `AvaloniaUI.DiagnosticsSupport` is Debug-only. [Project configuration](./src/DeskMate.App/DeskMate.App.csproj) · [CI workflow](./.github/workflows/ci.yml)
 
 ---
 
@@ -27,7 +28,7 @@ Automated coding agents contributing to this repository follow [`./AGENTS.md`](.
 
 1. **Clean layer boundaries:** Keep [`DeskMate.Domain`](./src/DeskMate.Domain/DeskMate.Domain.csproj) and [`DeskMate.Application`](./src/DeskMate.Application/DeskMate.Application.csproj) completely OS-agnostic. Place new ports (credentials, history storage, hotkeys, capture) in `DeskMate.Application`, implement platform/provider adapters cleanly, and wire dependencies through [`AppServices`](./src/DeskMate.App/AppServices.cs). Keep shared UI provider-neutral—never accept arbitrary user endpoint URLs or scatter vendor branches across shared layers.
 2. **Zero redundant implementations:** Reuse existing helpers and styles rather than duplicating logic—[`WindowSizing`](./src/DeskMate.App/MainWindow.axaml.cs) / [`ResponsiveWindowSizing`](./src/DeskMate.App/ResponsiveWindowSizing.cs) (`16:9` clamping), [`MotionTokens`](./src/DeskMate.App/Motion/MotionTokens.cs) / [`MotionPolicy`](./src/DeskMate.App/Motion/MotionPolicy.cs) (`70–160ms` reduced-motion-aware transitions), shared [`Tokens.axaml`](./src/DeskMate.App/Styles/Tokens.axaml) / [`Controls.axaml`](./src/DeskMate.App/Styles/Controls.axaml) styles, and [`DesktopShellActionHandler`](./src/DeskMate.App/DesktopShellActionHandler.cs) unified shell actions.
-3. **Strict `#if DEBUG` mock gating:** Gate every mock state switcher or debug preview control behind `#if DEBUG` (and `IsVisible="False"` by default in `.axaml`) so `Release` builds ship clean UI only.
+3. **Debug control visibility:** Set developer-only mock controls to `IsVisible="False"` initially in XAML and enable them in Debug code. Keep accurate preview status visible in both builds.
 4. **Themes, keyboard, and layout checks:** Verify both **Light** and **Dark** themes, keyboard traversal, layered `Escape` dismissal, and responsive sizing across `768×432`–`960×540` (and wide `1160+px` layouts).
 5. **Memory & lifecycle hygiene:** Follow [`DEVELOPMENT_GUIDE.md#memory-and-lifecycle-hygiene`](./DEVELOPMENT_GUIDE.md#memory-and-lifecycle-hygiene)—pair `AttachedToVisualTree` / `DetachedFromVisualTree` subscriptions in views, detach handlers in `OnClosed` on windows/dialogs, cancel/dispose timers and `CancellationTokenSource` instances deterministically, and never add UI-thread `GC.Collect()` calls.
 6. **Dependencies, assets & secrets:** Never commit API keys, credentials, or local machine paths (absolute drive/user-home paths or `file://` URIs). Prefer permissive dependencies (MIT/Apache-2.0/BSD/ISC) and record exact package versions, SPDX licenses, and Windows `x64`/`ARM64` compatibility in [`./ARCHITECTURE.md`](./ARCHITECTURE.md). Keep bundled Inter OFL (`RESOURCES/Font/inter/OFL.txt`) and static Lucide notices (`LUCIDE-LICENSE.txt`) intact.
@@ -36,6 +37,14 @@ Automated coding agents contributing to this repository follow [`./AGENTS.md`](.
 8. **Adding models or provider integrations:** Follow [`./MODEL_IMPLEMENTATION_GUIDE.md`](./MODEL_IMPLEMENTATION_GUIDE.md) for Tier 1 declarative JSON manifest rules, planned Tier 2 adapter boundaries, `termsUrl` disclosures, and OS credential isolation.
 
 ---
+
+## Security Checklist for PRs
+
+- Keep API keys, tokens, and captured content out of `settings.json`, manifests, logs, and diagnostic strings.
+- Preserve the `ICaptureScopeGuard` handle/PID boundary and `#if DEBUG` gating for developer controls.
+- Validate untrusted inputs and URLs at the appropriate boundary and exercise the rejection paths in tests.
+- Keep provider extensions declarative and exclude unreviewed binary plug-ins.
+- Report vulnerabilities privately through the process in [Security & Privacy](./SECURITY.md#reporting-a-vulnerability-private-disclosure).
 
 ## Issues vs. Discussions
 
