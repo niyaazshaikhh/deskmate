@@ -73,7 +73,8 @@ public partial class MainWindow : Window
                 (sharedState ?? throw new ArgumentNullException(nameof(sharedState))).CatalogService,
                 new MockUpdateCheckService(TimeSpan.Zero),
                 NullGlobalHotkeyService.Instance,
-                sharedState),
+                sharedState,
+                windowPickerService: new DeskMate.Application.Capture.MockWindowPickerService()),
             ownsServices: false)
     {
     }
@@ -107,7 +108,7 @@ public partial class MainWindow : Window
 #endif
 
         _homeView = new HomeView();
-        _homeView.Initialize(_mockState, this, _services.SessionCoordinator);
+        _homeView.Initialize(_mockState, this, _services.SessionCoordinator, _services.WindowPickerService);
         _homeView.SetNavigationHandler(tab => NavigateTo(tab));
         _shellActions = new DesktopShellActionHandler(new MainWindowShellHost(this));
         _homeView.SessionStateChanged += OnHomeSessionStateChanged;
@@ -1220,6 +1221,11 @@ public partial class MainWindow : Window
     {
         Dispatcher.UIThread.Post(() =>
         {
+            if (IsModalOpen)
+            {
+                return;
+            }
+
             if (preferredControl is not null &&
                 TopLevel.GetTopLevel(preferredControl) == this &&
                 preferredControl.IsEffectivelyVisible &&

@@ -1,0 +1,32 @@
+namespace DeskMate.Application.Capture;
+
+/// <summary>Raw 32-bit BGRA pixel buffer returned by OS window/icon capture without UI toolkit dependencies.</summary>
+public sealed record WindowThumbnailBytes(
+    int Width,
+    int Height,
+    int Stride,
+    byte[] BgraPixels);
+
+/// <summary>Discovery metadata for an interactive top-level application window candidate.</summary>
+public sealed record OpenWindowCandidate(
+    nint Handle,
+    string Title,
+    string ProcessName,
+    bool IsMinimized);
+
+/// <summary>OS-agnostic boundary for discovering open application windows and capturing live preview thumbnails.</summary>
+public interface IWindowPickerService
+{
+    Task<IReadOnlyList<OpenWindowCandidate>> GetOpenWindowsAsync(CancellationToken ct = default);
+
+    Task<WindowThumbnailBytes?> CaptureThumbnailAsync(
+        nint windowHandle,
+        int maxWidth = 320,
+        int maxHeight = 180,
+        CancellationToken ct = default);
+
+    Task<WindowThumbnailBytes?> GetAppIconAsync(
+        nint windowHandle,
+        int size = 32,
+        CancellationToken ct = default);
+}

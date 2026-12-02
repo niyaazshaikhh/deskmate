@@ -62,6 +62,7 @@ deskmate/
 ├── live_desktop.py                   User-tested prototype; audit before reuse
 ├── src/
 │   ├── DeskMate.App/                  Avalonia UI shell, styles, icons, and bundled assets
+│   │   ├── Capture/                   Win32 EnumWindows + PrintWindow window discovery/thumbnail adapter (`WindowsWindowPickerService`)
 │   │   ├── Hotkeys/                   Win32 RegisterHotKey + WndProc global shortcut service (`WindowsGlobalHotkeyService`)
 │   │   ├── Styles/Controls.axaml      Reusable control/form/card state styles
 │   │   ├── Styles/Icons.axaml         Static Lucide-style shell/UI Geometry resources
@@ -72,7 +73,7 @@ deskmate/
 │   │   └── packages.Release.lock.json Release graph, without diagnostics tooling
 │   ├── DeskMate.Domain/               Platform-independent domain project
 │   │   └── packages.lock.json         NuGet lock file
-│   ├── DeskMate.Application/          Application layer referencing Domain; mock state, catalog, updates, hotkeys (`Hotkeys/`), navigation history
+│   ├── DeskMate.Application/          Application layer referencing Domain; mock state, capture (`Capture/`), catalog, updates, hotkeys (`Hotkeys/`), navigation history
 │   │   └── packages.lock.json         NuGet lock file
 │   └── DeskMate.App/Controls/         Shared Avalonia controls
 │       └── LucideIcon.cs              Lucide-style icon binding control

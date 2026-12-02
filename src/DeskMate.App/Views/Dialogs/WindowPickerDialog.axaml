@@ -1,0 +1,283 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:DeskMate.App.Controls"
+        x:Class="DeskMate.App.Views.Dialogs.WindowPickerDialog"
+        Title="Choose a window to share"
+        Width="780"
+        Height="580"
+        MinWidth="460"
+        MinHeight="380"
+        CanResize="False"
+        CanMaximize="False"
+        UseLayoutRounding="True"
+        WindowDecorations="None"
+        WindowStartupLocation="CenterOwner"
+        Background="Transparent"
+        Opened="OnDialogOpened"
+        Closed="OnDialogClosed"
+        KeyDown="OnDialogKeyDown">
+    <Border Margin="12"
+            BoxShadow="0 10 30 0 #40000000"
+            Background="{DynamicResource WindowSurfaceBrush}"
+            BorderBrush="{DynamicResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="18"
+            Padding="22">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="16">
+            <!-- Header -->
+            <Grid Grid.Row="0"
+                  ColumnDefinitions="22,*,Auto,Auto"
+                  ColumnSpacing="10"
+                  Background="Transparent"
+                  PointerPressed="OnHeaderPointerPressed">
+                <controls:LucideIcon Grid.Column="0"
+                                     Width="20"
+                                     Height="20"
+                                     IconData="{StaticResource IconWindow}"
+                                     Foreground="{DynamicResource PrimaryTextBrush}"
+                                     VerticalAlignment="Top"
+                                     Margin="0,3,0,0"
+                                     IsHitTestVisible="False" />
+                <StackPanel Grid.Column="1" Spacing="3">
+                    <TextBlock Text="Choose a window to share"
+                               FontSize="19"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                    <TextBlock Text="Select an open application window to lock for this session."
+                               FontSize="12.5"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+
+                <Button x:Name="RefreshButton"
+                        Grid.Column="2"
+                        Classes="phase-secondary picker-refresh-button"
+                        VerticalAlignment="Top"
+                        Click="OnRefreshClick"
+                        ToolTip.Tip="Refresh open windows"
+                        AutomationProperties.Name="Refresh open windows">
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <controls:LucideIcon Width="14"
+                                             Height="14"
+                                             IconData="{StaticResource IconRefresh}"
+                                             Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                             IsHitTestVisible="False" />
+                        <TextBlock Text="Refresh" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <Button x:Name="CloseButton"
+                        Grid.Column="3"
+                        Classes="picker-close-button"
+                        VerticalAlignment="Top"
+                        ToolTip.Tip="Close"
+                        AutomationProperties.Name="Cancel window selection"
+                        Click="OnCloseClick">
+                    <controls:LucideIcon Width="16"
+                                         Height="16"
+                                         IconData="{StaticResource IconClose}"
+                                         Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                         IsHitTestVisible="False" />
+                </Button>
+            </Grid>
+
+            <!-- Content Body -->
+            <Grid Grid.Row="1">
+                <ScrollViewer x:Name="WindowsScrollViewer"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Focusable="False"
+                              SizeChanged="OnScrollViewerSizeChanged"
+                              AutomationProperties.Name="Open application windows list">
+                    <UniformGrid x:Name="WindowCardsGrid"
+                                 Columns="3"
+                                 Margin="-5"
+                                 VerticalAlignment="Top"
+                                 KeyboardNavigation.TabNavigation="Continue" />
+                </ScrollViewer>
+
+                <Border x:Name="LoadingStatePanel"
+                        IsVisible="False"
+                        Classes="nested-panel"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Padding="22,18">
+                    <StackPanel Spacing="10" HorizontalAlignment="Center">
+                        <controls:LucideIcon Width="24"
+                                             Height="24"
+                                             IconData="{StaticResource IconWindow}"
+                                             Foreground="{DynamicResource SecondaryTextBrush}"
+                                             HorizontalAlignment="Center" />
+                        <TextBlock Text="Looking for open windows..."
+                                   FontSize="13"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="EmptyStatePanel"
+                        IsVisible="False"
+                        Classes="nested-panel"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Padding="26,22"
+                        MaxWidth="380">
+                    <StackPanel Spacing="10" HorizontalAlignment="Center">
+                        <controls:LucideIcon Width="26"
+                                             Height="26"
+                                             IconData="{StaticResource IconWindow}"
+                                             Foreground="{DynamicResource SecondaryTextBrush}"
+                                             HorizontalAlignment="Center" />
+                        <TextBlock Text="No open application windows found"
+                                   FontSize="14.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                   TextAlignment="Center"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Text="Open a window on your desktop and select Refresh to list available windows."
+                                   FontSize="12"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center" />
+                        <Button x:Name="EmptyRefreshButton"
+                                Classes="phase-secondary card-action"
+                                Margin="0,4,0,0"
+                                Content="Refresh"
+                                HorizontalAlignment="Center"
+                                Click="OnRefreshClick"
+                                AutomationProperties.Name="Refresh open windows" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Footer -->
+            <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                <TextBlock x:Name="SelectionHintText"
+                           Grid.Column="0"
+                           VerticalAlignment="Center"
+                           Text="Select a window above to lock it for sharing."
+                           FontSize="12"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           TextTrimming="CharacterEllipsis"
+                           MaxLines="1" />
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            Spacing="10">
+                    <Button x:Name="CancelButton"
+                            Classes="phase-secondary card-action"
+                            MinWidth="104"
+                            Content="Cancel"
+                            Click="OnCancelClick"
+                            AutomationProperties.Name="Cancel selecting a window" />
+                    <Button x:Name="ShareWindowButton"
+                            Classes="phase-primary card-action"
+                            MinWidth="136"
+                            Content="Share window"
+                            IsEnabled="False"
+                            Click="OnShareWindowClick"
+                            AutomationProperties.Name="Confirm selected window to share" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Border>
+
+    <Window.Styles>
+        <Style Selector="Button.picker-refresh-button">
+            <Setter Property="Height" Value="34" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="CornerRadius" Value="17" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+        </Style>
+
+        <Style Selector="Button.picker-close-button">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+        </Style>
+        <Style Selector="Button.picker-close-button /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.picker-close-button:pointerover">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.picker-close-button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.picker-close-button:pressed">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavigationBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="Button.picker-close-button:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+
+        <Style Selector="Button.window-candidate-card">
+            <Setter Property="Margin" Value="5" />
+            <Setter Property="Padding" Value="10" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="PART_Border"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter x:Name="PART_ContentPresenter"
+                                          Background="Transparent"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.window-candidate-card /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.window-candidate-card:pointerover">
+            <Setter Property="Background" Value="{DynamicResource HoverCardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HoverCardBorderBrush}" />
+        </Style>
+        <Style Selector="Button.window-candidate-card:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="Button.window-candidate-card.selected">
+            <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="Button.window-candidate-card.selected:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SelectedCardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+    </Window.Styles>
+</Window>

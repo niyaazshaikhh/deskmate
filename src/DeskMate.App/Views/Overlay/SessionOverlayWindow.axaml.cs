@@ -599,6 +599,11 @@ public partial class SessionOverlayWindow : Window
             OpenOverlays.Add(this);
         }
 
+        if (OperatingSystem.IsWindows() && TryGetPlatformHandle()?.Handle is { } hwnd && hwnd != nint.Zero)
+        {
+            Capture.WindowsWindowPickerService.HideFromAltTabAndTaskView(hwnd);
+        }
+
         MotionPolicy.ApplyTo(this);
         SyncActiveDotPulse();
         _ = WindowMotion.AnimateEnterAsync(

@@ -13,6 +13,7 @@ using DeskMate.App.Motion;
 using DeskMate.App.Views.Dialogs;
 using DeskMate.App.Views.Overlay;
 using DeskMate.Application;
+using DeskMate.Application.Capture;
 using DeskMate.Application.Session;
 using DeskMate.Domain;
 using DeskMate.Domain.Session;
@@ -26,6 +27,7 @@ public partial class HomeView : UserControl
     private Action<string> _navigate = static _ => { };
     private MockSessionCoordinator _session = new();
     private MockUiStateStore _sharedState = new();
+    private IWindowPickerService _windowPickerService = new MockWindowPickerService();
     private readonly DispatcherTimer _connectionTimer = new() { Interval = TimeSpan.FromMilliseconds(900) };
     private readonly DispatcherTimer _activeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer _stopTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -151,7 +153,8 @@ public partial class HomeView : UserControl
     public void Initialize(
         MockUiStateStore sharedState,
         MainWindow? ownerWindow = null,
-        MockSessionCoordinator? sessionCoordinator = null)
+        MockSessionCoordinator? sessionCoordinator = null,
+        IWindowPickerService? windowPickerService = null)
     {
         UnsubscribeSharedSettings();
         _ownerWindow = ownerWindow;
@@ -159,6 +162,11 @@ public partial class HomeView : UserControl
         if (sessionCoordinator is not null)
         {
             _session = sessionCoordinator;
+        }
+
+        if (windowPickerService is not null)
+        {
+            _windowPickerService = windowPickerService;
         }
 
         SubscribeSharedSettings();
@@ -489,7 +497,10 @@ public partial class HomeView : UserControl
 
         if (_session.State == SessionState.SelectingSource)
         {
-            await ContinueFromSourceSelectionAsync(captureSource, MockMicrophoneEnabled);
+            await ResolveAndContinueSourceSelectionAsync(
+                captureSource,
+                MockMicrophoneEnabled,
+                returnFocusTo: StartSessionButton);
             return;
         }
 
@@ -520,19 +531,79 @@ public partial class HomeView : UserControl
             _selectedSource == CaptureSource.FullScreen ? "Capture full Screen, selected source" : "Select Capture full Screen");
         SourceSelectionDetails.Text = _selectedSource switch
         {
-            CaptureSource.Window => "At session start, the real flow uses the OS picker for one application window. This preview opens no picker.",
-            CaptureSource.FullScreen => "The real flow targets Windows Main (primary display) automatically; there is no monitor chooser or secondary-display fallback. This preview requests no OS access.",
+            CaptureSource.Window => "Select Continue to choose an open application window to share.",
+            CaptureSource.FullScreen => "Automatically targets the Windows Main monitor (primary display) with no monitor chooser.",
             _ => string.Empty
         };
     }
 
     private async void OnContinueSourceClick(object? sender, RoutedEventArgs e) =>
-        await ContinueFromSourceSelectionAsync(_selectedSource, MockMicrophoneEnabled);
+        await ResolveAndContinueSourceSelectionAsync(
+            _selectedSource,
+            MockMicrophoneEnabled,
+            returnFocusTo: _firstRecoveryAction ?? StartSessionButton);
 
-    private async Task ContinueFromSourceSelectionAsync(CaptureSource source, bool microphoneEnabled)
+    private async Task ResolveAndContinueSourceSelectionAsync(
+        CaptureSource source,
+        bool microphoneEnabled,
+        Control returnFocusTo)
+    {
+        if (source == CaptureSource.FullScreen)
+        {
+            await ContinueFromSourceSelectionAsync(CaptureSource.FullScreen, microphoneEnabled, windowTarget: null);
+            return;
+        }
+
+        RenderSessionState();
+        var selectedWindow = await ShowWindowPickerModalAsync(returnFocusTo);
+        if (selectedWindow is null)
+        {
+            if (_session.State is SessionState.SelectingSource or SessionState.ReselectingSource)
+            {
+                _session.CancelSourceSelection();
+                RenderSessionState();
+                if (_session.State == SessionState.Interrupted)
+                {
+                    FocusFirstRecoveryAction();
+                }
+                else
+                {
+                    returnFocusTo.Focus();
+                }
+            }
+
+            return;
+        }
+
+        await ContinueFromSourceSelectionAsync(CaptureSource.Window, microphoneEnabled, selectedWindow);
+    }
+
+    private async Task<OpenWindowCandidate?> ShowWindowPickerModalAsync(Control returnFocusTo)
+    {
+        var mainWindow = _ownerWindow ?? TopLevel.GetTopLevel(this) as MainWindow;
+        if (mainWindow is not null)
+        {
+            return await mainWindow.ShowModalDialogAsync<OpenWindowCandidate?>(
+                _ => new WindowPickerDialog(_windowPickerService),
+                suppressedResult: null,
+                returnFocusTo: returnFocusTo);
+        }
+
+        if (TopLevel.GetTopLevel(this) is Window owner)
+        {
+            return await new WindowPickerDialog(_windowPickerService).ShowDialog<OpenWindowCandidate?>(owner);
+        }
+
+        return null;
+    }
+
+    private async Task ContinueFromSourceSelectionAsync(
+        CaptureSource source,
+        bool microphoneEnabled,
+        OpenWindowCandidate? windowTarget = null)
     {
         _selectedSource = source;
-        var needsFullDisclosure = _session.ChooseSource(source, microphoneEnabled);
+        var needsFullDisclosure = _session.ChooseSource(source, microphoneEnabled, windowTarget);
         RenderSessionState();
 
         if (needsFullDisclosure && _session.CurrentDisclosure is { } context)

@@ -1,4 +1,5 @@
 using DeskMate.Application;
+using DeskMate.Application.Capture;
 using DeskMate.Application.Catalog;
 using DeskMate.Application.Hotkeys;
 using DeskMate.Application.Session;
@@ -19,6 +20,7 @@ public sealed class AppServices : IDisposable
     public IModelCatalogService ModelCatalogService { get; }
     public IUpdateCheckService UpdateCheckService { get; }
     public IGlobalHotkeyService GlobalHotkeyService { get; }
+    public IWindowPickerService WindowPickerService { get; }
     public MockUiStateStore SharedState { get; }
     public MockSessionCoordinator SessionCoordinator { get; }
 
@@ -28,7 +30,8 @@ public sealed class AppServices : IDisposable
         IUpdateCheckService? updateCheckService = null,
         IGlobalHotkeyService? globalHotkeyService = null,
         MockUiStateStore? sharedState = null,
-        MockSessionCoordinator? sessionCoordinator = null)
+        MockSessionCoordinator? sessionCoordinator = null,
+        IWindowPickerService? windowPickerService = null)
     {
         ModelCatalogService = modelCatalogService ?? new MockModelCatalogService();
         PreferencesStore = preferencesStore ?? new JsonFileUserPreferencesStore(
@@ -38,6 +41,7 @@ public sealed class AppServices : IDisposable
         _preferencesDisposable = PreferencesStore as IDisposable;
         UpdateCheckService = updateCheckService ?? new MockUpdateCheckService();
         GlobalHotkeyService = globalHotkeyService ?? CreateDefaultGlobalHotkeyService();
+        WindowPickerService = windowPickerService ?? CreateDefaultWindowPickerService();
         SharedState = sharedState ?? new MockUiStateStore(PreferencesStore, ModelCatalogService);
         SessionCoordinator = sessionCoordinator ?? new MockSessionCoordinator(SharedState);
     }
@@ -51,7 +55,8 @@ public sealed class AppServices : IDisposable
             NullUserPreferencesStore.Instance,
             new MockModelCatalogService(TimeSpan.Zero),
             new MockUpdateCheckService(TimeSpan.Zero),
-            NullGlobalHotkeyService.Instance);
+            NullGlobalHotkeyService.Instance,
+            windowPickerService: new MockWindowPickerService());
 
     public void Dispose()
     {
@@ -71,4 +76,9 @@ public sealed class AppServices : IDisposable
         OperatingSystem.IsWindows()
             ? new Hotkeys.WindowsGlobalHotkeyService()
             : NullGlobalHotkeyService.Instance;
+
+    private static IWindowPickerService CreateDefaultWindowPickerService() =>
+        OperatingSystem.IsWindows()
+            ? new Capture.WindowsWindowPickerService()
+            : new MockWindowPickerService();
 }

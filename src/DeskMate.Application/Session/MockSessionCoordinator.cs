@@ -1,3 +1,4 @@
+using DeskMate.Application.Capture;
 using DeskMate.Domain;
 using DeskMate.Domain.Session;
 
@@ -20,13 +21,16 @@ public sealed record ProviderDisclosureContext(
     string TierStatus,
     string TermsUrl,
     long CredentialRevision,
-    string PolicyContextVersion)
+    string PolicyContextVersion,
+    OpenWindowCandidate? WindowTarget = null)
 {
     public string AcknowledgementKey => $"{ProviderId}|{ModelId}|{PolicyContextVersion}|{CredentialRevision}";
 
     public string SourceLabel => Source switch
     {
-        CaptureSource.Window => "Window",
+        CaptureSource.Window => WindowTarget is not null && !string.IsNullOrWhiteSpace(WindowTarget.Title)
+            ? $"Window · {WindowTarget.Title}"
+            : "Window",
         CaptureSource.FullScreen => "Windows Main monitor",
         _ => "Unknown source"
     };
@@ -87,6 +91,7 @@ public sealed class MockSessionCoordinator
     public string? Notice { get; private set; }
     public string? SelectedModelId { get; private set; }
     public CaptureSource SelectedSource { get; private set; } = CaptureSource.Window;
+    public OpenWindowCandidate? SelectedWindowTarget { get; private set; }
     public bool MicrophoneEnabled { get; private set; }
     public ProviderDisclosureContext? CurrentDisclosure { get; private set; }
 
@@ -196,6 +201,7 @@ public sealed class MockSessionCoordinator
         Failure = null;
         Notice = null;
         CurrentDisclosure = null;
+        SelectedWindowTarget = null;
         SelectedModelId = modelId;
         SelectedSource = source;
         MicrophoneEnabled = microphoneEnabled;
@@ -221,7 +227,7 @@ public sealed class MockSessionCoordinator
         return SessionPreflightOutcome.SourceSelectionRequired;
     }
 
-    public bool ChooseSource(CaptureSource source, bool microphoneEnabled)
+    public bool ChooseSource(CaptureSource source, bool microphoneEnabled, OpenWindowCandidate? windowTarget = null)
     {
         if (State is not (SessionState.SelectingSource or SessionState.ReselectingSource))
         {
@@ -230,8 +236,9 @@ public sealed class MockSessionCoordinator
 
         _recoveryFlow = State == SessionState.ReselectingSource;
         SelectedSource = source;
+        SelectedWindowTarget = source == CaptureSource.Window ? windowTarget : null;
         MicrophoneEnabled = microphoneEnabled;
-        CurrentDisclosure = CreateDisclosureContext(source, microphoneEnabled);
+        CurrentDisclosure = CreateDisclosureContext(source, microphoneEnabled, SelectedWindowTarget);
         Notice = null;
         TransitionTo(SessionState.Disclosure);
         return RequiresFullDisclosure;
@@ -267,6 +274,7 @@ public sealed class MockSessionCoordinator
         }
         else
         {
+            SelectedWindowTarget = null;
             Notice = null;
             Failure = null;
             TransitionTo(SessionState.Idle);
@@ -295,6 +303,11 @@ public sealed class MockSessionCoordinator
     {
         EnsureState(SessionState.Connecting);
         CurrentDisclosure = null;
+        if (!_recoveryFlow)
+        {
+            SelectedWindowTarget = null;
+        }
+
         Failure = SessionFailureCode.ConnectionFailed;
         Notice = null;
         TransitionTo(_recoveryFlow ? SessionState.Interrupted : SessionState.Idle);
@@ -312,6 +325,7 @@ public sealed class MockSessionCoordinator
         }
         else
         {
+            SelectedWindowTarget = null;
             Failure = null;
             Notice = null;
             TransitionTo(SessionState.Idle);
@@ -337,6 +351,7 @@ public sealed class MockSessionCoordinator
         }
         else
         {
+            SelectedWindowTarget = null;
             Failure = failure;
             Notice = null;
             TransitionTo(SessionState.Idle);
@@ -385,6 +400,7 @@ public sealed class MockSessionCoordinator
         }
         else
         {
+            SelectedWindowTarget = null;
             Failure = null;
             Notice = null;
             TransitionTo(SessionState.Idle);
@@ -409,6 +425,7 @@ public sealed class MockSessionCoordinator
         _hasBeenActive = false;
         _recoveryFlow = false;
         CurrentDisclosure = null;
+        SelectedWindowTarget = null;
         Failure = null;
         Notice = null;
         TransitionTo(SessionState.Idle);
@@ -543,7 +560,10 @@ public sealed class MockSessionCoordinator
             ? null
             : _catalogSource?.FindInstalledModel(modelId) ?? MockModelCatalog.FindModel(modelId);
 
-    private ProviderDisclosureContext CreateDisclosureContext(CaptureSource source, bool microphoneEnabled)
+    private ProviderDisclosureContext CreateDisclosureContext(
+        CaptureSource source,
+        bool microphoneEnabled,
+        OpenWindowCandidate? windowTarget = null)
     {
         var model = ResolveInstalledModel(SelectedModelId)
             ?? throw new InvalidOperationException("The selected model is not in the mock catalog.");
@@ -560,7 +580,8 @@ public sealed class MockSessionCoordinator
             "Unverified",
             provider.TermsUrl ?? "https://example.com/",
             revision,
-            MockPolicyContextVersion);
+            MockPolicyContextVersion,
+            windowTarget);
     }
 
     private void TransitionTo(SessionState target)

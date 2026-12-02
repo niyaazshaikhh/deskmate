@@ -19,6 +19,7 @@ using DeskMate.App.Views.Dialogs;
 using DeskMate.App.Views.Installer;
 using DeskMate.App.Views.Overlay;
 using DeskMate.Application;
+using DeskMate.Application.Capture;
 using DeskMate.Application.Catalog;
 using DeskMate.Application.Hotkeys;
 using DeskMate.Application.Updates;
@@ -1264,7 +1265,131 @@ public sealed class HeadlessUiSmokeTests
             Assert.NotEqual(WindowState.Minimized, window.WindowState);
             Assert.True(window.IsVisible);
             Assert.IsType<HomeView>(window.FindControl<ContentControl>("PageContent")!.Content);
+            Assert.Equal(SessionState.SelectingSource, services.SessionCoordinator.State);
+
+            var picker = Assert.Single(window.OwnedWindows.OfType<WindowPickerDialog>());
+            PressKey(picker, Key.Escape, RawInputModifiers.None, PhysicalKey.Escape);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(SessionState.Idle, services.SessionCoordinator.State);
+
+            // With FullScreen selected, global hotkey skips WindowPickerDialog and targets Main monitor automatically.
+            services.SharedState.SetDefaultCaptureSourceFromSettings(CaptureSource.FullScreen);
+            Dispatcher.UIThread.RunJobs();
+            fakeHotkey.SimulatePressed();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Empty(window.OwnedWindows.OfType<WindowPickerDialog>());
             Assert.Equal(SessionState.Disclosure, services.SessionCoordinator.State);
+            Assert.Equal(CaptureSource.FullScreen, services.SessionCoordinator.CurrentDisclosure?.Source);
+            Assert.Null(services.SessionCoordinator.SelectedWindowTarget);
+        }
+        finally
+        {
+            window.Close();
+            SessionOverlayWindow.CloseAllOpenOverlays();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void WindowPickerDialog_PopulatesCandidatesAndHandlesSelectionAndEmptyState()
+    {
+        var mockPicker = new MockWindowPickerService();
+        var emptyPicker = new MockWindowPickerService(Array.Empty<OpenWindowCandidate>());
+        var owner = new Window { Width = 960, Height = 540 };
+        owner.Show();
+
+        try
+        {
+            var dialog = new WindowPickerDialog(mockPicker);
+            OpenWindowCandidate? result = null;
+            var closed = false;
+            dialog.Closed += (_, _) => closed = true;
+
+            _ = dialog.ShowDialog<OpenWindowCandidate?>(owner).ContinueWith(
+                task => result = task.Result,
+                TaskScheduler.FromCurrentSynchronizationContext());
+            Dispatcher.UIThread.RunJobs();
+
+            var cardsGrid = dialog.FindControl<UniformGrid>("WindowCardsGrid")!;
+            var shareButton = dialog.FindControl<Button>("ShareWindowButton")!;
+            var emptyPanel = dialog.FindControl<Border>("EmptyStatePanel")!;
+
+            Assert.False(emptyPanel.IsVisible);
+            Assert.Equal(4, cardsGrid.Children.Count);
+            Assert.False(shareButton.IsEnabled);
+
+            var firstCard = Assert.IsType<Button>(cardsGrid.Children[0]);
+            firstCard.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(shareButton.IsEnabled);
+            Assert.Contains("selected", firstCard.Classes);
+            Assert.NotNull(dialog.SelectedCandidate);
+
+            shareButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(closed);
+            Assert.NotNull(result);
+            Assert.Equal("DeskMate.sln — Visual Studio Code", result!.Title);
+
+            var emptyDialog = new WindowPickerDialog(emptyPicker);
+            emptyDialog.ShowDialog(owner);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(emptyDialog.FindControl<Border>("EmptyStatePanel")!.IsVisible);
+            emptyDialog.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+        finally
+        {
+            owner.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_StartSession_WithWindowCapture_OpensPickerAndLocksTargetIntoDisclosure()
+    {
+        using var services = AppServices.CreateInMemory();
+        services.SharedState.SaveMockProviderCredential("example-provider-a");
+        services.SharedState.SelectModelFromModelPage("example-a-guided");
+        services.SharedState.SetDefaultCaptureSourceFromSettings(CaptureSource.Window);
+
+        var window = new MainWindow(services);
+        try
+        {
+            window.Width = 960;
+            window.Height = 540;
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var homeView = Assert.IsType<HomeView>(window.FindControl<ContentControl>("PageContent")!.Content);
+            var startButton = homeView.FindControl<Button>("StartSessionButton")!;
+            startButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(SessionState.SelectingSource, services.SessionCoordinator.State);
+            var picker = Assert.Single(window.OwnedWindows.OfType<WindowPickerDialog>());
+
+            var secondCard = Assert.IsType<Button>(picker.FindControl<UniformGrid>("WindowCardsGrid")!.Children[1]);
+            secondCard.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            picker.FindControl<Button>("ShareWindowButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(SessionState.Disclosure, services.SessionCoordinator.State);
+            Assert.NotNull(services.SessionCoordinator.SelectedWindowTarget);
+            Assert.Equal("Pull Requests · DeskMate — Firefox", services.SessionCoordinator.SelectedWindowTarget!.Title);
+
+            var disclosure = Assert.Single(window.OwnedWindows.OfType<ProviderDisclosureDialog>());
+            Assert.Equal(
+                "Selected source: Window · Pull Requests · DeskMate — Firefox",
+                disclosure.FindControl<TextBlock>("SourceText")!.Text);
+            PressKey(disclosure, Key.Escape, RawInputModifiers.None, PhysicalKey.Escape);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(SessionState.Idle, services.SessionCoordinator.State);
+            Assert.Null(services.SessionCoordinator.SelectedWindowTarget);
         }
         finally
         {
