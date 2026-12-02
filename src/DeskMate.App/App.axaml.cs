@@ -48,10 +48,19 @@ public partial class App : Avalonia.Application
 
     private void OnDesktopExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
     {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            desktop.ShutdownRequested -= OnDesktopShutdownRequested;
+            desktop.Exit -= OnDesktopExit;
+        }
+
+        ShellActions = null;
         _preferencesStore?.Flush();
         if (_preferencesStore is IDisposable disposable)
         {
             disposable.Dispose();
         }
+
+        _preferencesStore = null;
     }
 }

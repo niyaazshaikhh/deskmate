@@ -75,4 +75,42 @@ public sealed class NavigationHistoryTests
 
         Assert.Throws<ArgumentException>(() => history.Navigate(" "));
     }
+
+    [Fact]
+    public void Navigate_CapsBackEntriesFifo_PreservingRecentTraversal()
+    {
+        Assert.Equal(64, NavigationHistory.DefaultMaxBackEntries);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new NavigationHistory(0));
+
+        var history = new NavigationHistory();
+        for (var i = 0; i < 70; i++)
+        {
+            history.Navigate($"Tab{i}");
+        }
+
+        Assert.Equal("Tab69", history.Current);
+        Assert.Equal(64, history.BackCount);
+        Assert.Equal(65, history.Count);
+
+        string? oldestReachable = null;
+        var backSteps = 0;
+        while (history.CanGoBack)
+        {
+            oldestReachable = history.GoBack();
+            backSteps++;
+        }
+
+        Assert.Equal(64, backSteps);
+        Assert.Equal("Tab5", oldestReachable);
+        Assert.False(history.CanGoBack);
+        Assert.True(history.CanGoForward);
+
+        for (var i = 0; i < 64; i++)
+        {
+            Assert.Equal($"Tab{i + 6}", history.GoForward());
+        }
+
+        Assert.False(history.CanGoForward);
+        Assert.Equal("Tab69", history.Current);
+    }
 }

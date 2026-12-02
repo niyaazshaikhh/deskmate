@@ -705,6 +705,7 @@ public partial class SessionOverlayWindow : Window
         }
 
         OverlayContextMenu.Close();
+        RemoveHandler(PointerReleasedEvent, OnWindowPointerReleased);
         Opened -= OnOverlayOpened;
         Closed -= OnOverlayClosed;
         SessionAppearanceChanged -= OnSessionAppearanceChanged;

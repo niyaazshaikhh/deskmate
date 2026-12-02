@@ -117,6 +117,7 @@ public partial class InstallerWindow : Window
 
     private void ShowStep(int index)
     {
+        DetachStepHandlers();
         _stepIndex = Math.Clamp(index, 0, StepNames.Length - 1);
         for (var i = 0; i < _stepIndicators.Count; i++)
         {
@@ -719,10 +720,32 @@ public partial class InstallerWindow : Window
 
     private void OnWindowClosed(object? sender, EventArgs e)
     {
+        DetachStepHandlers();
+        StepContent.Content = null;
+        Closed -= OnWindowClosed;
         if (Owner is MainWindow mainWindow)
         {
             mainWindow.SetModalDimOverlayVisible(false);
         }
+    }
+
+    private void DetachStepHandlers()
+    {
+        if (_termsDocumentScroll is not null)
+        {
+            _termsDocumentScroll.KeyDown -= OnTermsDocumentKeyDown;
+            _termsDocumentScroll = null!;
+        }
+
+        if (_browseButton is not null)
+        {
+            _browseButton.Click -= OnBrowseClick;
+            _browseButton = null;
+        }
+
+        _providerSelector = null;
+        _apiKeyInput = null;
+        _permissionRequestButtons.Clear();
     }
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)

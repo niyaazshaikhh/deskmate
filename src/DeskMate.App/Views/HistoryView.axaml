@@ -105,6 +105,7 @@
             <Setter Property="BorderThickness" Value="1.5" />
             <Setter Property="CornerRadius" Value="12" />
             <Setter Property="Padding" Value="14,11" />
+            <Setter Property="Margin" Value="0,0,0,6" />
             <Setter Property="MinHeight" Value="58" />
             <Setter Property="Cursor" Value="Hand" />
         </Style>
@@ -130,6 +131,14 @@
 
         <Style Selector="Button.history-row:focus-visible">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+
+        <Style Selector="controls|LucideIcon.history-chevron">
+            <Setter Property="Foreground" Value="{DynamicResource AccessibleTertiaryTextBrush}" />
+        </Style>
+
+        <Style Selector="Button.history-row.selected controls|LucideIcon.history-chevron">
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         </Style>
 
         <Style Selector="Button.history-close-btn">

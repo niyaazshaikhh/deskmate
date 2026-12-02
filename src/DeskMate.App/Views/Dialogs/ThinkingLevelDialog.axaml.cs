@@ -97,6 +97,7 @@ public partial class ThinkingLevelDialog : Window
     private void OnDialogClosed(object? sender, EventArgs e)
     {
         WindowMotion.CancelInFlight(Content as Visual ?? this);
+        Closed -= OnDialogClosed;
         if (Owner is MainWindow mainWindow)
         {
             mainWindow.SetModalDimOverlayVisible(false);

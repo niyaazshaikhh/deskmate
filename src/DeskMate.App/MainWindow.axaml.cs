@@ -65,12 +65,8 @@ public partial class MainWindow : Window
         _navigationHistory.Navigate("Home");
         AddHandler(KeyDownEvent, OnNavigationKeyDown, RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, OnNavigationPointerPressed, RoutingStrategies.Tunnel);
-        Activated += (_, _) =>
-        {
-            Classes.Set("window-inactive", false);
-            ApplyReducedMotionPreference();
-        };
-        Deactivated += (_, _) => Classes.Set("window-inactive", true);
+        Activated += OnMainWindowActivated;
+        Deactivated += OnMainWindowDeactivated;
         Opened += OnMainWindowOpened;
         PositionChanged += OnMainWindowPositionChanged;
         PropertyChanged += OnMainWindowPropertyChanged;
@@ -152,12 +148,23 @@ public partial class MainWindow : Window
             settings.SessionIconSize.Value,
             settings.SessionIconColor);
 
+    private void OnMainWindowActivated(object? sender, EventArgs e)
+    {
+        Classes.Set("window-inactive", false);
+        ApplyReducedMotionPreference();
+        UpdateShellForegroundState();
+    }
+
+    private void OnMainWindowDeactivated(object? sender, EventArgs e) =>
+        Classes.Set("window-inactive", true);
+
     private void OnMainWindowOpened(object? sender, EventArgs e)
     {
         EnsureWithinCurrentWorkArea();
         Classes.Set("window-inactive", !IsActive);
         PersistMainWindowPlacementIfNormal();
         _lastWindowState = WindowState;
+        UpdateShellForegroundState();
         if (!_hasAnimatedInitialOpen)
         {
             _hasAnimatedInitialOpen = true;
@@ -177,6 +184,7 @@ public partial class MainWindow : Window
 
         var previousState = _lastWindowState;
         _lastWindowState = newState;
+        UpdateShellForegroundState();
         if (!_isWindowClosed &&
             previousState == WindowState.Minimized &&
             newState != WindowState.Minimized &&
@@ -187,6 +195,16 @@ public partial class MainWindow : Window
                 ShellVisualRoot,
                 MotionTokens.WindowEnter,
                 MotionTokens.WindowEnterFromTransform);
+        }
+    }
+
+    private void UpdateShellForegroundState()
+    {
+        var foregroundActive = !_isWindowClosed && IsVisible && WindowState != WindowState.Minimized;
+        _homeView.SetShellForegroundActive(foregroundActive);
+        if (PageContent.Content is CaptureView activeCapture)
+        {
+            activeCapture.SetShellForegroundActive(foregroundActive);
         }
     }
 
@@ -398,6 +416,7 @@ public partial class MainWindow : Window
         };
         ApplyResponsiveClasses(nextView, _responsiveState);
         PageContent.Content = nextView;
+        UpdateShellForegroundState();
     }
 
     private static readonly string[] OrderedNavigationTabs = ["Home", "Model", "Capture", "History", "Settings", "About"];
@@ -585,6 +604,7 @@ public partial class MainWindow : Window
         var view = new CaptureView();
         view.Initialize(_mockState, this);
         view.ApplyReducedMotion(Classes.Contains(MotionPolicy.ReducedMotionClass));
+        view.SetShellForegroundActive(!_isWindowClosed && IsVisible && WindowState != WindowState.Minimized);
         return view;
     }
 
@@ -682,6 +702,7 @@ public partial class MainWindow : Window
         try
         {
             Hide();
+            UpdateShellForegroundState();
             WindowMotion.ResetIdentity(ShellVisualRoot);
         }
         finally
@@ -745,6 +766,7 @@ public partial class MainWindow : Window
                 if (_allowAnimatedHide || MotionPolicy.ShouldSuppressTransitions())
                 {
                     Hide();
+                    UpdateShellForegroundState();
                     WindowMotion.ResetIdentity(ShellVisualRoot);
                 }
                 else
@@ -784,10 +806,30 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _isWindowClosed = true;
+        UpdateShellForegroundState();
+        CancelPendingModalDim();
+        CancelPendingToast();
         WindowMotion.CancelInFlight(ShellVisualRoot);
-        PropertyChanged -= OnMainWindowPropertyChanged;
+
+        Activated -= OnMainWindowActivated;
+        Deactivated -= OnMainWindowDeactivated;
+        Opened -= OnMainWindowOpened;
         PositionChanged -= OnMainWindowPositionChanged;
+        PropertyChanged -= OnMainWindowPropertyChanged;
+        RemoveHandler(KeyDownEvent, OnNavigationKeyDown);
+        RemoveHandler(PointerPressedEvent, OnNavigationPointerPressed);
+#if DEBUG
+        RemoveHandler(KeyDownEvent, OnMockPreviewKeyDown);
+#endif
+        _mockState.SettingsChanged -= OnSharedSettingsChanged;
         _homeView.SessionStateChanged -= OnHomeSessionStateChanged;
+        _homeView.DisposeOnShellClosed();
+        _historyView.DisposeView();
+
+        PageContent.PageTransition = null;
+        PageContent.Content = null;
+        DataContext = null;
+
         if (Avalonia.Application.Current is App deskMateApp &&
             ReferenceEquals(deskMateApp.ShellActions, _shellActions))
         {
@@ -819,6 +861,7 @@ public partial class MainWindow : Window
             WindowState = WindowState.Normal;
         }
 
+        UpdateShellForegroundState();
         EnsureWithinCurrentWorkArea();
         Activate();
         if (wasHidden && !wasMinimized)
@@ -1284,15 +1327,30 @@ public static class ResponsiveBreakpoints
 
 public static class DeskMateWindowIcon
 {
-    private static readonly Bitmap IconBitmap = LoadBitmap();
-    private static readonly WindowIcon SharedIcon = new(IconBitmap);
+    private static readonly Lazy<WindowIcon?> SharedIcon = new(LoadWindowIcon, LazyThreadSafetyMode.ExecutionAndPublication);
 
-    public static void Apply(Window window) => window.Icon = SharedIcon;
+    internal static WindowIcon? GetSharedIcon() => SharedIcon.Value;
 
-    private static Bitmap LoadBitmap()
+    public static void Apply(Window window)
     {
-        using var stream = AssetLoader.Open(new Uri("avares://DeskMate.App/Assets/Brand/DeskMateTaskbarIcon256.png"));
-        return new Bitmap(stream);
+        ArgumentNullException.ThrowIfNull(window);
+        if (SharedIcon.Value is { } icon)
+        {
+            window.Icon = icon;
+        }
+    }
+
+    private static WindowIcon? LoadWindowIcon()
+    {
+        try
+        {
+            using var stream = AssetLoader.Open(new Uri("avares://DeskMate.App/Assets/Brand/DeskMateTaskbarIcon256.png"));
+            return new WindowIcon(new Bitmap(stream));
+        }
+        catch
+        {
+            return null;
+        }
     }
 }
 

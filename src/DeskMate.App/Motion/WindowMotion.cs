@@ -48,7 +48,6 @@ public static class WindowMotion
         {
             state.ActiveCts = null;
             cts.Cancel();
-            cts.Dispose();
         }
     }
 
@@ -280,7 +279,6 @@ public static class WindowMotion
         var previousCts = state.ActiveCts;
         state.ActiveCts = null;
         previousCts?.Cancel();
-        previousCts?.Dispose();
 
         var generation = ++state.Generation;
 

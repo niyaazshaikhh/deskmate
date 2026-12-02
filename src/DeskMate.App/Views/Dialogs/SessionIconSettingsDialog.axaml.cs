@@ -455,8 +455,10 @@ public partial class SessionIconSettingsDialog : Window
     private void OnDialogClosed(object? sender, EventArgs e)
     {
         WindowMotion.CancelInFlight(Content as Visual ?? this);
+        _previewTimer.Stop();
         CloseTemporaryPreview();
         _previewTimer.Tick -= OnPreviewTimeout;
+        Closed -= OnDialogClosed;
         if (Owner is MainWindow mainWindow)
         {
             mainWindow.SetModalDimOverlayVisible(false);

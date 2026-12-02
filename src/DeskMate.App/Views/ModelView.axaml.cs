@@ -18,6 +18,14 @@ public partial class ModelView : UserControl
     public ModelView()
     {
         InitializeComponent();
+        AttachedToVisualTree += (_, _) =>
+        {
+            if (_state is not null && ModelCards.Children.Count == 0)
+            {
+                RenderCatalog();
+            }
+        };
+        DetachedFromVisualTree += (_, _) => ClearRenderedCards();
     }
 
     public void Initialize(MockUiStateStore state, Window owner)
@@ -27,9 +35,25 @@ public partial class ModelView : UserControl
         RenderCatalog();
     }
 
+    private void ClearRenderedCards()
+    {
+        foreach (var card in ModelCards.Children.OfType<Border>())
+        {
+            if (card.Child is Grid outerGrid)
+            {
+                foreach (var button in outerGrid.Children.OfType<Grid>().SelectMany(inner => inner.Children.OfType<Button>()))
+                {
+                    button.Click -= OnSelectModelClick;
+                }
+            }
+        }
+
+        ModelCards.Children.Clear();
+    }
+
     private void RenderCatalog()
     {
-        ModelCards.Children.Clear();
+        ClearRenderedCards();
         var settings = _state.Settings;
 
         foreach (var provider in _state.Providers)

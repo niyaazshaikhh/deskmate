@@ -2,12 +2,15 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using DeskMate.App.Controls;
 using DeskMate.App.Motion;
 using DeskMate.Application;
@@ -210,13 +213,15 @@ public partial class HistoryView : UserControl
         Button RowButton,
         Grid FullContent,
         Grid CompactContent,
-        LucideIcon ChevronIcon);
+        EventHandler<RoutedEventArgs> ClickHandler);
 
     private MockUiStateStore? _state;
     private bool _isEmptyMode = true;
     private bool _subscribed;
     private bool _isCompactWidth;
     private string? _lastAnimatedInspectorSessionId;
+    private bool _lastUseCompactRows;
+    private HistoryRecord? _lastSelectedRecord;
 
     private Grid? _populatedLayoutGrid;
     private Border? _listCard;
@@ -225,8 +230,9 @@ public partial class HistoryView : UserControl
     private TextBlock? _listFooterHintText;
     private TextBlock? _listFooterRetentionText;
     private Border? _inspectorHost;
-    private readonly Dictionary<string, RowVisualEntry> _rowEntries = new(StringComparer.Ordinal);
-    private readonly List<RowVisualEntry> _orderedRows = [];
+    private ItemsControl? _rowsItemsControl;
+    private IReadOnlyList<HistoryRecord> _currentRecords = [];
+    private readonly Dictionary<string, RowVisualEntry> _realizedRows = new(StringComparer.Ordinal);
 
     private bool IsCompactWidth =>
         _isCompactWidth || Classes.Contains("compact-width");
@@ -234,6 +240,54 @@ public partial class HistoryView : UserControl
     public HistoryView()
     {
         InitializeComponent();
+        AttachedToVisualTree += OnHistoryAttachedToVisualTree;
+        DetachedFromVisualTree += OnHistoryDetachedFromVisualTree;
+    }
+
+    private void OnHistoryAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        SubscribeToStore();
+        if (!_isEmptyMode && _populatedLayoutGrid is not null)
+        {
+            UpdatePopulatedSelection(_state?.SelectedHistorySessionId);
+        }
+    }
+
+    private void OnHistoryDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        UnsubscribeFromStore();
+    }
+
+    private void SubscribeToStore()
+    {
+        if (_state is null || _subscribed)
+        {
+            return;
+        }
+
+        _state.SelectedHistorySessionChanged += OnStoreHistorySelectionChanged;
+        _subscribed = true;
+    }
+
+    private void UnsubscribeFromStore()
+    {
+        if (_state is null || !_subscribed)
+        {
+            return;
+        }
+
+        _state.SelectedHistorySessionChanged -= OnStoreHistorySelectionChanged;
+        _subscribed = false;
+    }
+
+    /// <summary>Releases store subscriptions and virtualized list visual references on shell shutdown.</summary>
+    public void DisposeView()
+    {
+        UnsubscribeFromStore();
+        ClearPopulatedReferences();
+        HistoryStateContent.Content = null;
+        AttachedToVisualTree -= OnHistoryAttachedToVisualTree;
+        DetachedFromVisualTree -= OnHistoryDetachedFromVisualTree;
     }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
@@ -267,15 +321,9 @@ public partial class HistoryView : UserControl
     {
         ArgumentNullException.ThrowIfNull(state);
 
-        if (_state is not null && _subscribed)
-        {
-            _state.SelectedHistorySessionChanged -= OnStoreHistorySelectionChanged;
-            _subscribed = false;
-        }
-
+        UnsubscribeFromStore();
         _state = state;
-        _state.SelectedHistorySessionChanged += OnStoreHistorySelectionChanged;
-        _subscribed = true;
+        SubscribeToStore();
 
         _state.ClearHistorySelection();
         ShowEmptyState();
@@ -326,24 +374,35 @@ public partial class HistoryView : UserControl
 
         if (e.KeyModifiers == KeyModifiers.None &&
             e.Key is Key.Up or Key.Down or Key.Home or Key.End &&
-            _orderedRows.Count > 0)
+            _currentRecords.Count > 0)
         {
             var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
-            var index = _orderedRows.FindIndex(entry => ReferenceEquals(entry.RowButton, focused));
-            if (index >= 0)
+            var focusedEntry = _realizedRows.Values.FirstOrDefault(entry => ReferenceEquals(entry.RowButton, focused));
+            if (focusedEntry is not null)
             {
-                var nextIndex = e.Key switch
+                var index = -1;
+                for (var i = 0; i < _currentRecords.Count; i++)
                 {
-                    Key.Down => Math.Min(_orderedRows.Count - 1, index + 1),
-                    Key.Up => Math.Max(0, index - 1),
-                    Key.Home => 0,
-                    Key.End => _orderedRows.Count - 1,
-                    _ => index
-                };
-                var target = _orderedRows[nextIndex].RowButton;
-                target.BringIntoView();
-                target.Focus();
-                e.Handled = true;
+                    if (StringComparer.Ordinal.Equals(_currentRecords[i].Id, focusedEntry.Record.Id))
+                    {
+                        index = i;
+                        break;
+                    }
+                }
+
+                if (index >= 0)
+                {
+                    var nextIndex = e.Key switch
+                    {
+                        Key.Down => Math.Min(_currentRecords.Count - 1, index + 1),
+                        Key.Up => Math.Max(0, index - 1),
+                        Key.Home => 0,
+                        Key.End => _currentRecords.Count - 1,
+                        _ => index
+                    };
+                    FocusRecordRowAt(nextIndex);
+                    e.Handled = true;
+                }
             }
         }
     }
@@ -395,6 +454,22 @@ public partial class HistoryView : UserControl
 
     private void ClearPopulatedReferences()
     {
+        if (_rowsItemsControl is not null)
+        {
+            _rowsItemsControl.ContainerClearing -= OnRowContainerClearing;
+            _rowsItemsControl.ItemsSource = null;
+            _rowsItemsControl = null;
+        }
+
+        foreach (var entry in _realizedRows.Values)
+        {
+            entry.RowButton.Click -= entry.ClickHandler;
+        }
+
+        _realizedRows.Clear();
+        _currentRecords = [];
+        _lastSelectedRecord = null;
+        _lastAnimatedInspectorSessionId = null;
         _populatedLayoutGrid = null;
         _listCard = null;
         _fullListHeaderRow = null;
@@ -402,8 +477,6 @@ public partial class HistoryView : UserControl
         _listFooterHintText = null;
         _listFooterRetentionText = null;
         _inspectorHost = null;
-        _rowEntries.Clear();
-        _orderedRows.Clear();
     }
 
     private Control BuildEmptyCard()
@@ -494,8 +567,19 @@ public partial class HistoryView : UserControl
 
     private void BuildPopulatedLayout(IReadOnlyList<HistoryRecord> records)
     {
-        _rowEntries.Clear();
-        _orderedRows.Clear();
+        if (_rowsItemsControl is not null)
+        {
+            _rowsItemsControl.ContainerClearing -= OnRowContainerClearing;
+            _rowsItemsControl.ItemsSource = null;
+        }
+
+        foreach (var existing in _realizedRows.Values)
+        {
+            existing.RowButton.Click -= existing.ClickHandler;
+        }
+
+        _realizedRows.Clear();
+        _currentRecords = records;
 
         _populatedLayoutGrid = new Grid
         {
@@ -525,27 +609,41 @@ public partial class HistoryView : UserControl
         };
         headerBorder.Classes.Add("history-header-strip");
 
-        // Rows container inside independent ScrollViewer so left list scrolls separately from inspector
-        var rowsStack = new StackPanel
+        // Virtualized list inside an internal constrained ScrollViewer (independent from right inspector)
+        _rowsItemsControl = new ItemsControl
         {
-            Spacing = 6,
-            Margin = new Thickness(10, 10)
-        };
+            ItemsSource = records,
+            ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
+            Template = new FuncControlTemplate<ItemsControl>((control, scope) =>
+            {
+                var presenter = new ItemsPresenter
+                {
+                    Name = "PART_ItemsPresenter",
+                    Margin = new Thickness(10, 10),
+                    [!ItemsPresenter.ItemsPanelProperty] = control[!ItemsControl.ItemsPanelProperty]
+                };
+                scope.Register("PART_ItemsPresenter", presenter);
+                return new ScrollViewer
+                {
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    Content = presenter
+                };
+            }),
+            ItemTemplate = new FuncDataTemplate<HistoryRecord>((record, _) =>
+            {
+                if (record is null)
+                {
+                    return null;
+                }
 
-        foreach (var record in records)
-        {
-            var entry = BuildSessionRow(record);
-            _rowEntries[record.Id] = entry;
-            _orderedRows.Add(entry);
-            rowsStack.Children.Add(entry.RowButton);
-        }
-
-        var rowsScroller = new ScrollViewer
-        {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Content = rowsStack
+                var entry = BuildSessionRow(record);
+                _realizedRows[record.Id] = entry;
+                ApplyRowVisualState(entry, _lastSelectedRecord, _lastUseCompactRows);
+                return entry.RowButton;
+            })
         };
+        _rowsItemsControl.ContainerClearing += OnRowContainerClearing;
 
         // Bottom footer strip
         _listFooterHintText = new TextBlock
@@ -585,11 +683,11 @@ public partial class HistoryView : UserControl
         footerBorder.Classes.Add("history-footer-strip");
 
         Grid.SetRow(headerBorder, 0);
-        Grid.SetRow(rowsScroller, 1);
+        Grid.SetRow(_rowsItemsControl, 1);
         Grid.SetRow(footerBorder, 2);
 
         listShell.Children.Add(headerBorder);
-        listShell.Children.Add(rowsScroller);
+        listShell.Children.Add(_rowsItemsControl);
         listShell.Children.Add(footerBorder);
 
         _listCard = new Border
@@ -853,9 +951,20 @@ public partial class HistoryView : UserControl
         contentHost.Children.Add(compactGrid);
 
         rowButton.Content = contentHost;
-        rowButton.Click += (_, _) => _state?.ToggleHistorySession(record.Id);
+        EventHandler<RoutedEventArgs> clickHandler = (_, _) => _state?.ToggleHistorySession(record.Id);
+        rowButton.Click += clickHandler;
 
-        return new RowVisualEntry(record, rowButton, fullGrid, compactGrid, compactChevron);
+        return new RowVisualEntry(record, rowButton, fullGrid, compactGrid, clickHandler);
+    }
+
+    private void OnRowContainerClearing(object? sender, ContainerClearingEventArgs e)
+    {
+        if (e.Container.DataContext is HistoryRecord record &&
+            _realizedRows.TryGetValue(record.Id, out var entry))
+        {
+            entry.RowButton.Click -= entry.ClickHandler;
+            _realizedRows.Remove(record.Id);
+        }
     }
 
     private void UpdatePopulatedSelection(string? selectedId)
@@ -866,14 +975,23 @@ public partial class HistoryView : UserControl
         }
 
         HistoryRecord? selectedRecord = null;
-        if (!string.IsNullOrWhiteSpace(selectedId) && _rowEntries.TryGetValue(selectedId, out var matched))
+        if (!string.IsNullOrWhiteSpace(selectedId))
         {
-            selectedRecord = matched.Record;
+            for (var i = 0; i < _currentRecords.Count; i++)
+            {
+                if (StringComparer.Ordinal.Equals(_currentRecords[i].Id, selectedId))
+                {
+                    selectedRecord = _currentRecords[i];
+                    break;
+                }
+            }
         }
 
         var inspectorOpen = selectedRecord is not null;
         var compactWidth = IsCompactWidth;
         var useCompactRows = inspectorOpen || compactWidth;
+        _lastSelectedRecord = selectedRecord;
+        _lastUseCompactRows = useCompactRows;
 
         _populatedLayoutGrid.ColumnDefinitions = inspectorOpen
             ? new ColumnDefinitions(compactWidth ? "0.92*,1.25*" : "1*,1.15*")
@@ -897,32 +1015,9 @@ public partial class HistoryView : UserControl
             _listFooterRetentionText.IsVisible = !inspectorOpen && !compactWidth;
         }
 
-        foreach (var entry in _rowEntries.Values)
+        foreach (var entry in _realizedRows.Values)
         {
-            var isSelected = selectedRecord is not null
-                && StringComparer.Ordinal.Equals(entry.Record.Id, selectedRecord.Id);
-
-            entry.FullContent.IsVisible = !useCompactRows;
-            entry.CompactContent.IsVisible = useCompactRows;
-            entry.RowButton.Classes.Set("selected", isSelected);
-
-            BindBrush(
-                entry.ChevronIcon,
-                ForegroundProperty,
-                isSelected ? "PrimaryTextBrush" : "AccessibleTertiaryTextBrush");
-
-            var badge = HistoryViewLogic.FormatSessionBadge(entry.Record.Id);
-            var status = HistoryViewLogic.ResolveSessionStatus(entry.Record);
-            var model = HistoryViewLogic.ResolveModelShortLabel(entry.Record.ModelId);
-            var capture = HistoryViewLogic.ResolveCaptureLabel(entry.Record.CaptureKind);
-            var duration = HistoryViewLogic.FormatActiveDuration(entry.Record.CumulativeActiveDuration);
-            var started = HistoryViewLogic.FormatStartTimestampWithZone(entry.Record);
-
-            AutomationProperties.SetName(
-                entry.RowButton,
-                isSelected
-                    ? $"{badge}, {status.Label}, {model}, {capture}, {duration}, {started}, details open"
-                    : $"{badge}, {status.Label}, {model}, {capture}, {duration}, {started}, select to view timeline");
+            ApplyRowVisualState(entry, selectedRecord, useCompactRows);
         }
 
         if (selectedRecord is not null)
@@ -942,6 +1037,32 @@ public partial class HistoryView : UserControl
             _inspectorHost.IsVisible = false;
             _inspectorHost.Child = null;
         }
+    }
+
+    private static void ApplyRowVisualState(
+        RowVisualEntry entry,
+        HistoryRecord? selectedRecord,
+        bool useCompactRows)
+    {
+        var isSelected = selectedRecord is not null
+            && StringComparer.Ordinal.Equals(entry.Record.Id, selectedRecord.Id);
+
+        entry.FullContent.IsVisible = !useCompactRows;
+        entry.CompactContent.IsVisible = useCompactRows;
+        entry.RowButton.Classes.Set("selected", isSelected);
+
+        var badge = HistoryViewLogic.FormatSessionBadge(entry.Record.Id);
+        var status = HistoryViewLogic.ResolveSessionStatus(entry.Record);
+        var model = HistoryViewLogic.ResolveModelShortLabel(entry.Record.ModelId);
+        var capture = HistoryViewLogic.ResolveCaptureLabel(entry.Record.CaptureKind);
+        var duration = HistoryViewLogic.FormatActiveDuration(entry.Record.CumulativeActiveDuration);
+        var started = HistoryViewLogic.FormatStartTimestampWithZone(entry.Record);
+
+        AutomationProperties.SetName(
+            entry.RowButton,
+            isSelected
+                ? $"{badge}, {status.Label}, {model}, {capture}, {duration}, {started}, details open"
+                : $"{badge}, {status.Label}, {model}, {capture}, {duration}, {started}, select to view timeline");
     }
 
     private Control BuildDetailCard(HistoryRecord record)
@@ -1481,10 +1602,10 @@ public partial class HistoryView : UserControl
         return tile;
     }
 
-    private LucideIcon CreateChevronIcon()
-    {
-        var icon = new LucideIcon
+    private LucideIcon CreateChevronIcon() =>
+        new()
         {
+            Classes = { "history-chevron" },
             Width = 14,
             Height = 14,
             HorizontalAlignment = HorizontalAlignment.Right,
@@ -1492,18 +1613,56 @@ public partial class HistoryView : UserControl
             IconData = ResolveIcon("IconChevronRight"),
             IsHitTestVisible = false
         };
-        BindBrush(icon, ForegroundProperty, "AccessibleTertiaryTextBrush");
-        return icon;
-    }
 
     private void CloseInspectorAndRestoreRowFocus(string previousSessionId)
     {
         _state?.ClearHistorySelection();
 
-        if (_rowEntries.TryGetValue(previousSessionId, out var entry))
+        if (_realizedRows.TryGetValue(previousSessionId, out var entry))
         {
             Dispatcher.UIThread.Post(() => entry.RowButton.Focus());
+            return;
         }
+
+        for (var i = 0; i < _currentRecords.Count; i++)
+        {
+            if (StringComparer.Ordinal.Equals(_currentRecords[i].Id, previousSessionId))
+            {
+                FocusRecordRowAt(i);
+                return;
+            }
+        }
+    }
+
+    private void FocusRecordRowAt(int index)
+    {
+        if (_rowsItemsControl is null || index < 0 || index >= _currentRecords.Count)
+        {
+            return;
+        }
+
+        _rowsItemsControl.ScrollIntoView(index);
+        var targetId = _currentRecords[index].Id;
+        if (_realizedRows.TryGetValue(targetId, out var realizedImmediate))
+        {
+            realizedImmediate.RowButton.Focus();
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_realizedRows.TryGetValue(targetId, out var realized))
+            {
+                realized.RowButton.Focus();
+                return;
+            }
+
+            var containerButton = _rowsItemsControl.ContainerFromIndex(index)?
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .FirstOrDefault(static button => button.Classes.Contains("history-row"));
+            containerButton?.Focus();
+        });
     }
 
     private void BindBrush(AvaloniaObject target, AvaloniaProperty property, string resourceKey) =>

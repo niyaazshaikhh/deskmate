@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using DeskMate.App;
+using DeskMate.App.Controls;
 using DeskMate.App.Motion;
 using DeskMate.App.Views.Dialogs;
 using DeskMate.App.Views.Overlay;
@@ -21,7 +22,7 @@ namespace DeskMate.App.Views;
 
 public partial class HomeView : UserControl
 {
-    private static readonly Geometry ShieldAlertGeometry = Geometry.Parse("M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11ZM12 8v4M12 16h.01");
+    private const string ShieldAlertPathData = "M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11ZM12 8v4M12 16h.01";
     private Action<string> _navigate = static _ => { };
     private readonly MockSessionCoordinator _session = new();
     private MockUiStateStore _sharedState = new();
@@ -34,6 +35,9 @@ public partial class HomeView : UserControl
     private CaptureSource _selectedSource = CaptureSource.Window;
     private SessionFailureCode? _lastRenderedRecoveryFailure;
     private SessionState _lastRenderedRecoveryState = SessionState.Idle;
+    private bool _settingsSubscribed;
+    private bool _isShellForegroundActive = true;
+    private bool _timersHooked;
     private string? _stateSwitcherMessage;
 
     public SessionState CurrentSessionState => _session.State;
@@ -46,9 +50,9 @@ public partial class HomeView : UserControl
     {
         InitializeComponent();
         InitializeMockStateSwitcher();
-        _connectionTimer.Tick += OnMockConnectionElapsed;
-        _activeTimer.Tick += OnActiveTimerTick;
-        _stopTimer.Tick += OnStopAnimationElapsed;
+        AttachTimerHandlers();
+        AttachedToVisualTree += OnHomeAttachedToVisualTree;
+        DetachedFromVisualTree += OnHomeDetachedFromVisualTree;
         RenderSessionState();
     }
 
@@ -61,12 +65,105 @@ public partial class HomeView : UserControl
 
     public void Initialize(MockUiStateStore sharedState, MainWindow? ownerWindow = null)
     {
+        UnsubscribeSharedSettings();
         _ownerWindow = ownerWindow;
-        _sharedState.SettingsChanged -= OnSharedSettingsChanged;
         _sharedState = sharedState;
-        _sharedState.SettingsChanged += OnSharedSettingsChanged;
+        SubscribeSharedSettings();
         _session.BindStateStore(_sharedState);
         ApplySharedSettings(_sharedState.Settings);
+    }
+
+    private void OnHomeAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        AttachTimerHandlers();
+        SubscribeSharedSettings();
+        ApplySharedSettings(_sharedState.Settings);
+        SyncActiveTimerState();
+    }
+
+    private void OnHomeDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        UnsubscribeSharedSettings();
+        _activeTimer.Stop();
+    }
+
+    private void SubscribeSharedSettings()
+    {
+        if (_settingsSubscribed || _sharedState is null)
+        {
+            return;
+        }
+
+        _sharedState.SettingsChanged += OnSharedSettingsChanged;
+        _settingsSubscribed = true;
+    }
+
+    private void UnsubscribeSharedSettings()
+    {
+        if (!_settingsSubscribed)
+        {
+            return;
+        }
+
+        _sharedState.SettingsChanged -= OnSharedSettingsChanged;
+        _settingsSubscribed = false;
+    }
+
+    private void AttachTimerHandlers()
+    {
+        if (_timersHooked)
+        {
+            return;
+        }
+
+        _connectionTimer.Tick += OnMockConnectionElapsed;
+        _activeTimer.Tick += OnActiveTimerTick;
+        _stopTimer.Tick += OnStopAnimationElapsed;
+        _timersHooked = true;
+    }
+
+    private void DetachTimerHandlers()
+    {
+        if (!_timersHooked)
+        {
+            return;
+        }
+
+        _connectionTimer.Tick -= OnMockConnectionElapsed;
+        _activeTimer.Tick -= OnActiveTimerTick;
+        _stopTimer.Tick -= OnStopAnimationElapsed;
+        _timersHooked = false;
+    }
+
+    /// <summary>
+    /// Pauses non-essential 1s elapsed-clock UI ticks while the shell is minimized or hidden to tray,
+    /// resuming immediately on restore without losing elapsed accuracy (<see cref="ActiveTimeTracker"/> uses UTC timestamps).
+    /// </summary>
+    public void SetShellForegroundActive(bool active)
+    {
+        if (_isShellForegroundActive == active)
+        {
+            return;
+        }
+
+        _isShellForegroundActive = active;
+        SyncActiveTimerState();
+    }
+
+    private void SyncActiveTimerState()
+    {
+        if (_session.State == SessionState.Active && _isShellForegroundActive && IsVisible)
+        {
+            ActiveTimerText.Text = FormatElapsed(_session.ActiveElapsed(DateTimeOffset.UtcNow));
+            if (!_activeTimer.IsEnabled)
+            {
+                _activeTimer.Start();
+            }
+        }
+        else
+        {
+            _activeTimer.Stop();
+        }
     }
 
     public void ForceEndSessionOnExit()
@@ -87,6 +184,19 @@ public partial class HomeView : UserControl
         _stopTimer.Stop();
         _sessionOverlay?.Close();
         _sessionOverlay = null;
+    }
+
+    /// <summary>Releases shared-store subscriptions and timer event hooks when the owning shell window closes.</summary>
+    public void DisposeOnShellClosed()
+    {
+        DisposeSessionOnWindowClose();
+        UnsubscribeSharedSettings();
+        DetachTimerHandlers();
+        AttachedToVisualTree -= OnHomeAttachedToVisualTree;
+        DetachedFromVisualTree -= OnHomeDetachedFromVisualTree;
+        RecoveryCardHost.Content = null;
+        _firstRecoveryAction = null;
+        _ownerWindow = null;
     }
 
     private void OnSharedSettingsChanged(AppSettings settings)
@@ -343,7 +453,7 @@ public partial class HomeView : UserControl
         }
 
         _session.CompleteMockConnection(DateTimeOffset.UtcNow);
-        _activeTimer.Start();
+        SyncActiveTimerState();
         RenderSessionState();
     }
 
@@ -630,8 +740,10 @@ public partial class HomeView : UserControl
     private Path CreateIcon(string resourceKey)
     {
         var geometry = resourceKey == "IconMockShieldAlert"
-            ? ShieldAlertGeometry
-            : Avalonia.Application.Current?.FindResource(resourceKey) as Geometry;
+            ? LucideIcon.GetOrParseGeometry("IconMockShieldAlert", ShieldAlertPathData)
+            : Avalonia.Application.Current?.TryFindResource(resourceKey, out var resource) == true && resource is Geometry found
+                ? found
+                : null;
         return new Path
         {
             Data = geometry,
@@ -790,9 +902,7 @@ public partial class HomeView : UserControl
 
     private void StartActiveTimer()
     {
-        _activeTimer.Stop();
-        _activeTimer.Start();
-        ActiveTimerText.Text = FormatElapsed(_session.ActiveElapsed(DateTimeOffset.UtcNow));
+        SyncActiveTimerState();
     }
 
     private void RenderSessionState()

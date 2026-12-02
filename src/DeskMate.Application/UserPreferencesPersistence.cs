@@ -200,7 +200,11 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
             PersistedUserState? snapshot;
             lock (_stateLock)
             {
-                _debounceTimer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                if (!_disposed)
+                {
+                    _debounceTimer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                }
+
                 snapshot = _pendingState;
                 _pendingState = null;
             }
@@ -214,18 +218,39 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
 
     public void Dispose()
     {
-        Flush();
-        lock (_stateLock)
+        lock (_ioLock)
         {
-            if (_disposed)
+            PersistedUserState? finalSnapshot;
+            Timer? timerToDispose;
+            lock (_stateLock)
             {
-                return;
+                if (_disposed)
+                {
+                    return;
+                }
+
+                _disposed = true;
+                timerToDispose = _debounceTimer;
+                _debounceTimer = null;
+                finalSnapshot = _pendingState;
+                _pendingState = null;
             }
 
-            _disposed = true;
-            _debounceTimer?.Dispose();
-            _debounceTimer = null;
-            _pendingState = null;
+            try
+            {
+                timerToDispose?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            }
+            catch (ObjectDisposedException)
+            {
+                // Already disposed by concurrent shutdown.
+            }
+
+            timerToDispose?.Dispose();
+
+            if (finalSnapshot is not null)
+            {
+                WriteSnapshotAtomically(finalSnapshot);
+            }
         }
     }
 

@@ -395,7 +395,8 @@ public partial class ApiKeySetupDialog : Window
             return;
         }
 
-        _validationCancellation = new CancellationTokenSource();
+        var cts = new CancellationTokenSource();
+        _validationCancellation = cts;
         _isValidating = true;
         SaveButton.IsEnabled = false;
         FormBackButton.IsEnabled = false;
@@ -406,15 +407,21 @@ public partial class ApiKeySetupDialog : Window
 
         try
         {
-            await Task.Delay(TimeSpan.FromMilliseconds(500), _validationCancellation.Token);
+            await Task.Delay(TimeSpan.FromMilliseconds(500), cts.Token);
         }
         catch (OperationCanceledException)
         {
             return;
         }
+        finally
+        {
+            if (ReferenceEquals(_validationCancellation, cts))
+            {
+                _validationCancellation = null;
+            }
 
-        _validationCancellation?.Dispose();
-        _validationCancellation = null;
+            cts.Dispose();
+        }
 
         var outcome = MockApiKeyManagerLogic.TryValidateAndSave(_state, providerId, ApiKeyInput.Text);
         _isValidating = false;
@@ -500,7 +507,6 @@ public partial class ApiKeySetupDialog : Window
         var cancellation = _validationCancellation;
         _validationCancellation = null;
         cancellation?.Cancel();
-        cancellation?.Dispose();
         _isValidating = false;
         SaveButton.IsEnabled = true;
         FormBackButton.IsEnabled = true;
@@ -551,6 +557,9 @@ public partial class ApiKeySetupDialog : Window
         WindowMotion.CancelInFlight(Content as Visual ?? this);
         CancelPendingValidation();
         ApiKeyInput.Clear();
+        ApiKeyInput.KeyDown -= OnApiKeyInputKeyDown;
+        ConfiguredProvidersList.Children.Clear();
+        Closed -= OnDialogClosed;
         if (Owner is MainWindow mainWindow)
         {
             mainWindow.SetModalDimOverlayVisible(false);

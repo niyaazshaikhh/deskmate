@@ -60,6 +60,7 @@ public partial class CaptureView : UserControl
     private MainWindow? _ownerWindow;
     private DesktopShellActionHandler? _subscribedShellActions;
     private bool _suppressMotion;
+    private bool _isShellForegroundActive = true;
 
     public CaptureView()
     {
@@ -138,6 +139,17 @@ public partial class CaptureView : UserControl
     public void ApplyReducedMotion(bool suppressTransitions)
     {
         _suppressMotion = suppressTransitions;
+        UpdateCaptureStatus();
+    }
+
+    public void SetShellForegroundActive(bool active)
+    {
+        if (_isShellForegroundActive == active)
+        {
+            return;
+        }
+
+        _isShellForegroundActive = active;
         UpdateCaptureStatus();
     }
 
@@ -227,7 +239,7 @@ public partial class CaptureView : UserControl
             this.GetResourceObservable(status.IsActive ? "PrimaryTextBrush" : "SecondaryTextBrush"));
         AutomationProperties.SetName(CaptureStatusPill, $"Capture status: {status.Label}");
 
-        var pulseActive = status.IsActive && IsVisible && !_suppressMotion;
+        var pulseActive = status.IsActive && IsVisible && _isShellForegroundActive && !_suppressMotion;
         CaptureStatusDot.Classes.Set("active-pulse", pulseActive);
         if (!pulseActive)
         {

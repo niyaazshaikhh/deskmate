@@ -254,6 +254,40 @@ public sealed class UserPreferencesPersistenceTests
     }
 
     [Fact]
+    public void Dispose_FlushesPendingDebouncedWrite_AndIsSafeOnRepeatedDisposeOrLateCalls()
+    {
+        var filePath = CreateTempSettingsPath(out var tempDir);
+        try
+        {
+            var jsonStore = new JsonFileUserPreferencesStore(filePath, TimeSpan.FromSeconds(10));
+            var store = new MockUiStateStore(jsonStore);
+
+            store.SetTheme(AppearanceTheme.Dark);
+            store.SetSessionIconOpacity(45);
+            Assert.False(File.Exists(filePath));
+
+            jsonStore.Dispose();
+
+            // Dispose flushes the pending snapshot immediately and disposes the timer cleanly.
+            Assert.True(File.Exists(filePath));
+            using (var doc = JsonDocument.Parse(File.ReadAllText(filePath)))
+            {
+                Assert.Equal("Dark", doc.RootElement.GetProperty("Theme").GetString());
+                Assert.Equal(45, doc.RootElement.GetProperty("SessionIconOpacity").GetInt32());
+            }
+
+            // Repeated Dispose/Flush/Save after disposal must never throw ObjectDisposedException.
+            jsonStore.Save(new PersistedUserState());
+            jsonStore.Flush();
+            jsonStore.Dispose();
+        }
+        finally
+        {
+            SafeDeleteDirectory(tempDir);
+        }
+    }
+
+    [Fact]
     public void OffScreenAndDisconnectedMonitorPlacement_ClampsOverlayAndMainWindowToWorkingArea()
     {
         var primaryDisplay = new OverlayDisplayBounds(0, 0, 1920, 1040, 1.0d);
