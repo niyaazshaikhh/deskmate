@@ -23,31 +23,17 @@ public sealed record ConfiguredProviderCredential(
 public readonly record struct OverlayPosition(int X, int Y);
 
 /// <summary>
-/// Single source of truth for per-provider credential revision counters used to invalidate stale
-/// disclosure receipts when a provider credential is saved, replaced, or removed.
+/// Phase 2/3 UI state shared by Home, Model, Capture, History, and Settings.
+/// Persists non-secret preferences and disclosure acknowledgements through the preference store.
 /// </summary>
-public interface ICredentialRevisionSource
-{
-    long GetProviderCredentialRevision(string? providerId);
-}
-
-public interface IInstalledCatalogSource
-{
-    IReadOnlyList<ProviderCatalogEntry> Providers { get; }
-    ModelCatalogEntry? FindInstalledModel(string? modelId);
-}
-
-/// <summary>
-/// In-memory Phase 2/3 state shared by Home, Model, Capture, History, and Settings. It does not persist
-/// preferences, register shortcuts, store real credentials, connect to providers, or capture content.
-/// </summary>
-public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCatalogSource, IDisposable
+public sealed class MockUiStateStore : IDisposable
 {
     private readonly object _sync = new();
     private readonly IUserPreferencesStore _preferencesStore;
     private readonly IModelCatalogService _catalogService;
     private readonly Dictionary<string, ConfiguredProviderCredential> _configuredCredentials = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _providerCredentialRevisions = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _acknowledgedDisclosureModelIds = new(StringComparer.OrdinalIgnoreCase);
     private AppSettings _settings = AppSettings.Defaults;
     private OverlayPosition? _sessionOverlayPosition;
     private WindowPlacement? _mainWindowPlacement;
@@ -77,6 +63,7 @@ public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCata
             _settings = persisted.Settings;
             _sessionOverlayPosition = persisted.SessionOverlayPosition;
             _mainWindowPlacement = persisted.MainWindowPlacement;
+            _acknowledgedDisclosureModelIds.UnionWith(persisted.AcknowledgedDisclosureModelIds);
         }
 
         _installedModels = BuildInstalledModels(_catalogService.InstalledProviders);
@@ -249,7 +236,6 @@ public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCata
     public bool SetSessionOverlayPosition(int x, int y)
     {
         var next = new OverlayPosition(x, y);
-        PersistedUserState snapshot;
         lock (_sync)
         {
             if (_sessionOverlayPosition == next)
@@ -258,10 +244,9 @@ public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCata
             }
 
             _sessionOverlayPosition = next;
-            snapshot = CreatePersistedStateLocked();
+            SavePreferencesLocked();
         }
 
-        _preferencesStore.Save(snapshot);
         SessionOverlayPositionChanged?.Invoke(next);
         return true;
     }
@@ -278,7 +263,6 @@ public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCata
         }
 
         var next = new WindowPlacement(x, y, Math.Round(width, 2), Math.Round(height, 2));
-        PersistedUserState snapshot;
         lock (_sync)
         {
             if (_mainWindowPlacement == next)
@@ -287,15 +271,67 @@ public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCata
             }
 
             _mainWindowPlacement = next;
-            snapshot = CreatePersistedStateLocked();
+            SavePreferencesLocked();
         }
 
-        _preferencesStore.Save(snapshot);
         MainWindowPlacementChanged?.Invoke(next);
         return true;
     }
 
     public void FlushPreferences() => _preferencesStore.Flush();
+
+    public bool HasAcknowledgedModelDisclosure(string modelId)
+    {
+        lock (_sync)
+        {
+            return _acknowledgedDisclosureModelIds.Contains(modelId);
+        }
+    }
+
+    public void MarkModelDisclosureAcknowledged(string modelId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(modelId);
+        var model = Providers.SelectMany(provider => provider.Models)
+            .FirstOrDefault(candidate => StringComparer.OrdinalIgnoreCase.Equals(candidate.Id, modelId))
+            ?? throw new ArgumentException("The model is not in the installed catalog.", nameof(modelId));
+
+        lock (_sync)
+        {
+            if (_acknowledgedDisclosureModelIds.Add(model.Id))
+            {
+                SavePreferencesLocked(flush: true);
+            }
+        }
+    }
+
+    public void ClearProviderDisclosureAcknowledgements(string providerId)
+    {
+        lock (_sync)
+        {
+            var provider = Providers.FirstOrDefault(candidate =>
+                StringComparer.OrdinalIgnoreCase.Equals(candidate.Id, providerId));
+            if (provider is null)
+            {
+                return;
+            }
+
+            var countBefore = _acknowledgedDisclosureModelIds.Count;
+            _acknowledgedDisclosureModelIds.ExceptWith(provider.Models.Select(model => model.Id));
+            if (_acknowledgedDisclosureModelIds.Count != countBefore)
+            {
+                SavePreferencesLocked(flush: true);
+            }
+        }
+    }
+
+    private void SavePreferencesLocked(bool flush = false)
+    {
+        _preferencesStore.Save(CreatePersistedStateLocked());
+        if (flush)
+        {
+            _preferencesStore.Flush();
+        }
+    }
 
     public bool HasConfiguredCredential(string? providerId)
     {
@@ -359,10 +395,15 @@ public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCata
         ConfiguredProviderCredential saved;
         lock (_sync)
         {
+            var isReplacement = _configuredCredentials.ContainsKey(provider.Id);
             var nextRevision = _providerCredentialRevisions.GetValueOrDefault(provider.Id) + 1;
             _providerCredentialRevisions[provider.Id] = nextRevision;
             saved = new ConfiguredProviderCredential(provider.Id, provider.DisplayName, nextRevision);
             _configuredCredentials[provider.Id] = saved;
+            if (isReplacement)
+            {
+                ClearProviderDisclosureAcknowledgements(provider.Id);
+            }
         }
 
         CredentialsChanged?.Invoke();
@@ -387,6 +428,7 @@ public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCata
             if (removed)
             {
                 _providerCredentialRevisions[providerId] = _providerCredentialRevisions.GetValueOrDefault(providerId) + 1;
+                ClearProviderDisclosureAcknowledgements(providerId);
             }
         }
 
@@ -595,19 +637,14 @@ public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCata
     private void Update(Func<AppSettings, AppSettings> update)
     {
         AppSettings updated;
-        PersistedUserState snapshot;
-        bool changed;
         lock (_sync)
         {
             updated = update(_settings);
-            changed = _settings != updated;
-            _settings = updated;
-            snapshot = CreatePersistedStateLocked();
-        }
-
-        if (changed)
-        {
-            _preferencesStore.Save(snapshot);
+            if (_settings != updated)
+            {
+                _settings = updated;
+                SavePreferencesLocked();
+            }
         }
 
         SettingsChanged?.Invoke(updated);
@@ -616,7 +653,6 @@ public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCata
     private void UpdateIfChanged(Func<AppSettings, AppSettings> update)
     {
         AppSettings updated;
-        PersistedUserState snapshot;
         lock (_sync)
         {
             updated = update(_settings);
@@ -626,10 +662,9 @@ public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCata
             }
 
             _settings = updated;
-            snapshot = CreatePersistedStateLocked();
+            SavePreferencesLocked();
         }
 
-        _preferencesStore.Save(snapshot);
         SettingsChanged?.Invoke(updated);
     }
 
@@ -639,7 +674,10 @@ public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCata
             SchemaVersion = PersistedUserState.CurrentSchemaVersion,
             Settings = _settings,
             SessionOverlayPosition = _sessionOverlayPosition,
-            MainWindowPlacement = _mainWindowPlacement
+            MainWindowPlacement = _mainWindowPlacement,
+            AcknowledgedDisclosureModelIds = _acknowledgedDisclosureModelIds
+                .Order(StringComparer.OrdinalIgnoreCase)
+                .ToArray()
         };
 
     private static IReadOnlyList<InstalledModelOption> BuildInstalledModels(
@@ -693,7 +731,6 @@ public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCata
     private void OnCatalogServiceChanged(object? sender, EventArgs e)
     {
         AppSettings? updatedSettings = null;
-        PersistedUserState? snapshot = null;
 
         var installedProviders = _catalogService.InstalledProviders;
         var updatedInstalledModels = BuildInstalledModels(installedProviders);
@@ -711,13 +748,12 @@ public sealed class MockUiStateStore : ICredentialRevisionSource, IInstalledCata
             {
                 updatedSettings = normalized;
                 _settings = normalized;
-                snapshot = CreatePersistedStateLocked();
+                SavePreferencesLocked();
             }
         }
 
-        if (updatedSettings is not null && snapshot is not null)
+        if (updatedSettings is not null)
         {
-            _preferencesStore.Save(snapshot);
             SettingsChanged?.Invoke(updatedSettings);
         }
 

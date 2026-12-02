@@ -36,9 +36,12 @@ public static class SessionTransitionRules
     {
         new(SessionState.Idle, SessionState.Preflight),
         new(SessionState.Preflight, SessionState.SelectingSource),
+        new(SessionState.Preflight, SessionState.Disclosure),
+        new(SessionState.Preflight, SessionState.Connecting),
         new(SessionState.Preflight, SessionState.Idle),
         new(SessionState.Preflight, SessionState.Stopping),
         new(SessionState.SelectingSource, SessionState.Disclosure),
+        new(SessionState.SelectingSource, SessionState.Connecting),
         new(SessionState.SelectingSource, SessionState.Idle),
         new(SessionState.SelectingSource, SessionState.Stopping),
         new(SessionState.Disclosure, SessionState.Connecting),
@@ -55,6 +58,7 @@ public static class SessionTransitionRules
         new(SessionState.Interrupted, SessionState.ReselectingSource),
         new(SessionState.Interrupted, SessionState.Stopping),
         new(SessionState.ReselectingSource, SessionState.Disclosure),
+        new(SessionState.ReselectingSource, SessionState.Connecting),
         new(SessionState.ReselectingSource, SessionState.Interrupted),
         new(SessionState.ReselectingSource, SessionState.Stopping),
         new(SessionState.Stopping, SessionState.Idle)

@@ -10,7 +10,6 @@ using Avalonia.Threading;
 using DeskMate.App;
 using DeskMate.App.Motion;
 using DeskMate.Application;
-using DeskMate.Application.Session;
 using DeskMate.Domain;
 
 namespace DeskMate.App.Views.Dialogs;
@@ -374,7 +373,6 @@ public partial class ApiKeySetupDialog : Window
             MockCredentialAvailability.MarkRemoved(providerId);
         }
 
-        MockSessionCoordinator.NotifyProviderCredentialRemoved(providerId);
         ShowListView(
             $"Removed DeskMate's local mock key for {providerDisplayName}. Complete key revocation directly with {providerDisplayName} in your provider dashboard.",
             isSuccessFeedback: false);
@@ -469,7 +467,6 @@ public partial class ApiKeySetupDialog : Window
             MockCredentialAvailability.MarkConfigured(providerId);
         }
 
-        MockSessionCoordinator.NotifyProviderCredentialSaved(providerId);
         ApiKeyInput.Clear();
 
         if (_openedDirectlyInAddForm)
@@ -479,8 +476,11 @@ public partial class ApiKeySetupDialog : Window
         }
 
         var providerName = outcome.SavedCredential?.ProviderDisplayName ?? providerId;
+        var feedback = _editingProviderId is null
+            ? $"Mock key saved for {providerName}."
+            : $"Mock key updated for {providerName}. The next session with each of its models will show the disclosure.";
         ShowListView(
-            $"Mock key saved for {providerName}. The next session with {providerName} will re-show provider disclosure.",
+            feedback,
             isSuccessFeedback: true);
         DoneButton.Focus();
     }

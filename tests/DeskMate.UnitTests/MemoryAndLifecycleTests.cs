@@ -56,7 +56,6 @@ public sealed class MemoryAndLifecycleTests
     {
         var subscriber = new TestSubscriber(store);
         var unboundCoordinator = new MockSessionCoordinator();
-        MockSessionCoordinator.NotifyProviderCredentialSaved("example-a");
 
         subscriber.Detach();
         return (new WeakReference(subscriber), new WeakReference(unboundCoordinator));

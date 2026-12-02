@@ -509,7 +509,7 @@ public sealed class HeadlessUiSmokeTests
     }
 
     [AvaloniaFact]
-    public void HomeView_InlineCardButtons_ShareCanonicalGeometry_AndSubdueHeroStartDuringDisclosure()
+    public void HomeView_SourceSelectionButtonsShareCanonicalGeometry_AndSubdueHeroStartDuringDisclosure()
     {
         var store = new MockUiStateStore();
         store.SelectModelFromModelPage("example-a-guided");
@@ -528,14 +528,7 @@ public sealed class HeadlessUiSmokeTests
                 .GetVisualDescendants()
                 .OfType<Button>()
                 .First(button => Equals(button.Content, "Continue"));
-            var cancelDisclosure = homeView.FindControl<Button>("CancelInlineDisclosureButton")!;
-            var confirmDisclosure = homeView.FindControl<Border>("InlineDisclosurePanel")!
-                .GetVisualDescendants()
-                .OfType<Button>()
-                .First(button => Equals(button.Content, "Confirm & Start Session"));
-
-            // Inline source-selection and disclosure button pairs must use identical card-action geometry.
-            foreach (var button in new[] { cancelSource, continueSource, cancelDisclosure, confirmDisclosure })
+            foreach (var button in new[] { cancelSource, continueSource })
             {
                 Assert.Contains("card-action", button.Classes);
                 Assert.Equal(40d, button.Height);
@@ -544,11 +537,8 @@ public sealed class HeadlessUiSmokeTests
                 Assert.Equal(13d, button.FontSize);
             }
 
-            // Hero Start Session starts enabled in Idle, then subdues when HomeView shows an inline card
-            // (for example, SourceSelection or repeat-use InlineDisclosure).
             Assert.True(heroStart.IsEnabled);
 
-            // Simulate second-use (already acknowledged) or direct inline card state: hero Start Session subdues cleanly.
             Assert.True(HomeViewLogic.ShouldSubdueHeroStartButton(DeskMate.Domain.Session.SessionState.SelectingSource));
             Assert.True(HomeViewLogic.ShouldSubdueHeroStartButton(DeskMate.Domain.Session.SessionState.Disclosure));
             Assert.True(HomeViewLogic.ShouldSubdueHeroStartButton(DeskMate.Domain.Session.SessionState.ReselectingSource));
@@ -1551,7 +1541,7 @@ public sealed class HeadlessUiSmokeTests
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(SessionState.Idle, services.SessionCoordinator.State);
 
-            // 2) FocusSharedWindowOnStart == false restores focus to currentWorkingWindow when Share current window or different card starts.
+            // 2) An acknowledged session retains foreground focus before locking to a different chosen window.
             services.SharedState.SetFocusSharedWindowOnStart(false);
             mockPicker.FocusedWindowHandles.Clear();
             Dispatcher.UIThread.RunJobs();
@@ -1561,12 +1551,19 @@ public sealed class HeadlessUiSmokeTests
 
             var picker2 = Assert.IsType<WindowPickerDialog>(window.ActiveModalWindow);
             Assert.True(picker2.FindControl<Border>("CurrentWindowBanner")!.IsVisible);
-            picker2.FindControl<Button>("ShareCurrentWindowButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var otherCard = picker2.FindControl<UniformGrid>("WindowCardsGrid")!.Children
+                .OfType<Button>()
+                .First(button => Equals(button.Tag, otherMinimized));
+            otherCard.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            picker2.FindControl<Button>("ShareWindowButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
 
+            Assert.Null(window.ActiveModalWindow);
             Assert.Equal(SessionState.Connecting, services.SessionCoordinator.State);
-            Assert.Equal(currentWorking, services.SessionCoordinator.SelectedWindowTarget);
+            Assert.Equal(otherMinimized, services.SessionCoordinator.SelectedWindowTarget);
             Assert.Equal([currentWorking.Handle], mockPicker.FocusedWindowHandles);
+            Assert.Equal(otherMinimized.Handle, scopeGuard.CurrentLock!.LockedWindowHandle);
         }
         finally
         {
@@ -1575,6 +1572,53 @@ public sealed class HeadlessUiSmokeTests
                 activeModal.Close();
             }
 
+            window.Close();
+            SessionOverlayWindow.CloseAllOpenOverlays();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_FullScreenStartShowsOwnedDisclosureOnlyOnFirstConfirmation()
+    {
+        using var services = AppServices.CreateInMemory();
+        services.SharedState.SaveMockProviderCredential("example-provider-a");
+        services.SharedState.SelectModelFromModelPage("example-a-guided");
+        services.SharedState.SetDefaultCaptureSourceFromSettings(CaptureSource.FullScreen);
+        var window = new MainWindow(services);
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var home = Assert.IsType<HomeView>(window.FindControl<ContentControl>("PageContent")!.Content);
+            var start = home.FindControl<Button>("StartSessionButton")!;
+            var cancelConnection = home.FindControl<Button>("CancelConnectionButton")!;
+            start.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(SessionState.Disclosure, services.SessionCoordinator.State);
+            var dialog = Assert.Single(window.OwnedWindows.OfType<ProviderDisclosureDialog>());
+            var confirm = dialog.GetVisualDescendants().OfType<Button>()
+                .Single(button => Equals(button.Content, "Confirm & Start Session"));
+            confirm.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(SessionState.Connecting, services.SessionCoordinator.State);
+
+            cancelConnection.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(SessionState.Idle, services.SessionCoordinator.State);
+            start.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(SessionState.Connecting, services.SessionCoordinator.State);
+            Assert.Null(window.ActiveModalWindow);
+            Assert.Empty(window.OwnedWindows.OfType<ProviderDisclosureDialog>());
+            Assert.True(cancelConnection.IsVisible);
+        }
+        finally
+        {
+            window.ActiveModalWindow?.Close();
             window.Close();
             SessionOverlayWindow.CloseAllOpenOverlays();
             Dispatcher.UIThread.RunJobs();

@@ -198,21 +198,6 @@
             </StackPanel>
         </Border>
 
-        <Border x:Name="InlineDisclosurePanel" Classes="session-flow-panel" IsVisible="False">
-            <StackPanel Spacing="8">
-                <TextBlock x:Name="InlineDisclosureHeading" Text="Review before starting" FontSize="14" FontWeight="SemiBold" />
-                <TextBlock x:Name="InlineDisclosureSummaryText" FontSize="13" Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap" />
-                <TextBlock x:Name="InlineDisclosureDisclaimer" Text="Tier unverified. Some free or trial plans may use content to improve services; review the provider’s current terms and avoid sensitive information."
-                           FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
-                <Button x:Name="InlineTermsLink" Classes="text-link" Content="Provider terms and data-use policy ↗" Click="OnTermsPlaceholderClick" />
-                <TextBlock x:Name="InlineTermsLinkStatus" FontSize="11" Foreground="{DynamicResource AccessibleTertiaryTextBrush}" IsVisible="False" />
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
-                    <Button x:Name="CancelInlineDisclosureButton" Classes="phase-secondary card-action" Content="Cancel" Click="OnCancelDisclosureClick" />
-                    <Button Classes="phase-primary card-action" Content="Confirm &amp; Start Session" Click="OnInlineConfirmClick" />
-                </StackPanel>
-            </StackPanel>
-        </Border>
-
         <Border x:Name="OverlayUnavailableNotice" Classes="overlay-unavailable-notice" IsVisible="False" AutomationProperties.Name="Overlay unavailable in this app. Your session is still active; check DeskMate or the system tray for status.">
             <Grid ColumnDefinitions="24,*" ColumnSpacing="10">
                 <Path Classes="overlay-unavailable-icon" Data="M4 4l16 16M8 5h10a2 2 0 0 1 2 2v7M6 7v10a2 2 0 0 0 2 2h7M10 12l4 4m0-4-4 4" VerticalAlignment="Top" />

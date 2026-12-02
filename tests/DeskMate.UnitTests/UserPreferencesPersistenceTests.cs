@@ -4,8 +4,10 @@ using Avalonia.Controls;
 using Avalonia.Styling;
 using DeskMate.App;
 using DeskMate.App.Views;
+using DeskMate.App.Views.Dialogs;
 using DeskMate.App.Views.Overlay;
 using DeskMate.Application;
+using DeskMate.Application.Session;
 using DeskMate.Domain;
 using DeskMate.Domain.Session;
 using Xunit;
@@ -14,6 +16,89 @@ namespace DeskMate.UnitTests;
 
 public sealed class UserPreferencesPersistenceTests
 {
+    [Fact]
+    public void ConfirmedModelSkipsDisclosureAfterRestartEvenWithDebouncedPreferences()
+    {
+        var path = CreateTempSettingsPath(out var directory);
+        try
+        {
+            File.WriteAllText(path, """{ "SchemaVersion": 1, "Theme": "Dark" }""");
+            using var preferences = new JsonFileUserPreferencesStore(path, TimeSpan.FromHours(1));
+            using var initial = new MockUiStateStore(preferences);
+            var now = DateTimeOffset.UtcNow;
+            var coordinator = new MockSessionCoordinator(initial);
+            Assert.False(initial.HasAcknowledgedModelDisclosure("example-a-guided"));
+
+            _ = coordinator.BeginPreflight("example-a-guided", true, CaptureSource.FullScreen, false, now);
+            Assert.True(coordinator.ChooseSource(CaptureSource.FullScreen, false));
+            coordinator.ConfirmDisclosure();
+            initial.MarkModelDisclosureAcknowledged("EXAMPLE-A-GUIDED");
+
+            using var restartedPreferences = new JsonFileUserPreferencesStore(path);
+            using var restarted = new MockUiStateStore(restartedPreferences);
+            Assert.Equal(new[] { "example-a-guided" }, restartedPreferences.Load()!.AcknowledgedDisclosureModelIds);
+            Assert.Equal(AppearanceTheme.Dark, restarted.Settings.Theme);
+            Assert.True(restarted.HasAcknowledgedModelDisclosure("EXAMPLE-A-GUIDED"));
+
+            restarted.SaveMockProviderCredential("example-provider-a");
+            var restartedCoordinator = new MockSessionCoordinator(restarted);
+            _ = restartedCoordinator.BeginPreflight(
+                "example-a-guided", restarted.HasConfiguredCredential("example-provider-a"), CaptureSource.FullScreen, false, now);
+            Assert.False(restartedCoordinator.ChooseSource(CaptureSource.FullScreen, false));
+            Assert.Equal(SessionState.Connecting, restartedCoordinator.State);
+        }
+        finally
+        {
+            SafeDeleteDirectory(directory);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EditingOrRemovingCredentialClearsOnlyThatProvidersPersistedAcknowledgements(bool remove)
+    {
+        var path = CreateTempSettingsPath(out var directory);
+        try
+        {
+            using var preferences = new JsonFileUserPreferencesStore(path, TimeSpan.FromHours(1));
+            using var store = new MockUiStateStore(preferences);
+            store.SaveMockProviderCredential("example-provider-a");
+            store.SaveMockProviderCredential("example-provider-b");
+            store.MarkModelDisclosureAcknowledged("example-a-guided");
+            store.MarkModelDisclosureAcknowledged("example-b-guided");
+
+            Assert.False(MockApiKeyManagerLogic.TryValidateAndSave(store, "example-provider-a", "invalid").Succeeded);
+            Assert.True(store.HasAcknowledgedModelDisclosure("example-a-guided"));
+
+            if (remove)
+            {
+                Assert.True(store.RemoveMockProviderCredential("example-provider-a"));
+                Assert.False(store.HasConfiguredCredential("example-provider-a"));
+                store.SaveMockProviderCredential("example-provider-a");
+            }
+            else
+            {
+                Assert.True(MockApiKeyManagerLogic.TryValidateAndSave(store, "example-provider-a", "mock-replacement").Succeeded);
+            }
+
+            Assert.Equal(new[] { "example-b-guided" }, preferences.Load()!.AcknowledgedDisclosureModelIds);
+            var coordinator = new MockSessionCoordinator(store);
+            var now = DateTimeOffset.UtcNow;
+            _ = coordinator.BeginPreflight("example-a-guided", true, CaptureSource.FullScreen, false, now);
+            Assert.True(coordinator.ChooseSource(CaptureSource.FullScreen, false));
+            coordinator.CancelDisclosure();
+
+            _ = coordinator.BeginPreflight("example-b-guided", true, CaptureSource.FullScreen, false, now);
+            Assert.False(coordinator.ChooseSource(CaptureSource.FullScreen, false));
+            Assert.Equal(SessionState.Connecting, coordinator.State);
+        }
+        finally
+        {
+            SafeDeleteDirectory(directory);
+        }
+    }
+
     private static string CreateTempSettingsPath(out string directory)
     {
         directory = Path.Combine(Path.GetTempPath(), "DeskMateTests_" + Guid.NewGuid().ToString("N"));
@@ -421,7 +506,7 @@ public sealed class UserPreferencesPersistenceTests
     [InlineData(SessionState.Active, false)]
     [InlineData(SessionState.Interrupted, false)]
     [InlineData(SessionState.Stopping, false)]
-    public void HomeViewLogic_SubduesHeroStartButtonOnlyDuringPendingInlineCards(
+    public void HomeViewLogic_SubduesHeroStartButtonDuringSourceSelectionAndDisclosure(
         SessionState state,
         bool expectedSubdued)
     {

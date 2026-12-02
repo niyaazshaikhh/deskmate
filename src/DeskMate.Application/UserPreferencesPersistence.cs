@@ -16,6 +16,7 @@ public sealed record PersistedUserState
     public AppSettings Settings { get; init; } = AppSettings.Defaults;
     public OverlayPosition? SessionOverlayPosition { get; init; }
     public WindowPlacement? MainWindowPlacement { get; init; }
+    public IReadOnlyList<string> AcknowledgedDisclosureModelIds { get; init; } = [];
 }
 
 /// <summary>Port for loading, saving, and flushing non-secret local user preferences.</summary>
@@ -49,7 +50,7 @@ public sealed class NullUserPreferencesStore : IUserPreferencesStore
 /// <summary>
 /// Thread-safe, atomic, debounced local JSON store at
 /// <c>%LocalAppData%\DeskMate\settings.json</c> (or custom path for isolated tests).
-/// Persists UI preferences, overlay coordinates, and main window placement without credentials or transcripts.
+/// Persists UI preferences, window placement, and model disclosure acknowledgements without credentials or transcripts.
 /// </summary>
 public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDisposable
 {
@@ -214,9 +215,12 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
                 _pendingState = null;
             }
 
-            if (snapshot is not null)
+            if (snapshot is not null && !TryWriteSnapshotAtomically(snapshot))
             {
-                WriteSnapshotAtomically(snapshot);
+                lock (_stateLock)
+                {
+                    _pendingState ??= snapshot;
+                }
             }
         }
     }
@@ -254,7 +258,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
 
             if (finalSnapshot is not null)
             {
-                WriteSnapshotAtomically(finalSnapshot);
+                _ = TryWriteSnapshotAtomically(finalSnapshot);
             }
         }
     }
@@ -267,7 +271,21 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
         }
         catch
         {
-            // Background timer flush failures must never crash the UI process; next Save or exit Flush retries.
+            // Keep an unexpected background write failure from terminating the UI process.
+        }
+    }
+
+    private bool TryWriteSnapshotAtomically(PersistedUserState snapshot)
+    {
+        try
+        {
+            WriteSnapshotAtomically(snapshot);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Keep the current snapshot pending so the next save or shutdown can retry.
+            return false;
         }
     }
 
@@ -338,7 +356,8 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
                 ? new WindowPlacementWireDto(placement.X, placement.Y, placement.Width, placement.Height)
                 : null,
             ModelOptions: ToWireModelOptions(settings.ModelOptions),
-            FocusSharedWindowOnStart: settings.FocusSharedWindowOnStart);
+            FocusSharedWindowOnStart: settings.FocusSharedWindowOnStart,
+            AcknowledgedDisclosureModelIds: state.AcknowledgedDisclosureModelIds);
     }
 
     private static Dictionary<string, Dictionary<string, string>>? ToWireModelOptions(
@@ -420,8 +439,25 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
             SchemaVersion = PersistedUserState.CurrentSchemaVersion,
             Settings = settings,
             SessionOverlayPosition = ReadOverlayPosition(root, "SessionOverlayPosition"),
-            MainWindowPlacement = ReadWindowPlacement(root, "MainWindowPlacement")
+            MainWindowPlacement = ReadWindowPlacement(root, "MainWindowPlacement"),
+            AcknowledgedDisclosureModelIds = ReadAcknowledgedModelIds(root)
         };
+    }
+
+    private static IReadOnlyList<string> ReadAcknowledgedModelIds(JsonElement root)
+    {
+        if (!root.TryGetProperty(nameof(PersistedUserState.AcknowledgedDisclosureModelIds), out var ids) ||
+            ids.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        return ids.EnumerateArray()
+            .Where(id => id.ValueKind == JsonValueKind.String)
+            .Select(id => id.GetString()!.Trim())
+            .Where(id => id.Length > 0 && !id.Any(char.IsControl))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
     }
 
     private static string? ReadOptionalString(JsonElement root, string name)
@@ -636,6 +672,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
         string SessionIconColor,
         OverlayPositionWireDto? SessionOverlayPosition,
         WindowPlacementWireDto? MainWindowPlacement,
+        IReadOnlyList<string> AcknowledgedDisclosureModelIds,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         Dictionary<string, Dictionary<string, string>>? ModelOptions = null,
         bool FocusSharedWindowOnStart = true);

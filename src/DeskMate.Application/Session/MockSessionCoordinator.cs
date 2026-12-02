@@ -20,12 +20,8 @@ public sealed record ProviderDisclosureContext(
     bool MicrophoneEnabled,
     string TierStatus,
     string TermsUrl,
-    long CredentialRevision,
-    string PolicyContextVersion,
     OpenWindowCandidate? WindowTarget = null)
 {
-    public string AcknowledgementKey => $"{ProviderId}|{ModelId}|{PolicyContextVersion}|{CredentialRevision}";
-
     public string SourceLabel => Source switch
     {
         CaptureSource.Window => WindowTarget is not null && !string.IsNullOrWhiteSpace(WindowTarget.Title)
@@ -35,8 +31,6 @@ public sealed record ProviderDisclosureContext(
         _ => "Unknown source"
     };
 
-    public string Summary =>
-        $"Sending to {ProviderName} · {ModelName} · {SourceLabel} · Microphone {(MicrophoneEnabled ? "On" : "Off")}.";
 }
 
 /// <summary>
@@ -45,54 +39,24 @@ public sealed record ProviderDisclosureContext(
 /// </summary>
 public sealed class MockSessionCoordinator
 {
-    private const string MockPolicyContextVersion = "mock-policy-v1";
-    private static readonly object UnboundCoordinatorsSync = new();
-    private static readonly List<WeakReference<MockSessionCoordinator>> UnboundCoordinators = [];
     private readonly ActiveTimeTracker _activeTime = new();
-    private readonly object _acknowledgementSync = new();
-    private readonly HashSet<string> _acknowledgedContexts = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _inMemoryDisclosureModelIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly ICaptureScopeGuard _captureScopeGuard;
-    private ICredentialRevisionSource? _revisionSource;
-    private IInstalledCatalogSource? _catalogSource;
-    private bool _registeredAsUnbound;
+    private MockUiStateStore? _stateStore;
     private bool _recoveryFlow;
     private bool _hasBeenActive;
 
-    public MockSessionCoordinator() : this((ICredentialRevisionSource?)null, null, null)
+    public MockSessionCoordinator(MockUiStateStore? stateStore = null, ICaptureScopeGuard? captureScopeGuard = null)
     {
-    }
-
-    public MockSessionCoordinator(MockUiStateStore? stateStore, ICaptureScopeGuard? captureScopeGuard = null)
-        : this((ICredentialRevisionSource?)stateStore, stateStore, captureScopeGuard)
-    {
-    }
-
-    public MockSessionCoordinator(
-        ICredentialRevisionSource? revisionSource,
-        IInstalledCatalogSource? catalogSource = null,
-        ICaptureScopeGuard? captureScopeGuard = null)
-    {
+        _stateStore = stateStore;
         _captureScopeGuard = captureScopeGuard ?? new CaptureScopeGuard();
-        _revisionSource = revisionSource;
-        _catalogSource = catalogSource ?? revisionSource as IInstalledCatalogSource;
-        if (revisionSource is null)
-        {
-            RegisterUnbound(this);
-        }
     }
 
     /// <summary>Gets the single-window capture scope guard bound to this session coordinator.</summary>
     public ICaptureScopeGuard CaptureScopeGuard => _captureScopeGuard;
 
-    public void BindStateStore(MockUiStateStore stateStore)
-    {
-        ArgumentNullException.ThrowIfNull(stateStore);
-        BindRevisionSource(stateStore);
-        _catalogSource = stateStore;
-    }
-
-    public void BindRevisionSource(ICredentialRevisionSource revisionSource) =>
-        _revisionSource = revisionSource ?? throw new ArgumentNullException(nameof(revisionSource));
+    public void BindStateStore(MockUiStateStore stateStore) =>
+        _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
 
     public SessionState State { get; private set; } = SessionState.Idle;
     public SessionFailureCode? Failure { get; private set; }
@@ -103,99 +67,11 @@ public sealed class MockSessionCoordinator
     public bool MicrophoneEnabled { get; private set; }
     public ProviderDisclosureContext? CurrentDisclosure { get; private set; }
 
-    public bool RequiresFullDisclosure
-    {
-        get
-        {
-            var current = CurrentDisclosure;
-            if (current is null)
-            {
-                return false;
-            }
-
-            lock (_acknowledgementSync)
-            {
-                return !_acknowledgedContexts.Contains(current.AcknowledgementKey);
-            }
-        }
-    }
-
     public bool HasActiveSession => _hasBeenActive && State is (
         SessionState.Active or SessionState.Interrupted or SessionState.ReselectingSource or
         SessionState.Disclosure or SessionState.Connecting or SessionState.Stopping);
     public bool ActiveTimeIsRunning => _activeTime.IsRunning;
     public TimeSpan ActiveElapsed(DateTimeOffset nowUtc) => _activeTime.ElapsedAt(nowUtc);
-
-    /// <summary>
-    /// Invalidates prior disclosure acknowledgements for unbound standalone coordinators after a provider mock key is saved.
-    /// Coordinators bound to an <see cref="ICredentialRevisionSource"/> read revisions directly from that source without double-incrementing.
-    /// </summary>
-    public static void NotifyProviderCredentialSaved(string? providerId) =>
-        InvalidateUnboundCoordinatorAcknowledgements(providerId);
-
-    /// <summary>
-    /// Invalidates prior disclosure acknowledgements for unbound standalone coordinators after a provider mock key is removed.
-    /// Coordinators bound to an <see cref="ICredentialRevisionSource"/> read revisions directly from that source without double-incrementing.
-    /// </summary>
-    public static void NotifyProviderCredentialRemoved(string? providerId) =>
-        InvalidateUnboundCoordinatorAcknowledgements(providerId);
-
-    private static void RegisterUnbound(MockSessionCoordinator coordinator)
-    {
-        lock (UnboundCoordinatorsSync)
-        {
-            if (coordinator._registeredAsUnbound)
-            {
-                return;
-            }
-
-            coordinator._registeredAsUnbound = true;
-            UnboundCoordinators.Add(new WeakReference<MockSessionCoordinator>(coordinator));
-        }
-    }
-
-    private static void InvalidateUnboundCoordinatorAcknowledgements(string? providerId)
-    {
-        if (string.IsNullOrWhiteSpace(providerId))
-        {
-            return;
-        }
-
-        List<MockSessionCoordinator> targets;
-        lock (UnboundCoordinatorsSync)
-        {
-            targets = new List<MockSessionCoordinator>(UnboundCoordinators.Count);
-            for (var i = UnboundCoordinators.Count - 1; i >= 0; i--)
-            {
-                if (!UnboundCoordinators[i].TryGetTarget(out var coordinator) || coordinator._revisionSource is not null)
-                {
-                    UnboundCoordinators.RemoveAt(i);
-                    continue;
-                }
-
-                targets.Add(coordinator);
-            }
-        }
-
-        foreach (var coordinator in targets)
-        {
-            coordinator.InvalidateProviderAcknowledgements(providerId);
-        }
-    }
-
-    private void InvalidateProviderAcknowledgements(string providerId)
-    {
-        lock (_acknowledgementSync)
-        {
-            if (_revisionSource is not null)
-            {
-                return;
-            }
-
-            var prefix = providerId + "|";
-            _acknowledgedContexts.RemoveWhere(key => key.StartsWith(prefix, StringComparison.Ordinal));
-        }
-    }
 
     public SessionPreflightOutcome BeginPreflight(
         string? modelId,
@@ -231,39 +107,74 @@ public sealed class MockSessionCoordinator
             return SessionPreflightOutcome.ModelSelectionRequired;
         }
 
-        TransitionTo(SessionState.SelectingSource);
+        if (source == CaptureSource.Window)
+        {
+            TransitionTo(SessionState.SelectingSource);
+        }
+
         return SessionPreflightOutcome.SourceSelectionRequired;
     }
 
-    public bool ChooseSource(CaptureSource source, bool microphoneEnabled, OpenWindowCandidate? windowTarget = null)
+    /// <summary>Returns whether this model requires first-use disclosure.</summary>
+    public bool ChooseSource(
+        CaptureSource source,
+        bool microphoneEnabled,
+        OpenWindowCandidate? windowTarget = null,
+        Action<OpenWindowCandidate>? beforeWindowLock = null)
     {
-        if (State is not (SessionState.SelectingSource or SessionState.ReselectingSource))
+        var context = SetSourceContext(source, microphoneEnabled, windowTarget);
+        if (_stateStore?.HasAcknowledgedModelDisclosure(context.ModelId)
+            ?? _inMemoryDisclosureModelIds.Contains(context.ModelId))
+        {
+            StartConnecting(beforeWindowLock);
+            return false;
+        }
+
+        TransitionTo(SessionState.Disclosure);
+        return true;
+    }
+
+    /// <summary>Records the local acknowledgement only after explicit confirmation.</summary>
+    public void ConfirmDisclosure(Action<OpenWindowCandidate>? beforeWindowLock = null)
+    {
+        EnsureState(SessionState.Disclosure);
+        var context = CurrentDisclosure
+            ?? throw new InvalidOperationException("A disclosure context is required before confirmation.");
+        if (_stateStore is not null)
+        {
+            _stateStore.MarkModelDisclosureAcknowledged(context.ModelId);
+        }
+        else
+        {
+            _inMemoryDisclosureModelIds.Add(context.ModelId);
+        }
+
+        StartConnecting(beforeWindowLock);
+    }
+
+    private ProviderDisclosureContext SetSourceContext(CaptureSource source, bool microphoneEnabled, OpenWindowCandidate? windowTarget)
+    {
+        if (State is not (SessionState.Preflight or SessionState.SelectingSource or SessionState.ReselectingSource))
         {
             throw new InvalidOperationException($"A source cannot be selected while the session is {State}.");
         }
 
+        var selectedWindow = source == CaptureSource.Window ? windowTarget : null;
+        var context = CreateDisclosureContext(source, microphoneEnabled, selectedWindow);
         _recoveryFlow = State == SessionState.ReselectingSource;
         SelectedSource = source;
-        SelectedWindowTarget = source == CaptureSource.Window ? windowTarget : null;
+        SelectedWindowTarget = selectedWindow;
         MicrophoneEnabled = microphoneEnabled;
-        CurrentDisclosure = CreateDisclosureContext(source, microphoneEnabled, SelectedWindowTarget);
+        CurrentDisclosure = context;
         Notice = null;
-        TransitionTo(SessionState.Disclosure);
-        return RequiresFullDisclosure;
+        return context;
     }
 
-    /// <summary>Records the mock local acknowledgement only after explicit confirmation.</summary>
-    public void ConfirmDisclosure()
+    private void StartConnecting(Action<OpenWindowCandidate>? beforeWindowLock)
     {
-        EnsureState(SessionState.Disclosure);
-        if (CurrentDisclosure is null)
+        if (SelectedWindowTarget is { } windowTarget)
         {
-            throw new InvalidOperationException("A disclosure context is required before confirmation.");
-        }
-
-        lock (_acknowledgementSync)
-        {
-            _acknowledgedContexts.Add(CurrentDisclosure.AcknowledgementKey);
+            beforeWindowLock?.Invoke(windowTarget);
         }
 
         EngageWindowLockIfNeeded(DateTimeOffset.UtcNow);
@@ -348,7 +259,7 @@ public sealed class MockSessionCoordinator
 
     public void FailSource(SessionFailureCode failure)
     {
-        if (State is not (SessionState.SelectingSource or SessionState.ReselectingSource))
+        if (State is not (SessionState.Preflight or SessionState.SelectingSource or SessionState.ReselectingSource))
         {
             throw new InvalidOperationException("Source failure must occur while choosing a source.");
         }
@@ -570,7 +481,6 @@ public sealed class MockSessionCoordinator
                 throw new ArgumentOutOfRangeException();
         }
 
-        _acknowledgedContexts.Clear();
         _captureScopeGuard.ReleaseLock();
         _activeTime.Reset();
         _hasBeenActive = false;
@@ -588,10 +498,7 @@ public sealed class MockSessionCoordinator
 
     public void PreviewConnectionFailure(string? modelId, CaptureSource source, bool microphoneEnabled, DateTimeOffset nowUtc)
     {
-        ResetPreview(nowUtc);
-        _ = BeginPreflight(modelId, mockCredentialAvailable: true, source, microphoneEnabled, nowUtc);
-        _ = ChooseSource(source, microphoneEnabled);
-        ConfirmDisclosure();
+        PreviewConnecting(modelId, source, microphoneEnabled, nowUtc);
         FailConnection();
     }
 
@@ -599,8 +506,8 @@ public sealed class MockSessionCoordinator
     {
         ResetPreview(nowUtc);
         _ = BeginPreflight(modelId, mockCredentialAvailable: true, source, microphoneEnabled, nowUtc);
-        _ = ChooseSource(source, microphoneEnabled);
-        ConfirmDisclosure();
+        SetSourceContext(source, microphoneEnabled, windowTarget: null);
+        StartConnecting(beforeWindowLock: null);
     }
 
     public void PreviewActive(string? modelId, CaptureSource source, bool microphoneEnabled, DateTimeOffset nowUtc)
@@ -645,7 +552,7 @@ public sealed class MockSessionCoordinator
     private ModelCatalogEntry? ResolveInstalledModel(string? modelId) =>
         string.IsNullOrWhiteSpace(modelId)
             ? null
-            : _catalogSource?.FindInstalledModel(modelId) ?? MockModelCatalog.FindModel(modelId);
+            : _stateStore is { } store ? store.FindInstalledModel(modelId) : MockModelCatalog.FindModel(modelId);
 
     private ProviderDisclosureContext CreateDisclosureContext(
         CaptureSource source,
@@ -654,9 +561,8 @@ public sealed class MockSessionCoordinator
     {
         var model = ResolveInstalledModel(SelectedModelId)
             ?? throw new InvalidOperationException("The selected model is not in the mock catalog.");
-        var providers = _catalogSource?.Providers ?? MockModelCatalog.Providers;
+        var providers = _stateStore?.Providers ?? MockModelCatalog.Providers;
         var provider = providers.First(item => item.Models.Any(candidate => candidate.Id == model.Id));
-        var revision = _revisionSource?.GetProviderCredentialRevision(provider.Id) ?? 0;
         return new ProviderDisclosureContext(
             provider.Id,
             provider.DisplayName,
@@ -666,8 +572,6 @@ public sealed class MockSessionCoordinator
             microphoneEnabled,
             "Unverified",
             provider.TermsUrl ?? "https://example.com/",
-            revision,
-            MockPolicyContextVersion,
             windowTarget);
     }
 

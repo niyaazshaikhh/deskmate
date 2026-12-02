@@ -12,7 +12,7 @@ A **privacy-first, provider-neutral BYOK (Bring Your Own Key)** desktop workspac
 
 ## Why DeskMate
 
-- **BYOK Privacy-First Design (18+):** Supply your own API keys for reviewed providers—no DeskMate accounts, middleman relays, or usage telemetry. Explicit per-session disclosures confirm recipient, capture source, and active modalities before any frame leaves your device, while operational session history (`90`-day retention) excludes screenshots, prompts, audio, and keys.
+- **BYOK Privacy-First Design (18+):** Supply your own API keys for reviewed providers—no DeskMate accounts, middleman relays, or usage telemetry. The first session with each model confirms its provider disclosure. Later starts reuse that local acknowledgement and still require source selection and any required OS consent. Operational session history (`90`-day retention) excludes screenshots, prompts, audio, and keys.
 - **Borderless Avalonia Shell:** Custom `16:9` desktop chrome (`768×432` minimum to `960×540` design frame, `100%–150%` DPI scaling) with **System / Light / Dark** theming, an unowned draggable status overlay (`SessionOverlayWindow`), and configurable **Hide to tray** background residency.
 - **Fast Reduced-Motion-Aware Motion System:** Centralized GPU-composited transitions (`70–160ms` `Opacity` / `TransformOperations`) under [`./src/DeskMate.App/Motion/`](./src/DeskMate.App/Motion/MotionTokens.cs) that automatically honor Windows `SPI_GETCLIENTAREAANIMATION` and reduced-motion preferences.
 - **Local JSON Preferences Persistence:** Atomic, debounced on-device settings (`schemaVersion: 1`) stored at `%LocalAppData%\DeskMate\settings.json` for UI preferences, window bounds, and overlay position—strictly excluding API keys and session content.

@@ -29,7 +29,7 @@ The intended MVP is local-first: DeskMate maintainers do not operate a DeskMate 
 
 The desktop app may store preferences, the locally accepted Terms revision and timestamp, and limited session-history metadata on your device. The planned History does not store screen images, audio, prompts, model responses, API keys, or raw provider payloads. API keys are intended to be stored in the operating system's credential store. These are product requirements that must be verified against each released build.
 
-When you use a provider feature, the provider receives the content identified in DeskMate's provider-specific disclosure after you confirm that session. DeskMate does not decide the provider's data use and does not control its handling. Windows and other operating-system components may also process information needed to provide capture, audio, credential, and notification-area features. DeskMate does not control their handling.
+When you start a session with an acknowledged model and grant any required operating-system permission, the provider receives the content identified in DeskMate's provider-specific disclosure. DeskMate remembers the acknowledgement for later sessions with that model until you replace or remove the provider's API key. DeskMate does not decide the provider's data use and does not control its handling. Windows and other operating-system components may also process information needed to provide capture, audio, credential, and notification-area features. DeskMate does not control their handling.
 
 ## 5. Third-party providers and model data use
 

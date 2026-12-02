@@ -110,7 +110,6 @@ public sealed class WindowPickerAndCaptureFlowTests
         Assert.True(coordinator.ChooseSource(CaptureSource.Window, false, target));
         Assert.Equal(target, coordinator.SelectedWindowTarget);
         Assert.Equal("Window · Design Spec.md — VS Code", coordinator.CurrentDisclosure!.SourceLabel);
-        Assert.Contains("Window · Design Spec.md — VS Code", coordinator.CurrentDisclosure.Summary);
 
         coordinator.CancelDisclosure();
         Assert.Equal(SessionState.Idle, coordinator.State);
@@ -318,20 +317,40 @@ public sealed class WindowPickerAndCaptureFlowTests
 
         // Connection cancellation, disclosure cancellation, failure, and FullScreen never leave an active lock.
         coordinator.BeginPreflight("example-a-guided", mockCredentialAvailable: true, CaptureSource.Window, microphoneEnabled: false, now.AddSeconds(10));
-        coordinator.ChooseSource(CaptureSource.Window, false, target);
-        coordinator.ConfirmDisclosure();
+        Assert.False(coordinator.ChooseSource(CaptureSource.Window, false, target));
         Assert.True(guard.IsWindowLocked);
         coordinator.CancelConnecting();
         Assert.False(guard.IsWindowLocked);
 
         coordinator.BeginPreflight("example-a-guided", mockCredentialAvailable: true, CaptureSource.FullScreen, microphoneEnabled: false, now.AddSeconds(12));
-        coordinator.ChooseSource(CaptureSource.FullScreen, false);
-        coordinator.ConfirmDisclosure();
+        Assert.False(coordinator.ChooseSource(CaptureSource.FullScreen, false));
         coordinator.CompleteMockConnection(now.AddSeconds(13));
         Assert.False(guard.IsWindowLocked);
         coordinator.BeginStopping(now.AddSeconds(14));
         coordinator.CompleteStopping();
         Assert.False(guard.IsWindowLocked);
+    }
+
+    [Fact]
+    public void SessionCoordinator_RecoveryToDifferentWindowReusesAcknowledgementAndLocksNewTarget()
+    {
+        var coordinator = new MockSessionCoordinator();
+        var now = DateTimeOffset.UtcNow;
+        var initialWindow = new OpenWindowCandidate(0x3001, "Initial", "editor", false, ProcessId: 42);
+        var replacementWindow = new OpenWindowCandidate(0x3002, "Replacement", "browser", false, ProcessId: 43);
+
+        _ = coordinator.BeginPreflight("example-a-guided", true, CaptureSource.Window, false, now);
+        Assert.True(coordinator.ChooseSource(CaptureSource.Window, false, initialWindow));
+        coordinator.ConfirmDisclosure();
+        coordinator.CompleteMockConnection(now);
+        coordinator.Interrupt(SessionFailureCode.CaptureSourceLost, now.AddSeconds(5));
+        coordinator.BeginSourceReselection();
+
+        Assert.False(coordinator.ChooseSource(CaptureSource.Window, false, replacementWindow));
+        Assert.Equal(SessionState.Connecting, coordinator.State);
+        Assert.Equal(replacementWindow.Handle, coordinator.CaptureScopeGuard.CurrentLock!.LockedWindowHandle);
+        Assert.Equal(replacementWindow.ProcessId, coordinator.CaptureScopeGuard.CurrentLock.LockedProcessId);
+        Assert.False(coordinator.ActiveTimeIsRunning);
     }
 
     [Fact]
@@ -352,7 +371,7 @@ public sealed class WindowPickerAndCaptureFlowTests
         var coordinator = new MockSessionCoordinator(store, guard);
 
         coordinator.BeginPreflight("example-a-guided", mockCredentialAvailable: true, CaptureSource.Window, microphoneEnabled: false, now);
-        coordinator.ChooseSource(CaptureSource.Window, microphoneEnabled: false, liveCandidates[0]);
+        Assert.True(coordinator.ChooseSource(CaptureSource.Window, microphoneEnabled: false, liveCandidates[0]));
         coordinator.ConfirmDisclosure();
         coordinator.CompleteMockConnection(now.AddSeconds(1));
 
@@ -375,8 +394,7 @@ public sealed class WindowPickerAndCaptureFlowTests
 
         liveCandidates[0] = new OpenWindowCandidate(0x3001, "Main Browser — Firefox", "firefox", IsMinimized: false, ProcessId: 5150);
         coordinator.BeginPreflight("example-a-guided", mockCredentialAvailable: true, CaptureSource.Window, microphoneEnabled: false, now.AddSeconds(5));
-        coordinator.ChooseSource(CaptureSource.Window, microphoneEnabled: false, liveCandidates[0]);
-        coordinator.ConfirmDisclosure();
+        Assert.False(coordinator.ChooseSource(CaptureSource.Window, microphoneEnabled: false, liveCandidates[0]));
         Assert.True(guard.IsWindowLocked);
 
         liveCandidates.RemoveAt(0);

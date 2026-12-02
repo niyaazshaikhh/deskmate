@@ -23,7 +23,7 @@
         <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
             <StackPanel Grid.Row="0" Spacing="4" PointerPressed="OnHeaderPointerPressed">
                 <TextBlock Text="Review provider data use" FontSize="21" FontWeight="SemiBold" />
-                <TextBlock Text="First use of this model · shown again if provider policy or account details change."
+                <TextBlock Text="Review once for this model. Replacing or removing this provider’s key resets the acknowledgement."
                            FontSize="12"
                            Foreground="{DynamicResource SecondaryTextBrush}"
                            TextWrapping="Wrap" />
@@ -66,7 +66,7 @@
                                FontSize="12"
                                Foreground="{DynamicResource SecondaryTextBrush}"
                                TextWrapping="Wrap" />
-                    <TextBlock Text="A real session would require source selection, provider confirmation, and any required OS consent. This mock sends no screen, audio, or prompt content."
+                    <TextBlock Text="This mock saves only the model acknowledgement. It sends no screen, audio, or prompt content."
                                FontSize="11"
                                Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
                                TextWrapping="Wrap" />
