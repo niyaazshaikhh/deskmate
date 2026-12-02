@@ -13,6 +13,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DeskMate.App.Motion;
 using DeskMate.Application;
+using DeskMate.Application.Updates;
 using DeskMate.Domain;
 using DeskMate.App.Views;
 using DeskMate.App.Views.Dialogs;
@@ -25,6 +26,8 @@ namespace DeskMate.App;
 
 public partial class MainWindow : Window
 {
+    private readonly AppServices _services;
+    private readonly bool _ownsServices;
     private readonly MockUiStateStore _mockState;
     private readonly HomeView _homeView;
     private readonly HistoryView _historyView;
@@ -47,17 +50,35 @@ public partial class MainWindow : Window
     private bool _isWindowClosed;
 
     internal MockUiStateStore SharedStateStore => _mockState;
+    public AppServices Services => _services;
     public DesktopShellActionHandler ShellActions => _shellActions;
 
     public bool IsModalOpen => _modalGate.IsOpen || _modalDimTargetVisible;
 
-    public MainWindow() : this(new MockUiStateStore())
+    public MainWindow() : this(AppServices.CreateInMemory(), ownsServices: true)
     {
     }
 
     public MainWindow(MockUiStateStore sharedState)
+        : this(
+            new AppServices(
+                NullUserPreferencesStore.Instance,
+                (sharedState ?? throw new ArgumentNullException(nameof(sharedState))).CatalogService,
+                new MockUpdateCheckService(TimeSpan.Zero),
+                sharedState),
+            ownsServices: false)
     {
-        _mockState = sharedState ?? throw new ArgumentNullException(nameof(sharedState));
+    }
+
+    public MainWindow(AppServices services) : this(services, ownsServices: false)
+    {
+    }
+
+    private MainWindow(AppServices services, bool ownsServices)
+    {
+        _services = services ?? throw new ArgumentNullException(nameof(services));
+        _ownsServices = ownsServices;
+        _mockState = _services.SharedState;
         InitializeComponent();
         DeskMateWindowIcon.Apply(this);
         KeyboardNavigation.SetTabNavigation(Header, KeyboardNavigationMode.Local);
@@ -79,7 +100,7 @@ public partial class MainWindow : Window
 #endif
 
         _homeView = new HomeView();
-        _homeView.Initialize(_mockState, this);
+        _homeView.Initialize(_mockState, this, _services.SessionCoordinator);
         _homeView.SetNavigationHandler(tab => NavigateTo(tab));
         _shellActions = new DesktopShellActionHandler(new MainWindowShellHost(this));
         _homeView.SessionStateChanged += OnHomeSessionStateChanged;
@@ -96,7 +117,7 @@ public partial class MainWindow : Window
         ConfigureScreenBounds();
 
         var versionText = AboutView.FormatAssemblyVersion(typeof(MainWindow).Assembly.GetName().Version);
-        _aboutView.Initialize(versionText);
+        _aboutView.Initialize(versionText, _services.UpdateCheckService, this);
 
         UpdateResponsiveState(Width, Height);
 
@@ -595,7 +616,7 @@ public partial class MainWindow : Window
     private Control CreateModelView()
     {
         var view = new ModelView();
-        view.Initialize(_mockState, this);
+        view.Initialize(_mockState, _services.ModelCatalogService, this);
         return view;
     }
 
@@ -829,6 +850,11 @@ public partial class MainWindow : Window
         PageContent.PageTransition = null;
         PageContent.Content = null;
         DataContext = null;
+
+        if (_ownsServices)
+        {
+            _services.Dispose();
+        }
 
         if (Avalonia.Application.Current is App deskMateApp &&
             ReferenceEquals(deskMateApp.ShellActions, _shellActions))

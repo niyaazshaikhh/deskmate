@@ -50,7 +50,7 @@ public static class HistoryViewLogic
 
     public static string ResolveModelShortLabel(string modelId)
     {
-        var model = MockModelCatalog.FindModel(modelId);
+        var model = MockModelCatalog.FindAnyModel(modelId);
         return model is not null ? model.DisplayName : modelId;
     }
 

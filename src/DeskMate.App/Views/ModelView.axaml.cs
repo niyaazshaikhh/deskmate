@@ -1,189 +1,793 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Data;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using DeskMate.Application;
+using Avalonia.Threading;
+using DeskMate.App.Controls;
+using DeskMate.App.Motion;
 using DeskMate.App.Views.Dialogs;
+using DeskMate.Application;
+using DeskMate.Application.Catalog;
 using DeskMate.Domain;
 
 namespace DeskMate.App.Views;
 
 public partial class ModelView : UserControl
 {
+    private enum CatalogTab
+    {
+        Installed,
+        Browse
+    }
+
+    private readonly List<(Button Button, EventHandler<RoutedEventArgs> Handler)> _dynamicClickHandlers = [];
     private MockUiStateStore _state = null!;
+    private IModelCatalogService _catalogService = null!;
     private Window _owner = null!;
+    private CancellationTokenSource? _catalogOperationCts;
+    private CatalogTab _activeTab = CatalogTab.Installed;
+    private bool _catalogSubscribed;
 
     public ModelView()
     {
         InitializeComponent();
-        AttachedToVisualTree += (_, _) =>
+        ConfigureDebugControls();
+        AttachedToVisualTree += OnModelAttachedToVisualTree;
+        DetachedFromVisualTree += OnModelDetachedFromVisualTree;
+    }
+
+    public void Initialize(MockUiStateStore state, Window owner) =>
+        Initialize(state, (state ?? throw new ArgumentNullException(nameof(state))).CatalogService, owner);
+
+    public void Initialize(MockUiStateStore state, IModelCatalogService catalogService, Window owner)
+    {
+        UnsubscribeCatalogEvents();
+        _state = state ?? throw new ArgumentNullException(nameof(state));
+        _catalogService = catalogService ?? throw new ArgumentNullException(nameof(catalogService));
+        _owner = owner ?? throw new ArgumentNullException(nameof(owner));
+        SubscribeCatalogEvents();
+        ConfigureDebugControls();
+        UpdateToolbarState();
+        RenderCatalog();
+    }
+
+    private void OnModelAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (_state is null || _catalogService is null)
         {
-            if (_state is not null && ModelCards.Children.Count == 0)
+            return;
+        }
+
+        SubscribeCatalogEvents();
+        UpdateToolbarState();
+        if (ModelCards.Children.Count == 0)
+        {
+            RenderCatalog();
+        }
+    }
+
+    private void OnModelDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        CancelPendingCatalogOperation();
+        UnsubscribeCatalogEvents();
+        ClearRenderedCards();
+    }
+
+    private void SubscribeCatalogEvents()
+    {
+        if (_catalogSubscribed || _catalogService is null || _state is null)
+        {
+            return;
+        }
+
+        _catalogService.CatalogChanged += OnCatalogChanged;
+        _state.SettingsChanged += OnSettingsChanged;
+        _catalogSubscribed = true;
+    }
+
+    private void UnsubscribeCatalogEvents()
+    {
+        if (!_catalogSubscribed || _catalogService is null || _state is null)
+        {
+            return;
+        }
+
+        _catalogService.CatalogChanged -= OnCatalogChanged;
+        _state.SettingsChanged -= OnSettingsChanged;
+        _catalogSubscribed = false;
+    }
+
+    private void ConfigureDebugControls()
+    {
+#if DEBUG
+        DebugRegistryPreviewPanel.IsVisible = _catalogService is MockModelCatalogService;
+        if (_catalogService is MockModelCatalogService mockCatalog)
+        {
+            MockOfflineToggle.IsChecked = mockCatalog.IsOfflineCache;
+        }
+#else
+        DebugRegistryPreviewPanel.IsVisible = false;
+#endif
+    }
+
+    private void OnCatalogChanged(object? sender, EventArgs e)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            HandleCatalogStateRefresh();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(HandleCatalogStateRefresh);
+        }
+    }
+
+    private void OnSettingsChanged(AppSettings _)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            if (_activeTab == CatalogTab.Installed)
             {
                 RenderCatalog();
             }
-        };
-        DetachedFromVisualTree += (_, _) => ClearRenderedCards();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_activeTab == CatalogTab.Installed)
+                {
+                    RenderCatalog();
+                }
+            });
+        }
     }
 
-    public void Initialize(MockUiStateStore state, Window owner)
+    private void HandleCatalogStateRefresh()
     {
-        _state = state;
-        _owner = owner;
+        if (_state is null || _catalogService is null)
+        {
+            return;
+        }
+
+        UpdateToolbarState();
         RenderCatalog();
+    }
+
+    private void UpdateToolbarState()
+    {
+        if (_catalogService is null)
+        {
+            return;
+        }
+
+        SetSegmentSelection(InstalledTabButton, "Installed models", _activeTab == CatalogTab.Installed);
+        SetSegmentSelection(BrowseTabButton, "Browse remote registry providers", _activeTab == CatalogTab.Browse);
+
+        var remoteProviders = _catalogService.RemoteCatalogProviders;
+        var updateCount = remoteProviders.Count(provider => provider.InstallState == ProviderInstallState.UpdateAvailable);
+        var availableCount = remoteProviders.Count(provider => provider.InstallState == ProviderInstallState.Available);
+        var badgeCount = updateCount > 0 ? updateCount : availableCount;
+        BrowseBadge.IsVisible = badgeCount > 0;
+        if (badgeCount > 0)
+        {
+            BrowseBadgeText.Text = updateCount > 0 ? $"{updateCount}↑" : badgeCount.ToString();
+        }
+
+        var wasOffline = OfflineCacheBanner.IsVisible;
+        OfflineCacheBanner.IsVisible = _catalogService.IsOfflineCache;
+        if (_catalogService.IsOfflineCache && !wasOffline)
+        {
+            WindowMotion.AnimatePanelEnter(OfflineCacheBanner, MotionTokens.PanelEnter, MotionTokens.PanelEnterFromTransform);
+        }
+
+#if DEBUG
+        if (_catalogService is MockModelCatalogService mockCatalog)
+        {
+            MockOfflineToggle.IsChecked = mockCatalog.IsOfflineCache;
+            MockSimulateUpdateButton.IsEnabled = mockCatalog.InstalledProviders.Any(p =>
+                p.Origin == ProviderOrigin.Registry && p.InstallState == ProviderInstallState.Installed);
+        }
+#endif
+    }
+
+    private static void SetSegmentSelection(Button button, string baseName, bool selected)
+    {
+        button.Classes.Set("selected", selected);
+        AutomationProperties.SetName(button, selected ? $"{baseName}, selected" : baseName);
+    }
+
+    private void OnInstalledTabClick(object? sender, RoutedEventArgs e) => SwitchTab(CatalogTab.Installed);
+
+    private void OnBrowseTabClick(object? sender, RoutedEventArgs e) => SwitchTab(CatalogTab.Browse);
+
+    private void SwitchTab(CatalogTab tab)
+    {
+        if (_activeTab == tab)
+        {
+            return;
+        }
+
+        _activeTab = tab;
+        UpdateToolbarState();
+        RenderCatalog();
+        WindowMotion.AnimatePanelEnter(ModelCards, MotionTokens.SectionSwitch, MotionTokens.PanelEnterFromTransform);
+    }
+
+    private void OnCatalogFilterKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Left or Key.Right) || e.KeyModifiers != KeyModifiers.None)
+        {
+            return;
+        }
+
+        var nextTab = _activeTab == CatalogTab.Installed ? CatalogTab.Browse : CatalogTab.Installed;
+        SwitchTab(nextTab);
+        (nextTab == CatalogTab.Installed ? InstalledTabButton : BrowseTabButton).Focus();
+        e.Handled = true;
     }
 
     private void ClearRenderedCards()
     {
-        foreach (var card in ModelCards.Children.OfType<Border>())
+        foreach (var (button, handler) in _dynamicClickHandlers)
         {
-            if (card.Child is Grid outerGrid)
-            {
-                foreach (var button in outerGrid.Children.OfType<Grid>().SelectMany(inner => inner.Children.OfType<Button>()))
-                {
-                    button.Click -= OnSelectModelClick;
-                }
-            }
+            button.Click -= handler;
         }
 
+        _dynamicClickHandlers.Clear();
         ModelCards.Children.Clear();
+    }
+
+    private void RegisterClick(Button button, EventHandler<RoutedEventArgs> handler)
+    {
+        button.Click += handler;
+        _dynamicClickHandlers.Add((button, handler));
     }
 
     private void RenderCatalog()
     {
-        ClearRenderedCards();
-        var settings = _state.Settings;
-
-        foreach (var provider in _state.Providers)
+        if (_state is null || _catalogService is null)
         {
+            return;
+        }
+
+        ClearRenderedCards();
+
+        if (_activeTab == CatalogTab.Browse)
+        {
+            RenderBrowseCatalog();
+        }
+        else
+        {
+            RenderInstalledCatalog();
+        }
+    }
+
+    private void RenderInstalledCatalog()
+    {
+        var settings = _state.Settings;
+        foreach (var provider in _catalogService.InstalledProviders)
+        {
+            if (provider.Origin == ProviderOrigin.Registry || provider.InstallState == ProviderInstallState.UpdateAvailable)
+            {
+                ModelCards.Children.Add(BuildInstalledRegistryProviderHeader(provider));
+            }
+
             foreach (var model in provider.Models)
             {
-                var isDefault = StringComparer.Ordinal.Equals(settings.SelectedModelId, model.Id);
-
-                var leftColumn = new StackPanel
-                {
-                    Spacing = 4,
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                leftColumn.Children.Add(new TextBlock
-                {
-                    Text = model.DisplayName,
-                    FontSize = 17,
-                    FontWeight = FontWeight.Bold,
-                    Classes = { "model-name" }
-                });
-                leftColumn.Children.Add(new TextBlock
-                {
-                    Text = model.Description,
-                    FontSize = 13.5,
-                    TextWrapping = TextWrapping.Wrap,
-                    Classes = { "model-description" }
-                });
-
-                var chips = new WrapPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    ItemSpacing = 8,
-                    LineSpacing = 6,
-                    Margin = new Thickness(0, 8, 0, 0)
-                };
-                if (model.Capabilities is { Count: > 0 } declaredCapabilities)
-                {
-                    foreach (var capability in declaredCapabilities)
-                    {
-                        chips.Children.Add(CreateBadge(capability));
-                    }
-                }
-                if (model.SupportsExtendedThinking)
-                {
-                    var level = isDefault
-                        ? settings.ExtendedThinkingLevel ?? model.DefaultExtendedThinkingLevel
-                        : model.DefaultExtendedThinkingLevel;
-                    chips.Children.Add(CreateBadge($"Default level: {level}"));
-                }
-                leftColumn.Children.Add(chips);
-
-                var rightTopRow = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 10,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                rightTopRow.Children.Add(new TextBlock
-                {
-                    Text = provider.DisplayName,
-                    FontSize = 12.5,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Classes = { "model-provider" }
-                });
-                if (model.IsRecommended)
-                {
-                    rightTopRow.Children.Add(new Border
-                    {
-                        Classes = { "model-recommended-badge" },
-                        Child = new TextBlock
-                        {
-                            Text = "Recommended",
-                            Classes = { "model-recommended-text" }
-                        }
-                    });
-                }
-
-                var action = new Button
-                {
-                    Content = isDefault ? "Default" : "Set as default",
-                    Tag = model.Id
-                };
-                AutomationProperties.SetName(
-                    action,
-                    isDefault
-                        ? $"{model.DisplayName} is the current default model; activate to review its settings"
-                        : $"Set {model.DisplayName} as the default model");
-                if (isDefault)
-                {
-                    action.Classes.Add("phase-primary");
-                    action.Classes.Add("model-action");
-                    action.Classes.Add("is-default");
-                }
-                else
-                {
-                    action.Classes.Add("model-action-outline");
-                }
-                action.Click += OnSelectModelClick;
-
-                var rightColumn = new Grid
-                {
-                    RowDefinitions = new RowDefinitions("Auto,Auto"),
-                    RowSpacing = 14,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Children = { rightTopRow, action }
-                };
-                Grid.SetRow(action, 1);
-                Grid.SetColumn(rightColumn, 1);
-
-                var cardContent = new Grid
-                {
-                    ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-                    ColumnSpacing = 18,
-                    Children = { leftColumn, rightColumn }
-                };
-
-                var card = new Border
-                {
-                    Classes = { "model-card" },
-                    Child = cardContent
-                };
-                if (isDefault)
-                {
-                    card.Classes.Add("selected");
-                }
-                ModelCards.Children.Add(card);
+                ModelCards.Children.Add(BuildInstalledModelCard(provider, model, settings));
             }
         }
+    }
+
+    private Grid BuildInstalledRegistryProviderHeader(ProviderCatalogEntry provider)
+    {
+        var leftMeta = new WrapPanel
+        {
+            Orientation = Orientation.Horizontal,
+            ItemSpacing = 8,
+            LineSpacing = 4,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        leftMeta.Children.Add(new TextBlock
+        {
+            Text = provider.DisplayName,
+            FontSize = 13.5,
+            FontWeight = FontWeight.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center,
+            Classes = { "model-name" }
+        });
+        leftMeta.Children.Add(CreateBadge($"v{provider.ManifestVersion}"));
+
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        if (provider.InstallState == ProviderInstallState.UpdateAvailable)
+        {
+            var updateButton = CreateIconActionButton(
+                label: string.IsNullOrWhiteSpace(provider.AvailableVersion) ? "Update" : $"Update · v{provider.AvailableVersion}",
+                iconResourceKey: "IconRefresh",
+                styleClass: "model-action-compact",
+                accessibleName: $"Update {provider.DisplayName}");
+            RegisterClick(updateButton, (_, _) => _ = ExecuteCatalogActionAsync(
+                token => _catalogService.UpdateProviderAsync(provider.Id, token),
+                "Provider updated"));
+            actions.Children.Add(updateButton);
+        }
+
+        if (provider.Origin == ProviderOrigin.Registry)
+        {
+            var removeButton = CreateIconActionButton(
+                label: "Remove",
+                iconResourceKey: "IconTrash",
+                styleClass: "model-action-danger",
+                accessibleName: $"Remove {provider.DisplayName}");
+            RegisterClick(removeButton, (_, _) => _ = ExecuteCatalogActionAsync(
+                token => _catalogService.RemoveProviderAsync(provider.Id, token),
+                "Provider removed"));
+            actions.Children.Add(removeButton);
+        }
+
+        var row = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            ColumnSpacing = 12,
+            Margin = new Thickness(4, 2, 4, -4),
+            Children = { leftMeta, actions }
+        };
+        Grid.SetColumn(actions, 1);
+        return row;
+    }
+
+    private Border BuildInstalledModelCard(
+        ProviderCatalogEntry provider,
+        ModelCatalogEntry model,
+        AppSettings settings)
+    {
+        var isDefault = StringComparer.Ordinal.Equals(settings.SelectedModelId, model.Id);
+
+        var leftColumn = new StackPanel
+        {
+            Spacing = 4,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        leftColumn.Children.Add(new TextBlock
+        {
+            Text = model.DisplayName,
+            FontSize = 17,
+            FontWeight = FontWeight.Bold,
+            Classes = { "model-name" }
+        });
+        leftColumn.Children.Add(new TextBlock
+        {
+            Text = model.Description,
+            FontSize = 13.5,
+            TextWrapping = TextWrapping.Wrap,
+            Classes = { "model-description" }
+        });
+
+        var chips = new WrapPanel
+        {
+            Orientation = Orientation.Horizontal,
+            ItemSpacing = 8,
+            LineSpacing = 6,
+            Margin = new Thickness(0, 8, 0, 0)
+        };
+        if (model.Capabilities is { Count: > 0 } declaredCapabilities)
+        {
+            foreach (var capability in declaredCapabilities)
+            {
+                chips.Children.Add(CreateBadge(capability));
+            }
+        }
+
+        if (model.SupportsExtendedThinking)
+        {
+            var level = isDefault
+                ? settings.ExtendedThinkingLevel ?? model.DefaultExtendedThinkingLevel
+                : model.DefaultExtendedThinkingLevel;
+            chips.Children.Add(CreateBadge($"Default level: {level}"));
+        }
+
+        leftColumn.Children.Add(chips);
+
+        var rightTopRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 10,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        rightTopRow.Children.Add(new TextBlock
+        {
+            Text = provider.DisplayName,
+            FontSize = 12.5,
+            VerticalAlignment = VerticalAlignment.Center,
+            Classes = { "model-provider" }
+        });
+        if (model.IsRecommended)
+        {
+            rightTopRow.Children.Add(new Border
+            {
+                Classes = { "model-recommended-badge" },
+                Child = new TextBlock
+                {
+                    Text = "Recommended",
+                    Classes = { "model-recommended-text" }
+                }
+            });
+        }
+
+        var action = new Button
+        {
+            Content = isDefault ? "Default" : "Set as default",
+            Tag = model.Id
+        };
+        AutomationProperties.SetName(
+            action,
+            isDefault
+                ? $"{model.DisplayName} is the current default model; activate to review its settings"
+                : $"Set {model.DisplayName} as the default model");
+        if (isDefault)
+        {
+            action.Classes.Add("phase-primary");
+            action.Classes.Add("model-action");
+            action.Classes.Add("is-default");
+        }
+        else
+        {
+            action.Classes.Add("model-action-outline");
+        }
+
+        RegisterClick(action, OnSelectModelClick);
+
+        var rightColumn = new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,Auto"),
+            RowSpacing = 14,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { rightTopRow, action }
+        };
+        Grid.SetRow(action, 1);
+
+        var cardContent = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            ColumnSpacing = 18,
+            Children = { leftColumn, rightColumn }
+        };
+        Grid.SetColumn(rightColumn, 1);
+
+        var card = new Border
+        {
+            Classes = { "model-card" },
+            Child = cardContent
+        };
+        if (isDefault)
+        {
+            card.Classes.Add("selected");
+        }
+
+        return card;
+    }
+
+    private void RenderBrowseCatalog()
+    {
+        foreach (var provider in _catalogService.RemoteCatalogProviders)
+        {
+            var leftColumn = new StackPanel
+            {
+                Spacing = 4,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            var headerRow = new WrapPanel
+            {
+                Orientation = Orientation.Horizontal,
+                ItemSpacing = 8,
+                LineSpacing = 4,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            headerRow.Children.Add(new TextBlock
+            {
+                Text = provider.DisplayName,
+                FontSize = 17,
+                FontWeight = FontWeight.Bold,
+                Classes = { "model-name" }
+            });
+            headerRow.Children.Add(CreateBadge($"v{provider.ManifestVersion}"));
+            if (provider.InstallState == ProviderInstallState.UpdateAvailable)
+            {
+                headerRow.Children.Add(CreateBadge(
+                    string.IsNullOrWhiteSpace(provider.AvailableVersion)
+                        ? "Update available"
+                        : $"Update · v{provider.AvailableVersion}"));
+            }
+            leftColumn.Children.Add(headerRow);
+
+            leftColumn.Children.Add(new TextBlock
+            {
+                Text = string.IsNullOrWhiteSpace(provider.Summary)
+                    ? $"Modular {provider.ProtocolAdapter} provider from the DeskMate registry."
+                    : provider.Summary,
+                FontSize = 13.5,
+                TextWrapping = TextWrapping.Wrap,
+                Classes = { "model-description" }
+            });
+
+            var badges = new WrapPanel
+            {
+                Orientation = Orientation.Horizontal,
+                ItemSpacing = 8,
+                LineSpacing = 6,
+                Margin = new Thickness(0, 8, 0, 0)
+            };
+            var modelCountLabel = provider.Models.Count == 1 ? "1 model" : $"{provider.Models.Count} models";
+            badges.Children.Add(CreateBadge(modelCountLabel));
+            foreach (var capability in provider.Models
+                         .SelectMany(model => model.Capabilities ?? Array.Empty<string>())
+                         .Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                badges.Children.Add(CreateBadge(capability));
+            }
+
+            if (!string.IsNullOrWhiteSpace(provider.TermsUrl))
+            {
+                badges.Children.Add(CreateBadge("Terms declared"));
+            }
+
+            leftColumn.Children.Add(badges);
+
+            var rightActions = BuildBrowseProviderActions(provider);
+            var grid = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+                ColumnSpacing = 18,
+                Children = { leftColumn, rightActions }
+            };
+            Grid.SetColumn(rightActions, 1);
+
+            ModelCards.Children.Add(new Border
+            {
+                Classes = { "model-card" },
+                Child = grid
+            });
+        }
+    }
+
+    private Control BuildBrowseProviderActions(ProviderCatalogEntry provider)
+    {
+        var panel = new StackPanel
+        {
+            Spacing = 8,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        switch (provider.InstallState)
+        {
+            case ProviderInstallState.Available:
+            {
+                var downloadButton = CreateIconActionButton(
+                    label: "Download",
+                    iconResourceKey: "IconDownload",
+                    styleClass: "model-action-outline",
+                    accessibleName: $"Download {provider.DisplayName}");
+                RegisterClick(downloadButton, (_, _) => _ = ExecuteCatalogActionAsync(
+                    token => _catalogService.InstallProviderAsync(provider.Id, token),
+                    "Provider installed"));
+                panel.Children.Add(downloadButton);
+                break;
+            }
+
+            case ProviderInstallState.Downloading:
+            {
+                var busyButton = new Button
+                {
+                    Content = "Downloading...",
+                    IsEnabled = false,
+                    Classes = { "model-action-outline" }
+                };
+                AutomationProperties.SetName(busyButton, $"Downloading {provider.DisplayName}");
+                panel.Children.Add(busyButton);
+                break;
+            }
+
+            case ProviderInstallState.Installed:
+            {
+                panel.Children.Add(CreateInstalledPill(provider.DisplayName));
+                var removeButton = CreateIconActionButton(
+                    label: "Remove",
+                    iconResourceKey: "IconTrash",
+                    styleClass: "model-action-danger",
+                    accessibleName: $"Remove {provider.DisplayName}");
+                removeButton.HorizontalAlignment = HorizontalAlignment.Right;
+                RegisterClick(removeButton, (_, _) => _ = ExecuteCatalogActionAsync(
+                    token => _catalogService.RemoveProviderAsync(provider.Id, token),
+                    "Provider removed"));
+                panel.Children.Add(removeButton);
+                break;
+            }
+
+            case ProviderInstallState.UpdateAvailable:
+            {
+                var updateButton = CreateIconActionButton(
+                    label: "Update",
+                    iconResourceKey: "IconRefresh",
+                    styleClass: "model-action-outline",
+                    accessibleName: $"Update {provider.DisplayName}");
+                RegisterClick(updateButton, (_, _) => _ = ExecuteCatalogActionAsync(
+                    token => _catalogService.UpdateProviderAsync(provider.Id, token),
+                    "Provider updated"));
+                panel.Children.Add(updateButton);
+
+                var removeButton = CreateIconActionButton(
+                    label: "Remove",
+                    iconResourceKey: "IconTrash",
+                    styleClass: "model-action-danger",
+                    accessibleName: $"Remove {provider.DisplayName}");
+                removeButton.HorizontalAlignment = HorizontalAlignment.Right;
+                RegisterClick(removeButton, (_, _) => _ = ExecuteCatalogActionAsync(
+                    token => _catalogService.RemoveProviderAsync(provider.Id, token),
+                    "Provider removed"));
+                panel.Children.Add(removeButton);
+                break;
+            }
+        }
+
+        return panel;
+    }
+
+    private Border CreateInstalledPill(string providerName)
+    {
+        var icon = new LucideIcon
+        {
+            Width = 14,
+            Height = 14,
+            IconData = FindIcon("IconCheck"),
+            Foreground = FindBrush("SuccessBrush"),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var label = new TextBlock
+        {
+            Text = "Installed",
+            FontSize = 12,
+            FontWeight = FontWeight.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center,
+            Classes = { "model-badge-text" }
+        };
+        var pill = new Border
+        {
+            Classes = { "model-badge" },
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Child = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 6,
+                Children = { icon, label }
+            }
+        };
+        AutomationProperties.SetName(pill, $"{providerName} is installed");
+        return pill;
+    }
+
+    private Button CreateIconActionButton(
+        string label,
+        string iconResourceKey,
+        string styleClass,
+        string accessibleName)
+    {
+        var icon = new LucideIcon
+        {
+            Width = 14,
+            Height = 14,
+            IconData = FindIcon(iconResourceKey),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var text = new TextBlock
+        {
+            Text = label,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var button = new Button
+        {
+            Classes = { styleClass },
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 7,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                IsHitTestVisible = false,
+                Children = { icon, text }
+            }
+        };
+        icon[!ForegroundProperty] = new Binding(nameof(Foreground)) { Source = button };
+        text[!TextBlock.ForegroundProperty] = new Binding(nameof(Foreground)) { Source = button };
+        AutomationProperties.SetName(button, accessibleName);
+        return button;
+    }
+
+    private async Task ExecuteCatalogActionAsync(
+        Func<CancellationToken, Task<bool>> operation,
+        string successToast)
+    {
+        CancelPendingCatalogOperation();
+        var cts = new CancellationTokenSource();
+        _catalogOperationCts = cts;
+        try
+        {
+            var succeeded = await operation(cts.Token);
+            if (succeeded && !cts.IsCancellationRequested)
+            {
+                (_owner as MainWindow)?.ShowToast(successToast);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // View detached or superseded by a newer operation.
+        }
+        finally
+        {
+            if (ReferenceEquals(_catalogOperationCts, cts))
+            {
+                _catalogOperationCts = null;
+            }
+
+            cts.Dispose();
+        }
+    }
+
+    private async void OnRefreshCatalogClick(object? sender, RoutedEventArgs e)
+    {
+        RefreshCatalogButton.IsEnabled = false;
+        try
+        {
+            await ExecuteCatalogActionAsync(
+                async token =>
+                {
+                    await _catalogService.RefreshCatalogAsync(token);
+                    return false;
+                },
+                string.Empty);
+        }
+        finally
+        {
+            RefreshCatalogButton.IsEnabled = true;
+        }
+    }
+
+    private void OnMockOfflineToggleClick(object? sender, RoutedEventArgs e)
+    {
+#if DEBUG
+        if (_catalogService is MockModelCatalogService mockCatalog)
+        {
+            mockCatalog.SetOfflineCacheMode(MockOfflineToggle.IsChecked == true);
+        }
+#endif
+    }
+
+    private void OnMockSimulateUpdateClick(object? sender, RoutedEventArgs e)
+    {
+#if DEBUG
+        if (_catalogService is MockModelCatalogService mockCatalog)
+        {
+            var target = mockCatalog.InstalledProviders.FirstOrDefault(p =>
+                p.Origin == ProviderOrigin.Registry && p.InstallState == ProviderInstallState.Installed);
+            if (target is not null && mockCatalog.SimulateUpdateAvailable(target.Id, "2.0.0"))
+            {
+                (_owner as MainWindow)?.ShowToast($"Mock update queued for {target.DisplayName}");
+            }
+        }
+#endif
     }
 
     private static Border CreateBadge(string text) => new()
@@ -203,7 +807,7 @@ public partial class ModelView : UserControl
             return;
         }
 
-        var model = MockModelCatalog.FindModel(modelId);
+        var model = _state.FindInstalledModel(modelId);
         if (model is null)
         {
             return;
@@ -248,20 +852,26 @@ public partial class ModelView : UserControl
 
     private void FocusModelAction(string modelId)
     {
-        foreach (var card in ModelCards.Children.OfType<Border>())
-        {
-            if (card.Child is Grid outerGrid)
-            {
-                var action = outerGrid.Children
-                    .OfType<Grid>()
-                    .SelectMany(inner => inner.Children.OfType<Button>())
-                    .FirstOrDefault(button => StringComparer.Ordinal.Equals(button.Tag as string, modelId));
-                if (action is not null)
-                {
-                    action.Focus();
-                    return;
-                }
-            }
-        }
+        var match = _dynamicClickHandlers
+            .Select(item => item.Button)
+            .FirstOrDefault(button => StringComparer.Ordinal.Equals(button.Tag as string, modelId));
+        match?.Focus();
     }
+
+    private Geometry? FindIcon(string key) =>
+        this.TryFindResource(key, ActualThemeVariant, out var resource) && resource is Geometry geometry
+            ? geometry
+            : Avalonia.Application.Current?.TryFindResource(key, ActualThemeVariant, out var appResource) == true && appResource is Geometry appGeometry
+                ? appGeometry
+                : null;
+
+    private IBrush FindBrush(string key) =>
+        this.TryFindResource(key, ActualThemeVariant, out var resource) && resource is IBrush brush
+            ? brush
+            : Avalonia.Application.Current?.TryFindResource(key, ActualThemeVariant, out var appResource) == true && appResource is IBrush appBrush
+                ? appBrush
+                : Brushes.Gray;
+
+    private void CancelPendingCatalogOperation() =>
+        _catalogOperationCts?.Cancel();
 }

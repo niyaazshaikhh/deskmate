@@ -47,6 +47,7 @@ public sealed class MockSessionCoordinator
     private readonly ActiveTimeTracker _activeTime = new();
     private readonly HashSet<string> _acknowledgedContexts = new(StringComparer.Ordinal);
     private MockUiStateStore? _stateStore;
+    private IInstalledCatalogSource? _catalogSource;
     private bool _recoveryFlow;
     private bool _hasBeenActive;
 
@@ -57,10 +58,14 @@ public sealed class MockSessionCoordinator
     public MockSessionCoordinator(MockUiStateStore? stateStore)
     {
         _stateStore = stateStore;
+        _catalogSource = stateStore;
     }
 
-    public void BindStateStore(MockUiStateStore stateStore) =>
+    public void BindStateStore(MockUiStateStore stateStore)
+    {
         _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
+        _catalogSource = _stateStore;
+    }
 
     public SessionState State { get; private set; } = SessionState.Idle;
     public SessionFailureCode? Failure { get; private set; }
@@ -118,7 +123,7 @@ public sealed class MockSessionCoordinator
             return SessionPreflightOutcome.ApiSetupRequired;
         }
 
-        if (string.IsNullOrWhiteSpace(modelId) || MockModelCatalog.FindModel(modelId) is null)
+        if (string.IsNullOrWhiteSpace(modelId) || ResolveInstalledModel(modelId) is null)
         {
             Failure = SessionFailureCode.ModelRequired;
             TransitionTo(SessionState.Idle);
@@ -443,11 +448,17 @@ public sealed class MockSessionCoordinator
         FailConnection();
     }
 
+    private ModelCatalogEntry? ResolveInstalledModel(string? modelId) =>
+        string.IsNullOrWhiteSpace(modelId)
+            ? null
+            : _catalogSource?.FindInstalledModel(modelId) ?? MockModelCatalog.FindModel(modelId);
+
     private ProviderDisclosureContext CreateDisclosureContext(CaptureSource source, bool microphoneEnabled)
     {
-        var model = MockModelCatalog.FindModel(SelectedModelId!)
+        var model = ResolveInstalledModel(SelectedModelId)
             ?? throw new InvalidOperationException("The selected model is not in the mock catalog.");
-        var provider = MockModelCatalog.Providers.First(item => item.Models.Any(candidate => candidate.Id == model.Id));
+        var providers = _catalogSource?.Providers ?? MockModelCatalog.Providers;
+        var provider = providers.First(item => item.Models.Any(candidate => candidate.Id == model.Id));
         var revision = (_stateStore?.GetProviderCredentialRevision(provider.Id) ?? 0)
             + ProviderCredentialRevisions.GetValueOrDefault(provider.Id);
         return new ProviderDisclosureContext(
@@ -458,7 +469,7 @@ public sealed class MockSessionCoordinator
             source,
             microphoneEnabled,
             "Unverified",
-            "https://example.com/",
+            provider.TermsUrl ?? "https://example.com/",
             revision,
             MockPolicyContextVersion);
     }

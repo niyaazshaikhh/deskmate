@@ -63,6 +63,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
 
     private readonly string _filePath;
     private readonly TimeSpan _debounceDelay;
+    private readonly Func<string, ModelCatalogEntry?> _modelLookup;
     private readonly object _stateLock = new();
     private readonly object _ioLock = new();
     private Timer? _debounceTimer;
@@ -72,11 +73,14 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
     public string FilePath => _filePath;
 
     public JsonFileUserPreferencesStore()
-        : this(GetDefaultFilePath(), DefaultDebounceDelay)
+        : this(GetDefaultFilePath(), DefaultDebounceDelay, null)
     {
     }
 
-    public JsonFileUserPreferencesStore(string filePath, TimeSpan? debounceDelay = null)
+    public JsonFileUserPreferencesStore(
+        string filePath,
+        TimeSpan? debounceDelay = null,
+        Func<string, ModelCatalogEntry?>? modelLookup = null)
     {
         if (string.IsNullOrWhiteSpace(filePath))
         {
@@ -87,6 +91,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
         _debounceDelay = debounceDelay is { } delay && delay > TimeSpan.Zero
             ? delay
             : TimeSpan.Zero;
+        _modelLookup = modelLookup ?? MockModelCatalog.FindModel;
     }
 
     public static string GetDefaultFilePath()
@@ -334,7 +339,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
                 : null);
     }
 
-    private static PersistedUserState SanitizeLoadedDocument(JsonElement root)
+    private PersistedUserState SanitizeLoadedDocument(JsonElement root)
     {
         var defaults = AppSettings.Defaults;
 
@@ -343,7 +348,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
 
         var rawModelId = ReadOptionalString(root, "SelectedModelId");
         var model = !string.IsNullOrWhiteSpace(rawModelId)
-            ? MockModelCatalog.FindModel(rawModelId)
+            ? _modelLookup(rawModelId)
             : null;
         if (model is not null)
         {

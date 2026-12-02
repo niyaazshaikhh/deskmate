@@ -43,20 +43,24 @@ Keep this file limited to open actions, aligned with the active phase in [`DEVEL
 
 ## Phase 4 / Phase 5 — Planned $0 update & provider registry work
 
-**Separated from UI-lock pre-work:** These items are authorized only after the UI-lock gate and the phase named below. Blueprint specifications live in [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md#planned-0-distribution--extensibility-architecture-phase-45-blueprint), [`./API.md`](./API.md#modular-provider-registry--plugin-architecture-planned), [`./DESIGN.md`](./DESIGN.md#planned-ui-states--updates--remote-provider-registry), and [`./COPY.md`](./COPY.md#copy-updates-registry).
+**Separated from UI-lock pre-work:** Live network and CI deliverables below remain gated until the UI-lock gate and target phase open. Completed UI/port scaffolding uses zero-network mocks only. Specifications live in [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md#planned-0-distribution--extensibility-architecture-phase-45-blueprint), [`./API.md`](./API.md#modular-provider-registry--plugin-architecture-planned), [`./DESIGN.md`](./DESIGN.md#planned-ui-states--updates--remote-provider-registry), and [`./COPY.md`](./COPY.md#copy-updates-registry).
 
-### Phase 4 — Distribution foundation
+### Phase 3 mock port & UI scaffolding (completed in `v0.1.0`, zero network calls)
+
+- [x] Implement domain models ([`AppUpdateModels`](./src/DeskMate.Domain/Updates/AppUpdateModels.cs), extended [`ProviderCatalogEntry`](./src/DeskMate.Domain/MockCatalog.cs)), application ports ([`IUpdateCheckService`](./src/DeskMate.Application/Updates/IUpdateCheckService.cs), [`IModelCatalogService`](./src/DeskMate.Application/Catalog/IModelCatalogService.cs)), in-memory mocks (`MockUpdateCheckService`, `MockModelCatalogService`), `MockUiStateStore` safe-fallback synchronization, and [`AppServices`](./src/DeskMate.App/AppServices.cs) composition root.
+- [x] Wire [`AboutView`](./src/DeskMate.App/Views/AboutView.axaml) manual update states and [`ModelView`](./src/DeskMate.App/Views/ModelView.axaml) `Installed` / `Browse` registry UI, synchronized `SettingsView` / `HomeView` / `ApiKeySetupDialog` consumers, `#if DEBUG`-gated mock preview controls, and automated unit tests ([`UpdateAndRegistryServicesTests`](./tests/DeskMate.UnitTests/UpdateAndRegistryServicesTests.cs)).
+
+### Phase 4 — Distribution foundation (live wiring)
 
 - [ ] Set up the SemVer-tagged GitHub Actions release workflow (`latest.json` deployed to Cloudflare/GitHub Pages, x64/ARM64 asset hashing, and GitHub Releases publishing) specified in [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md#feature-1--manual-check-for-updates-iupdatecheckservice).
-- [ ] Implement `IUpdateCheckService` in `DeskMate.Application` and wire manual `AboutView` click states, `ETag` caching, SemVer handling, release notes, and verified-download behavior per [`./DESIGN.md`](./DESIGN.md#aboutview-manual-update-states) and [`./COPY.md`](./COPY.md#copy-updates-registry).
+- [ ] Implement live HTTP/ETag `RemoteUpdateCheckService` behind [`IUpdateCheckService`](./src/DeskMate.Application/Updates/IUpdateCheckService.cs) with SemVer comparison, release-notes launch, and verified SHA-256 installer download handling.
 - [ ] Apply to **SignPath Foundation** before public `1.0` and record code-signing evidence alongside the unsigned-SmartScreen caveat before release.
 
-### Phase 5 — Modular provider registry
+### Phase 5 — Modular provider registry (live wiring)
 
 - [ ] Create the public `deskmate-providers` registry repository and GitHub Actions schema/HTTPS/`termsUrl`/hash compatibility pipeline publishing verified `index.json` statically, per [`./API.md`](./API.md#git-backed-registry-workflow).
-- [ ] Add reviewed built-in protocol adapters and implement `IModelCatalogService` merging built-in, installed, and remote providers onto existing [`./API.md`](./API.md#tier-1--declarative-json-provider-manifests) catalog contracts (`ProviderCatalogEntry`, `ModelCatalogEntry`, `ExtendedThinkingLevel`).
-- [ ] Implement `ModelView` Download, verification progress, Installed, Update available, Remove with active-default fallback, offline cache hydration, Manual Refresh/`ETag`, and capability pills per [`./DESIGN.md`](./DESIGN.md#modelview-remote-registry).
-- [ ] Add unit/integration coverage for offline cache loading, `ETag` refresh failure/recovery, SHA-256 verification, OS credential isolation, and active-provider removal fallback.
+- [ ] Add reviewed built-in protocol adapters and implement live `RemoteModelCatalogService` (caching `registry-cache.json` + SHA-256-verified `providers\<provider-id>.json`) behind [`IModelCatalogService`](./src/DeskMate.Application/Catalog/IModelCatalogService.cs) per [`./API.md`](./API.md#tier-1--declarative-json-provider-manifests).
+- [ ] Add integration coverage for HTTP `ETag` caching/offline recovery, SHA-256 verification failures, OS credential isolation, and downloaded manifest migration.
 - [ ] Review legal wording in [`./TERMS.md`](./TERMS.md) before enabling community-contributed provider manifests for end users; never insert internal repo links or developer notes into `TERMS.md`.
 
 ## Future contributor backlog — post-MVP personalization

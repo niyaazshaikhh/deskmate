@@ -1,3 +1,4 @@
+using DeskMate.Application.Catalog;
 using DeskMate.Domain;
 
 namespace DeskMate.Application;
@@ -20,28 +21,46 @@ public sealed record ConfiguredProviderCredential(
 /// <summary>Pixel coordinates remembered for the floating session overlay within a mock run.</summary>
 public readonly record struct OverlayPosition(int X, int Y);
 
+public interface IInstalledCatalogSource
+{
+    IReadOnlyList<ProviderCatalogEntry> Providers { get; }
+    ModelCatalogEntry? FindInstalledModel(string? modelId);
+}
+
 /// <summary>
 /// In-memory Phase 2/3 state shared by Home, Model, Capture, History, and Settings. It does not persist
 /// preferences, register shortcuts, store real credentials, connect to providers, or capture content.
 /// </summary>
-public sealed class MockUiStateStore
+public sealed class MockUiStateStore : IInstalledCatalogSource, IDisposable
 {
     private readonly object _sync = new();
     private readonly IUserPreferencesStore _preferencesStore;
+    private readonly IModelCatalogService _catalogService;
     private readonly Dictionary<string, ConfiguredProviderCredential> _configuredCredentials = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _providerCredentialRevisions = new(StringComparer.Ordinal);
     private AppSettings _settings = AppSettings.Defaults;
     private OverlayPosition? _sessionOverlayPosition;
     private WindowPlacement? _mainWindowPlacement;
     private string? _selectedHistorySessionId;
+    private bool _disposed;
 
-    public MockUiStateStore() : this(NullUserPreferencesStore.Instance)
+    public MockUiStateStore() : this(NullUserPreferencesStore.Instance, null)
     {
     }
 
-    public MockUiStateStore(IUserPreferencesStore preferencesStore)
+    public MockUiStateStore(IUserPreferencesStore preferencesStore) : this(preferencesStore, null)
+    {
+    }
+
+    public MockUiStateStore(IModelCatalogService catalogService)
+        : this(NullUserPreferencesStore.Instance, catalogService)
+    {
+    }
+
+    public MockUiStateStore(IUserPreferencesStore preferencesStore, IModelCatalogService? catalogService)
     {
         _preferencesStore = preferencesStore ?? throw new ArgumentNullException(nameof(preferencesStore));
+        _catalogService = catalogService ?? new MockModelCatalogService(TimeSpan.Zero);
         var persisted = _preferencesStore.Load();
         if (persisted is not null)
         {
@@ -49,7 +68,18 @@ public sealed class MockUiStateStore
             _sessionOverlayPosition = persisted.SessionOverlayPosition;
             _mainWindowPlacement = persisted.MainWindowPlacement;
         }
+
+        if (!string.IsNullOrWhiteSpace(_settings.SelectedModelId) &&
+            _catalogService.FindInstalledModel(_settings.SelectedModelId) is null)
+        {
+            _settings = BuildFallbackSettings(_settings, _catalogService.InstalledProviders);
+        }
+
+        _catalogService.CatalogChanged += OnCatalogServiceChanged;
     }
+
+    public IModelCatalogService CatalogService => _catalogService;
+
     public AppSettings Settings
     {
         get
@@ -83,17 +113,18 @@ public sealed class MockUiStateStore
         }
     }
 
-    public IReadOnlyList<ProviderCatalogEntry> Providers => MockModelCatalog.Providers;
+    public IReadOnlyList<ProviderCatalogEntry> Providers => _catalogService.InstalledProviders;
     public IReadOnlyList<HistoryRecord> History => HistoryRetention.RetainRecent(MockHistory.Records, MockHistory.SnapshotUtc);
 
     public IReadOnlyList<ConfiguredProviderCredential> ConfiguredCredentials
     {
         get
         {
+            var installedProviders = _catalogService.InstalledProviders;
             lock (_sync)
             {
                 var ordered = new List<ConfiguredProviderCredential>();
-                foreach (var provider in MockModelCatalog.Providers)
+                foreach (var provider in installedProviders)
                 {
                     if (_configuredCredentials.TryGetValue(provider.Id, out var entry))
                     {
@@ -111,6 +142,10 @@ public sealed class MockUiStateStore
     public event Action<OverlayPosition>? SessionOverlayPositionChanged;
     public event Action<WindowPlacement>? MainWindowPlacementChanged;
     public event Action<string?>? SelectedHistorySessionChanged;
+    public event EventHandler? CatalogChanged;
+
+    public ModelCatalogEntry? FindInstalledModel(string? modelId) =>
+        string.IsNullOrWhiteSpace(modelId) ? null : _catalogService.FindInstalledModel(modelId);
 
     public string? SelectedHistorySessionId
     {
@@ -289,9 +324,10 @@ public sealed class MockUiStateStore
 
     public IReadOnlyList<ProviderCatalogEntry> GetUnconfiguredProviders()
     {
+        var installedProviders = _catalogService.InstalledProviders;
         lock (_sync)
         {
-            return MockModelCatalog.Providers
+            return installedProviders
                 .Where(provider => !_configuredCredentials.ContainsKey(provider.Id))
                 .ToArray();
         }
@@ -303,7 +339,7 @@ public sealed class MockUiStateStore
     /// </summary>
     public ConfiguredProviderCredential SaveMockProviderCredential(string providerId)
     {
-        var provider = MockModelCatalog.Providers.FirstOrDefault(item => StringComparer.Ordinal.Equals(item.Id, providerId))
+        var provider = _catalogService.InstalledProviders.FirstOrDefault(item => StringComparer.Ordinal.Equals(item.Id, providerId))
             ?? throw new ArgumentException("The provider is not in the reviewed mock catalog.", nameof(providerId));
 
         ConfiguredProviderCredential saved;
@@ -353,7 +389,7 @@ public sealed class MockUiStateStore
 
     public void SetDefaultModelFromSettings(string modelId, ExtendedThinkingLevel? thinkingLevel = null)
     {
-        var model = MockModelCatalog.FindModel(modelId)
+        var model = _catalogService.FindInstalledModel(modelId)
             ?? throw new ArgumentException("The model is not in the deterministic mock catalog.", nameof(modelId));
 
         if (thinkingLevel is not null && !model.SupportedExtendedThinkingLevels.Contains(thinkingLevel.Value))
@@ -443,4 +479,74 @@ public sealed class MockUiStateStore
             SessionOverlayPosition = _sessionOverlayPosition,
             MainWindowPlacement = _mainWindowPlacement
         };
+
+    private static AppSettings BuildFallbackSettings(AppSettings current, IReadOnlyList<ProviderCatalogEntry> installedProviders)
+    {
+        var fallbackModel = installedProviders
+            .SelectMany(provider => provider.Models)
+            .FirstOrDefault();
+        var fallbackLevel = fallbackModel is { SupportsExtendedThinking: true }
+            ? fallbackModel.DefaultExtendedThinkingLevel
+            : null;
+
+        return current with
+        {
+            SelectedModelId = fallbackModel?.Id,
+            ExtendedThinkingLevel = fallbackLevel
+        };
+    }
+
+    private void OnCatalogServiceChanged(object? sender, EventArgs e)
+    {
+        AppSettings? updatedSettings = null;
+        PersistedUserState? snapshot = null;
+
+        var selectedId = Settings.SelectedModelId;
+        var selectedStillInstalled = string.IsNullOrWhiteSpace(selectedId) ||
+                                     _catalogService.FindInstalledModel(selectedId) is not null;
+
+        if (!selectedStillInstalled)
+        {
+            var installedProviders = _catalogService.InstalledProviders;
+
+            lock (_sync)
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                if (!string.IsNullOrWhiteSpace(_settings.SelectedModelId) &&
+                    _catalogService.FindInstalledModel(_settings.SelectedModelId) is null)
+                {
+                    updatedSettings = BuildFallbackSettings(_settings, installedProviders);
+                    _settings = updatedSettings;
+                    snapshot = CreatePersistedStateLocked();
+                }
+            }
+        }
+
+        if (updatedSettings is not null && snapshot is not null)
+        {
+            _preferencesStore.Save(snapshot);
+            SettingsChanged?.Invoke(updatedSettings);
+        }
+
+        CatalogChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void Dispose()
+    {
+        lock (_sync)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+        }
+
+        _catalogService.CatalogChanged -= OnCatalogServiceChanged;
+    }
 }

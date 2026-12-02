@@ -24,24 +24,29 @@ public partial class SettingsView : UserControl
     private bool _initializing;
     private bool _recordingShortcut;
     private bool _captureHasFocus;
+    private bool _storeSubscribed;
     private InputElement? _tunnelKeyTarget;
 
     public SettingsView()
     {
         InitializeComponent();
         MotionPolicy.ApplyTo(this);
-        AttachedToVisualTree += (_, _) => MotionPolicy.ApplyTo(this);
+        AttachedToVisualTree += (_, _) =>
+        {
+            MotionPolicy.ApplyTo(this);
+            SubscribeStore();
+            if (_state is not null)
+            {
+                RefreshCatalogBoundModelOptions();
+            }
+        };
         DetachedFromVisualTree += (_, _) =>
         {
             _recordingShortcut = false;
             _captureHasFocus = false;
             DetachShortcutHandlers();
             CloseTemporaryOpacityPreview();
-            if (_state is not null)
-            {
-                _state.CredentialsChanged -= OnCredentialsChanged;
-                _state.SettingsChanged -= OnSettingsChanged;
-            }
+            UnsubscribeStore();
         };
         ShortcutCaptureBox.GotFocus += (_, _) =>
         {
@@ -55,15 +60,9 @@ public partial class SettingsView : UserControl
 
     public void Initialize(MockUiStateStore state, Window owner)
     {
-        if (_state is not null)
-        {
-            _state.CredentialsChanged -= OnCredentialsChanged;
-            _state.SettingsChanged -= OnSettingsChanged;
-        }
-
+        UnsubscribeStore();
         _state = state;
-        _state.CredentialsChanged += OnCredentialsChanged;
-        _state.SettingsChanged += OnSettingsChanged;
+        SubscribeStore();
         _owner = owner;
         _initializing = true;
         PopulateModelOptions();
@@ -71,6 +70,57 @@ public partial class SettingsView : UserControl
         ApplyState();
         _initializing = false;
         ApplyReducedMotion(MotionPolicy.ShouldSuppressTransitions());
+    }
+
+    private void SubscribeStore()
+    {
+        if (_storeSubscribed || _state is null)
+        {
+            return;
+        }
+
+        _state.CredentialsChanged += OnCredentialsChanged;
+        _state.SettingsChanged += OnSettingsChanged;
+        _state.CatalogChanged += OnCatalogChanged;
+        _storeSubscribed = true;
+    }
+
+    private void UnsubscribeStore()
+    {
+        if (!_storeSubscribed || _state is null)
+        {
+            return;
+        }
+
+        _state.CredentialsChanged -= OnCredentialsChanged;
+        _state.SettingsChanged -= OnSettingsChanged;
+        _state.CatalogChanged -= OnCatalogChanged;
+        _storeSubscribed = false;
+    }
+
+    private void OnCatalogChanged(object? sender, EventArgs e)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            RefreshCatalogBoundModelOptions();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(RefreshCatalogBoundModelOptions);
+        }
+    }
+
+    private void RefreshCatalogBoundModelOptions()
+    {
+        if (_state is null)
+        {
+            return;
+        }
+
+        _initializing = true;
+        PopulateModelOptions();
+        ApplyState();
+        _initializing = false;
     }
 
     public void ApplyReducedMotion(bool suppressTransitions) =>
@@ -137,7 +187,7 @@ public partial class SettingsView : UserControl
         DefaultCaptureSelector.SelectedItem = DefaultCaptureSelector.Items
             .OfType<ComboBoxItem>()
             .FirstOrDefault(item => item.Tag is CaptureSource source && source == settings.CaptureSource);
-        var selectedModelName = settings.SelectedModelId is null ? null : MockModelCatalog.FindModel(settings.SelectedModelId)?.DisplayName;
+        var selectedModelName = _state.FindInstalledModel(settings.SelectedModelId)?.DisplayName;
         AutomationProperties.SetName(DefaultModelSelector, selectedModelName is null ? "Default model, no model selected" : $"Default model, {selectedModelName} selected");
         AutomationProperties.SetName(DefaultCaptureSelector, $"Default capture source, {(settings.CaptureSource == CaptureSource.Window ? "Capture a Window" : "Capture full Screen")} selected");
 
@@ -161,7 +211,7 @@ public partial class SettingsView : UserControl
             return;
         }
 
-        var model = MockModelCatalog.FindModel(modelId);
+        var model = _state.FindInstalledModel(modelId);
         if (model is null)
         {
             return;

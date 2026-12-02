@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using DeskMate.App;
 using DeskMate.App.Motion;
 using DeskMate.Application;
@@ -17,7 +18,7 @@ namespace DeskMate.App.Views.Dialogs;
 public partial class ApiKeySetupDialog : Window
 {
     private readonly MockUiStateStore _state;
-    private readonly IReadOnlyList<ProviderCatalogEntry> _providers;
+    private readonly IReadOnlyList<ProviderCatalogEntry>? _overrideProviders;
     private readonly bool _syncLegacyAvailability;
     private CancellationTokenSource? _validationCancellation;
     private string? _editingProviderId;
@@ -27,8 +28,10 @@ public partial class ApiKeySetupDialog : Window
     private bool _isValidating;
     private bool _allowClose;
 
+    private IReadOnlyList<ProviderCatalogEntry> ActiveProviders => _overrideProviders ?? _state.Providers;
+
     public ApiKeySetupDialog()
-        : this(new MockUiStateStore(), preferredProviderId: null, startInAddMode: false, syncLegacyAvailability: false)
+        : this(new MockUiStateStore(), null, preferredProviderId: null, startInAddMode: false, syncLegacyAvailability: false)
     {
     }
 
@@ -44,28 +47,19 @@ public partial class ApiKeySetupDialog : Window
         MockUiStateStore state,
         string? preferredProviderId = null,
         bool startInAddMode = false)
-        : this(state, state?.Providers ?? throw new ArgumentNullException(nameof(state)), preferredProviderId, startInAddMode, syncLegacyAvailability: true)
+        : this(state ?? throw new ArgumentNullException(nameof(state)), null, preferredProviderId, startInAddMode, syncLegacyAvailability: true)
     {
     }
 
     private ApiKeySetupDialog(
         MockUiStateStore state,
-        string? preferredProviderId,
-        bool startInAddMode,
-        bool syncLegacyAvailability)
-        : this(state, state.Providers, preferredProviderId, startInAddMode, syncLegacyAvailability)
-    {
-    }
-
-    private ApiKeySetupDialog(
-        MockUiStateStore state,
-        IReadOnlyList<ProviderCatalogEntry> providers,
+        IReadOnlyList<ProviderCatalogEntry>? overrideProviders,
         string? preferredProviderId,
         bool startInAddMode,
         bool syncLegacyAvailability)
     {
         _state = state;
-        _providers = providers;
+        _overrideProviders = overrideProviders;
         _syncLegacyAvailability = syncLegacyAvailability;
 
         InitializeComponent();
@@ -73,6 +67,10 @@ public partial class ApiKeySetupDialog : Window
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
         ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
         ApiKeyInput.KeyDown += OnApiKeyInputKeyDown;
+        if (_overrideProviders is null)
+        {
+            _state.CatalogChanged += OnCatalogChanged;
+        }
 
         if (startInAddMode)
         {
@@ -82,6 +80,35 @@ public partial class ApiKeySetupDialog : Window
         else
         {
             ShowListView();
+        }
+    }
+
+    private void OnCatalogChanged(object? sender, EventArgs e)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            RefreshDialogCatalogState();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(RefreshDialogCatalogState);
+        }
+    }
+
+    private void RefreshDialogCatalogState()
+    {
+        if (ListViewPanel.IsVisible)
+        {
+            RebuildConfiguredProvidersList();
+            return;
+        }
+
+        if (_editingProviderId is null)
+        {
+            var currentId = (ProviderSelector.SelectedItem as ComboBoxItem)?.Tag as string;
+            var unconfigured = _state.GetUnconfiguredProviders();
+            var options = unconfigured.Count > 0 ? unconfigured : ActiveProviders;
+            PopulateProviderSelector(options, currentId);
         }
     }
 
@@ -139,7 +166,7 @@ public partial class ApiKeySetupDialog : Window
         EmptyStatePanel.IsVisible = !hasConfigured;
         ConfiguredKeysPanel.IsVisible = hasConfigured;
 
-        ConfiguredCountText.Text = $"{configured.Count} of {_providers.Count} configured";
+        ConfiguredCountText.Text = $"{configured.Count} of {ActiveProviders.Count} configured";
 
         foreach (var entry in configured)
         {
@@ -267,7 +294,7 @@ public partial class ApiKeySetupDialog : Window
         ProviderHelperText.Text = "Select a reviewed provider shipped with DeskMate. Fictional examples for this mock; no provider is connected.";
 
         var unconfigured = _state.GetUnconfiguredProviders();
-        var options = unconfigured.Count > 0 ? unconfigured : _providers;
+        var options = unconfigured.Count > 0 ? unconfigured : ActiveProviders;
         PopulateProviderSelector(options, preferredProviderId);
         ProviderSelector.IsEnabled = true;
 
@@ -281,7 +308,7 @@ public partial class ApiKeySetupDialog : Window
 
     private void ShowEditForm(string providerId)
     {
-        var provider = _providers.FirstOrDefault(item => StringComparer.Ordinal.Equals(item.Id, providerId));
+        var provider = ActiveProviders.FirstOrDefault(item => StringComparer.Ordinal.Equals(item.Id, providerId));
         if (provider is null)
         {
             return;
@@ -558,6 +585,7 @@ public partial class ApiKeySetupDialog : Window
         CancelPendingValidation();
         ApiKeyInput.Clear();
         ApiKeyInput.KeyDown -= OnApiKeyInputKeyDown;
+        _state.CatalogChanged -= OnCatalogChanged;
         ConfiguredProvidersList.Children.Clear();
         Closed -= OnDialogClosed;
         if (Owner is MainWindow mainWindow)

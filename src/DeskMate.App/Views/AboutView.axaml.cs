@@ -1,43 +1,252 @@
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using DeskMate.App.Motion;
+using DeskMate.Application.Updates;
+using DeskMate.Domain.Updates;
 
 namespace DeskMate.App.Views;
 
 public partial class AboutView : UserControl
 {
+    private IUpdateCheckService _updateCheckService = new MockUpdateCheckService(TimeSpan.Zero);
+    private MainWindow? _ownerWindow;
+    private CancellationTokenSource? _updateCheckCts;
+    private AppUpdateInfo? _pendingAvailableUpdate;
+
+    private static bool IsDebugMode =>
+#if DEBUG
+        true;
+#else
+        false;
+#endif
+
     public AboutView()
     {
         InitializeComponent();
         VersionBadge.Text = FormatAssemblyVersion(typeof(AboutView).Assembly.GetName().Version);
+        ConfigureDebugControls();
+        DetachedFromVisualTree += OnAboutDetachedFromVisualTree;
     }
+
+    private void OnAboutDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e) =>
+        CancelPendingUpdateCheck();
+
+    private void ConfigureDebugControls()
+    {
+#if DEBUG
+        RefreshDebugOutcomeLabel();
+        MockUpdateDebugPanel.IsVisible = _updateCheckService is MockUpdateCheckService;
+#else
+        MockUpdateDebugPanel.IsVisible = false;
+#endif
+    }
+
 
     public static string FormatAssemblyVersion(Version? version) =>
         version is null
             ? string.Empty
             : $"v{version.Major}.{version.Minor}.{Math.Max(version.Build, 0)}";
 
-    public void Initialize(string version)
+    public void Initialize(string version) =>
+        Initialize(version, _updateCheckService, _ownerWindow);
+
+    public void Initialize(
+        string version,
+        IUpdateCheckService updateCheckService,
+        MainWindow? ownerWindow = null)
     {
+        _updateCheckService = updateCheckService ?? throw new ArgumentNullException(nameof(updateCheckService));
+        _ownerWindow = ownerWindow;
         VersionBadge.Text = string.IsNullOrWhiteSpace(version)
             ? FormatAssemblyVersion(typeof(AboutView).Assembly.GetName().Version)
             : version;
+        ConfigureDebugControls();
     }
 
-    private void OnCheckUpdatesClick(object? sender, RoutedEventArgs e)
+    private async void OnCheckUpdatesClick(object? sender, RoutedEventArgs e)
     {
+        if (_updateCheckCts is not null)
+        {
+            return;
+        }
+
         var versionText = string.IsNullOrWhiteSpace(VersionBadge.Text)
             ? FormatAssemblyVersion(typeof(AboutView).Assembly.GetName().Version)
             : VersionBadge.Text;
-        UpdateFeedback.Text = $"Mock check: {versionText} is current · manual updates only";
-        UpdateFeedback.Opacity = 1;
+
+        var cts = new CancellationTokenSource();
+        _updateCheckCts = cts;
+        SetCheckingUiState(versionText);
+
+        try
+        {
+            var result = await _updateCheckService.CheckForUpdatesAsync(versionText, cts.Token);
+            if (!cts.IsCancellationRequested)
+            {
+                ApplyUpdateResult(result);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            RestoreIdleUpdateButton();
+        }
+        finally
+        {
+            if (ReferenceEquals(_updateCheckCts, cts))
+            {
+                _updateCheckCts = null;
+            }
+
+            cts.Dispose();
+        }
     }
+
+    private void SetCheckingUiState(string currentVersion)
+    {
+        _pendingAvailableUpdate = null;
+        UpdateAvailablePanel.IsVisible = false;
+        UpdateButton.IsEnabled = false;
+        UpdateButton.Content = "Checking...";
+        UpdateFeedback.Classes.Remove("update-status-success");
+        UpdateFeedback.Classes.Remove("update-status-error");
+        UpdateFeedback.Text = "Checking for updates...";
+        UpdateFeedback.Opacity = 1;
+        AutomationProperties.SetName(UpdateButton, $"Checking for updates for {currentVersion}");
+    }
+
+    private void RestoreIdleUpdateButton()
+    {
+        UpdateButton.IsEnabled = true;
+        UpdateButton.Content = "Check for updates";
+        AutomationProperties.SetName(UpdateButton, "Check for updates");
+    }
+
+    private void ApplyUpdateResult(AppUpdateCheckResult result)
+    {
+        UpdateButton.IsEnabled = true;
+        UpdateFeedback.Classes.Remove("update-status-success");
+        UpdateFeedback.Classes.Remove("update-status-error");
+
+        switch (result.Status)
+        {
+            case AppUpdateStatus.UpToDate:
+                _pendingAvailableUpdate = null;
+                UpdateAvailablePanel.IsVisible = false;
+                UpdateButton.Content = "Check for updates";
+                AutomationProperties.SetName(UpdateButton, "Check for updates");
+                UpdateFeedback.Classes.Add("update-status-success");
+                UpdateFeedback.Text = "DeskMate is up to date";
+                UpdateFeedback.Opacity = 1;
+                break;
+
+            case AppUpdateStatus.UpdateAvailable when result.AvailableUpdate is { } available:
+                _pendingAvailableUpdate = available;
+                UpdateButton.Content = "Check for updates";
+                AutomationProperties.SetName(UpdateButton, "Check for updates");
+                var formattedVersion = available.Version.StartsWith('v')
+                    ? available.Version
+                    : $"v{available.Version}";
+                UpdateAvailableBadgeText.Text = $"Update available ({formattedVersion})";
+                ReleaseNotesLinkButton.Tag = available.ReleaseNotesUrl;
+                ToolTip.SetTip(ReleaseNotesLinkButton, IsDebugMode ? $"Placeholder destination: {available.ReleaseNotesUrl}" : available.ReleaseNotesUrl);
+                UpdateAvailablePanel.IsVisible = true;
+                WindowMotion.AnimatePanelEnter(UpdateAvailablePanel, MotionTokens.PanelEnter, MotionTokens.PanelEnterFromTransform);
+                UpdateFeedback.Text = " ";
+                UpdateFeedback.Opacity = 0;
+                break;
+
+            case AppUpdateStatus.OfflineOrError:
+                _pendingAvailableUpdate = null;
+                UpdateAvailablePanel.IsVisible = false;
+                UpdateButton.Content = "Try again";
+                AutomationProperties.SetName(UpdateButton, "Try again to check for updates");
+                UpdateFeedback.Classes.Add("update-status-error");
+                UpdateFeedback.Text = string.IsNullOrWhiteSpace(result.ErrorMessage)
+                    ? "Couldn't check for updates. Check your internet connection and try again."
+                    : result.ErrorMessage;
+                UpdateFeedback.Opacity = 1;
+                break;
+
+            default:
+                _pendingAvailableUpdate = null;
+                UpdateAvailablePanel.IsVisible = false;
+                RestoreIdleUpdateButton();
+                UpdateFeedback.Text = " ";
+                UpdateFeedback.Opacity = 0;
+                break;
+        }
+    }
+
+    private void OnMockDownloadUpdateClick(object? sender, RoutedEventArgs e)
+    {
+        if (_pendingAvailableUpdate is null)
+        {
+            return;
+        }
+
+        var formattedVersion = _pendingAvailableUpdate.Version.StartsWith('v')
+            ? _pendingAvailableUpdate.Version
+            : $"v{_pendingAvailableUpdate.Version}";
+        UpdateFeedback.Classes.Remove("update-status-error");
+        UpdateFeedback.Classes.Add("update-status-success");
+        UpdateFeedback.Text = IsDebugMode
+            ? $"Mock download queued for {formattedVersion} (offline preview · no file fetched)."
+            : $"Installer download for {formattedVersion} is not enabled yet.";
+        UpdateFeedback.Opacity = 1;
+        _ownerWindow?.ShowToast(IsDebugMode
+            ? $"Update package download mocked for {formattedVersion}"
+            : $"Update {formattedVersion} download is not enabled yet");
+    }
+
+    private void OnCycleMockUpdateOutcomeClick(object? sender, RoutedEventArgs e)
+    {
+#if DEBUG
+        if (_updateCheckService is not MockUpdateCheckService mockService)
+        {
+            return;
+        }
+
+        mockService.MockOutcome = mockService.MockOutcome switch
+        {
+            AppUpdateStatus.UpToDate => AppUpdateStatus.UpdateAvailable,
+            AppUpdateStatus.UpdateAvailable => AppUpdateStatus.OfflineOrError,
+            _ => AppUpdateStatus.UpToDate
+        };
+        RefreshDebugOutcomeLabel();
+        OnCheckUpdatesClick(sender, e);
+#endif
+    }
+
+#if DEBUG
+    private void RefreshDebugOutcomeLabel()
+    {
+        if (_updateCheckService is MockUpdateCheckService mockService)
+        {
+            var label = mockService.MockOutcome switch
+            {
+                AppUpdateStatus.UpdateAvailable => "Update available",
+                AppUpdateStatus.OfflineOrError => "Offline / error",
+                _ => "Up to date"
+            };
+            MockUpdateCycleButton.Content = $"Mock state: {label}";
+            ToolTip.SetTip(MockUpdateCycleButton, "Cycle simulated manual update check result (Debug only)");
+        }
+    }
+#endif
 
     private void OnPlaceholderLinkClick(object? sender, RoutedEventArgs e)
     {
         var destination = (sender as Control)?.Tag as string;
-        LinkFeedback.Text = string.IsNullOrWhiteSpace(destination)
+                LinkFeedback.Text = string.IsNullOrWhiteSpace(destination)
             ? "Placeholder destination is shown for review and will not open a website."
-            : $"Placeholder destination: {destination} (mock only; no browser opened)";
+            : IsDebugMode
+                ? $"Placeholder destination: {destination} (mock only; no browser opened)"
+                : $"Pre-release link: {destination}";
         LinkFeedback.Opacity = 1;
     }
+
+    private void CancelPendingUpdateCheck() =>
+        _updateCheckCts?.Cancel();
 }

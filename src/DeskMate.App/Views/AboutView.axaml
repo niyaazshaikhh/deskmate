@@ -125,6 +125,58 @@
                                     Content="Check for updates"
                                     AutomationProperties.Name="Check for updates"
                                     Click="OnCheckUpdatesClick" />
+                            <StackPanel x:Name="UpdateAvailablePanel"
+                                        Spacing="6"
+                                        Margin="0,4,0,0"
+                                        IsVisible="False">
+                                <Border Background="{DynamicResource MutedSurfaceBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="11"
+                                        Padding="10,4"
+                                        HorizontalAlignment="Left">
+                                    <TextBlock x:Name="UpdateAvailableBadgeText"
+                                               Text="Update available (v0.2.0)"
+                                               FontSize="11.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource AccessibleAccentTextBrush}" />
+                                </Border>
+                                <WrapPanel Orientation="Horizontal"
+                                           ItemSpacing="8"
+                                           LineSpacing="6">
+                                    <Button x:Name="MockDownloadUpdateButton"
+                                            Classes="phase-primary about-compact-pill"
+                                            Click="OnMockDownloadUpdateClick"
+                                            AutomationProperties.Name="Download update">
+                                        <StackPanel Orientation="Horizontal" Spacing="6" IsHitTestVisible="False">
+                                            <controls:LucideIcon Width="13" Height="13"
+                                                                 IconData="{StaticResource IconDownload}"
+                                                                 Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                            <TextBlock Text="Download"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                       VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="ReleaseNotesLinkButton"
+                                            Classes="about-secondary-pill about-compact-pill"
+                                            Click="OnPlaceholderLinkClick"
+                                            AutomationProperties.Name="View release notes">
+                                        <StackPanel Orientation="Horizontal" Spacing="5" IsHitTestVisible="False">
+                                            <TextBlock Text="Release notes"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                       VerticalAlignment="Center" />
+                                            <controls:LucideIcon Width="12" Height="12"
+                                                                 IconData="{StaticResource IconExternalLink}"
+                                                                 Foreground="{DynamicResource TertiaryTextBrush}"
+                                                                 VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                </WrapPanel>
+                            </StackPanel>
                             <TextBlock x:Name="UpdateFeedback"
                                        Text=" "
                                        FontSize="11.5"
@@ -132,6 +184,14 @@
                                        TextWrapping="Wrap"
                                        MinHeight="16"
                                        Opacity="0" />
+                            <StackPanel x:Name="MockUpdateDebugPanel"
+                                        IsVisible="False"
+                                        Margin="0,2,0,0">
+                                <Button x:Name="MockUpdateCycleButton"
+                                        Classes="about-debug-pill"
+                                        HorizontalAlignment="Left"
+                                        Click="OnCycleMockUpdateOutcomeClick" />
+                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </Grid>
@@ -405,6 +465,33 @@
         <Style Selector="Button.about-secondary-pill:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
             <Setter Property="BorderThickness" Value="1" />
+        </Style>
+
+        <Style Selector="Button.about-compact-pill">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Button.about-debug-pill">
+            <Setter Property="Height" Value="24" />
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Background" Value="{DynamicResource MutedSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+        </Style>
+        <Style Selector="TextBlock.update-status-success">
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+        </Style>
+        <Style Selector="TextBlock.update-status-error">
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
         </Style>
 
         <Style Selector="controls|LucideIcon.about-social-icon">

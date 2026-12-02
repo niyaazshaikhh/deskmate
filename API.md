@@ -85,7 +85,7 @@ API-key setup is optional in the installer: an empty field plus **Skip & Continu
 
 ## Modular Provider Registry & Plugin Architecture (Planned)
 
-**Status: Planned (Phase 4/5 Blueprint).** In `v0.1.0` / MVP, DeskMate loads only reviewed source-level provider plug-ins bundled in official releases per [Community provider plug-ins](#community-provider-plug-ins); runtime registry downloads and external plug-in execution remain unimplemented until UI-lock approval and Phase 4/5 authorization. Port interfaces and local storage layout are defined in [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md#feature-2--remote-provider--model-registry-imodelcatalogservice); planned `ModelView` states live in [`./DESIGN.md`](./DESIGN.md#modelview-remote-registry).
+**Status:** **Port & domain scaffolding implemented (mock-only in `v0.1.0`); live remote registry downloads remain Planned (Phase 4/5 Blueprint).** In `v0.1.0` / MVP, DeskMate uses [`IModelCatalogService`](./src/DeskMate.Application/Catalog/IModelCatalogService.cs), `MockModelCatalogService`, and `MockModelCatalog.RegistryProviders` in memory with zero network calls; real external downloads and `RemoteModelCatalogService` remain unimplemented per [Community provider plug-ins](#community-provider-plug-ins) until UI-lock approval and Phase 4/5 authorization. Composition and `%LocalAppData%\DeskMate\` storage boundaries are defined in [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md#feature-2--remote-provider--model-registry-imodelcatalogservice); implemented mock `ModelView` UI states live in [`./DESIGN.md`](./DESIGN.md#modelview-remote-registry).
 
 ### Git-backed registry workflow
 
@@ -143,7 +143,7 @@ Individual provider manifest (`<provider-id>.json`) example:
 }
 ```
 
-After SHA-256 verification and validation against [`ProviderCatalogEntry`](./src/DeskMate.Domain/MockCatalog.cs), [`ModelCatalogEntry`](./src/DeskMate.Domain/MockCatalog.cs), and [`ExtendedThinkingLevel`](./src/DeskMate.Domain/MockCatalog.cs), manifests populate `ProviderCatalogEntry` (`Id`, `DisplayName`, `Models`) and `ModelCatalogEntry` (`Id`, `DisplayName`, `Description`, `SupportedExtendedThinkingLevels`, `DefaultExtendedThinkingLevel`, `IsRecommended`, `Capabilities`).
+After SHA-256 verification and validation against [`ProviderCatalogEntry`](./src/DeskMate.Domain/MockCatalog.cs), `ProviderOrigin`, `ProviderInstallState`, [`ModelCatalogEntry`](./src/DeskMate.Domain/MockCatalog.cs), and [`ExtendedThinkingLevel`](./src/DeskMate.Domain/MockCatalog.cs), manifests populate `ProviderCatalogEntry` (`Id`, `DisplayName`, `Models`, `ManifestVersion`, `AvailableVersion`, `ProtocolAdapter`, `TermsUrl`, `Summary`, `Origin`, `InstallState`) and `ModelCatalogEntry` (`Id`, `DisplayName`, `Description`, `SupportedExtendedThinkingLevels`, `DefaultExtendedThinkingLevel`, `IsRecommended`, `Capabilities`), served through [`IModelCatalogService`](./src/DeskMate.Application/Catalog/IModelCatalogService.cs).
 
 - **Strict credential boundary:** Manifests declare *how* auth headers are formatted (`authHeader`, `authScheme`). Actual API keys are supplied only by the user and persisted strictly in the OS Credential Store—never inside provider manifests, `registry-cache.json`, `settings.json`, or SQLite.
 - **Disclosure requirement:** Every manifest must provide a valid `termsUrl` and disclosure metadata so `ProviderDisclosureDialog` continues to display recipient, modalities, tier assumptions, and provider terms automatically for downloaded providers without bypassing consent.

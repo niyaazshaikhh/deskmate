@@ -24,7 +24,7 @@ public partial class HomeView : UserControl
 {
     private const string ShieldAlertPathData = "M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11ZM12 8v4M12 16h.01";
     private Action<string> _navigate = static _ => { };
-    private readonly MockSessionCoordinator _session = new();
+    private MockSessionCoordinator _session = new();
     private MockUiStateStore _sharedState = new();
     private readonly DispatcherTimer _connectionTimer = new() { Interval = TimeSpan.FromMilliseconds(900) };
     private readonly DispatcherTimer _activeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -63,14 +63,25 @@ public partial class HomeView : UserControl
 
     public void SetNavigationHandler(Action<string> navigate) => _navigate = navigate;
 
-    public void Initialize(MockUiStateStore sharedState, MainWindow? ownerWindow = null)
+    public void Initialize(
+        MockUiStateStore sharedState,
+        MainWindow? ownerWindow = null,
+        MockSessionCoordinator? sessionCoordinator = null)
     {
         UnsubscribeSharedSettings();
         _ownerWindow = ownerWindow;
-        _sharedState = sharedState;
+        _sharedState = sharedState ?? throw new ArgumentNullException(nameof(sharedState));
+        if (sessionCoordinator is not null)
+        {
+            _session = sessionCoordinator;
+        }
+
         SubscribeSharedSettings();
         _session.BindStateStore(_sharedState);
         ApplySharedSettings(_sharedState.Settings);
+#if DEBUG
+        RefreshMockModelSelector();
+#endif
     }
 
     private void OnHomeAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
@@ -95,6 +106,7 @@ public partial class HomeView : UserControl
         }
 
         _sharedState.SettingsChanged += OnSharedSettingsChanged;
+        _sharedState.CatalogChanged += OnSharedCatalogChanged;
         _settingsSubscribed = true;
     }
 
@@ -106,7 +118,22 @@ public partial class HomeView : UserControl
         }
 
         _sharedState.SettingsChanged -= OnSharedSettingsChanged;
+        _sharedState.CatalogChanged -= OnSharedCatalogChanged;
         _settingsSubscribed = false;
+    }
+
+    private void OnSharedCatalogChanged(object? sender, EventArgs e)
+    {
+#if DEBUG
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            RefreshMockModelSelector();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(RefreshMockModelSelector);
+        }
+#endif
     }
 
     private void AttachTimerHandlers()
@@ -237,28 +264,49 @@ public partial class HomeView : UserControl
 
     private void InitializeMockStateSwitcher()
     {
-        foreach (var model in MockModelCatalog.Models)
-        {
-            var provider = MockModelCatalog.Providers.First(item => item.Models.Any(candidate => candidate.Id == model.Id));
-            MockModelSelector.Items.Add(new ComboBoxItem { Content = $"{model.DisplayName} · {provider.DisplayName}", Tag = model.Id });
-        }
-
-        MockModelSelector.SelectedIndex = MockModelSelector.Items.Count > 0 ? 0 : -1;
+        RefreshMockModelSelector();
         MockSourceSelector.Items.Add(new ComboBoxItem { Content = "Capture a Window", Tag = CaptureSource.Window });
         MockSourceSelector.Items.Add(new ComboBoxItem { Content = "Capture full Screen", Tag = CaptureSource.FullScreen });
         MockSourceSelector.SelectedIndex = 0;
+    }
+
+    private void RefreshMockModelSelector()
+    {
+        var previousSelectedId = SelectedMockModelId;
+        MockModelSelector.Items.Clear();
+        foreach (var provider in _sharedState.Providers)
+        {
+            foreach (var model in provider.Models)
+            {
+                MockModelSelector.Items.Add(new ComboBoxItem { Content = $"{model.DisplayName} · {provider.DisplayName}", Tag = model.Id });
+            }
+        }
+
+        var match = previousSelectedId is null
+            ? null
+            : MockModelSelector.Items
+                .OfType<ComboBoxItem>()
+                .FirstOrDefault(item => StringComparer.Ordinal.Equals(item.Tag as string, previousSelectedId));
+        if (match is not null)
+        {
+            MockModelSelector.SelectedItem = match;
+        }
+        else
+        {
+            MockModelSelector.SelectedIndex = MockModelSelector.Items.Count > 0 ? 0 : -1;
+        }
     }
 
     private string? SelectedMockModelId => (MockModelSelector.SelectedItem as ComboBoxItem)?.Tag as string;
     private string? EffectiveSelectedModelId => MockModelSelector.SelectedIndex < 0
         ? null
         : _sharedState.Settings.SelectedModelId ?? SelectedMockModelId;
-    private static string? ResolveProviderId(string? modelId)
+    private string? ResolveProviderId(string? modelId)
     {
-        var model = modelId is { } resolvedModelId ? MockModelCatalog.FindModel(resolvedModelId) : null;
+        var model = _sharedState.FindInstalledModel(modelId);
         return model is null
             ? null
-            : MockModelCatalog.Providers.FirstOrDefault(provider => provider.Models.Any(item => item.Id == model.Id))?.Id;
+            : _sharedState.Providers.FirstOrDefault(provider => provider.Models.Any(item => item.Id == model.Id))?.Id;
     }
     private string? SelectedMockProviderId => ResolveProviderId(SelectedMockModelId);
     private CaptureSource MockSource => (MockSourceSelector.SelectedItem as ComboBoxItem)?.Tag is CaptureSource source ? source : CaptureSource.Window;

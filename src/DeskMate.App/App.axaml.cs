@@ -8,7 +8,7 @@ namespace DeskMate.App;
 
 public partial class App : Avalonia.Application
 {
-    private IUserPreferencesStore? _preferencesStore;
+    private AppServices? _services;
 
     internal DesktopShellActionHandler? ShellActions { get; set; }
 
@@ -26,15 +26,14 @@ public partial class App : Avalonia.Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var preferencesStore = new JsonFileUserPreferencesStore();
-            var sharedState = new MockUiStateStore(preferencesStore);
-            _preferencesStore = preferencesStore;
+            var services = new AppServices();
+            _services = services;
 
             // Apply persisted Light/Dark/System theme BEFORE MainWindow is instantiated to avoid startup flash.
-            RequestedThemeVariant = ThemeVariantPolicy.ToAvaloniaVariant(sharedState.Settings.Theme);
+            RequestedThemeVariant = ThemeVariantPolicy.ToAvaloniaVariant(services.SharedState.Settings.Theme);
 
-            var mainWindow = new MainWindow(sharedState);
-            mainWindow.ShellActions.RegisterShutdownCleanup(() => preferencesStore.Flush());
+            var mainWindow = new MainWindow(services);
+            mainWindow.ShellActions.RegisterShutdownCleanup(() => services.PreferencesStore.Flush());
             desktop.ShutdownRequested += OnDesktopShutdownRequested;
             desktop.Exit += OnDesktopExit;
             desktop.MainWindow = mainWindow;
@@ -44,7 +43,7 @@ public partial class App : Avalonia.Application
     }
 
     private void OnDesktopShutdownRequested(object? sender, ShutdownRequestedEventArgs e) =>
-        _preferencesStore?.Flush();
+        _services?.PreferencesStore.Flush();
 
     private void OnDesktopExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
     {
@@ -55,12 +54,7 @@ public partial class App : Avalonia.Application
         }
 
         ShellActions = null;
-        _preferencesStore?.Flush();
-        if (_preferencesStore is IDisposable disposable)
-        {
-            disposable.Dispose();
-        }
-
-        _preferencesStore = null;
+        _services?.Dispose();
+        _services = null;
     }
 }

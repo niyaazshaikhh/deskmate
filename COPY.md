@@ -154,24 +154,30 @@ These messages are UI proposals; Phase 3 uses only deterministic mock failures. 
 <a id="copy-updates-registry"></a>
 ### Planned copy: Updates & Remote Provider Registry
 
-**Status: Planned (Phase 4/5 Blueprint).** These strings are reserved for future Phase 4/5 implementation paired with [`./DESIGN.md`](./DESIGN.md#planned-ui-states--updates--remote-provider-registry) and [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md#planned-0-distribution--extensibility-architecture-phase-45-blueprint); they do not imply live update or provider-registry behavior in `v0.1.0`.
+**Status:** **Active mock UI copy in `v0.1.0` (awaiting UI-lock approval; zero live HTTP/network backend).** Paired with [`./DESIGN.md`](./DESIGN.md#planned-ui-states--updates--remote-provider-registry) and [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md#planned-0-distribution--extensibility-architecture-phase-45-blueprint). Phase 5 checksum verification failure copy remains reserved until `RemoteModelCatalogService` is wired.
 
-Update states:
+Active mock UI update states (`AboutView`):
 
+- `Check for updates` / `Checking...`
 - `Checking for updates...`
 - `DeskMate is up to date`
-- `Update available (vX.Y.Z)`
+- `Update available (vX.Y.Z)` / `Download` / `Release notes`
+- `Try again`
 - `Couldn't check for updates. Check your internet connection and try again.`
 
-Model registry actions:
+Active mock UI model registry labels & toasts (`ModelView`):
 
+- `Installed` | `Browse`
 - `Download`
 - `Downloading...`
-- `Installed`
-- `Update available`
-- `Remove provider`
-- `Verification failed — package did not match expected checksum`
+- `Update` / `Update available`
+- `Remove` (`Remove provider`)
 - `Offline — showing cached providers`
+- In-window `ToastOverlay` confirmations: `"Provider installed"`, `"Provider updated"`, `"Provider removed"`
+
+Reserved for Phase 5 hash-verification wiring:
+
+- `Verification failed — package did not match expected checksum`
 
 All update and registry feedback stays strictly in-window as card status or in `ToastOverlay`. Never create Windows OS toast notifications.
 
