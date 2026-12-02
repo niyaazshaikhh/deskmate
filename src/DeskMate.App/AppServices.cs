@@ -1,9 +1,11 @@
 using Avalonia.Threading;
 using DeskMate.App.Credentials;
+using DeskMate.App.Storage;
 using DeskMate.Application;
 using DeskMate.Application.Capture;
 using DeskMate.Application.Catalog;
 using DeskMate.Application.Credentials;
+using DeskMate.Application.History;
 using DeskMate.Application.Hotkeys;
 using DeskMate.Application.Providers;
 using DeskMate.Application.Session;
@@ -19,6 +21,7 @@ public sealed class AppServices : IDisposable
 {
     private readonly IDisposable? _preferencesDisposable;
     private readonly SessionWindowWatchdog _windowWatchdog;
+    private readonly DispatcherTimer? _historyRetentionTimer;
     private bool _disposed;
 
     public IUserPreferencesStore PreferencesStore { get; }
@@ -43,7 +46,8 @@ public sealed class AppServices : IDisposable
         IWindowPickerService? windowPickerService = null,
         IModelProtocolAdapterRegistry? protocolAdapterRegistry = null,
         ICaptureScopeGuard? captureScopeGuard = null,
-        ICredentialVault? credentialVault = null)
+        ICredentialVault? credentialVault = null,
+        IHistoryRepository? historyRepository = null)
     {
         ModelCatalogService = modelCatalogService ?? new MockModelCatalogService();
         PreferencesStore = preferencesStore ?? new JsonFileUserPreferencesStore(
@@ -56,8 +60,21 @@ public sealed class AppServices : IDisposable
         CaptureScopeGuard = captureScopeGuard ?? sessionCoordinator?.CaptureScopeGuard ?? new CaptureScopeGuard();
         WindowPickerService = windowPickerService ?? CreateDefaultWindowPickerService(CaptureScopeGuard);
         ProtocolAdapterRegistry = protocolAdapterRegistry ?? CreateDefaultProtocolAdapterRegistry();
-        SharedState = sharedState ?? new MockUiStateStore(
-            PreferencesStore, ModelCatalogService, credentialVault ?? CreateDefaultCredentialVault());
+        if (sharedState is null)
+        {
+            historyRepository ??= new SqliteHistoryRepository(
+                Path.Combine(Path.GetDirectoryName(JsonFileUserPreferencesStore.GetDefaultFilePath())!, "history.db"));
+            sharedState = new MockUiStateStore(
+                PreferencesStore, ModelCatalogService, credentialVault ?? CreateDefaultCredentialVault(), historyRepository);
+            if (historyRepository is SqliteHistoryRepository)
+            {
+                _historyRetentionTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
+                _historyRetentionTimer.Tick += OnHistoryRetentionTick;
+                _historyRetentionTimer.Start();
+            }
+        }
+
+        SharedState = sharedState;
         SessionCoordinator = sessionCoordinator ?? new MockSessionCoordinator(SharedState, CaptureScopeGuard);
         _windowWatchdog = new SessionWindowWatchdog(CaptureScopeGuard, WindowPickerService.ValidateWindowIntegrity,
             target => Dispatcher.UIThread.Post(() =>
@@ -85,7 +102,8 @@ public sealed class AppServices : IDisposable
             windowPickerService: new MockWindowPickerService(scopeGuard: captureScopeGuard),
             protocolAdapterRegistry: CreateDefaultProtocolAdapterRegistry(),
             captureScopeGuard: captureScopeGuard,
-            credentialVault: new InMemoryCredentialVault());
+            credentialVault: new InMemoryCredentialVault(),
+            historyRepository: sharedState is null ? new InMemoryHistoryRepository() : null);
     }
 
     public void Dispose()
@@ -96,6 +114,12 @@ public sealed class AppServices : IDisposable
         }
 
         _disposed = true;
+        if (_historyRetentionTimer is not null)
+        {
+            _historyRetentionTimer.Stop();
+            _historyRetentionTimer.Tick -= OnHistoryRetentionTick;
+        }
+
         _windowWatchdog.Dispose();
         CaptureScopeGuard.ReleaseLock();
         GlobalHotkeyService.Dispose();
@@ -103,6 +127,9 @@ public sealed class AppServices : IDisposable
         PreferencesStore.Flush();
         _preferencesDisposable?.Dispose();
     }
+
+    private void OnHistoryRetentionTick(object? sender, EventArgs e) =>
+        SharedState.PruneHistory(DateTimeOffset.UtcNow);
 
     private static IGlobalHotkeyService CreateDefaultGlobalHotkeyService() =>
         OperatingSystem.IsWindows()

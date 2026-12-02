@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using DeskMate.Application.Catalog;
 using DeskMate.Application.Credentials;
+using DeskMate.Application.History;
 using DeskMate.Domain;
 
 namespace DeskMate.Application;
@@ -34,6 +35,7 @@ public sealed class MockUiStateStore : IDisposable
     private readonly IUserPreferencesStore _preferencesStore;
     private readonly IModelCatalogService _catalogService;
     private readonly ICredentialVault _credentialVault;
+    private readonly IHistoryRepository _historyRepository;
     private readonly HashSet<string> _configuredCredentialKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _providerCredentialRevisions = new(StringComparer.Ordinal);
     private readonly HashSet<string> _acknowledgedDisclosureModelIds = new(StringComparer.OrdinalIgnoreCase);
@@ -41,6 +43,7 @@ public sealed class MockUiStateStore : IDisposable
     private OverlayPosition? _sessionOverlayPosition;
     private WindowPlacement? _mainWindowPlacement;
     private string? _selectedHistorySessionId;
+    private IReadOnlyList<HistoryRecord> _historyRecords = [];
     private bool _disposed;
 
     public MockUiStateStore() : this(NullUserPreferencesStore.Instance, null)
@@ -57,10 +60,22 @@ public sealed class MockUiStateStore : IDisposable
     }
 
     public MockUiStateStore(IUserPreferencesStore preferencesStore, IModelCatalogService? catalogService,
-        ICredentialVault? credentialVault = null)
+        ICredentialVault? credentialVault = null, IHistoryRepository? historyRepository = null,
+        TimeProvider? historyClock = null)
     {
         _preferencesStore = preferencesStore ?? throw new ArgumentNullException(nameof(preferencesStore));
         _catalogService = catalogService ?? new MockModelCatalogService(TimeSpan.Zero);
+        _historyRepository = historyRepository ?? new InMemoryHistoryRepository();
+        try
+        {
+            _historyRecords = _historyRepository.LoadRecent((historyClock ?? TimeProvider.System).GetUtcNow());
+            HistoryPersistenceWarning = _historyRepository.LastWarning;
+        }
+        catch (HistoryStorageException error)
+        {
+            HistoryPersistenceWarning = error.Message;
+        }
+
         _credentialVault = credentialVault ?? new InMemoryCredentialVault();
         foreach (var key in _credentialVault.ListStoredCredentialKeys())
         {
@@ -132,7 +147,18 @@ public sealed class MockUiStateStore : IDisposable
     /// Flat, ordered snapshot of every model exposed by currently installed providers.
     /// </summary>
     public IReadOnlyList<InstalledModelOption> InstalledModels => _installedModels;
-    public IReadOnlyList<HistoryRecord> History => HistoryRetention.RetainRecent(MockHistory.Records, MockHistory.SnapshotUtc);
+    public IReadOnlyList<HistoryRecord> HistoryRecords
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _historyRecords;
+            }
+        }
+    }
+
+    public string? HistoryPersistenceWarning { get; }
 
     public IReadOnlyList<ConfiguredProviderCredential> ConfiguredCredentials
     {
@@ -160,6 +186,8 @@ public sealed class MockUiStateStore : IDisposable
     public event Action<OverlayPosition>? SessionOverlayPositionChanged;
     public event Action<WindowPlacement>? MainWindowPlacementChanged;
     public event Action<string?>? SelectedHistorySessionChanged;
+    public event Action? HistoryChanged;
+    public event Action<string>? HistoryPersistenceFailed;
     public event EventHandler? CatalogChanged;
     public event Action? PersistenceError;
 
@@ -181,18 +209,10 @@ public sealed class MockUiStateStore : IDisposable
     {
         get
         {
-            string? selectedId;
             lock (_sync)
             {
-                selectedId = _selectedHistorySessionId;
+                return _historyRecords.FirstOrDefault(record => StringComparer.Ordinal.Equals(record.Id, _selectedHistorySessionId));
             }
-
-            if (string.IsNullOrWhiteSpace(selectedId))
-            {
-                return null;
-            }
-
-            return History.FirstOrDefault(record => StringComparer.Ordinal.Equals(record.Id, selectedId));
         }
     }
 
@@ -202,13 +222,10 @@ public sealed class MockUiStateStore : IDisposable
     /// </summary>
     public bool SelectHistorySession(string? sessionId)
     {
-        var normalized = !string.IsNullOrWhiteSpace(sessionId)
-            && History.Any(record => StringComparer.Ordinal.Equals(record.Id, sessionId))
-            ? sessionId
-            : null;
-
+        string? normalized;
         lock (_sync)
         {
+            normalized = _historyRecords.Any(record => StringComparer.Ordinal.Equals(record.Id, sessionId)) ? sessionId : null;
             if (StringComparer.Ordinal.Equals(_selectedHistorySessionId, normalized))
             {
                 return false;
@@ -219,6 +236,101 @@ public sealed class MockUiStateStore : IDisposable
 
         SelectedHistorySessionChanged?.Invoke(normalized);
         return true;
+    }
+
+    public bool RecordCompletedSession(HistoryRecord record, DateTimeOffset nowUtc)
+    {
+        var cutoff = HistoryRetention.GetCutoffUtc(nowUtc);
+        string? warning;
+        bool saved;
+        bool selectionCleared = false;
+        lock (_sync)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            saved = _historyRepository.TrySaveSession(record, nowUtc, out warning);
+            if (saved)
+            {
+                warning = _historyRepository.LastWarning;
+                var retained = warning is null
+                    ? _historyRecords.Where(item => item.EndedAtUtc >= cutoff && !StringComparer.Ordinal.Equals(item.Id, record.Id))
+                    : Enumerable.Empty<HistoryRecord>();
+                if (record.EndedAtUtc >= cutoff)
+                {
+                    retained = retained.Append(record with { Events = Array.AsReadOnly(record.Events.ToArray()) });
+                }
+
+                _historyRecords = Array.AsReadOnly(HistoryRetention.OrderNewestFirst(retained).ToArray());
+                selectionCleared = ClearMissingHistorySelectionLocked();
+            }
+        }
+
+        NotifyHistoryUpdate(saved, selectionCleared, warning);
+        return saved;
+    }
+
+    public void PruneHistory(DateTimeOffset nowUtc)
+    {
+        var cutoff = HistoryRetention.GetCutoffUtc(nowUtc);
+        string? warning;
+        bool historyChanged;
+        bool selectionCleared;
+        lock (_sync)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            bool recovered = false;
+            try
+            {
+                _historyRepository.PruneExpired(nowUtc);
+                warning = _historyRepository.LastWarning;
+                recovered = warning is not null;
+            }
+            catch (HistoryStorageException error)
+            {
+                warning = error.Message;
+            }
+
+            historyChanged = _historyRecords.Any(item => recovered || item.EndedAtUtc < cutoff);
+            if (historyChanged)
+            {
+                _historyRecords = recovered
+                    ? []
+                    : Array.AsReadOnly(_historyRecords.Where(item => item.EndedAtUtc >= cutoff).ToArray());
+            }
+
+            selectionCleared = ClearMissingHistorySelectionLocked();
+        }
+
+        NotifyHistoryUpdate(historyChanged, selectionCleared, warning);
+    }
+
+    private bool ClearMissingHistorySelectionLocked()
+    {
+        if (_selectedHistorySessionId is null ||
+            _historyRecords.Any(item => StringComparer.Ordinal.Equals(item.Id, _selectedHistorySessionId)))
+        {
+            return false;
+        }
+
+        _selectedHistorySessionId = null;
+        return true;
+    }
+
+    private void NotifyHistoryUpdate(bool historyChanged, bool selectionCleared, string? warning)
+    {
+        if (historyChanged)
+        {
+            HistoryChanged?.Invoke();
+        }
+
+        if (selectionCleared)
+        {
+            SelectedHistorySessionChanged?.Invoke(null);
+        }
+
+        if (warning is not null)
+        {
+            HistoryPersistenceFailed?.Invoke(warning);
+        }
     }
 
     /// <summary>
@@ -834,6 +946,7 @@ public sealed class MockUiStateStore : IDisposable
 
         _catalogService.CatalogChanged -= OnCatalogServiceChanged;
         _preferencesStore.AutomaticWriteFailed -= OnAutomaticPreferencesWriteFailed;
+        _historyRepository.Dispose();
     }
 }
 

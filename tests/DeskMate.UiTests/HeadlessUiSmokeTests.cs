@@ -14,6 +14,7 @@ using Avalonia.VisualTree;
 using DeskMate.App;
 using DeskMate.App.Controls;
 using DeskMate.App.Motion;
+using DeskMate.App.Storage;
 using DeskMate.App.Views;
 using DeskMate.App.Views.Dialogs;
 using DeskMate.App.Views.Installer;
@@ -22,6 +23,7 @@ using DeskMate.Application;
 using DeskMate.Application.Capture;
 using DeskMate.Application.Catalog;
 using DeskMate.Application.Credentials;
+using DeskMate.Application.History;
 using DeskMate.Application.Hotkeys;
 using DeskMate.Application.Updates;
 using DeskMate.Domain;
@@ -104,7 +106,8 @@ public sealed class HeadlessUiSmokeTests
             File.WriteAllText(blockedParent, "sentinel");
             var preferences = new JsonFileUserPreferencesStore(System.IO.Path.Combine(blockedParent, "settings.json"), TimeSpan.FromHours(1));
             using var services = new AppServices(preferencesStore: preferences,
-                globalHotkeyService: NullGlobalHotkeyService.Instance, credentialVault: new InMemoryCredentialVault());
+                globalHotkeyService: NullGlobalHotkeyService.Instance, credentialVault: new InMemoryCredentialVault(),
+                historyRepository: new InMemoryHistoryRepository());
             var window = new MainWindow(services);
             try
             {
@@ -314,7 +317,8 @@ public sealed class HeadlessUiSmokeTests
     [AvaloniaFact]
     public void MainWindow_Escape_ClosesOpenHistoryInspector()
     {
-        var window = new MainWindow();
+        using var store = CreatePopulatedHistoryStore();
+        var window = new MainWindow(store);
         try
         {
             window.Show();
@@ -323,11 +327,7 @@ public sealed class HeadlessUiSmokeTests
             PressKey(window, Key.D4, RawInputModifiers.Control, PhysicalKey.Digit4);
             var historyView = Assert.IsType<HistoryView>(window.FindControl<ContentControl>("PageContent")!.Content);
 
-            var populatedButton = historyView.FindControl<Button>("PopulatedStateButton")!;
-            populatedButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Dispatcher.UIThread.RunJobs();
-
-            // Initially Populated opens full-width with no inspector close button rendered.
+            // Saved history opens full-width with no inspector close button rendered.
             Assert.Null(FindCloseDetailsButton(historyView));
 
             var firstRow = historyView.GetVisualDescendants()
@@ -1043,7 +1043,8 @@ public sealed class HeadlessUiSmokeTests
     [AvaloniaFact]
     public void HistoryView_PopulatedList_UsesVirtualizingStackPanelInsideInternalScrollViewer()
     {
-        var window = new MainWindow();
+        using var store = CreatePopulatedHistoryStore();
+        var window = new MainWindow(store);
         try
         {
             window.Show();
@@ -1051,10 +1052,6 @@ public sealed class HeadlessUiSmokeTests
 
             PressKey(window, Key.D4, RawInputModifiers.Control, PhysicalKey.Digit4);
             var historyView = Assert.IsType<HistoryView>(window.FindControl<ContentControl>("PageContent")!.Content);
-
-            var populatedButton = historyView.FindControl<Button>("PopulatedStateButton")!;
-            populatedButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Dispatcher.UIThread.RunJobs();
 
             var itemsControl = historyView.GetVisualDescendants().OfType<ItemsControl>().Single();
             Assert.IsType<VirtualizingStackPanel>(itemsControl.ItemsPanelRoot);
@@ -1075,6 +1072,149 @@ public sealed class HeadlessUiSmokeTests
             Dispatcher.UIThread.RunJobs();
         }
     }
+
+    [AvaloniaFact]
+    public void HistoryUpdatesVisibleRowsAndHomeActivityAndHydratesOnRestart()
+    {
+        var directory = Directory.CreateTempSubdirectory("DeskMateHistoryUi-");
+        try
+        {
+            var path = System.IO.Path.Combine(directory.FullName, "history.db");
+            var now = DateTimeOffset.UtcNow;
+            var record = MockHistory.Records[0] with
+            {
+                StartedAtUtc = now.AddMinutes(-2), EndedAtUtc = now,
+                Events = [new(now.AddMinutes(-2), HistoryLifecycleKind.SessionActivated), new(now, HistoryLifecycleKind.SessionEnded)]
+            };
+            using (var store = new MockUiStateStore(NullUserPreferencesStore.Instance, catalogService: null,
+                       historyRepository: new SqliteHistoryRepository(path)))
+            {
+                var window = new MainWindow(store);
+                try
+                {
+                    window.Show();
+                    Dispatcher.UIThread.RunJobs();
+                    var page = window.FindControl<ContentControl>("PageContent")!;
+                    var home = Assert.IsType<HomeView>(page.Content);
+                    var recent = home.FindControl<TextBlock>("HomeRecentHint")!;
+                    Assert.Equal("No sessions yet", recent.Text);
+                    Assert.True(store.RecordCompletedSession(record, now));
+                    Assert.Equal("1 saved session", recent.Text);
+
+                    PressKey(window, Key.D4, RawInputModifiers.Control, PhysicalKey.Digit4);
+                    var history = Assert.IsType<HistoryView>(page.Content);
+                    var rows = Assert.Single(history.GetVisualDescendants().OfType<ItemsControl>());
+                    Assert.Single(rows.Items);
+                    Assert.True(store.RecordCompletedSession(record with { Id = "second-session" }, now));
+                    Dispatcher.UIThread.RunJobs();
+                    rows = Assert.Single(history.GetVisualDescendants().OfType<ItemsControl>());
+                    Assert.Equal(2, rows.Items.Count);
+                    if (!HomeView.IsDebugBuild)
+                    {
+                        Assert.DoesNotContain(history.GetVisualDescendants().OfType<Button>(),
+                            button => button.Classes.Contains("history-mode-tab"));
+                    }
+
+                    PressKey(window, Key.D1, RawInputModifiers.Control, PhysicalKey.Digit1);
+                    Assert.Equal("2 saved sessions", recent.Text);
+                }
+                finally
+                {
+                    window.Close();
+                    Dispatcher.UIThread.RunJobs();
+                }
+            }
+
+            using var restarted = new MockUiStateStore(NullUserPreferencesStore.Instance, catalogService: null,
+                historyRepository: new SqliteHistoryRepository(path));
+            Assert.Equal(2, restarted.HistoryRecords.Count);
+            var reopenedWindow = new MainWindow(restarted);
+            try
+            {
+                reopenedWindow.Show();
+                Dispatcher.UIThread.RunJobs();
+                var home = Assert.IsType<HomeView>(reopenedWindow.FindControl<ContentControl>("PageContent")!.Content);
+                Assert.Equal("2 saved sessions", home.FindControl<TextBlock>("HomeRecentHint")!.Text);
+            }
+            finally
+            {
+                reopenedWindow.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public void HistoryRecovery_ShowsAStartupWarningAndLeavesHomeUsable()
+    {
+        var directory = Directory.CreateTempSubdirectory("DeskMateHistoryRecoveryUi-");
+        try
+        {
+            var path = System.IO.Path.Combine(directory.FullName, "history.db");
+            File.WriteAllText(path, new string('x', 1024));
+            using var store = new MockUiStateStore(NullUserPreferencesStore.Instance, catalogService: null,
+                historyRepository: new SqliteHistoryRepository(path));
+            var window = new MainWindow(store);
+            try
+            {
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+                var warning = window.FindControl<Border>("ToastOverlay")!;
+                Assert.True(warning.IsVisible);
+                Assert.Contains("warning", warning.Classes);
+                Assert.Contains("damaged history database", window.FindControl<TextBlock>("ToastTextBlock")!.Text);
+                var home = Assert.IsType<HomeView>(window.FindControl<ContentControl>("PageContent")!.Content);
+                Assert.Equal("No sessions yet", home.FindControl<TextBlock>("HomeRecentHint")!.Text);
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+#if DEBUG
+    [AvaloniaFact]
+    public void HistoryDebugPreviews_KeepSavedHistorySeparate()
+    {
+        using var store = CreatePopulatedHistoryStore();
+        var window = new MainWindow(store);
+        try
+        {
+            window.Show();
+            PressKey(window, Key.D4, RawInputModifiers.Control, PhysicalKey.Digit4);
+            var view = Assert.IsType<HistoryView>(window.FindControl<ContentControl>("PageContent")!.Content);
+            var empty = Assert.Single(view.GetVisualDescendants().OfType<Button>(), button => Equals(button.Content, "Empty"));
+            var populated = Assert.Single(view.GetVisualDescendants().OfType<Button>(), button => Equals(button.Content, "Populated"));
+            empty.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Empty(view.GetVisualDescendants().OfType<ItemsControl>());
+            Assert.Equal(2, store.HistoryRecords.Count);
+            populated.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            var row = view.GetVisualDescendants().OfType<Button>().First(button => button.Classes.Contains("history-row"));
+            row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.NotNull(FindCloseDetailsButton(view));
+            Assert.Null(store.SelectedHistorySessionId);
+            populated.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Null(FindCloseDetailsButton(view));
+            Assert.Equal(2, store.HistoryRecords.Count);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+#endif
 
     [AvaloniaFact]
     public void DetachedViews_UnsubscribeFromSharedStore_AndAreCollectible()
@@ -1448,7 +1588,8 @@ public sealed class HeadlessUiSmokeTests
             new MockUpdateCheckService(TimeSpan.Zero),
             fakeHotkey,
             windowPickerService: new MockWindowPickerService(),
-            credentialVault: new InMemoryCredentialVault());
+            credentialVault: new InMemoryCredentialVault(),
+            historyRepository: new InMemoryHistoryRepository());
         Assert.True(services.SharedState.SaveProviderCredential("example-provider-a", "sample-key", out _));
         services.SharedState.SelectModelFromModelPage("example-a-guided");
 
@@ -1719,7 +1860,8 @@ public sealed class HeadlessUiSmokeTests
             fakeHotkey,
             windowPickerService: mockPicker,
             captureScopeGuard: scopeGuard,
-            credentialVault: new InMemoryCredentialVault());
+            credentialVault: new InMemoryCredentialVault(),
+            historyRepository: new InMemoryHistoryRepository());
         Assert.True(services.SharedState.SaveProviderCredential("example-provider-a", "sample-key", out _));
         services.SharedState.SelectModelFromModelPage("example-a-guided");
 
@@ -1920,7 +2062,8 @@ public sealed class HeadlessUiSmokeTests
             NullGlobalHotkeyService.Instance,
             windowPickerService: pickerService,
             captureScopeGuard: scopeGuard,
-            credentialVault: new InMemoryCredentialVault());
+            credentialVault: new InMemoryCredentialVault(),
+            historyRepository: new InMemoryHistoryRepository());
         Assert.True(services.SharedState.SaveProviderCredential("example-provider-a", "sample-key", out _));
         services.SharedState.SelectModelFromModelPage("example-a-guided");
         services.SharedState.SetDefaultCaptureSourceFromSettings(CaptureSource.Window);
@@ -2093,6 +2236,17 @@ public sealed class HeadlessUiSmokeTests
     {
         window.KeyPress(key, modifiers, physicalKey, null);
         Dispatcher.UIThread.RunJobs();
+    }
+
+    private static MockUiStateStore CreatePopulatedHistoryStore()
+    {
+        var store = new MockUiStateStore();
+        foreach (var record in MockHistory.Records)
+        {
+            Assert.True(store.RecordCompletedSession(record, MockHistory.SnapshotUtc));
+        }
+
+        return store;
     }
 
     private static Button? FindCloseDetailsButton(HistoryView historyView) =>

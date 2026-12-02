@@ -406,36 +406,10 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
     private void EnsureSafePaths()
     {
         EnsureSafeDirectories();
-        var attributes = ReadAttributes(_filePath);
-        if (attributes is { } file && (file & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
-        {
-            throw new IOException("The preferences path must refer to a regular file.");
-        }
+        Storage.LocalStoragePaths.EnsureRegularFileIfPresent(_filePath);
     }
 
-    private void EnsureSafeDirectories()
-    {
-        for (var directory = new DirectoryInfo(_directory); directory is not null; directory = directory.Parent)
-        {
-            if (ReadAttributes(directory.FullName) is { } attributes &&
-                ((attributes & FileAttributes.ReparsePoint) != 0 || (attributes & FileAttributes.Directory) == 0))
-            {
-                throw new IOException("The preferences directory must be a regular directory.");
-            }
-        }
-    }
-
-    private static FileAttributes? ReadAttributes(string path)
-    {
-        try
-        {
-            return File.GetAttributes(path);
-        }
-        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
-        {
-            return null;
-        }
-    }
+    private void EnsureSafeDirectories() => Storage.LocalStoragePaths.EnsureRegularDirectories(_directory);
 
     private PersistedSettingsWireDto ToWireDto(PersistedUserState state)
     {

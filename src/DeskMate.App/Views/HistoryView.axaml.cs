@@ -45,6 +45,7 @@ public static class HistoryViewLogic
     {
         "mock-session-2026-11-28-a" => "Session #0142",
         "mock-session-2026-11-21-b" => "Session #0139",
+        var id when Guid.TryParseExact(id, "N", out _) => $"Session {id[..8]}",
         _ => recordId
     };
 
@@ -233,13 +234,49 @@ public partial class HistoryView : UserControl
     private ItemsControl? _rowsItemsControl;
     private IReadOnlyList<HistoryRecord> _currentRecords = [];
     private readonly Dictionary<string, RowVisualEntry> _realizedRows = new(StringComparer.Ordinal);
+#if DEBUG
+    private bool? _previewPopulated;
+    private string? _previewSelectedId;
+    private readonly Button _emptyPreviewButton;
+    private readonly Button _populatedPreviewButton;
+#endif
+
+    private string? SelectedSessionId =>
+#if DEBUG
+        _previewPopulated.HasValue ? _previewSelectedId :
+#endif
+        _state?.SelectedHistorySessionId;
 
     private bool IsCompactWidth =>
         _isCompactWidth || Classes.Contains("compact-width");
 
+    private string ResolveModelLabel(string modelId) =>
+        _state?.FindInstalledModel(modelId)?.DisplayName ?? HistoryViewLogic.ResolveModelShortLabel(modelId);
+
     public HistoryView()
     {
         InitializeComponent();
+#if DEBUG
+        _emptyPreviewButton = CreatePreviewButton("Empty", populated: false);
+        _populatedPreviewButton = CreatePreviewButton("Populated", populated: true);
+        var preview = new Border
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(20),
+            Padding = new Thickness(4),
+            Child = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 4,
+                Children = { _emptyPreviewButton, _populatedPreviewButton }
+            }
+        };
+        BindBrush(preview, Border.BackgroundProperty, "MutedSurfaceBrush");
+        BindBrush(preview, Border.BorderBrushProperty, "BorderBrush");
+        Grid.SetColumn(preview, 1);
+        HistoryHeader.Children.Add(preview);
+#endif
         AttachedToVisualTree += OnHistoryAttachedToVisualTree;
         DetachedFromVisualTree += OnHistoryDetachedFromVisualTree;
     }
@@ -247,10 +284,7 @@ public partial class HistoryView : UserControl
     private void OnHistoryAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
         SubscribeToStore();
-        if (!_isEmptyMode && _populatedLayoutGrid is not null)
-        {
-            UpdatePopulatedSelection(_state?.SelectedHistorySessionId);
-        }
+        RenderHistory();
     }
 
     private void OnHistoryDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
@@ -266,6 +300,7 @@ public partial class HistoryView : UserControl
         }
 
         _state.SelectedHistorySessionChanged += OnStoreHistorySelectionChanged;
+        _state.HistoryChanged += OnHistoryChanged;
         _subscribed = true;
     }
 
@@ -277,6 +312,7 @@ public partial class HistoryView : UserControl
         }
 
         _state.SelectedHistorySessionChanged -= OnStoreHistorySelectionChanged;
+        _state.HistoryChanged -= OnHistoryChanged;
         _subscribed = false;
     }
 
@@ -313,7 +349,7 @@ public partial class HistoryView : UserControl
         _isCompactWidth = nextCompactWidth;
         if (!_isEmptyMode && _populatedLayoutGrid is not null)
         {
-            UpdatePopulatedSelection(_state?.SelectedHistorySessionId);
+            UpdatePopulatedSelection(SelectedSessionId);
         }
     }
 
@@ -323,25 +359,42 @@ public partial class HistoryView : UserControl
 
         UnsubscribeFromStore();
         _state = state;
-        SubscribeToStore();
-
+        if (this.IsAttachedToVisualTree())
+        {
+            SubscribeToStore();
+        }
         _state.ClearHistorySelection();
-        ShowEmptyState();
+        RenderHistory();
     }
 
-    private void OnEmptyViewClick(object? sender, RoutedEventArgs e)
+    private void OnHistoryChanged()
     {
-        _state?.ClearHistorySelection();
-        ShowEmptyState();
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            RenderHistory();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(RenderHistory);
+        }
     }
 
-    private void OnPopulatedViewClick(object? sender, RoutedEventArgs e)
+#if DEBUG
+    private Button CreatePreviewButton(string label, bool populated)
     {
-        _state?.ClearHistorySelection();
-        ShowPopulatedState();
+        var button = new Button { Content = label, Classes = { "history-mode-tab" } };
+        ToolTip.SetTip(button, "Preview this state. Select again to show saved history.");
+        button.Click += (_, _) =>
+        {
+            _previewPopulated = _previewPopulated == populated ? null : populated;
+            _previewSelectedId = null;
+            RenderHistory();
+        };
+        return button;
     }
+#endif
 
-    private void OnStoreHistorySelectionChanged(string? selectedId)
+    private void OnStoreHistorySelectionChanged(string? _)
     {
         if (_isEmptyMode || _populatedLayoutGrid is null)
         {
@@ -350,11 +403,11 @@ public partial class HistoryView : UserControl
 
         if (Dispatcher.UIThread.CheckAccess())
         {
-            UpdatePopulatedSelection(selectedId);
+            UpdatePopulatedSelection(SelectedSessionId);
         }
         else
         {
-            Dispatcher.UIThread.Post(() => UpdatePopulatedSelection(selectedId));
+            Dispatcher.UIThread.Post(() => UpdatePopulatedSelection(SelectedSessionId));
         }
     }
 
@@ -365,7 +418,7 @@ public partial class HistoryView : UserControl
             return;
         }
 
-        if (e.Key == Key.Escape && _state?.SelectedHistorySessionId is string openId)
+        if (e.Key == Key.Escape && SelectedSessionId is string openId)
         {
             e.Handled = true;
             CloseInspectorAndRestoreRowFocus(openId);
@@ -409,7 +462,7 @@ public partial class HistoryView : UserControl
 
     public bool CloseOpenInspector()
     {
-        if (_isEmptyMode || _state?.SelectedHistorySessionId is not string openId)
+        if (_isEmptyMode || SelectedSessionId is not string openId)
         {
             return false;
         }
@@ -418,38 +471,42 @@ public partial class HistoryView : UserControl
         return true;
     }
 
-    private void ShowEmptyState()
+    private void RenderHistory()
     {
-        _isEmptyMode = true;
-        ClearPopulatedReferences();
-        UpdateModeButtons();
-        HistoryStateContent.Content = BuildEmptyCard();
-    }
-
-    private void ShowPopulatedState()
-    {
-        _isEmptyMode = false;
-        UpdateModeButtons();
-
-        var records = _state?.History ?? HistoryRetention.RetainRecent(MockHistory.Records, MockHistory.SnapshotUtc);
-        if (records.Count == 0)
+        var records = _state?.HistoryRecords ?? [];
+#if DEBUG
+        records = _previewPopulated switch
         {
-            ClearPopulatedReferences();
-            HistoryStateContent.Content = BuildEmptyCard();
+            true => MockHistory.Records,
+            false => [],
+            null => records
+        };
+        _emptyPreviewButton.Classes.Set("selected", _previewPopulated == false);
+        _populatedPreviewButton.Classes.Set("selected", _previewPopulated == true);
+        AutomationProperties.SetName(_emptyPreviewButton, _previewPopulated == false ? "Empty preview, selected" : "Empty preview");
+        AutomationProperties.SetName(_populatedPreviewButton, _previewPopulated == true ? "Populated preview, selected" : "Populated preview");
+#endif
+
+        _isEmptyMode = records.Count == 0;
+        if (_isEmptyMode)
+        {
+            if (_populatedLayoutGrid is not null || HistoryStateContent.Content is null)
+            {
+                ClearPopulatedReferences();
+                HistoryStateContent.Content = BuildEmptyCard();
+            }
+
             return;
         }
 
-        BuildPopulatedLayout(records);
-        UpdatePopulatedSelection(_state?.SelectedHistorySessionId);
-        HistoryStateContent.Content = _populatedLayoutGrid;
-    }
+        if (!ReferenceEquals(records, _currentRecords))
+        {
+            ClearPopulatedReferences();
+            BuildPopulatedLayout(records);
+        }
 
-    private void UpdateModeButtons()
-    {
-        EmptyStateButton.Classes.Set("selected", _isEmptyMode);
-        PopulatedStateButton.Classes.Set("selected", !_isEmptyMode);
-        AutomationProperties.SetName(EmptyStateButton, _isEmptyMode ? "Empty state, selected" : "Empty state");
-        AutomationProperties.SetName(PopulatedStateButton, !_isEmptyMode ? "Populated state, selected" : "Populated state");
+        UpdatePopulatedSelection(SelectedSessionId);
+        HistoryStateContent.Content = _populatedLayoutGrid;
     }
 
     private void ClearPopulatedReferences()
@@ -567,18 +624,6 @@ public partial class HistoryView : UserControl
 
     private void BuildPopulatedLayout(IReadOnlyList<HistoryRecord> records)
     {
-        if (_rowsItemsControl is not null)
-        {
-            _rowsItemsControl.ContainerClearing -= OnRowContainerClearing;
-            _rowsItemsControl.ItemsSource = null;
-        }
-
-        foreach (var existing in _realizedRows.Values)
-        {
-            existing.RowButton.Click -= existing.ClickHandler;
-        }
-
-        _realizedRows.Clear();
         _currentRecords = records;
 
         _populatedLayoutGrid = new Grid
@@ -761,7 +806,7 @@ public partial class HistoryView : UserControl
     {
         var status = HistoryViewLogic.ResolveSessionStatus(record);
         var sessionLabel = HistoryViewLogic.FormatSessionBadge(record.Id);
-        var modelLabel = HistoryViewLogic.ResolveModelShortLabel(record.ModelId);
+        var modelLabel = ResolveModelLabel(record.ModelId);
         var captureLabel = HistoryViewLogic.ResolveCaptureLabel(record.CaptureKind);
         var durationShort = HistoryViewLogic.FormatActiveDuration(record.CumulativeActiveDuration, includeActiveSuffix: false);
         var startedText = HistoryViewLogic.FormatStartTimestampWithZone(record);
@@ -951,7 +996,7 @@ public partial class HistoryView : UserControl
         contentHost.Children.Add(compactGrid);
 
         rowButton.Content = contentHost;
-        EventHandler<RoutedEventArgs> clickHandler = (_, _) => _state?.ToggleHistorySession(record.Id);
+        EventHandler<RoutedEventArgs> clickHandler = (_, _) => ToggleHistorySelection(record.Id);
         rowButton.Click += clickHandler;
 
         return new RowVisualEntry(record, rowButton, fullGrid, compactGrid, clickHandler);
@@ -1039,7 +1084,7 @@ public partial class HistoryView : UserControl
         }
     }
 
-    private static void ApplyRowVisualState(
+    private void ApplyRowVisualState(
         RowVisualEntry entry,
         HistoryRecord? selectedRecord,
         bool useCompactRows)
@@ -1053,7 +1098,7 @@ public partial class HistoryView : UserControl
 
         var badge = HistoryViewLogic.FormatSessionBadge(entry.Record.Id);
         var status = HistoryViewLogic.ResolveSessionStatus(entry.Record);
-        var model = HistoryViewLogic.ResolveModelShortLabel(entry.Record.ModelId);
+        var model = ResolveModelLabel(entry.Record.ModelId);
         var capture = HistoryViewLogic.ResolveCaptureLabel(entry.Record.CaptureKind);
         var duration = HistoryViewLogic.FormatActiveDuration(entry.Record.CumulativeActiveDuration);
         var started = HistoryViewLogic.FormatStartTimestampWithZone(entry.Record);
@@ -1069,7 +1114,7 @@ public partial class HistoryView : UserControl
     {
         var status = HistoryViewLogic.ResolveSessionStatus(record);
         var sessionLabel = HistoryViewLogic.FormatSessionBadge(record.Id);
-        var modelLabel = HistoryViewLogic.ResolveModelShortLabel(record.ModelId);
+        var modelLabel = ResolveModelLabel(record.ModelId);
         var captureLabel = HistoryViewLogic.ResolveCaptureLabel(record.CaptureKind);
         var activeDuration = HistoryViewLogic.FormatActiveDuration(record.CumulativeActiveDuration);
 
@@ -1614,9 +1659,32 @@ public partial class HistoryView : UserControl
             IsHitTestVisible = false
         };
 
+    private void ToggleHistorySelection(string sessionId)
+    {
+#if DEBUG
+        if (_previewPopulated == true)
+        {
+            _previewSelectedId = _previewSelectedId == sessionId ? null : sessionId;
+            UpdatePopulatedSelection(_previewSelectedId);
+            return;
+        }
+#endif
+        _state?.ToggleHistorySession(sessionId);
+    }
+
     private void CloseInspectorAndRestoreRowFocus(string previousSessionId)
     {
-        _state?.ClearHistorySelection();
+#if DEBUG
+        if (_previewPopulated == true)
+        {
+            _previewSelectedId = null;
+            UpdatePopulatedSelection(null);
+        }
+        else
+#endif
+        {
+            _state?.ClearHistorySelection();
+        }
 
         if (_realizedRows.TryGetValue(previousSessionId, out var entry))
         {

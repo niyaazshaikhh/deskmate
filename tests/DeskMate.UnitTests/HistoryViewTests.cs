@@ -1,5 +1,4 @@
 using DeskMate.App.Views;
-using DeskMate.Application;
 using DeskMate.Domain;
 using Xunit;
 
@@ -10,7 +9,7 @@ public sealed class HistoryViewTests
     [Fact]
     public void SessionStatus_DistinguishesInterruptedResumedAndCompletedRecords()
     {
-        var records = new MockUiStateStore().History;
+        var records = MockHistory.Records;
         var interrupted = Assert.Single(records, r => r.Id == "mock-session-2026-11-28-a");
         var completed = Assert.Single(records, r => r.Id == "mock-session-2026-11-21-b");
 

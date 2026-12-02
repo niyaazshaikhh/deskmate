@@ -12,6 +12,7 @@
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent2" />
     <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Condition="'$(Configuration)' == 'Debug'" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
     <ProjectReference Include="..\DeskMate.Application\DeskMate.Application.csproj" />
   </ItemGroup>
 

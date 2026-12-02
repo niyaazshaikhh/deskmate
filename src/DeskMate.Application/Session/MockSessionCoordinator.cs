@@ -47,6 +47,24 @@ public sealed class MockSessionCoordinator
     private MockUiStateStore? _stateStore;
     private bool _recoveryFlow;
     private bool _hasBeenActive;
+    private bool _isDebugPreview;
+    private SessionHistoryDraft? _historyDraft;
+
+    private sealed class SessionHistoryDraft(DateTimeOffset startedAtUtc, string timeZoneId, string modelId, HistoryCaptureKind captureKind)
+    {
+        private readonly List<HistoryLifecycleEvent> _events = [];
+
+        public void Add(HistoryLifecycleKind kind, DateTimeOffset nowUtc)
+        {
+            // Preserve timeline order if the system clock moves backwards during a session.
+            var previous = _events.Count == 0 ? startedAtUtc : _events[^1].OccurredAtUtc;
+            _events.Add(new HistoryLifecycleEvent(nowUtc < previous ? previous : nowUtc, kind));
+        }
+
+        public HistoryRecord Finish(TimeSpan activeDuration) => new(
+            Guid.NewGuid().ToString("N"), startedAtUtc, _events[^1].OccurredAtUtc, timeZoneId,
+            activeDuration, modelId, captureKind, _events.ToArray());
+    }
 
     public MockSessionCoordinator(MockUiStateStore? stateStore = null, ICaptureScopeGuard? captureScopeGuard = null)
     {
@@ -92,6 +110,7 @@ public sealed class MockSessionCoordinator
         SelectedSource = source;
         MicrophoneEnabled = microphoneEnabled;
         _recoveryFlow = false;
+        _isDebugPreview = false;
         TransitionTo(SessionState.Preflight);
 
         // A missing credential must keep a new attempt in Home/Idle and route to API setup.
@@ -216,19 +235,28 @@ public sealed class MockSessionCoordinator
         if (_hasBeenActive)
         {
             _activeTime.Resume(nowUtc);
+            _historyDraft?.Add(HistoryLifecycleKind.SessionResumed, nowUtc);
         }
         else
         {
             _activeTime.Start(nowUtc);
+            if (!_isDebugPreview && _stateStore is not null && SelectedModelId is { } modelId)
+            {
+                var captureKind = SelectedSource == CaptureSource.Window ? HistoryCaptureKind.Window : HistoryCaptureKind.FullScreen;
+                _historyDraft = new SessionHistoryDraft(nowUtc, TimeZoneInfo.Local.Id, modelId, captureKind);
+                _historyDraft.Add(HistoryLifecycleKind.SessionActivated, nowUtc);
+            }
         }
 
+        _historyDraft?.Add(HistoryLifecycleKind.ConnectionSucceeded, nowUtc);
+        _historyDraft?.Add(HistoryLifecycleKind.CaptureStarted, nowUtc);
         _hasBeenActive = true;
         Failure = null;
         Notice = "Mock connection ready; no provider or capture service is connected.";
         TransitionTo(SessionState.Active);
     }
 
-    public void FailConnection()
+    public void FailConnection(DateTimeOffset? nowUtc = null)
     {
         EnsureState(SessionState.Connecting);
         _captureScopeGuard.ReleaseLock();
@@ -240,6 +268,7 @@ public sealed class MockSessionCoordinator
 
         Failure = SessionFailureCode.ConnectionFailed;
         Notice = null;
+        _historyDraft?.Add(HistoryLifecycleKind.ConnectionFailed, nowUtc ?? DateTimeOffset.UtcNow);
         TransitionTo(_recoveryFlow ? SessionState.Interrupted : SessionState.Idle);
     }
 
@@ -312,6 +341,8 @@ public sealed class MockSessionCoordinator
         }
 
         _activeTime.Pause(nowUtc);
+        _historyDraft?.Add(HistoryLifecycleKind.SessionInterrupted, nowUtc);
+        _historyDraft?.Add(HistoryLifecycleKind.CaptureStopped, nowUtc);
         _recoveryFlow = true;
         Failure = failure;
         Notice = "The logical session remains open and the active-time clock is paused.";
@@ -423,6 +454,12 @@ public sealed class MockSessionCoordinator
         }
 
         _activeTime.Pause(nowUtc);
+        if (State == SessionState.Active)
+        {
+            _historyDraft?.Add(HistoryLifecycleKind.CaptureStopped, nowUtc);
+        }
+
+        _historyDraft?.Add(HistoryLifecycleKind.SessionEnded, nowUtc);
         TransitionTo(SessionState.Stopping);
     }
 
@@ -430,6 +467,8 @@ public sealed class MockSessionCoordinator
     {
         EnsureState(SessionState.Stopping);
         _captureScopeGuard.ReleaseLock();
+        var record = _historyDraft?.Finish(_activeTime.ElapsedAt(DateTimeOffset.UtcNow));
+        _historyDraft = null;
         _activeTime.Reset();
         _hasBeenActive = false;
         _recoveryFlow = false;
@@ -438,6 +477,10 @@ public sealed class MockSessionCoordinator
         Failure = null;
         Notice = null;
         TransitionTo(SessionState.Idle);
+        if (record is not null)
+        {
+            _stateStore?.RecordCompletedSession(record, record.EndedAtUtc);
+        }
     }
 
     private void EngageWindowLockIfNeeded(DateTimeOffset nowUtc)
@@ -537,6 +580,7 @@ public sealed class MockSessionCoordinator
     {
         ResetPreview(nowUtc);
         _ = BeginPreflight(modelId, mockCredentialAvailable: true, source, microphoneEnabled, nowUtc);
+        _isDebugPreview = true;
         SetSourceContext(source, microphoneEnabled, windowTarget: null);
         StartConnecting(beforeWindowLock: null);
     }

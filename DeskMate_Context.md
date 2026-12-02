@@ -5,7 +5,7 @@
 >
 > **Related docs:** [Development guide](DEVELOPMENT_GUIDE.md) · [Design](DESIGN.md) · [Copy deck](COPY.md) · [Architecture](ARCHITECTURE.md) · [API contracts](API.md) · [Tasks](TODO.md)
 >
-> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestone 1 complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
+> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1 and 2 complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
 
 
 ## 1) Project Name

@@ -47,23 +47,34 @@ public static class HistoryRetention
         DateTimeOffset nowUtc)
     {
         ArgumentNullException.ThrowIfNull(records);
-        EnsureUtc(nowUtc, nameof(nowUtc));
-
-        var cutoff = nowUtc - RetentionPeriod;
+        var cutoff = GetCutoffUtc(nowUtc);
         return records
             .Where(record =>
             {
-                EnsureUtc(record.StartedAtUtc, nameof(record.StartedAtUtc));
-                EnsureUtc(record.EndedAtUtc, nameof(record.EndedAtUtc));
-                ArgumentNullException.ThrowIfNull(record.Events);
-                foreach (var item in record.Events)
-                {
-                    EnsureUtc(item.OccurredAtUtc, nameof(item.OccurredAtUtc));
-                }
-
+                ValidateTimestamps(record);
                 return record.EndedAtUtc >= cutoff;
             })
             .ToArray();
+    }
+
+    public static DateTimeOffset GetCutoffUtc(DateTimeOffset nowUtc)
+    {
+        EnsureUtc(nowUtc, nameof(nowUtc));
+        return nowUtc.Ticks < RetentionPeriod.Ticks ? DateTimeOffset.MinValue : nowUtc - RetentionPeriod;
+    }
+
+    public static IOrderedEnumerable<HistoryRecord> OrderNewestFirst(IEnumerable<HistoryRecord> records) =>
+        records.OrderByDescending(record => record.StartedAtUtc).ThenBy(record => record.Id, StringComparer.Ordinal);
+
+    public static void ValidateTimestamps(HistoryRecord record)
+    {
+        EnsureUtc(record.StartedAtUtc, nameof(record.StartedAtUtc));
+        EnsureUtc(record.EndedAtUtc, nameof(record.EndedAtUtc));
+        ArgumentNullException.ThrowIfNull(record.Events);
+        foreach (var item in record.Events)
+        {
+            EnsureUtc(item.OccurredAtUtc, nameof(item.OccurredAtUtc));
+        }
     }
 
     private static void EnsureUtc(DateTimeOffset value, string parameterName)

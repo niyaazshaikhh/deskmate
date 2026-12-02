@@ -4,7 +4,7 @@
 >
 > **Related docs:** [Architecture](./ARCHITECTURE.md) · [Design](./DESIGN.md) · [Copy deck](./COPY.md) · [API contracts](./API.md) · [Model guide](./MODEL_IMPLEMENTATION_GUIDE.md) · [Security](./SECURITY.md) · [Draft Terms](./TERMS.md) · [Tasks](./TODO.md)
 >
-> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestone 1 (Windows Credential Manager) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core (`Build 26100+` Windows 11 floor).
+> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Windows Credential Manager and SQLite History complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core (`Build 26100+` Windows 11 floor).
 
 DeskMate is a Windows-first, BYOK desktop AI workspace built with **C# / .NET 10** and **Avalonia 12**. Every change must preserve clean modularity, flat long-running memory usage, strict cross-app state synchronization, plug-and-play API adaptability, zero redundant code, and synced documentation.
 
@@ -36,7 +36,7 @@ Wire new capabilities through a port in `DeskMate.Application` and register the 
 - Local preferences persist atomically to `%LocalAppData%\DeskMate\settings.json` (debounced + flushed on shutdown via [`JsonFileUserPreferencesStore`](./src/DeskMate.Application/UserPreferencesPersistence.cs)).
 - **NEVER** store API keys, tokens, secrets, transcripts, or captured media in `settings.json`, manifests, logs, screenshots, sample data, or `HistoryRecord`. Filter secret-like keys out of `ModelOptions`.
 - Route provider credentials through [`ICredentialVault`](./src/DeskMate.Application/Credentials/ICredentialVault.cs). Windows uses [`WindowsCredentialVault`](./src/DeskMate.App/Credentials/WindowsCredentialVault.cs), and tests and non-Windows hosts use the in-memory fallback.
-- **History privacy.** For the capture source, record only `HistoryCaptureKind` (`Window` or `FullScreen`). Keep window titles and process names out of History. Apply the 90-day retention policy in `HistoryRetention` when wiring live persistence.
+- **History privacy.** Keep `HistoryRecord` and typed lifecycle events as the storage contract. Capture stores only `HistoryCaptureKind` (`Window` or `FullScreen`). Route persistence through [`IHistoryRepository`](./src/DeskMate.Application/History/IHistoryRepository.cs) and enforce the 90-day cutoff in `HistoryRetention`.
 - **Single-window isolation:** While a `Window` session is connecting, active, or interrupted on a transient disconnect, [`ICaptureScopeGuard`](./src/DeskMate.Application/Capture/ICaptureScopeGuard.cs) (`CaptureScopeLock`) locks access strictly to the chosen `(HWND, PID)` and forbids enumerating or capturing other windows, with zero automatic fallback on `CaptureSourceLost`. Phase 4 window capture must use `Windows.Graphics.Capture` (`CreateForWindow`), never `BitBlt` / `CopyFromScreen`.
 - **One-time disclosure.** Show `ProviderDisclosureDialog` until the user confirms the model. Save the acknowledgement immediately in `PersistedUserState.AcknowledgedDisclosureModelIds`. Later starts skip the dialog, including after restart. Replacing or removing a credential clears only that provider’s model acknowledgements.
 
@@ -57,7 +57,7 @@ Wire new capabilities through a port in `DeskMate.Application` and register the 
 
 - **Inspect before editing:** Read only the directly relevant files — avoid broad speculative rewrites.
 - **Reuse existing helpers:** Do not duplicate clamping (`WindowSizing`, `ResponsiveWindowSizing`), button/control styles (`Styles/Controls.axaml`), modal/shortcut gating (`SingleModalGate`, `LayeredEscapePolicy`, `WindowShortcutRouter`), motion (`MotionTokens`, `MotionPolicy`, `WindowMotion`), or Win32 interop. Remove dead/superseded code in the same change.
-- **Phase discipline.** The owner approved the Phase 3 UI lock and opened Phase 4 Milestone 1. The Windows OS Credential Store is active. SQLite History, live `Windows.Graphics.Capture` streaming, live third-party HTTP/WebSocket providers, and remote registry downloads require explicit authorization for their respective milestones.
+- **Phase discipline.** The owner approved the Phase 3 UI lock and authorized Phase 4 Milestones 1 and 2. The Windows OS Credential Store and SQLite History are active. Milestones 3–6, including live `Windows.Graphics.Capture` streaming, live third-party HTTP/WebSocket providers, and remote registry downloads, require explicit authorization.
 
 ## 4. Verification & Documentation Sync
 

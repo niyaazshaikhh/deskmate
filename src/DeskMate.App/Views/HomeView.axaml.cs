@@ -174,6 +174,7 @@ public partial class HomeView : UserControl
         SubscribeSharedSettings();
         _session.BindStateStore(_sharedState);
         ApplySharedSettings(_sharedState.Settings);
+        UpdateRecentActivity();
 #if DEBUG
         RefreshMockModelSelector();
 #endif
@@ -184,6 +185,7 @@ public partial class HomeView : UserControl
         AttachTimerHandlers();
         SubscribeSharedSettings();
         ApplySharedSettings(_sharedState.Settings);
+        UpdateRecentActivity();
         SyncActiveTimerState();
     }
 
@@ -202,6 +204,7 @@ public partial class HomeView : UserControl
 
         _sharedState.SettingsChanged += OnSharedSettingsChanged;
         _sharedState.CatalogChanged += OnSharedCatalogChanged;
+        _sharedState.HistoryChanged += OnHistoryChanged;
         _settingsSubscribed = true;
     }
 
@@ -214,6 +217,7 @@ public partial class HomeView : UserControl
 
         _sharedState.SettingsChanged -= OnSharedSettingsChanged;
         _sharedState.CatalogChanged -= OnSharedCatalogChanged;
+        _sharedState.HistoryChanged -= OnHistoryChanged;
         _settingsSubscribed = false;
     }
 
@@ -332,6 +336,29 @@ public partial class HomeView : UserControl
         {
             Dispatcher.UIThread.Post(() => ApplySharedSettings(settings));
         }
+    }
+
+    private void OnHistoryChanged()
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            UpdateRecentActivity();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(UpdateRecentActivity);
+        }
+    }
+
+    private void UpdateRecentActivity()
+    {
+        var count = _sharedState.HistoryRecords.Count;
+        HomeRecentHint.Text = count switch
+        {
+            0 => "No sessions yet",
+            1 => "1 saved session",
+            _ => $"{count} saved sessions"
+        };
     }
 
     private void ApplyBuildModePresentation(bool isDebugBuild)

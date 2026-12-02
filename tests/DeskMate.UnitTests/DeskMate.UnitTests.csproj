@@ -3,6 +3,7 @@
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <NuGetLockFilePath>packages.$(Configuration).lock.json</NuGetLockFilePath>
   </PropertyGroup>
 
   <ItemGroup>

@@ -54,6 +54,7 @@ public partial class MainWindow : Window
     private bool _isWindowClosed;
     private bool _hotkeyReleased;
     private bool _pendingPreferencesWarning;
+    private string? _pendingHistoryWarning;
 
     internal MockUiStateStore SharedStateStore => _mockState;
     public AppServices Services => _services;
@@ -129,6 +130,8 @@ public partial class MainWindow : Window
 
         _mockState.SettingsChanged += OnSharedSettingsChanged;
         _mockState.PersistenceError += OnPreferencesWriteFailed;
+        _mockState.HistoryPersistenceFailed += OnHistoryPersistenceFailed;
+        _pendingHistoryWarning = _mockState.HistoryPersistenceWarning;
         _services.GlobalHotkeyService.HotkeyPressed += OnGlobalHotkeyPressed;
         _services.GlobalHotkeyService.RegistrationFailed += OnGlobalHotkeyRegistrationFailed;
         _shellActions.RegisterShutdownCleanup(ReleaseGlobalHotkey);
@@ -330,7 +333,7 @@ public partial class MainWindow : Window
         }
         else if (e.Property == IsVisibleProperty)
         {
-            TryShowPreferencesWarning();
+            TryShowPersistenceWarnings();
         }
     }
 
@@ -343,7 +346,7 @@ public partial class MainWindow : Window
             activeCapture.SetShellForegroundActive(foregroundActive);
         }
 
-        TryShowPreferencesWarning();
+        TryShowPersistenceWarnings();
     }
 
     private void OnMainWindowPositionChanged(object? sender, PixelPointEventArgs e) =>
@@ -955,6 +958,7 @@ public partial class MainWindow : Window
         ReleaseGlobalHotkey();
         _mockState.SettingsChanged -= OnSharedSettingsChanged;
         _mockState.PersistenceError -= OnPreferencesWriteFailed;
+        _mockState.HistoryPersistenceFailed -= OnHistoryPersistenceFailed;
         _homeView.SessionStateChanged -= OnHomeSessionStateChanged;
         _services.LockedWindowLost -= OnLockedWindowLost;
         _services.CaptureScopeGuard.ReleaseLock();
@@ -1190,7 +1194,7 @@ public partial class MainWindow : Window
             }
 
             _modalGate.Exit();
-            TryShowPreferencesWarning();
+            TryShowPersistenceWarnings();
             if (useMainWindowChrome)
             {
                 RestoreFocusAfterModal(fallbackFocus);
@@ -1230,19 +1234,40 @@ public partial class MainWindow : Window
             if (!_isWindowClosed && !_forceApplicationShutdown)
             {
                 _pendingPreferencesWarning = true;
-                TryShowPreferencesWarning();
+                TryShowPersistenceWarnings();
             }
         });
 
-    private void TryShowPreferencesWarning()
+    private void TryShowPersistenceWarnings()
     {
-        if (_pendingPreferencesWarning && _isShellInitialized && !_isWindowClosed &&
-            IsVisible && WindowState != WindowState.Minimized && !IsModalOpen)
+        if (!_isShellInitialized || _isWindowClosed || !IsVisible || WindowState == WindowState.Minimized || IsModalOpen)
+        {
+            return;
+        }
+
+        var message = _pendingHistoryWarning;
+        if (_pendingPreferencesWarning)
+        {
+            message = message is null ? PreferencesWarningMessage : $"{PreferencesWarningMessage}\n{message}";
+        }
+
+        if (message is not null)
         {
             _pendingPreferencesWarning = false;
-            ShowToast(PreferencesWarningMessage, isWarning: true);
+            _pendingHistoryWarning = null;
+            ShowToast(message, isWarning: true);
         }
     }
+
+    private void OnHistoryPersistenceFailed(string message) =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_isWindowClosed && !_forceApplicationShutdown)
+            {
+                _pendingHistoryWarning = message;
+                TryShowPersistenceWarnings();
+            }
+        });
 
     public void ShowToast(string message, bool isWarning = false)
     {

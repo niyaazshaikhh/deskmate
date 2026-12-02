@@ -110,7 +110,7 @@ public sealed class MockUiStateStoreTests
     [Fact]
     public void DeterministicHistoryContainsOnlyOperationalMetadataAndUtcTimestamps()
     {
-        var records = new MockUiStateStore().History;
+        var records = MockHistory.Records;
 
         Assert.Equal(2, records.Count);
         foreach (var record in records)
@@ -251,9 +251,9 @@ public sealed class MockUiStateStoreTests
     [Fact]
     public void HistorySelection_StartsUnselectedWithNullDetailSession()
     {
-        var store = new MockUiStateStore();
+        using var store = new MockUiStateStore();
 
-        Assert.Equal(2, store.History.Count);
+        Assert.Empty(store.HistoryRecords);
         Assert.Null(store.SelectedHistorySessionId);
         Assert.Null(store.SelectedHistorySession);
     }
@@ -261,7 +261,11 @@ public sealed class MockUiStateStoreTests
     [Fact]
     public void HistorySelection_SelectToggleClearAndUnknownIdsBehavePredictably()
     {
-        var store = new MockUiStateStore();
+        using var store = new MockUiStateStore();
+        foreach (var record in MockHistory.Records)
+        {
+            Assert.True(store.RecordCompletedSession(record, MockHistory.SnapshotUtc));
+        }
         var notifications = new List<string?>();
         store.SelectedHistorySessionChanged += notifications.Add;
 

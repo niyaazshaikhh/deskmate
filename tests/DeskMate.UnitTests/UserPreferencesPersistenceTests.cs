@@ -433,7 +433,7 @@ public sealed class UserPreferencesPersistenceTests
         }
     }
 
-    private static void CreateWindowsJunction(string link, string target)
+    internal static void CreateWindowsJunction(string link, string target)
     {
         // NTFS junctions exercise the directory reparse-point check without requiring symlink privileges.
         var command = new System.Diagnostics.ProcessStartInfo(

@@ -189,7 +189,8 @@
     <Grid RowDefinitions="Auto,*"
           RowSpacing="16"
           VerticalAlignment="Stretch">
-        <Grid Grid.Row="0"
+        <Grid x:Name="HistoryHeader"
+              Grid.Row="0"
               ColumnDefinitions="*,Auto"
               ColumnSpacing="16">
             <StackPanel Grid.Column="0"
@@ -198,30 +199,11 @@
                            FontSize="{StaticResource FontSizePageTitleCompact}"
                            FontWeight="Bold"
                            Classes="history-primary-text" />
-                <TextBlock Text="Review sessions from the last 90 days."
+                <TextBlock Text="Review session previews from the last 90 days."
                            FontSize="14"
                            Classes="history-secondary-text" />
             </StackPanel>
 
-            <Border Grid.Column="1"
-                    VerticalAlignment="Center"
-                    Background="{DynamicResource MutedSurfaceBrush}"
-                    BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1"
-                    CornerRadius="20"
-                    Padding="4">
-                <StackPanel Orientation="Horizontal"
-                            Spacing="4">
-                    <Button x:Name="EmptyStateButton"
-                            Classes="history-mode-tab selected"
-                            Content="Empty"
-                            Click="OnEmptyViewClick" />
-                    <Button x:Name="PopulatedStateButton"
-                            Classes="history-mode-tab"
-                            Content="Populated"
-                            Click="OnPopulatedViewClick" />
-                </StackPanel>
-            </Border>
         </Grid>
 
         <ContentControl x:Name="HistoryStateContent"
