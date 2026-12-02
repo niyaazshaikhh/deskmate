@@ -216,15 +216,24 @@ public sealed class WindowsScreenCaptureService(
         }
     }
 
+    public const uint WdaExcludeFromCapture = 0x00000011;
+
     public static bool HasUsableSize(int width, int height) => width > 0 && height > 0;
 
-    internal static void TryExcludeOverlay(nint hwnd)
+    public static bool TryExcludeOverlay(nint hwnd)
     {
-        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+        if (hwnd == nint.Zero || !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
         {
-            const uint excludeFromCapture = 0x00000011;
-            _ = SetWindowDisplayAffinity(hwnd, excludeFromCapture);
+            return false;
         }
+
+        if (!SetWindowDisplayAffinity(hwnd, WdaExcludeFromCapture))
+        {
+            return false;
+        }
+
+        return GetWindowDisplayAffinity(hwnd, out var actualAffinity) &&
+               actualAffinity == WdaExcludeFromCapture;
     }
 
     private sealed class CaptureRun(
@@ -497,6 +506,10 @@ public sealed class WindowsScreenCaptureService(
     [DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetWindowDisplayAffinity(nint hwnd, uint affinity);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowDisplayAffinity(nint hwnd, out uint affinity);
 
     [DllImport("d3d11.dll", ExactSpelling = true)]
     private static extern int CreateDirect3D11DeviceFromDXGIDevice(nint device, out nint result);

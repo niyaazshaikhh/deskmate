@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -10,6 +12,7 @@ using Avalonia.Platform;
 using Avalonia.Threading;
 using DeskMate.App.Motion;
 using DeskMate.Application;
+using DeskMate.Application.Capture;
 using DeskMate.Domain;
 
 namespace DeskMate.App.Views.Overlay;
@@ -67,12 +70,19 @@ public partial class SessionOverlayWindow : Window
     private readonly MockUiStateStore? _stateStore;
     private readonly IClassicDesktopStyleApplicationLifetime? _desktopLifetime;
     private readonly DesktopShellActionHandler? _shellActions;
+    private readonly bool _requireCaptureExclusion;
+    private readonly Func<nint, bool>? _excludeOverlayOverride;
+    private readonly bool? _x64VerifiedOverride;
+    private readonly Architecture? _architectureOverride;
     private OverlayAppearanceState _currentAppearance;
+    private bool _exclusionRevealReady;
     private bool _dragging;
     private bool _isClosing;
     private bool _isClosed;
 
     public bool IsTemporaryPreview { get; }
+    public bool IsCaptureExclusionVerified { get; private set; }
+    public bool IsClosed => _isClosed;
 
     public bool IsContextMenuOpen => OverlayContextMenu.IsOpen;
 
@@ -96,7 +106,28 @@ public partial class SessionOverlayWindow : Window
         Window? owner,
         bool isTemporaryPreview = false,
         MockUiStateStore? stateStore = null,
-        DesktopShellActionHandler? shellActions = null)
+        DesktopShellActionHandler? shellActions = null,
+        bool requireCaptureExclusion = false)
+        : this(
+            owner,
+            isTemporaryPreview,
+            stateStore,
+            shellActions,
+            requireCaptureExclusion,
+            excludeOverlayOverride: null,
+            x64VerifiedOverride: null)
+    {
+    }
+
+    internal SessionOverlayWindow(
+        Window? owner,
+        bool isTemporaryPreview,
+        MockUiStateStore? stateStore,
+        DesktopShellActionHandler? shellActions,
+        bool requireCaptureExclusion,
+        Func<nint, bool>? excludeOverlayOverride,
+        bool? x64VerifiedOverride,
+        Architecture? architectureOverride = null)
     {
         _referenceWindow = owner;
         _stateStore = stateStore ?? (owner as MainWindow)?.SharedStateStore;
@@ -105,6 +136,10 @@ public partial class SessionOverlayWindow : Window
             ?? (owner as MainWindow)?.ShellActions
             ?? (Avalonia.Application.Current as App)?.ShellActions
             ?? (_desktopLifetime?.MainWindow as MainWindow)?.ShellActions;
+        _requireCaptureExclusion = requireCaptureExclusion && !isTemporaryPreview;
+        _excludeOverlayOverride = excludeOverlayOverride;
+        _x64VerifiedOverride = x64VerifiedOverride;
+        _architectureOverride = architectureOverride;
         IsTemporaryPreview = isTemporaryPreview;
         InitializeComponent();
         OverlayTile.IsHitTestVisible = true;
@@ -149,21 +184,16 @@ public partial class SessionOverlayWindow : Window
         }
 
         var savedPosition = ResolveSavedPosition(_stateStore);
-        var screen = savedPosition is { } saved
-            ? Screens.ScreenFromPoint(saved)
-              ?? (_referenceWindow is null
-                  ? Screens.Primary
-                  : _referenceWindow.Screens.ScreenFromWindow(_referenceWindow) ?? _referenceWindow.Screens.Primary)
-            : _referenceWindow is null
-                ? Screens.Primary
-                : _referenceWindow.Screens.ScreenFromWindow(_referenceWindow) ?? _referenceWindow.Screens.Primary;
-        if (screen is null)
+        var initialScreen = savedPosition is { } saved
+            ? Screens.ScreenFromPoint(saved) ?? ResolveScreenForReferenceOrPrimary()
+            : ResolveScreenForReferenceOrPrimary();
+        if (initialScreen is null)
         {
             Position = savedPosition ?? PixelPoint.Origin;
             return;
         }
 
-        var display = CreateDisplayBounds(screen);
+        var display = CreateDisplayBounds(initialScreen);
         if (CanFitOverlay(display, initialAppearance.SizePercent))
         {
             var resolvedPosition = ResolveInitialPosition(savedPosition, display, initialAppearance.SizePercent);
@@ -175,7 +205,7 @@ public partial class SessionOverlayWindow : Window
         }
         else
         {
-            Position = savedPosition ?? new PixelPoint(display.WorkAreaX, display.WorkAreaY);
+            Position = new PixelPoint(display.WorkAreaX, display.WorkAreaY);
         }
     }
 
@@ -496,7 +526,9 @@ public partial class SessionOverlayWindow : Window
         var sizeChanged = _currentAppearance.SizePercent != clampedState.SizePercent;
         _currentAppearance = clampedState;
 
-        Opacity = clampedState.OpacityPercent / 100d;
+        Opacity = OverlayCaptureExclusionPolicy.ResolvePreOpenOpacity(
+            _requireCaptureExclusion && !_exclusionRevealReady,
+            clampedState.OpacityPercent / 100d);
 
         var metrics = CalculateScaledDimensions(clampedState.SizePercent);
         MinWidth = 0;
@@ -540,28 +572,44 @@ public partial class SessionOverlayWindow : Window
 
         if (reclampToScreen && sizeChanged)
         {
-            var screen = ResolveScreenForWindow();
-            if (screen is not null)
+            ApplyClampedCurrentPosition(persistIfChanged: true);
+        }
+    }
+
+    private void ApplyClampedCurrentPosition(bool persistIfChanged)
+    {
+        var screen = ResolveScreenForWindow();
+        if (screen is null)
+        {
+            return;
+        }
+
+        var display = CreateDisplayBounds(screen);
+        if (!CanFitOverlay(display, _currentAppearance.SizePercent))
+        {
+            return;
+        }
+
+        var clampedPosition = ClampToDisplay(Position, display, _currentAppearance.SizePercent);
+        if (Position != clampedPosition)
+        {
+            Position = clampedPosition;
+            if (persistIfChanged)
             {
-                var display = CreateDisplayBounds(screen);
-                if (CanFitOverlay(display, metrics.SizePercent))
-                {
-                    var clampedPosition = ClampToDisplay(Position, display, metrics.SizePercent);
-                    if (Position != clampedPosition)
-                    {
-                        Position = clampedPosition;
-                        _stateStore?.SetSessionOverlayPosition(clampedPosition.X, clampedPosition.Y);
-                    }
-                }
+                _stateStore?.SetSessionOverlayPosition(clampedPosition.X, clampedPosition.Y);
             }
         }
     }
 
+    private Screen? ResolveScreenForReferenceOrPrimary() =>
+        _referenceWindow is null
+            ? Screens.Primary
+            : _referenceWindow.Screens.ScreenFromWindow(_referenceWindow) ?? _referenceWindow.Screens.Primary;
+
     private Screen? ResolveScreenForWindow() =>
         Screens.ScreenFromWindow(this)
         ?? Screens.ScreenFromPoint(Position)
-        ?? (_referenceWindow is null ? null : Screens.ScreenFromWindow(_referenceWindow))
-        ?? Screens.Primary;
+        ?? ResolveScreenForReferenceOrPrimary();
 
     private PixelPoint? ResolveSavedPosition(MockUiStateStore? stateStore)
     {
@@ -594,15 +642,62 @@ public partial class SessionOverlayWindow : Window
 
     private void OnOverlayOpened(object? sender, EventArgs e)
     {
+        IsCaptureExclusionVerified = false;
+        _exclusionRevealReady = false;
+        var hwnd = TryGetPlatformHandle()?.Handle ?? nint.Zero;
+        if (OperatingSystem.IsWindows() && hwnd != nint.Zero)
+        {
+            Capture.WindowsWindowPickerService.HideFromAltTabAndTaskView(hwnd);
+        }
+
+        if (_excludeOverlayOverride is not null)
+        {
+            IsCaptureExclusionVerified = _excludeOverlayOverride(hwnd);
+        }
+        else if (OperatingSystem.IsWindows() && hwnd != nint.Zero)
+        {
+            IsCaptureExclusionVerified = Capture.WindowsScreenCaptureService.TryExcludeOverlay(hwnd);
+        }
+
+        var architecture = _architectureOverride ?? RuntimeInformation.ProcessArchitecture;
+        var configuredOpacity = _currentAppearance.OpacityPercent / 100d;
+        var transition = _x64VerifiedOverride is { } x64Override
+            ? OverlayCaptureExclusionPolicy.EvaluateOpenedVerificationCore(
+                architecture,
+                _requireCaptureExclusion,
+                IsCaptureExclusionVerified,
+                IsTemporaryPreview,
+                configuredOpacity,
+                x64Override,
+                OverlayCaptureExclusionPolicy.IsDebugArm64OverrideEnabled())
+            : OverlayCaptureExclusionPolicy.EvaluateOpenedVerification(
+                architecture,
+                _requireCaptureExclusion,
+                IsCaptureExclusionVerified,
+                IsTemporaryPreview,
+                configuredOpacity);
+
+#if DEBUG
+        Debug.WriteLine(
+            $"DeskMate SessionOverlayWindow.OnOpened: arch={architecture}, isLiveCapture={_requireCaptureExclusion}, hwndPresent={hwnd != nint.Zero}, isExclusionVerified={IsCaptureExclusionVerified}, policyAllowed={transition.IsPolicyAllowed}, position={Position}, isVisible={IsVisible}");
+#endif
+
+        if (transition.ShouldCloseFailClosed)
+        {
+            Opacity = 0d;
+            Hide();
+            Close();
+            return;
+        }
+
+        ApplyClampedCurrentPosition(persistIfChanged: true);
+        _exclusionRevealReady = true;
+        Topmost = transition.Topmost;
+        Opacity = transition.EffectiveOpacity;
+
         if (!OpenOverlays.Contains(this))
         {
             OpenOverlays.Add(this);
-        }
-
-        if (OperatingSystem.IsWindows() && TryGetPlatformHandle()?.Handle is { } hwnd && hwnd != nint.Zero)
-        {
-            Capture.WindowsWindowPickerService.HideFromAltTabAndTaskView(hwnd);
-            Capture.WindowsScreenCaptureService.TryExcludeOverlay(hwnd);
         }
 
         MotionPolicy.ApplyTo(this);

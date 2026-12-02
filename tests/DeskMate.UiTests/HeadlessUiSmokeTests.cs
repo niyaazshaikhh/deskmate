@@ -806,6 +806,67 @@ public sealed class HeadlessUiSmokeTests
     }
 
     [AvaloniaFact]
+    public void SessionOverlayWindow_ZeroFlashLifecycle_RevealsOnVerifiedX64_AndFailsClosedWhenExclusionFails()
+    {
+        var store = new MockUiStateStore();
+        store.SetSessionOverlayPosition(-9999, 99999);
+        store.SetSessionIconOpacity(80);
+
+        var verifiedOverlay = new SessionOverlayWindow(
+            owner: null,
+            isTemporaryPreview: false,
+            stateStore: store,
+            shellActions: null,
+            requireCaptureExclusion: true,
+            excludeOverlayOverride: _ => true,
+            x64VerifiedOverride: true,
+            architectureOverride: System.Runtime.InteropServices.Architecture.X64);
+
+        // Before Show()/Opened, Opacity stays 0 and IsCaptureExclusionVerified is false.
+        Assert.Equal(0d, verifiedOverlay.Opacity);
+        Assert.False(verifiedOverlay.IsCaptureExclusionVerified);
+        Assert.False(verifiedOverlay.IsClosed);
+
+        var failedOverlay = new SessionOverlayWindow(
+            owner: null,
+            isTemporaryPreview: false,
+            stateStore: store,
+            shellActions: null,
+            requireCaptureExclusion: true,
+            excludeOverlayOverride: _ => false,
+            x64VerifiedOverride: true,
+            architectureOverride: System.Runtime.InteropServices.Architecture.X64);
+
+        try
+        {
+            verifiedOverlay.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(verifiedOverlay.IsCaptureExclusionVerified);
+            Assert.True(verifiedOverlay.IsVisible);
+            Assert.False(verifiedOverlay.IsClosed);
+            Assert.True(verifiedOverlay.Topmost);
+            Assert.Equal(0.8d, verifiedOverlay.Opacity, precision: 3);
+            Assert.True(verifiedOverlay.Position.X >= 0 && verifiedOverlay.Position.Y >= 0);
+
+            failedOverlay.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(failedOverlay.IsCaptureExclusionVerified);
+            Assert.Equal(0d, failedOverlay.Opacity);
+            Assert.False(failedOverlay.IsVisible);
+            Assert.True(failedOverlay.IsClosed);
+        }
+        finally
+        {
+            verifiedOverlay.Close();
+            failedOverlay.Close();
+            SessionOverlayWindow.CloseAllOpenOverlays();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
     public void HomeView_SourceSelectionButtonsShareCanonicalGeometry_AndSubdueHeroStartDuringDisclosure()
     {
         var store = new MockUiStateStore();

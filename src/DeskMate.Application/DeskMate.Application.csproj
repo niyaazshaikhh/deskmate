@@ -1,4 +1,10 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DeskMate.App" />
+    <InternalsVisibleTo Include="DeskMate.UnitTests" />
+    <InternalsVisibleTo Include="DeskMate.UiTests" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\DeskMate.Domain\DeskMate.Domain.csproj" />

@@ -10,6 +10,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="DeskMate.UnitTests" />
+    <InternalsVisibleTo Include="DeskMate.UiTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\DeskMate.Providers.GeminiLive\DeskMate.Providers.GeminiLive.csproj"
                       ReferenceOutputAssembly="false"
                       Condition="'$(Configuration)' == 'Debug'" />

@@ -932,8 +932,13 @@ public partial class MainWindow : Window
 
     internal bool SuppressFloatingOverlay =>
         _services.UsesLiveCapture && !_services.SessionCoordinator.IsDebugPreview &&
-        (_homeView.CurrentSessionState is DeskMate.Domain.Session.SessionState.Connecting or DeskMate.Domain.Session.SessionState.Active ||
-            _services.ScreenCaptureService.IsCapturing);
+        (_homeView.CurrentSessionState == DeskMate.Domain.Session.SessionState.Connecting ||
+         ((_homeView.CurrentSessionState == DeskMate.Domain.Session.SessionState.Active ||
+           _services.ScreenCaptureService.IsCapturing) &&
+          !DeskMate.Application.Capture.OverlayCaptureExclusionPolicy.ShouldAllowLiveCapturePlatform(
+              System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture,
+              isDebugPreview: false,
+              allowUnverifiedArm64DebugOverride: DeskMate.Application.Capture.OverlayCaptureExclusionPolicy.IsDebugArm64OverrideEnabled())));
 
     protected override void OnClosed(EventArgs e)
     {

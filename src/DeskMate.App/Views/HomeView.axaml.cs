@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
@@ -334,8 +336,12 @@ public partial class HomeView : UserControl
         _activeTimer.Stop();
         _stopTimer.Stop();
         StopCapture();
-        _sessionOverlay?.Close();
-        _sessionOverlay = null;
+        if (_sessionOverlay is { } closingOverlay)
+        {
+            closingOverlay.Closed -= OnTrackedSessionOverlayClosed;
+            _sessionOverlay = null;
+            closingOverlay.Close();
+        }
     }
 
     /// <summary>Releases shared-store subscriptions and timer event hooks when the owning shell window closes.</summary>
@@ -1764,14 +1770,11 @@ public partial class HomeView : UserControl
 
     private void SynchronizeOverlay(bool active)
     {
-        if (_usesLiveCapture && !_session.IsDebugPreview && (active || _screenCapture?.IsCapturing == true))
-        {
-            _sessionOverlay?.Close();
-            _sessionOverlay = null;
-            OverlayUnavailableNotice.IsVisible = false;
-            UpdateFlowPanelsHostVisibility();
-            return;
-        }
+        var isLiveCapture = _usesLiveCapture && !_session.IsDebugPreview;
+        var platformAllowed = OverlayCaptureExclusionPolicy.ShouldAllowLiveCapturePlatform(
+            RuntimeInformation.ProcessArchitecture,
+            isDebugPreview: !isLiveCapture,
+            allowUnverifiedArm64DebugOverride: OverlayCaptureExclusionPolicy.IsDebugArm64OverrideEnabled());
 
         var wasUnavailableVisible = OverlayUnavailableNotice.IsVisible;
         var unavailable = active && IsDebugBuild && MockOverlayUnavailableToggle.IsChecked == true;
@@ -1782,34 +1785,83 @@ public partial class HomeView : UserControl
         }
 
         UpdateFlowPanelsHostVisibility();
-        if (!active || unavailable)
+        if (!active || unavailable || (isLiveCapture && !platformAllowed))
         {
             var closingOverlay = _sessionOverlay;
             _sessionOverlay = null;
             if (closingOverlay is not null)
             {
-                _ = closingOverlay.CloseWithMotionAsync();
+                closingOverlay.Closed -= OnTrackedSessionOverlayClosed;
+                if (isLiveCapture && !platformAllowed)
+                {
+                    closingOverlay.Close();
+                }
+                else
+                {
+                    _ = closingOverlay.CloseWithMotionAsync();
+                }
             }
 
+            LogOverlaySync(isLiveCapture, platformAllowed, _sessionOverlay);
             return;
         }
 
-        if (_sessionOverlay is { IsVisible: true })
+        if (_sessionOverlay is { IsClosed: false, IsVisible: true } visibleOverlay)
         {
+            LogOverlaySync(isLiveCapture, platformAllowed, visibleOverlay);
             return;
         }
 
+        if (_sessionOverlay is { } staleOverlay)
+        {
+            staleOverlay.Closed -= OnTrackedSessionOverlayClosed;
+            if (!staleOverlay.IsClosed)
+            {
+                staleOverlay.Close();
+            }
+
+            _sessionOverlay = null;
+        }
+
+        SessionOverlayWindow? createdOverlay = null;
         var owner = _ownerWindow ?? TopLevel.GetTopLevel(this) as Window;
         if (owner is not null)
         {
             var shellActions = (_ownerWindow ?? owner as MainWindow)?.ShellActions;
-            _sessionOverlay = new SessionOverlayWindow(
+            createdOverlay = new SessionOverlayWindow(
                 owner,
                 isTemporaryPreview: false,
                 stateStore: _sharedState,
-                shellActions: shellActions);
-            _sessionOverlay.Show();
+                shellActions: shellActions,
+                requireCaptureExclusion: isLiveCapture);
+            createdOverlay.Closed += OnTrackedSessionOverlayClosed;
+            _sessionOverlay = createdOverlay;
+            createdOverlay.Show();
         }
+
+        LogOverlaySync(isLiveCapture, platformAllowed, _sessionOverlay ?? createdOverlay);
+    }
+
+    private void OnTrackedSessionOverlayClosed(object? sender, EventArgs e)
+    {
+        if (sender is SessionOverlayWindow closedOverlay)
+        {
+            closedOverlay.Closed -= OnTrackedSessionOverlayClosed;
+            if (ReferenceEquals(_sessionOverlay, closedOverlay))
+            {
+                _sessionOverlay = null;
+            }
+        }
+    }
+
+    [Conditional("DEBUG")]
+    private static void LogOverlaySync(bool isLiveCapture, bool policyAllowed, SessionOverlayWindow? overlay)
+    {
+#if DEBUG
+        var hwndPresent = overlay?.TryGetPlatformHandle()?.Handle is { } hwnd && hwnd != nint.Zero;
+        Debug.WriteLine(
+            $"DeskMate HomeView.SynchronizeOverlay: arch={RuntimeInformation.ProcessArchitecture}, isLiveCapture={isLiveCapture}, hwndPresent={hwndPresent}, isExclusionVerified={overlay?.IsCaptureExclusionVerified ?? false}, policyAllowed={policyAllowed}, position={overlay?.Position}, isVisible={overlay?.IsVisible ?? false}");
+#endif
     }
 
     private static void SetSelected(Button button, bool selected) => SetClass(button, "selected", selected);
