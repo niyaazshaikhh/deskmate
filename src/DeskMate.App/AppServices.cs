@@ -1,8 +1,10 @@
 using Avalonia.Threading;
+using DeskMate.App.Audio;
 using DeskMate.App.Capture;
 using DeskMate.App.Credentials;
 using DeskMate.App.Storage;
 using DeskMate.Application;
+using DeskMate.Application.Audio;
 using DeskMate.Application.Capture;
 using DeskMate.Application.Catalog;
 using DeskMate.Application.Credentials;
@@ -28,6 +30,7 @@ public sealed class AppServices : IDisposable
     private readonly DispatcherTimer? _historyRetentionTimer;
     private bool _disposed;
     private bool _captureDisposed;
+    private bool _audioDisposed;
 
     public IUserPreferencesStore PreferencesStore { get; }
     public IModelCatalogService ModelCatalogService { get; }
@@ -35,6 +38,8 @@ public sealed class AppServices : IDisposable
     public IGlobalHotkeyService GlobalHotkeyService { get; }
     public IWindowPickerService WindowPickerService { get; }
     public IScreenCaptureService ScreenCaptureService { get; }
+    public IAudioPlaybackService AudioPlaybackService { get; }
+    public IAudioCaptureService AudioCaptureService { get; }
     public bool UsesLiveCapture => ScreenCaptureService is WindowsScreenCaptureService;
     public ICaptureScopeGuard CaptureScopeGuard { get; }
     public IModelProtocolAdapterRegistry ProtocolAdapterRegistry { get; }
@@ -55,7 +60,9 @@ public sealed class AppServices : IDisposable
         ICaptureScopeGuard? captureScopeGuard = null,
         ICredentialVault? credentialVault = null,
         IHistoryRepository? historyRepository = null,
-        IScreenCaptureService? screenCaptureService = null)
+        IScreenCaptureService? screenCaptureService = null,
+        IAudioPlaybackService? audioPlaybackService = null,
+        IAudioCaptureService? audioCaptureService = null)
     {
         ProtocolAdapterRegistry = protocolAdapterRegistry ?? CreateDefaultProtocolAdapterRegistry();
         ModelCatalogService = modelCatalogService ?? CreateDefaultCatalog(ProtocolAdapterRegistry);
@@ -71,6 +78,13 @@ public sealed class AppServices : IDisposable
         ScreenCaptureService = screenCaptureService ?? (OperatingSystem.IsWindows()
             ? new WindowsScreenCaptureService(CaptureScopeGuard, WindowPickerService.ValidateWindowIntegrity)
             : new MockScreenCaptureService(CaptureScopeGuard));
+        var useNativeAudio = UsesLiveCapture && OperatingSystem.IsWindows();
+        AudioPlaybackService = audioPlaybackService ?? (useNativeAudio
+            ? new WindowsAudioPlaybackService()
+            : new MockAudioPlaybackService(isSupported: false));
+        AudioCaptureService = audioCaptureService ?? (useNativeAudio
+            ? new WindowsAudioCaptureService()
+            : new MockAudioCaptureService(isSupported: false));
         if (sharedState is null)
         {
             historyRepository ??= new SqliteHistoryRepository(
@@ -116,7 +130,9 @@ public sealed class AppServices : IDisposable
             captureScopeGuard: captureScopeGuard,
             credentialVault: new InMemoryCredentialVault(),
             historyRepository: sharedState is null ? new InMemoryHistoryRepository() : null,
-            screenCaptureService: new MockScreenCaptureService(captureScopeGuard));
+            screenCaptureService: new MockScreenCaptureService(captureScopeGuard),
+            audioPlaybackService: new MockAudioPlaybackService(),
+            audioCaptureService: new MockAudioCaptureService());
     }
 
     public void Dispose()
@@ -134,12 +150,31 @@ public sealed class AppServices : IDisposable
         }
 
         _windowWatchdog.Dispose();
+        DisposeAudio();
         DisposeScreenCapture();
         CaptureScopeGuard.ReleaseLock();
         GlobalHotkeyService.Dispose();
         SharedState.Dispose();
         PreferencesStore.Flush();
         _preferencesDisposable?.Dispose();
+    }
+
+    internal void DisposeAudio()
+    {
+        if (_audioDisposed)
+        {
+            return;
+        }
+
+        _audioDisposed = true;
+        try
+        {
+            AudioCaptureService.Dispose();
+        }
+        finally
+        {
+            AudioPlaybackService.Dispose();
+        }
     }
 
     internal void DisposeScreenCapture()

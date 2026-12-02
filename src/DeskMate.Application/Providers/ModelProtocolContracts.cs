@@ -25,7 +25,7 @@ public interface IModelSessionClient : IAsyncDisposable
 
     Task SendAudioChunkAsync(
         ReadOnlyMemory<byte> pcmBytes,
-        int sampleRateHz,
+        string mimeType,
         CancellationToken cancellationToken = default);
 
     IAsyncEnumerable<ModelSessionEvent> ReceiveEventsAsync(CancellationToken cancellationToken = default);

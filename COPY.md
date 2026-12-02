@@ -6,7 +6,7 @@
 > **Related docs:** [Contributing](./CONTRIBUTING.md) · [Security](./SECURITY.md) · [Design](./DESIGN.md) · [UI context](./RESOURCES/UI/deskmate_ui_context.md) · [Draft Terms](./TERMS.md) · [API contracts](./API.md) · [Architecture](./ARCHITECTURE.md) · [Tasks](./TODO.md)
 
 
-> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1–4 complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
+> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1–5 complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
 
 **Status:** Skeleton; copy is not yet approved. Use [`DeskMate_Context.md`](DeskMate_Context.md) for product rules and [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md) for the phase gate. Screen assets link to their copy sections through the [`DESIGN.md` crosswalk](DESIGN.md#screen-to-copy-crosswalk). Do not treat placeholder labels as final copy.
 
@@ -201,8 +201,9 @@ All update and registry feedback stays strictly in-window as card status or in `
 ## Debug live provider copy
 
 - Model and credential setup identify Google Gemini as `local testing`. Use your own eligible provider account key in Settings.
-- The first-use disclosure names the recipient and exact source, states that JPEG frames and submitted prompts will be sent while active, and shows that microphone audio is off. It describes unpaid review and improvement, possible paid charges and retention, regional restrictions, and links the provider terms.
-- Home uses `Ask DeskMate about this screen…`, `Send`, and the statuses `Ready`, `Listening`, `Thinking…` and `Responding`. Replies are transient.
+- The first-use disclosure names the recipient and exact source. It explains that JPEGs and submitted prompts go to the provider while active and that unmuting in Home also sends microphone audio. It describes unpaid review and improvement, possible paid charges and retention, regional restrictions, and links the provider terms.
+- Home uses `Ask DeskMate about this screen…`, `Send`, and the statuses `Ready`, `Listening`, `Thinking…` and `Responding`. Enter sends the prompt and keeps focus in the field. Replies are transient.
+- Home displays `Unmute microphone` or `Mute microphone` and identifies the recipient of microphone audio. Home and Capture show `Microphone On` or `Microphone Off` during live capture. If Windows denies access, Home gives a reason and opens `Windows microphone settings` on request. Missing speakers show `Voice playback unavailable. Replies will appear as text.`
 - Capture uses `Capture active · Streaming to <ProviderName>` after the first successful frame send. Debug appends frame metadata. Local capture with an example provider uses `Capture active (local · provider preview)` in Release.
 
 ## Review record

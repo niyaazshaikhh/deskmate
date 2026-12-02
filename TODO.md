@@ -6,7 +6,7 @@
 
 Track open actions and completed baseline checks here. Keep implementation evidence in the progress log. [Development guide](./DEVELOPMENT_GUIDE.md) · [Roadmap](./ROADMAP.md)
 
-> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1–4 complete · C#/.NET 10 LTS and Avalonia 12.2 · Windows 11 build 26100+ on an actively serviced release. [Phase record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-2--sqlite-history)
+> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1–5 complete · C#/.NET 10 LTS and Avalonia 12.2 · Windows 11 build 26100+ on an actively serviced release. [Phase record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-2--sqlite-history)
 
 ## Phase 1 and 3 — UI foundation, states, and review
 
@@ -52,7 +52,9 @@ Track open actions and completed baseline checks here. Keep implementation evide
 - [x] Phase 4 Milestone 4. Add the separate private Debug Gemini Live integration and guarded live JPEG and prompt forwarding. [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-4--debug-only-live-provider)
 - [ ] Run the private Debug Gemini smoke test on Windows with an eligible account and non-sensitive content. Check both models, Window and Main capture, prompts, replies, status and stop/retry.
 - [ ] Complete provider eligibility and data-use clearance before bundling a live provider in public Release.
-- [ ] Obtain explicit authorization before Milestone 5 audio I/O or Milestone 6 live registry and update downloads.
+- [x] Phase 4 Milestone 5. Add bounded Windows voice playback, opt-in microphone capture and Enter-to-send. [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-5--windows-voice-and-prompt-input)
+- [ ] Verify microphone privacy denial, explicit opt-in, Windows microphone indicator, immediate mute, device unplug, playback interruption and text fallback with the live Debug provider on supported Windows x64 and ARM64 devices.
+- [ ] Obtain explicit authorization before Milestone 6 live registry and update downloads.
 
 ## Phase 3 security hardening
 

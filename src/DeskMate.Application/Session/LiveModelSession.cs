@@ -1,5 +1,6 @@
 using System.Text;
 using System.Threading.Channels;
+using DeskMate.Application.Audio;
 using DeskMate.Application.Capture;
 using DeskMate.Application.Providers;
 using DeskMate.Domain.Session;
@@ -9,13 +10,19 @@ namespace DeskMate.Application.Session;
 public sealed record LiveReplySnapshot(ModelInteractionStatus Status, string Text);
 
 /// <summary>Owns one provider connection and the bounded, in-memory content for its active session.</summary>
-public sealed class LiveModelSession(IModelSessionClient client, string providerName)
+public sealed partial class LiveModelSession(IModelSessionClient client, string providerName,
+    IAudioPlaybackService? audioPlayback = null, IAudioCaptureService? audioCapture = null)
 {
-    public static LiveModelSession Create(IModelProtocolAdapter adapter, string providerName) =>
-        new(adapter.CreateSessionClient(), providerName);
+    public static LiveModelSession Create(IModelProtocolAdapter adapter, string providerName,
+        IAudioPlaybackService? audioPlayback = null, IAudioCaptureService? audioCapture = null) =>
+        new(adapter.CreateSessionClient(), providerName, adapter.SupportsLiveAudio ? audioPlayback : null,
+            adapter.SupportsLiveAudio ? audioCapture : null);
 
     private const int MaxReplyLength = 16 * 1024;
     public const int MaxPromptLength = 4096;
+    private readonly IModelSessionClient _client = client;
+    private readonly IAudioPlaybackService? _audioPlayback = audioPlayback;
+    private readonly IAudioCaptureService? _audioCapture = audioCapture;
     private readonly object _gate = new();
     private readonly CancellationTokenSource _lifetime = new();
     private readonly StringBuilder _reply = new();
@@ -65,7 +72,7 @@ public sealed class LiveModelSession(IModelSessionClient client, string provider
     private async Task ConnectCoreAsync(ModelSessionStartRequest request, CancellationToken cancellationToken)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token, cancellationToken);
-        await client.ConnectAsync(request, linked.Token).ConfigureAwait(false);
+        await _client.ConnectAsync(request, linked.Token).ConfigureAwait(false);
     }
 
     public void StartForwarding(IScreenCaptureService capture)
@@ -75,6 +82,8 @@ public sealed class LiveModelSession(IModelSessionClient client, string provider
             ObjectDisposedException.ThrowIf(_stop is not null, this);
             _capture = capture;
             capture.FrameCaptured += OnFrameCaptured;
+            capture.TargetClosed += OnCaptureSourceClosed;
+            StartAudio();
             _receive = Task.Run(ReceiveAsync);
             _forward = Task.Run(ForwardAsync);
         }
@@ -92,6 +101,7 @@ public sealed class LiveModelSession(IModelSessionClient client, string provider
 
             _reply.Clear();
             _status = ModelInteractionStatus.Listening;
+            ClearPlayback();
             _prompt = Task.Run(() => SendPromptAsync(text));
             return true;
         }
@@ -119,7 +129,7 @@ public sealed class LiveModelSession(IModelSessionClient client, string provider
                     }
                 }
 
-                await client.SendScreenFrameAsync(frame.EncodedBytes, frame.MimeType, _lifetime.Token).ConfigureAwait(false);
+                await _client.SendScreenFrameAsync(frame.EncodedBytes, frame.MimeType, _lifetime.Token).ConfigureAwait(false);
                 lock (_gate)
                 {
                     if (_isStreaming || _stop is not null || _faulted)
@@ -143,7 +153,7 @@ public sealed class LiveModelSession(IModelSessionClient client, string provider
     {
         try
         {
-            await client.SendTextAsync(text, cancellationToken: _lifetime.Token).ConfigureAwait(false);
+            await _client.SendTextAsync(text, cancellationToken: _lifetime.Token).ConfigureAwait(false);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
@@ -155,7 +165,7 @@ public sealed class LiveModelSession(IModelSessionClient client, string provider
     {
         try
         {
-            await foreach (var item in client.ReceiveEventsAsync(_lifetime.Token).ConfigureAwait(false))
+            await foreach (var item in _client.ReceiveEventsAsync(_lifetime.Token).ConfigureAwait(false))
             {
                 if (item is ModelSessionFaultEvent failure)
                 {
@@ -178,6 +188,12 @@ public sealed class LiveModelSession(IModelSessionClient client, string provider
                         case ModelTextDeltaEvent { IsThoughtSummary: false } text:
                             var count = Math.Min(MaxReplyLength - _reply.Length, text.Text.Length);
                             _reply.Append(text.Text.AsSpan(0, count));
+                            break;
+                        case ModelAudioChunkEvent { Channels: 1 } audio:
+                            PlayAudio(audio);
+                            break;
+                        case ModelTurnInterruptedEvent:
+                            ClearPlayback();
                             break;
                     }
                 }
@@ -202,6 +218,7 @@ public sealed class LiveModelSession(IModelSessionClient client, string provider
 
             _faulted = true;
             _frames.Writer.TryComplete();
+            StopAudio();
         }
 
         Disconnected?.Invoke(this, message);
@@ -219,9 +236,11 @@ public sealed class LiveModelSession(IModelSessionClient client, string provider
             _reply.Clear();
             _status = ModelInteractionStatus.Idle;
             _frames.Writer.TryComplete();
+            StopAudio();
             if (_capture is { } capture)
             {
                 capture.FrameCaptured -= OnFrameCaptured;
+                capture.TargetClosed -= OnCaptureSourceClosed;
                 _capture = null;
             }
 
@@ -240,7 +259,7 @@ public sealed class LiveModelSession(IModelSessionClient client, string provider
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(1));
-            await client.DisconnectAsync(timeout.Token).ConfigureAwait(false);
+            await _client.DisconnectAsync(timeout.Token).ConfigureAwait(false);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
@@ -249,12 +268,12 @@ public sealed class LiveModelSession(IModelSessionClient client, string provider
         finally
         {
             await _lifetime.CancelAsync().ConfigureAwait(false);
-            await Task.WhenAll(_receive, _forward, _prompt).ConfigureAwait(false);
+            await Task.WhenAll(_receive, _forward, _prompt, _sendMicrophone).ConfigureAwait(false);
             while (_frames.Reader.TryRead(out _)) { }
 
             try
             {
-                await client.DisposeAsync().ConfigureAwait(false);
+                await _client.DisposeAsync().ConfigureAwait(false);
             }
             finally
             {

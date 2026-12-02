@@ -112,6 +112,7 @@ public sealed class GeminiLiveTests
         await client.ConnectAsync(CreateRequest(modelId, level), Token);
         await client.SendScreenFrameAsync(new byte[] { 255, 216, 1, 255, 217 }, "image/jpeg", Token);
         await client.SendTextAsync("What should I review here?", cancellationToken: Token);
+        await client.SendAudioChunkAsync(new byte[] { 1, 2, 3, 4 }, "audio/pcm;rate=16000", Token);
 
         using var setupJson = JsonDocument.Parse(transport.Sent[0]);
         var setup = setupJson.RootElement.GetProperty("setup");
@@ -133,6 +134,7 @@ public sealed class GeminiLiveTests
 
         Assert.Equal("""{"realtimeInput":{"video":{"mimeType":"image/jpeg","data":"/9gB/9k="}}}""", transport.Sent[1]);
         Assert.Equal("""{"realtimeInput":{"text":"What should I review here?"}}""", transport.Sent[2]);
+        Assert.Equal("""{"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":"AQIDBA=="}}}""", transport.Sent[3]);
     }
 
     [Fact]
@@ -155,7 +157,8 @@ public sealed class GeminiLiveTests
         transport.Enqueue("""{"serverContent":{"interactionStatus":"IN_PROGRESS","outputTranscription":{"text":"Review "},"turnComplete":true}}""", 25);
         transport.Enqueue("""{"serverContent":{"turnComplete":true}}""");
         transport.Enqueue("""{"serverContent":{"interactionStatus":"IDLE"}}""");
-        transport.Enqueue("""{"serverContent":{"interrupted":true,"outputTranscription":{"text":"the selection."},"modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"AQI="}}]}}}""");
+        transport.Enqueue("""{"serverContent":{"outputTranscription":{"text":"the selection."},"modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"AQI="}},{"inlineData":{"mimeType":"audio/pcm","data":"AwQ="}},{"inlineData":{"mimeType":"audio/pcm","data":"AQ=="}}]}}}""");
+        transport.Enqueue("""{"serverContent":{"interrupted":true,"modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm","data":"AQI="}}]}}}""");
         await using var client = new GeminiLiveBidiAdapter(() => transport).CreateSessionClient();
         await client.ConnectAsync(CreateRequest(ExtendedModel), Token);
         await using var events = client.ReceiveEventsAsync(Token).GetAsyncEnumerator(Token);
@@ -173,13 +176,19 @@ public sealed class GeminiLiveTests
         Assert.True(await events.MoveNextAsync());
         Assert.Equal(ModelInteractionStatus.Idle, client.InteractionStatus);
         Assert.True(await events.MoveNextAsync());
-        Assert.Equal(new ModelInteractionStatusEvent(ModelInteractionStatus.Listening), events.Current);
+        Assert.Equal(new ModelInteractionStatusEvent(ModelInteractionStatus.Speaking), events.Current);
         Assert.True(await events.MoveNextAsync());
         Assert.Equal(new ModelTextDeltaEvent("the selection."), events.Current);
         Assert.True(await events.MoveNextAsync());
         var audio = Assert.IsType<ModelAudioChunkEvent>(events.Current);
         Assert.Equal(24000, audio.SampleRateHz);
         Assert.Equal(new byte[] { 1, 2 }, audio.PcmBytes.ToArray());
+        Assert.True(await events.MoveNextAsync());
+        var unqualifiedAudio = Assert.IsType<ModelAudioChunkEvent>(events.Current);
+        Assert.Equal(24000, unqualifiedAudio.SampleRateHz);
+        Assert.Equal(new byte[] { 3, 4 }, unqualifiedAudio.PcmBytes.ToArray());
+        Assert.True(await events.MoveNextAsync());
+        Assert.Equal(new ModelInteractionStatusEvent(ModelInteractionStatus.Listening), events.Current);
         Assert.True(await events.MoveNextAsync());
         Assert.IsType<ModelTurnInterruptedEvent>(events.Current);
     }

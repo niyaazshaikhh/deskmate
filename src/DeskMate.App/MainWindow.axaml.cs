@@ -106,10 +106,12 @@ public partial class MainWindow : Window
 
         _homeView = new HomeView();
         _homeView.Initialize(_mockState, this, _services.SessionCoordinator, _services.WindowPickerService,
-            _services.ScreenCaptureService, _services.UsesLiveCapture, _services.ProtocolAdapterRegistry);
+            _services.ScreenCaptureService, _services.UsesLiveCapture, _services.ProtocolAdapterRegistry,
+            _services.AudioPlaybackService, _services.AudioCaptureService);
         _homeView.SetNavigationHandler(tab => NavigateTo(tab));
         _shellActions = new DesktopShellActionHandler(new MainWindowShellHost(this));
         _shellActions.RegisterShutdownCleanup(_services.DisposeScreenCapture);
+        _shellActions.RegisterShutdownCleanup(_services.DisposeAudio);
         _homeView.SessionStateChanged += OnHomeSessionStateChanged;
         _services.LockedWindowLost += OnLockedWindowLost;
         if (Avalonia.Application.Current is App deskMateApp)
@@ -806,7 +808,7 @@ public partial class MainWindow : Window
     {
         var view = new CaptureView();
         view.Initialize(_mockState, this, _services.ScreenCaptureService, _services.UsesLiveCapture,
-            () => _homeView.StreamingProviderName);
+            () => _homeView.StreamingProviderName, () => _homeView.LiveMicrophoneEnabled);
         view.ApplyReducedMotion(Classes.Contains(MotionPolicy.ReducedMotionClass));
         view.SetShellForegroundActive(!_isWindowClosed && IsVisible && WindowState != WindowState.Minimized);
         return view;

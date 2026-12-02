@@ -292,11 +292,22 @@
                 <StackPanel x:Name="LiveGuidance" Spacing="8" IsVisible="False">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <TextBox x:Name="LivePromptInput" MaxLength="4096"
-                                 PlaceholderText="Ask DeskMate about this screen…" AutomationProperties.Name="Ask DeskMate about this screen" />
+                                 PlaceholderText="Ask DeskMate about this screen…" AutomationProperties.Name="Ask DeskMate about this screen"
+                                 KeyDown="OnLivePromptKeyDown" />
                         <Button Grid.Column="1" Classes="phase-primary" Content="Send" Click="OnSendLivePromptClick" />
                     </Grid>
-                    <TextBlock x:Name="LiveInteractionText" FontSize="12" FontWeight="SemiBold"
+                    <WrapPanel Orientation="Horizontal">
+                        <Button x:Name="LiveMicrophoneButton" Classes="phase-secondary" Margin="0,0,8,4"
+                                Click="OnLiveMicrophoneClick" IsVisible="False" />
+                        <TextBlock x:Name="LiveInteractionText" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                    </WrapPanel>
+                    <TextBlock x:Name="LiveMicrophoneDisclosure" FontSize="12" TextWrapping="Wrap" IsVisible="False"
                                Foreground="{DynamicResource SecondaryTextBrush}" />
+                    <TextBlock x:Name="LiveAudioNotice" FontSize="12" TextWrapping="Wrap" IsVisible="False"
+                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                    <Button x:Name="LiveMicrophoneSettings" Classes="phase-secondary" Content="Windows microphone settings"
+                            Click="OnLiveMicrophoneSettingsClick" IsVisible="False" />
                     <ScrollViewer MaxHeight="160" HorizontalScrollBarVisibility="Disabled">
                         <TextBlock x:Name="LiveReplyText" FontSize="13" TextWrapping="Wrap"
                                    Foreground="{DynamicResource PrimaryTextBrush}" />

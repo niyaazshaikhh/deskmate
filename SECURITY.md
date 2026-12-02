@@ -4,11 +4,11 @@
 
 ## Supported Versions
 
-[`DeskMate.sln`](./DeskMate.sln) (.NET / Avalonia) is the sole supported implementation and security boundary. We accept reports against `main` (`v0.1.0`). The owner approved the Phase 3 UI lock on 2026-12-02. Phase 4 Milestones 1–4 are active, with Gemini Live limited to private Debug builds. [Credential storage](./DEVELOPMENT_GUIDE.md#phase-4-milestone-1--windows-credential-manager) · [SQLite History](./DEVELOPMENT_GUIDE.md#phase-4-milestone-2--sqlite-history)
+[`DeskMate.sln`](./DeskMate.sln) (.NET / Avalonia) is the sole supported implementation and security boundary. We accept reports against `main` (`v0.1.0`). The owner approved the Phase 3 UI lock on 2026-12-02. Phase 4 Milestones 1–5 are active, with Gemini Live limited to private Debug builds. [Credential storage](./DEVELOPMENT_GUIDE.md#phase-4-milestone-1--windows-credential-manager) · [SQLite History](./DEVELOPMENT_GUIDE.md#phase-4-milestone-2--sqlite-history)
 
-| Area | Active (`v0.1.0`, Phase 4 Milestones 1–4) | **Planned (Phase 4/5)** |
+| Area | Active (`v0.1.0`, Phase 4 Milestones 1–5) | **Planned (Phase 4/5)** |
 |---|---|---|
-| Capture and sessions | Windows Graphics Capture starts after explicit source choice, disclosure and Windows consent. The native border stays enabled and the floating overlay stays suppressed. Debug can send frames and prompts to the selected testing provider after both startup barriers pass. | Public live providers after eligibility clearance. Audio I/O requires authorization. |
+| Capture and sessions | Windows Graphics Capture starts after explicit source choice, disclosure and Windows consent. The native border stays enabled and the floating overlay stays suppressed. Debug live sessions support frames, text, voice playback and explicitly enabled microphone input. | Public live providers after eligibility clearance. |
 | Credentials and data | Windows Credential Manager stores keys for the current Windows account. Settings and disclosure acknowledgements persist separately from SQLite History. History retains 90 days of operational metadata. | Linux Secret Service and separately authorized migrations of other non-secret data. |
 | Providers and updates | Mock catalog and update check, declarative JSON validation, credential-origin policy, and artifact verification contracts. The update result identifies itself as a preview. | Reviewed provider adapters, trusted remote catalog and update downloads, verification of downloaded bytes, and approved Windows installer publisher verification. |
 
@@ -26,6 +26,8 @@ The Debug installer preview clears the masked API key draft on step exit or clos
 - The overlay requests WDA_EXCLUDEFROMCAPTURE on creation and remains suppressed during live capture while actual pixel exclusion is unverified. [Milestone verification](./DEVELOPMENT_GUIDE.md#phase-4-milestone-3--local-windows-capture)
 
 ### Credentials, local data, and diagnostics
+
+- Windows microphone capture opens only after the user selects **Unmute microphone** in an active live session. Retry starts muted again. Mute and teardown invalidate queued microphone audio before releasing the endpoint, and no further audio writes start for that activation. A WebSocket write already underway can finish. Failed permission or device startup leaves the microphone muted and the existing screen and text session active. PCM and transcripts stay in memory and out of settings, History and logs. [Audio relay](./src/DeskMate.Application/Session/LiveModelSession.Audio.cs) · [Capture adapter](./src/DeskMate.App/Audio/WindowsAudioCaptureService.cs)
 
 - DeskMate ships no telemetry, hidden analytics, or automatic crash uploads. It writes no transcripts, captured frames, or microphone audio to disk. `HistoryRecord` contains operational metadata and records the capture source solely as `HistoryCaptureKind.Window` or `HistoryCaptureKind.FullScreen`. Window titles and process names can appear in the local picker and are excluded from History. [History contract](./src/DeskMate.Domain/History.cs)
 - `%LocalAppData%\DeskMate\history.db` prunes completed sessions and cascades deletion to their events. SQLite uses WAL and `secure_delete` to overwrite deleted database content. Normal WAL checkpoints apply the changes to the main database. These controls govern the active database and do not promise forensic erasure of backups or storage media. Damaged files are quarantined locally for recovery, and DeskMate warns on recovery or storage failure. Database files, journal sidecars, and ancestor directories must pass the reparse-point check. [SQLite History adapter](./src/DeskMate.App/Storage/SqliteHistoryRepository.cs) · [SQLite secure deletion](https://www.sqlite.org/pragma.html#pragma_secure_delete)

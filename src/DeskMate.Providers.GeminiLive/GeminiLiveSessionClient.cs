@@ -95,27 +95,38 @@ internal sealed class GeminiLiveSessionClient(IGeminiLiveTransport transport) : 
         return SendRealtimeAsync(new { video = new { mimeType, data = encodedImage } }, cancellationToken);
     }
 
-    public Task SendAudioChunkAsync(ReadOnlyMemory<byte> pcmBytes, int sampleRateHz, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException("Live audio input is not enabled.");
+    public Task SendAudioChunkAsync(ReadOnlyMemory<byte> pcmBytes, string mimeType, CancellationToken cancellationToken = default)
+    {
+        if (mimeType != "audio/pcm;rate=16000" || pcmBytes.Length is 0 or > 3200 || (pcmBytes.Length & 1) != 0)
+        {
+            throw new ArgumentException("Expected up to 100 ms of 16 kHz, signed 16-bit mono PCM.", nameof(pcmBytes));
+        }
 
-    private Task SendRealtimeAsync<T>(T input, CancellationToken cancellationToken)
+        return SendRealtimeAsync(new { audio = new { mimeType, data = pcmBytes } }, cancellationToken, cancelPendingOnly: true);
+    }
+
+    private Task SendRealtimeAsync<T>(T input, CancellationToken cancellationToken, bool cancelPendingOnly = false)
     {
         if (!_ready)
         {
             throw new GeminiLiveException("The live provider connection is not ready.");
         }
 
-        return SendAsync(new { realtimeInput = input }, cancellationToken);
+        return SendAsync(new { realtimeInput = input }, cancellationToken, cancelPendingOnly);
     }
 
-    private async Task SendAsync<T>(T payload, CancellationToken cancellationToken)
+    private async Task SendAsync<T>(T payload, CancellationToken cancellationToken, bool cancelPendingOnly = false)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(SendTimeout);
         await _sendGate.WaitAsync(timeout.Token).ConfigureAwait(false);
         try
         {
-            await transport.SendAsync(JsonSerializer.SerializeToUtf8Bytes(payload), timeout.Token).ConfigureAwait(false);
+            var message = JsonSerializer.SerializeToUtf8Bytes(payload);
+            // Mute drops pending microphone chunks. Cancelling a socket write already underway can abort the text and screen transport.
+            using var writeTimeout = cancelPendingOnly ? new CancellationTokenSource(SendTimeout) : null;
+            cancellationToken.ThrowIfCancellationRequested();
+            await transport.SendAsync(message, writeTimeout?.Token ?? timeout.Token).ConfigureAwait(false);
         }
         catch (Exception error) when (ShouldReplace(error, cancellationToken))
         {
@@ -225,15 +236,15 @@ internal sealed class GeminiLiveSessionClient(IGeminiLiveTransport transport) : 
             events.Add(new ModelTextDeltaEvent(text));
         }
 
-        if (content.TryGetProperty("modelTurn", out var turn) && turn.ValueKind == JsonValueKind.Object &&
+        if (!interrupted && content.TryGetProperty("modelTurn", out var turn) && turn.ValueKind == JsonValueKind.Object &&
             turn.TryGetProperty("parts", out var parts) && parts.ValueKind == JsonValueKind.Array)
         {
             foreach (var part in parts.EnumerateArray())
             {
                 if (part.ValueKind == JsonValueKind.Object && part.TryGetProperty("inlineData", out var audio) &&
-                    ReadString(audio, "mimeType") == "audio/pcm;rate=24000" &&
+                    ReadString(audio, "mimeType") is "audio/pcm;rate=24000" or "audio/pcm" &&
                     audio.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.String &&
-                    data.TryGetBytesFromBase64(out var pcm) && pcm.Length > 0)
+                    data.TryGetBytesFromBase64(out var pcm) && pcm.Length > 0 && (pcm.Length & 1) == 0)
                 {
                     events.Add(new ModelAudioChunkEvent(pcm, 24000));
                 }

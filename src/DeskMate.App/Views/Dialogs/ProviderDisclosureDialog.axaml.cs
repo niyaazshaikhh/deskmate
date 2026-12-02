@@ -36,7 +36,7 @@ public partial class ProviderDisclosureDialog : Window
         {
             RecipientText.Text = $"Recipient: {context.ProviderName} · Live API";
             ProviderDataUseText.Text = context.ProviderDataUse ?? ProviderDataUseText.Text;
-            ContentSharingText.Text = "Local professional testing only. By continuing, confirm you are 18 or older, your plan and region are eligible under the provider terms, and you will share only non-sensitive test content. While active, DeskMate sends JPEG frames from the selected source and the prompts you submit. Microphone audio stays off.";
+            ContentSharingText.Text = "Local professional testing only. By continuing, confirm you are 18 or older, your plan and region are eligible under the provider terms, and you will share only non-sensitive test content. While active, DeskMate sends JPEG frames from the selected source and the prompts you submit. If you unmute the microphone in Home, DeskMate also sends your microphone audio to this provider until you mute or stop the session.";
             if (Uri.TryCreate(context.TermsUrl, UriKind.Absolute, out var terms) && terms.Scheme == Uri.UriSchemeHttps &&
                 ProviderEndpointPolicy.HasOrigin(terms) && ProviderEndpointPolicy.IsPublicHost(terms))
             {

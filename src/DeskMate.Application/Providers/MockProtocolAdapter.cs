@@ -156,7 +156,7 @@ public sealed class MockModelSessionClient : IModelSessionClient
 
     public Task SendAudioChunkAsync(
         ReadOnlyMemory<byte> pcmBytes,
-        int sampleRateHz,
+        string mimeType,
         CancellationToken cancellationToken = default)
     {
         if (pcmBytes.IsEmpty)
@@ -164,10 +164,7 @@ public sealed class MockModelSessionClient : IModelSessionClient
             throw new ArgumentException("PCM audio payload must not be empty.", nameof(pcmBytes));
         }
 
-        if (sampleRateHz <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(sampleRateHz), "Sample rate must be positive.");
-        }
+        ArgumentException.ThrowIfNullOrWhiteSpace(mimeType);
 
         cancellationToken.ThrowIfCancellationRequested();
 

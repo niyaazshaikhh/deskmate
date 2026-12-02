@@ -2,7 +2,7 @@
 
 > [Overview](./README.md) · [Architecture](./ARCHITECTURE.md) · [API & Registry](./API.md) · [Security](./SECURITY.md) · [Development Guide](./DEVELOPMENT_GUIDE.md) · [Contributing](./CONTRIBUTING.md) · [Tasks](./TODO.md)
 
-DeskMate provides manifest validation, a flat `Model > Installed` list and synchronized model selection. Phase 4 Milestone 1 adds Windows Credential Manager storage. Milestone 4 adds local testing manifest loading and Gemini Live in Debug. Live downloads and public provider integration remain gated. [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-4--debug-only-live-provider)
+DeskMate provides manifest validation, a flat `Model > Installed` list and synchronized model selection. Phase 4 Milestone 1 adds Windows Credential Manager storage. Milestone 4 adds local testing manifest loading and Gemini Live in Debug. Milestone 5 adds Windows voice playback and opt-in microphone capture. Live downloads and public provider integration remain gated. [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-4--debug-only-live-provider)
 
 ---
 
@@ -165,7 +165,7 @@ Keep the manifest within 128 KiB of UTF-8, JSON depth 16, 64 models, and 16 sett
 
 ## 4. Worked Example: Implementing `gemini-3.8-live-extended-thinking`
 
-This design example includes future audio features. The checked-in Debug manifest is the contract for the current models. [Standalone manifest](./providers/google-gemini.json) · [Manifest validator](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs)
+This design example includes optional settings beyond the current voice integration. The checked-in Debug manifest is the contract for the current models. [Standalone manifest](./providers/google-gemini.json) · [Manifest validator](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs)
 
 ### Step 1 — Plug-and-Play JSON Manifest (`google-gemini-live.json`)
 
@@ -221,7 +221,7 @@ This design example includes future audio features. The checked-in Debug manifes
 
 ### Step 2 — Exact C# Protocol Adapter Rules (`gemini-live-bidi`)
 
-Milestone 4 implements `GeminiLiveBidiAdapter` and `GeminiLiveSessionClient` in the isolated provider project. The following design also describes future audio I/O. [Provider implementation](./src/DeskMate.Providers.GeminiLive/GeminiLiveSessionClient.cs)
+Milestone 4 implements `GeminiLiveBidiAdapter` and `GeminiLiveSessionClient` in the isolated provider project. Milestone 5 wires the audio paths through the Windows adapters. [Provider implementation](./src/DeskMate.Providers.GeminiLive/GeminiLiveSessionClient.cs)
 
 1. Bind the connection and credential to the reviewed provider origin. Confirm the current authentication requirements with the provider before implementing the adapter. If query authentication is required and approved, keep the authenticated URI out of all diagnostics and prevent cross-origin redirects from forwarding the credential. [Credential and origin rules](./SECURITY.md#provider-manifests-consent-and-artifacts)
 2. **Handshake (`BidiGenerateContentSetup`):**

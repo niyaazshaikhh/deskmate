@@ -13,6 +13,7 @@ using DeskMate.App.Motion;
 using DeskMate.App.Views.Dialogs;
 using DeskMate.App.Views.Overlay;
 using DeskMate.Application;
+using DeskMate.Application.Audio;
 using DeskMate.Application.Capture;
 using DeskMate.Application.Providers;
 using DeskMate.Application.Session;
@@ -32,6 +33,8 @@ public partial class HomeView : UserControl
     private IWindowPickerService _windowPickerService = new MockWindowPickerService();
     private IScreenCaptureService? _screenCapture;
     private IModelProtocolAdapterRegistry? _protocolAdapters;
+    private IAudioPlaybackService? _audioPlayback;
+    private IAudioCaptureService? _audioCapture;
     private LiveModelSession? _liveModel;
     private Task _providerShutdown = Task.CompletedTask;
     private string? _providerFailure;
@@ -169,7 +172,9 @@ public partial class HomeView : UserControl
         IWindowPickerService? windowPickerService = null,
         IScreenCaptureService? screenCapture = null,
         bool usesLiveCapture = false,
-        IModelProtocolAdapterRegistry? protocolAdapters = null)
+        IModelProtocolAdapterRegistry? protocolAdapters = null,
+        IAudioPlaybackService? audioPlayback = null,
+        IAudioCaptureService? audioCapture = null)
     {
         UnsubscribeSharedSettings();
         _ownerWindow = ownerWindow;
@@ -177,6 +182,8 @@ public partial class HomeView : UserControl
         _screenCapture = screenCapture;
         _usesLiveCapture = usesLiveCapture;
         _protocolAdapters = protocolAdapters;
+        _audioPlayback = audioPlayback;
+        _audioCapture = audioCapture;
         ApplyBuildModePresentation(IsDebugBuild);
         if (sessionCoordinator is not null)
         {
@@ -881,7 +888,7 @@ public partial class HomeView : UserControl
                         ?? System.Collections.ObjectModel.ReadOnlyDictionary<string, string>.Empty;
                     request = new(provider, model, secret, settings.SelectedModelId == model.QualifiedId
                         ? settings.ExtendedThinkingLevel : model.DefaultExtendedThinkingLevel, false, options);
-                    _liveModel = LiveModelSession.Create(adapter, provider.DisplayName);
+                    _liveModel = LiveModelSession.Create(adapter, provider.DisplayName, _audioPlayback, _audioCapture);
                 }
 
                 var activated = await _session.TryActivateCaptureAsync(capture, _liveModel, request, startup.Token);
@@ -904,6 +911,7 @@ public partial class HomeView : UserControl
                     {
                         live.Disconnected += OnLiveModelDisconnected;
                         live.StreamingStarted += OnLiveStreamingStarted;
+                        live.AudioStateChanged += OnLiveAudioStateChanged;
                         live.StartForwarding(capture);
                         RefreshLiveReply();
                     }
@@ -941,11 +949,13 @@ public partial class HomeView : UserControl
         {
             live.Disconnected -= OnLiveModelDisconnected;
             live.StreamingStarted -= OnLiveStreamingStarted;
+            live.AudioStateChanged -= OnLiveAudioStateChanged;
             _liveModel = null;
             _providerShutdown = live.StopAsync();
             LivePromptInput.Clear();
             LiveReplyText.Text = null;
             LiveInteractionText.Text = null;
+            LiveAudioNotice.Text = null;
         }
 
         if (_screenCapture is { } capture && _captureShutdown.IsCompleted)
@@ -1057,6 +1067,7 @@ public partial class HomeView : UserControl
         {
             ActiveTimerText.Text = FormatElapsed(_session.ActiveElapsed(DateTimeOffset.UtcNow));
             RefreshLiveReply();
+            RefreshLiveAudio();
         }
         else
         {
@@ -1065,6 +1076,8 @@ public partial class HomeView : UserControl
     }
 
     internal string? StreamingProviderName => _liveModel?.StreamingProviderName;
+    internal bool? LiveMicrophoneEnabled => _session.State == SessionState.Active
+        ? _liveModel?.GetAudioSnapshot().MicrophoneEnabled : null;
 
     private void OnLiveStreamingStarted(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(() =>
@@ -1088,13 +1101,72 @@ public partial class HomeView : UserControl
             RefreshAfterLockedWindowLoss();
         });
 
-    private void OnSendLivePromptClick(object? sender, RoutedEventArgs e)
+    private void OnSendLivePromptClick(object? sender, RoutedEventArgs e) => SendLivePrompt();
+
+    private void OnLivePromptKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && (e.KeyModifiers & (KeyModifiers.Shift | KeyModifiers.Control | KeyModifiers.Alt)) == 0)
+        {
+            e.Handled = true;
+            SendLivePrompt();
+        }
+    }
+
+    private void SendLivePrompt()
     {
         if (_session.State == SessionState.Active && LivePromptInput.Text is { } text &&
             _liveModel?.TrySendPrompt(text.Trim()) == true)
         {
             LivePromptInput.Clear();
+            LivePromptInput.Focus();
             RefreshLiveReply();
+        }
+    }
+
+    private void OnLiveMicrophoneClick(object? sender, RoutedEventArgs e)
+    {
+        if (_session.State == SessionState.Active && _liveModel is { } live)
+        {
+            live.SetMicrophoneEnabled(!live.GetAudioSnapshot().MicrophoneEnabled);
+        }
+    }
+
+    private async void OnLiveMicrophoneSettingsClick(object? sender, RoutedEventArgs e)
+    {
+        if (OperatingSystem.IsWindows() && TopLevel.GetTopLevel(this) is { } topLevel)
+        {
+            await topLevel.Launcher.LaunchUriAsync(new Uri("ms-settings:privacy-microphone"));
+        }
+    }
+
+    private void OnLiveAudioStateChanged(object? sender, EventArgs e) =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (ReferenceEquals(sender, _liveModel) && _session.State == SessionState.Active)
+            {
+                RefreshLiveAudio();
+                SessionStateChanged?.Invoke(this, EventArgs.Empty);
+            }
+        });
+
+    private void RefreshLiveAudio()
+    {
+        if (_liveModel?.GetAudioSnapshot() is not { } audio)
+        {
+            return;
+        }
+
+        LiveMicrophoneButton.IsVisible = audio.CanEnableMicrophone;
+        LiveMicrophoneButton.Content = audio.MicrophoneEnabled ? "Mute microphone" : "Unmute microphone";
+        LiveMicrophoneDisclosure.IsVisible = audio.CanEnableMicrophone;
+        LiveAudioNotice.Text = audio.MicrophoneNotice ?? (audio.PlaybackUnavailable
+            ? "Voice playback unavailable. Replies will appear as text." : null);
+        LiveAudioNotice.IsVisible = LiveAudioNotice.Text is not null;
+        LiveMicrophoneSettings.IsVisible = OperatingSystem.IsWindows() && audio.MicrophoneNotice is not null;
+        if (_session.CurrentDisclosure is { } context)
+        {
+            ActiveStateDetails.Text = $"{context.SourceLabel} · Shared with {context.ProviderName} · Microphone {(audio.MicrophoneEnabled ? "On" : "Off")}";
+            LiveMicrophoneDisclosure.Text = $"While unmuted, microphone audio is sent to {context.ProviderName}.";
         }
     }
 
@@ -1626,11 +1698,13 @@ public partial class HomeView : UserControl
         ActiveTimerText.Text = FormatElapsed(_session.ActiveElapsed(DateTimeOffset.UtcNow));
         if (_session.CurrentDisclosure is { } activeContext && state == SessionState.Active)
         {
-            ActiveStateDetails.Text = liveProvider
-                ? $"{activeContext.SourceLabel} · Shared with {activeContext.ProviderName} · Microphone Off"
-                : liveSession
+            ActiveStateDetails.Text = liveSession
                 ? $"{activeContext.SourceLabel} · Capturing locally · Stop in DeskMate or use your session shortcut."
                 : $"{activeContext.ProviderName} · {activeContext.ModelName} · {activeContext.SourceLabel} · Microphone {(activeContext.MicrophoneEnabled ? "On" : "Off")}";
+        }
+        if (liveProvider)
+        {
+            RefreshLiveAudio();
         }
         UpdateStartSessionAnnotations();
         SessionGuidanceScopeNotice.IsVisible = state == SessionState.Active && _session.SelectedSource == CaptureSource.Window;

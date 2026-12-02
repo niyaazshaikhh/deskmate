@@ -20,11 +20,13 @@ using DeskMate.App.Views.Dialogs;
 using DeskMate.App.Views.Installer;
 using DeskMate.App.Views.Overlay;
 using DeskMate.Application;
+using DeskMate.Application.Audio;
 using DeskMate.Application.Capture;
 using DeskMate.Application.Catalog;
 using DeskMate.Application.Credentials;
 using DeskMate.Application.History;
 using DeskMate.Application.Hotkeys;
+using DeskMate.Application.Providers;
 using DeskMate.Application.Session;
 using DeskMate.Application.Updates;
 using DeskMate.Domain;
@@ -37,6 +39,85 @@ namespace DeskMate.UiTests;
 
 public sealed class HeadlessUiSmokeTests
 {
+    [AvaloniaFact]
+    public async Task HomeLivePromptEnterSendsOnlyWithoutModifiersAndReturnsFocus()
+    {
+        using var state = new MockUiStateStore();
+        var model = Assert.IsType<ModelCatalogEntry>(state.FindInstalledModel("example-a-guided"));
+        state.SetDefaultModelFromSettings(model.QualifiedId);
+        state.SelectCaptureSourceFromCapturePage(CaptureSource.FullScreen);
+        Assert.True(state.SaveProviderCredential(model.ProviderId!, "test-key", out _));
+        state.MarkModelDisclosureAcknowledged(model.QualifiedId);
+
+        var scope = new CaptureScopeGuard();
+        var coordinator = new MockSessionCoordinator(state, scope);
+        await using var screen = new MockScreenCaptureService(scope);
+        using var microphone = new MockAudioCaptureService();
+        using var playback = new MockAudioPlaybackService();
+        var registry = new ModelProtocolAdapterRegistry();
+        registry.Register(new MockLiveUiAdapter());
+        var home = new HomeView();
+        home.Initialize(state, sessionCoordinator: coordinator, screenCapture: screen, usesLiveCapture: true,
+            protocolAdapters: registry, audioPlayback: playback, audioCapture: microphone);
+        var window = new Window { Content = home, Width = 960, Height = 700 };
+        var token = TestContext.Current.CancellationToken;
+        try
+        {
+            window.Show();
+            home.FindControl<Button>("StartSessionButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+            deadline.CancelAfter(TimeSpan.FromSeconds(5));
+            while (home.CurrentSessionState != SessionState.Active)
+            {
+                await Task.Delay(30, deadline.Token);
+            }
+
+            var prompt = home.FindControl<TextBox>("LivePromptInput")!;
+            var mic = home.FindControl<Button>("LiveMicrophoneButton")!;
+            Assert.Equal("Unmute microphone", mic.Content);
+            Assert.Equal(0, microphone.StartAttempts);
+            mic.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("Mute microphone", mic.Content);
+
+            prompt.Text = "  keyboard question  ";
+            Assert.True(prompt.Focus());
+            PressKey(window, Key.Enter, RawInputModifiers.Shift, PhysicalKey.Enter);
+            Assert.Equal("  keyboard question  ", prompt.Text);
+            PressKey(window, Key.Enter, RawInputModifiers.None, PhysicalKey.Enter);
+            Assert.True(string.IsNullOrEmpty(prompt.Text));
+            Assert.True(prompt.IsFocused);
+
+            var reply = home.FindControl<TextBlock>("LiveReplyText")!;
+            while (string.IsNullOrEmpty(reply.Text))
+            {
+                await Task.Delay(30, deadline.Token);
+            }
+
+            Assert.Contains("prompt (17 chars)", reply.Text);
+        }
+        finally
+        {
+            home.ForceEndSessionOnExit();
+            home.DisposeOnShellClosed();
+            window.Close();
+        }
+
+        Assert.False(microphone.IsCapturing);
+        Assert.False(playback.IsPlaying);
+    }
+
+    private sealed class MockLiveUiAdapter : IModelProtocolAdapter
+    {
+        public string AdapterId => "openai-compatible";
+        public bool IsLive => true;
+        public bool SupportsLiveAudio => true;
+        public bool SupportsScreenFrames => true;
+        public bool SupportsExtendedThinking => true;
+        public bool CanHandle(ProviderCatalogEntry provider, ModelCatalogEntry model) => provider.ProtocolAdapter == AdapterId;
+        public IModelSessionClient CreateSessionClient() => new MockModelSessionClient();
+    }
+
     [AvaloniaFact]
     public void ProviderDisclosureDialog_LocalTestingIdentifiesLiveSharingAndProviderTerms()
     {

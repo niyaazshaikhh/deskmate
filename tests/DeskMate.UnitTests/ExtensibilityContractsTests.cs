@@ -543,7 +543,7 @@ public sealed class ExtensibilityContractsTests
 
         await client.ConnectAsync(startRequest, ct);
         await client.SendScreenFrameAsync(new byte[] { 1, 2, 3, 4 }, "image/jpeg", ct);
-        await client.SendAudioChunkAsync(new byte[] { 5, 6 }, 16000, ct);
+        await client.SendAudioChunkAsync(new byte[] { 5, 6 }, "audio/pcm;rate=16000", ct);
         await client.SendTextAsync("Explain the highlighted error.", interruptActiveGeneration: false, ct);
         await client.DisconnectAsync(ct);
 

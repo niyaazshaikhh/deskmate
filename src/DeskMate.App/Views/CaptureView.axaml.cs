@@ -69,6 +69,7 @@ public partial class CaptureView : UserControl
     private IScreenCaptureService? _screenCapture;
     private bool _usesLiveCapture;
     private Func<string?>? _streamingProvider;
+    private Func<bool?>? _liveMicrophoneEnabled;
 #if DEBUG
     private readonly DispatcherTimer _frameReadout = new() { Interval = TimeSpan.FromSeconds(1) };
 #endif
@@ -100,7 +101,8 @@ public partial class CaptureView : UserControl
     }
 
     public void Initialize(MockUiStateStore state, MainWindow? ownerWindow = null,
-        IScreenCaptureService? screenCapture = null, bool usesLiveCapture = false, Func<string?>? streamingProvider = null)
+        IScreenCaptureService? screenCapture = null, bool usesLiveCapture = false, Func<string?>? streamingProvider = null,
+        Func<bool?>? liveMicrophoneEnabled = null)
     {
         if (_state is not null)
         {
@@ -118,6 +120,7 @@ public partial class CaptureView : UserControl
         _screenCapture = screenCapture;
         _usesLiveCapture = usesLiveCapture;
         _streamingProvider = streamingProvider;
+        _liveMicrophoneEnabled = liveMicrophoneEnabled;
         _suppressMotion = MotionPolicy.ShouldSuppressTransitions();
         _state.SettingsChanged += OnSharedSettingsChanged;
         if (_ownerWindow?.ShellActions is { } shellActions)
@@ -292,6 +295,11 @@ public partial class CaptureView : UserControl
 
     private void UpdateCaptureLabel(string label)
     {
+        if (_liveMicrophoneEnabled?.Invoke() is { } enabled)
+        {
+            label += enabled ? " · Microphone On" : " · Microphone Off";
+        }
+
         if (CaptureStatusText.Text != label)
         {
             CaptureStatusText.Text = label;

@@ -19,6 +19,7 @@
     <PackageReference Include="Avalonia.Themes.Fluent2" />
     <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Condition="'$(Configuration)' == 'Debug'" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="NAudio.Wasapi" PrivateAssets="all" />
     <ProjectReference Include="..\DeskMate.Application\DeskMate.Application.csproj" />
   </ItemGroup>
 
@@ -36,5 +37,6 @@
     <None Include="..\..\RESOURCES\Font\inter\OFL.txt" Link="Assets\Fonts\OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\RESOURCES\Font\inter\README.txt" Link="Assets\Fonts\README.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="Assets\Icons\LUCIDE-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Assets\Notices\NAUDIO-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
