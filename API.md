@@ -85,15 +85,15 @@ API-key setup is optional in the installer: an empty field plus **Skip & Continu
 
 ## Modular Provider Registry & Plugin Architecture (Planned)
 
-**Status: Planned (Phase 4/5 Blueprint).** Registry downloads and provider/runtime integration are not implemented in `v0.1.0`.
+**Status: Planned (Phase 4/5 Blueprint).** In `v0.1.0` / MVP, DeskMate loads only reviewed source-level provider plug-ins bundled in official releases per [Community provider plug-ins](#community-provider-plug-ins); runtime registry downloads and external plug-in execution remain unimplemented until UI-lock approval and Phase 4/5 authorization. Port interfaces and local storage layout are defined in [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md#feature-2--remote-provider--model-registry-imodelcatalogservice); planned `ModelView` states live in [`./DESIGN.md`](./DESIGN.md#modelview-remote-registry).
 
 ### Git-backed registry workflow
 
-The future public `deskmate-providers` repository accepts PRs that add or update provider manifests. GitHub Actions must validate JSON schema, HTTPS-only endpoint fields, required `termsUrl`, manifest hash compatibility, and protocol-adapter conformance before merge. On merge, CI generates `index.json` with exact SHA-256 digests and publishes it to Cloudflare/GitHub Pages. The app remains a passive consumer and does not execute registry content.
+Contributors submit PRs adding or updating provider manifests in a public `deskmate-providers` repository. GitHub Actions validates JSON schema adherence, HTTPS-only remote endpoint URLs, required `termsUrl`, `minAppVersion`, valid `ExtendedThinkingLevel` / capability fields, and protocol-adapter compatibility before merge. On merge, CI generates `index.json` with exact SHA-256 digests for every manifest and deploys the static registry files to Cloudflare Pages or GitHub Pages (never fetched via rate-limited `api.github.com` or `raw.githubusercontent.com` endpoints).
 
 ### Tier 1 — Declarative JSON Provider Manifests
 
-Tier 1 is the default and recommended model. DeskMate ships a small audited set of protocol adapters such as `openai-compatible`, `anthropic-messages`, `google-gemini`, and `ollama-local`. Downloaded providers are pure JSON data: they execute zero arbitrary code, cover most current model/provider integration needs, download in kilobytes, and do not need recompilation across `.NET` upgrades. JSON manifests select a reviewed protocol adapter; they do not add executable endpoints or providers outside the maintained adapter contract.
+Tier 1 is the default and recommended integration model. DeskMate ships a compact set of audited built-in protocol adapters (for example, `openai-compatible`, `anthropic-messages`, `google-gemini`, and `ollama-local`). Downloaded providers are **pure JSON data**—zero arbitrary executable code runs on the user's machine—cover 90%+ of current and future providers/models, download in kilobytes, and remain unaffected by `.NET` runtime upgrades.
 
 Remote catalog `index.json` example:
 
@@ -111,14 +111,14 @@ Remote catalog `index.json` example:
       "manifestUrl": "https://providers.example.test/providers/example-provider-a.json",
       "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
       "termsUrl": "https://provider.example.test/terms",
-      "modelCount": 2,
-      "capabilities": ["Text", "Vision", "Streaming"]
+      "modelCount": 1,
+      "capabilities": ["Text", "Vision", "Streaming", "Extended reasoning"]
     }
   ]
 }
 ```
 
-Individual provider manifest example:
+Individual provider manifest (`<provider-id>.json`) example:
 
 ```json
 {
@@ -134,6 +134,7 @@ Individual provider manifest example:
       "id": "example-a-guided",
       "displayName": "Aster Guided",
       "description": "For complex, multi-step tasks where additional reasoning can help.",
+      "isRecommended": true,
       "capabilities": ["Text", "Vision", "Streaming", "Extended reasoning"],
       "supportedExtendedThinkingLevels": ["Low", "Medium", "High"],
       "defaultExtendedThinkingLevel": "Low"
@@ -142,19 +143,20 @@ Individual provider manifest example:
 }
 ```
 
-The manifest maps into `ProviderCatalogEntry` and `ModelCatalogEntry` after validation. Its `models[]` and capability fields correspond to the existing stable model/provider IDs and `SupportedExtendedThinkingLevels` / `DefaultExtendedThinkingLevel` model properties.
+After SHA-256 verification and validation against [`ProviderCatalogEntry`](./src/DeskMate.Domain/MockCatalog.cs), [`ModelCatalogEntry`](./src/DeskMate.Domain/MockCatalog.cs), and [`ExtendedThinkingLevel`](./src/DeskMate.Domain/MockCatalog.cs), manifests populate `ProviderCatalogEntry` (`Id`, `DisplayName`, `Models`) and `ModelCatalogEntry` (`Id`, `DisplayName`, `Description`, `SupportedExtendedThinkingLevels`, `DefaultExtendedThinkingLevel`, `IsRecommended`, `Capabilities`).
 
-Manifests declare only how to invoke an audited protocol adapter and fixed URL. API keys are entered by the user and stored strictly in the OS Credential Store; they never enter a manifest, `settings.json`, cache, or SQLite. Every manifest requires a valid `termsUrl` and disclosure metadata. New providers must continue to supply `ProviderDisclosureDialog` with recipient, source/modalities, tier/region assumptions, data use, and terms/billing links rather than bypassing existing consent.
+- **Strict credential boundary:** Manifests declare *how* auth headers are formatted (`authHeader`, `authScheme`). Actual API keys are supplied only by the user and persisted strictly in the OS Credential Store—never inside provider manifests, `registry-cache.json`, `settings.json`, or SQLite.
+- **Disclosure requirement:** Every manifest must provide a valid `termsUrl` and disclosure metadata so `ProviderDisclosureDialog` continues to display recipient, modalities, tier assumptions, and provider terms automatically for downloaded providers without bypassing consent.
 
 ### Tier 2 — Deferred Compiled `.NET` DLL Plugins
 
-Compiled DLL plugins are deferred and high-risk. .NET `AssemblyLoadContext` does not provide a security sandbox: loaded code executes with the full privileges of the DeskMate process and could read screenshots, memory, files, or credentials. DLL plugins for non-standard protocols require all three guardrails below:
+Compiled DLL plugins via `.NET` `AssemblyLoadContext` are deferred and classified **high-risk**: `AssemblyLoadContext` provides **no security sandbox**, meaning any loaded assembly executes with full user-process privileges and could inspect process memory, captured screenshots, files, or stored credentials.
 
-1. Reject pre-compiled `.dll` uploads in PRs; contributors submit reviewed source, and GitHub Actions compiles the reviewed revision.
-2. Verify the pinned SHA-256 digest before loading any compiled artifact.
-3. Show an explicit third-party executable trust warning and require enabling before a plugin can load.
+If Tier 2 becomes strictly necessary post-MVP for non-standard wire protocols, all three non-negotiable guardrails apply alongside a separate approved security design:
 
-Even when these controls are present, Tier 2 is not an MVP feature and needs a separate security design.
+1. **Source-only PRs & CI compilation:** Reject pre-compiled `.dll` uploads in pull requests; compile extensions strictly from human-reviewed source inside GitHub Actions.
+2. **Pinned digest check:** Enforce exact `sha256` verification before loading any compiled DLL artifact.
+3. **Explicit trust gate:** Display an explicit third-party executable trust warning and require deliberate user confirmation before enabling.
 
 ## Gemini reference notes
 

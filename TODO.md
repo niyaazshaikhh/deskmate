@@ -43,21 +43,21 @@ Keep this file limited to open actions, aligned with the active phase in [`DEVEL
 
 ## Phase 4 / Phase 5 — Planned $0 update & provider registry work
 
-**Separated from UI-lock pre-work:** These items are authorized only after the UI-lock gate and the phase named below. Blueprint specifications live in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md), [`API.md`](API.md), [`DESIGN.md`](DESIGN.md), and [`COPY.md`](COPY.md).
+**Separated from UI-lock pre-work:** These items are authorized only after the UI-lock gate and the phase named below. Blueprint specifications live in [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md#planned-0-distribution--extensibility-architecture-phase-45-blueprint), [`./API.md`](./API.md#modular-provider-registry--plugin-architecture-planned), [`./DESIGN.md`](./DESIGN.md#planned-ui-states--updates--remote-provider-registry), and [`./COPY.md`](./COPY.md#copy-updates-registry).
 
 ### Phase 4 — Distribution foundation
 
-- [ ] Set up the SemVer-tagged GitHub Actions release workflow, `latest.json` static deployment, x64/ARM64 asset hashing, and GitHub Releases publishing described in [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md).
-- [ ] Implement `IUpdateCheckService` in `DeskMate.Application` and wire manual `AboutView` click states, ETag caching, SemVer handling, release notes, and verified-download behavior.
-- [ ] Apply to SignPath Foundation before public 1.0 and record signing/status evidence and the unsigned-SmartScreen caveat before release.
+- [ ] Set up the SemVer-tagged GitHub Actions release workflow (`latest.json` deployed to Cloudflare/GitHub Pages, x64/ARM64 asset hashing, and GitHub Releases publishing) specified in [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md#feature-1--manual-check-for-updates-iupdatecheckservice).
+- [ ] Implement `IUpdateCheckService` in `DeskMate.Application` and wire manual `AboutView` click states, `ETag` caching, SemVer handling, release notes, and verified-download behavior per [`./DESIGN.md`](./DESIGN.md#aboutview-manual-update-states) and [`./COPY.md`](./COPY.md#copy-updates-registry).
+- [ ] Apply to **SignPath Foundation** before public `1.0` and record code-signing evidence alongside the unsigned-SmartScreen caveat before release.
 
 ### Phase 5 — Modular provider registry
 
-- [ ] Create the public `deskmate-providers` registry repository and GitHub Actions schema/HTTPS/terms/hash compatibility pipeline, publishing verified `index.json` to a static host.
-- [ ] Add the reviewed built-in protocol adapters and implement `IModelCatalogService` merging built-in, installed, and remote providers into existing catalog types from [`API.md`](API.md).
-- [ ] Add `ModelView` Download, progress, Installed, Update available, Remove, safe active-default fallback, offline cache, Manual Refresh/ETag, and capability-pill states in [`DESIGN.md`](DESIGN.md).
-- [ ] Add offline cache, SHA-256 verification, credential isolation, active-provider removal fallback, and refresh-failure tests.
-- [ ] Check legal language in [`TERMS.md`](TERMS.md) before enabling community-contributed provider manifests for users; add no internal links or developer notes to `TERMS.md`.
+- [ ] Create the public `deskmate-providers` registry repository and GitHub Actions schema/HTTPS/`termsUrl`/hash compatibility pipeline publishing verified `index.json` statically, per [`./API.md`](./API.md#git-backed-registry-workflow).
+- [ ] Add reviewed built-in protocol adapters and implement `IModelCatalogService` merging built-in, installed, and remote providers onto existing [`./API.md`](./API.md#tier-1--declarative-json-provider-manifests) catalog contracts (`ProviderCatalogEntry`, `ModelCatalogEntry`, `ExtendedThinkingLevel`).
+- [ ] Implement `ModelView` Download, verification progress, Installed, Update available, Remove with active-default fallback, offline cache hydration, Manual Refresh/`ETag`, and capability pills per [`./DESIGN.md`](./DESIGN.md#modelview-remote-registry).
+- [ ] Add unit/integration coverage for offline cache loading, `ETag` refresh failure/recovery, SHA-256 verification, OS credential isolation, and active-provider removal fallback.
+- [ ] Review legal wording in [`./TERMS.md`](./TERMS.md) before enabling community-contributed provider manifests for end users; never insert internal repo links or developer notes into `TERMS.md`.
 
 ## Future contributor backlog — post-MVP personalization
 

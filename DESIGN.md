@@ -256,28 +256,27 @@ Review the shell and all screens at 100%, 125%, and 150% display scaling; check 
 
 ## Planned UI States — Updates & Remote Provider Registry
 
-**Status: Planned (Phase 4/5 Blueprint).** These states are specifications only and must not be implied to work in `v0.1.0`. Cross-links: [`DEVELOPMENT_GUIDE.md`](DEVELOPMENT_GUIDE.md), [`API.md`](API.md), [`COPY.md`](COPY.md).
+**Status: Planned (Phase 4/5 Blueprint).** These specifications do not indicate live functionality in `v0.1.0`. Canonical schemas, backend flows, and reserved copy live in [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md#planned-0-distribution--extensibility-architecture-phase-45-blueprint), [`./API.md`](./API.md#modular-provider-registry--plugin-architecture-planned), and [`./COPY.md`](./COPY.md#copy-updates-registry).
 
 ### `AboutView` manual update states
 
-- **Idle:** Show **Check for updates** in the existing Updates card. Updates remain user-initiated.
-- **Checking:** Keep the card in-window, disable and relabel the button through the existing subtle progress treatment, and use a lightweight indeterminate state from `MotionTokens`; do not block navigation or show an OS toast.
-- **Up to date:** Replace the transient feedback with calm “DeskMate is up to date” copy.
-- **Update available:** Show a compact new-version badge and release notes link beside the update action. Keep download/run installation as an explicit separate choice; never silently download or launch.
-- **Offline/error:** Show a calm in-card error state with **Retry**. The existing no-OS-toast policy applies.
+Extends the right-hand `Updates` column in [`AboutView.axaml`](./src/DeskMate.App/Views/AboutView.axaml) while keeping all feedback in-window (zero OS toast popups):
 
-Use existing 70–160ms `MotionTokens` and reduced-motion behavior; feedback stays in `AboutView` or the existing `ToastOverlay`, not in Windows notifications.
+- **Idle:** Displays the secondary pill action (`Check for updates`) below the manual-updates helper copy.
+- **Checking:** Disables `UpdateButton`, switches inline button/status state via `MotionTokens` (`70–160ms`, honoring reduced-motion suppression), and leaves navigation across tabs non-blocking.
+- **Up to date:** Renders calm confirmation text in `UpdateFeedback` using the canonical up-to-date string from [`./COPY.md`](./COPY.md#copy-updates-registry).
+- **Update available:** Displays a compact new-version badge (`vX.Y.Z`), an accessible release-notes link, and a separate explicit verified download action—never silently downloading or launching installers.
+- **Offline / Error:** Displays a calm inline recovery status in `UpdateFeedback` paired with a **Retry** action.
 
 ### `ModelView` remote registry
 
-Distinguish providers clearly:
+Extends [`ModelView.axaml`](./src/DeskMate.App/Views/ModelView.axaml) without adding provider tabs or vendor-specific layouts:
 
-- **Installed / Ready:** Show provider/model status and capability pills consistent with current Model cards.
-- **Available to download:** Show a subtle Download icon action and `Download` text; a lightweight inline progress state appears while downloading and verifying.
-- **Update available:** Show an update badge when remote `manifestVersion` is newer than the installed provider manifest.
-- **Remove:** Provide a Remove provider action. If removing the provider containing the active default model, require an explicit safe fallback choice or preserve a current model until the user chooses a replacement; never silently remove the active default.
-
-On startup, load `registry-cache.json` and installed providers immediately for an offline-first view. Do not block UI rendering while a refresh fails or is pending. Respect the cache `ETag` during Manual Refresh and show `Offline — showing cached providers` calmly and non-intrusively if refresh fails. Capability pills retain the existing card visual language and come only from validated catalog metadata.
+- **Installed / Ready vs. Available to download:** Clearly separates ready local/built-in providers from downloadable remote catalog entries. Uninstalled remote entries offer a subtle Download icon button transitioning into a lightweight inline download + SHA-256 verification progress indicator.
+- **Update available:** Surfaces a compact update badge when remote `manifestVersion` exceeds the locally installed manifest version.
+- **Remove provider with active-default guard:** Allows removing downloaded providers cleanly; if removing the provider containing the active default model, prompts for or falls back to a safe replacement default rather than leaving preflight silently unconfigured or deleting OS credentials unexpectedly.
+- **Offline-first startup & Manual Refresh:** Hydrates immediately on view entry from cached `registry-cache.json` plus local verified manifests without blocking the UI thread. A **Manual Refresh** control in the header/subheader row honors `ETag` conditional caching and displays a calm non-intrusive offline indicator (canonical copy in [`./COPY.md`](./COPY.md#copy-updates-registry)) when network refresh fails.
+- **Capability pills:** Reuses existing `.model-badge` pill styling populated strictly from validated catalog metadata.
 
 ## UI mock data
 
