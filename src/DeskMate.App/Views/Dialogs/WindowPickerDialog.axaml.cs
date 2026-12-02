@@ -20,7 +20,6 @@ public partial class WindowPickerDialog : Window
     private const int ThumbnailMaxWidth = 320;
     private const int ThumbnailMaxHeight = 180;
     private const int AppIconSize = 32;
-    private const int MaxConcurrentCaptures = 4;
 
     private readonly IWindowPickerService _windowPickerService;
     private readonly OpenWindowCandidate? _currentWorkingWindow;
@@ -199,7 +198,8 @@ public partial class WindowPickerDialog : Window
     {
         try
         {
-            var iconBytes = await _windowPickerService.GetAppIconAsync(currentWindow.Handle, AppIconSize, ct);
+            var iconBytes = await _windowPickerService.GetAppIconAsync(
+                currentWindow.Handle, AppIconSize, ct, currentWindow.ProcessId);
             if (iconBytes is not { BgraPixels.Length: > 0, Width: > 0, Height: > 0 } ||
                 ct.IsCancellationRequested || _isClosing || _isClosed)
             {
@@ -335,19 +335,8 @@ public partial class WindowPickerDialog : Window
 
     private async Task LoadCardMediaAsync(IReadOnlyList<CardVisualEntry> entries, CancellationToken ct)
     {
-        using var gate = new SemaphoreSlim(MaxConcurrentCaptures, MaxConcurrentCaptures);
-
         var tasks = entries.Select(async entry =>
         {
-            try
-            {
-                await gate.WaitAsync(ct);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-
             try
             {
                 if (ct.IsCancellationRequested || _isClosing || _isClosed)
@@ -355,14 +344,16 @@ public partial class WindowPickerDialog : Window
                     return;
                 }
 
-                var iconTask = _windowPickerService.GetAppIconAsync(entry.Candidate.Handle, AppIconSize, ct);
+                var iconTask = _windowPickerService.GetAppIconAsync(
+                    entry.Candidate.Handle, AppIconSize, ct, entry.Candidate.ProcessId);
                 var thumbTask = entry.Candidate.IsMinimized
                     ? Task.FromResult<WindowThumbnailBytes?>(null)
                     : _windowPickerService.CaptureThumbnailAsync(
                         entry.Candidate.Handle,
                         ThumbnailMaxWidth,
                         ThumbnailMaxHeight,
-                        ct);
+                        ct,
+                        entry.Candidate.ProcessId);
 
                 await Task.WhenAll(iconTask, thumbTask);
                 if (ct.IsCancellationRequested || _isClosing || _isClosed)
@@ -420,20 +411,9 @@ public partial class WindowPickerDialog : Window
                     });
                 }
             }
-            finally
-            {
-                gate.Release();
-            }
         });
 
-        try
-        {
-            await Task.WhenAll(tasks);
-        }
-        catch (OperationCanceledException)
-        {
-            // Ignore cancellation on close or refresh.
-        }
+        await Task.WhenAll(tasks);
     }
 
     private CardVisualEntry CreateWindowCard(OpenWindowCandidate candidate)

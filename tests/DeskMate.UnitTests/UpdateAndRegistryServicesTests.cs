@@ -1,3 +1,4 @@
+using DeskMate.App.Views;
 using DeskMate.Application;
 using DeskMate.Application.Catalog;
 using DeskMate.Application.Session;
@@ -10,6 +11,29 @@ namespace DeskMate.UnitTests;
 
 public sealed class UpdateAndRegistryServicesTests
 {
+    [Fact]
+    public async Task AboutUpdateCheck_ContainsUnexpectedErrorsAndPreservesCancellation()
+    {
+        const string version = "v0.1.0";
+        var ct = TestContext.Current.CancellationToken;
+        var result = await AboutView.CheckForUpdatesSafelyAsync(
+            new ThrowingUpdateCheckService(new HttpRequestException("Internal transport details")), version, ct);
+
+        Assert.Equal(AppUpdateStatus.OfflineOrError, result.Status);
+        Assert.Equal(version, result.CurrentVersion);
+        Assert.Null(result.ErrorMessage);
+        Assert.Null(result.AvailableUpdate);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => AboutView.CheckForUpdatesSafelyAsync(
+            new ThrowingUpdateCheckService(new OperationCanceledException()), version, ct));
+    }
+
+    private sealed class ThrowingUpdateCheckService(Exception error) : IUpdateCheckService
+    {
+        public Task<AppUpdateCheckResult> CheckForUpdatesAsync(string currentVersion, CancellationToken cancellationToken) =>
+            Task.FromException<AppUpdateCheckResult>(error);
+    }
+
     [Fact]
     public async Task MockUpdateCheckService_SupportsUpToDateUpdateAvailableAndOfflineOutcomes()
     {

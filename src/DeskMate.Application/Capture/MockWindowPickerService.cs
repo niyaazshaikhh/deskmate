@@ -15,6 +15,9 @@ public sealed class MockWindowPickerService : IWindowPickerService
     private readonly TimeSpan _simulatedDelay;
     private readonly ICaptureScopeGuard? _scopeGuard;
     private readonly Func<nint, int, bool>? _integrityOverride;
+    private readonly PickerWorkQueue _work = new();
+
+    public Task<IDisposable?> DrainPendingWorkAsync(TimeSpan timeout) => _work.DrainPendingWorkAsync(timeout);
 
     public OpenWindowCandidate? CurrentForegroundWindow { get; set; }
 
@@ -52,21 +55,11 @@ public sealed class MockWindowPickerService : IWindowPickerService
     public OpenWindowCandidate? GetCurrentForegroundWindow() =>
         _scopeGuard?.IsWindowLocked == true ? null : CurrentForegroundWindow;
 
-    public bool TryFocusWindow(nint windowHandle)
+    public bool TryFocusWindow(nint windowHandle, int expectedProcessId = 0)
     {
-        if (windowHandle == nint.Zero)
-        {
-            return false;
-        }
-
-        if (_scopeGuard is { IsWindowLocked: true } && !_scopeGuard.IsAccessPermitted(windowHandle))
-        {
-            return false;
-        }
-
-        var exists = _candidatesFactory().Any(item => item.Handle == windowHandle) ||
-                     CurrentForegroundWindow?.Handle == windowHandle;
-        if (!exists)
+        var candidate = FindWindow(windowHandle);
+        if (candidate is null || (expectedProcessId > 0 && candidate.ProcessId != expectedProcessId) ||
+            _scopeGuard?.IsAccessPermitted(windowHandle, candidate.ProcessId) == false)
         {
             return false;
         }
@@ -87,29 +80,26 @@ public sealed class MockWindowPickerService : IWindowPickerService
             return false;
         }
 
-        var candidate = _candidatesFactory().FirstOrDefault(item => item.Handle == windowHandle);
-        if (candidate is null)
-        {
-            return CurrentForegroundWindow is { } fg &&
-                   fg.Handle == windowHandle &&
-                   (expectedProcessId <= 0 || fg.ProcessId == expectedProcessId);
-        }
-
-        return expectedProcessId <= 0 || candidate.ProcessId == expectedProcessId;
+        return FindWindow(windowHandle) is { } candidate &&
+               (expectedProcessId <= 0 || candidate.ProcessId == expectedProcessId);
     }
+
+    private OpenWindowCandidate? FindWindow(nint windowHandle) =>
+        _candidatesFactory().FirstOrDefault(item => item.Handle == windowHandle) ??
+        (CurrentForegroundWindow is { } foreground && foreground.Handle == windowHandle ? foreground : null);
 
     public Task<IReadOnlyList<OpenWindowCandidate>> GetOpenWindowsAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
         _scopeGuard?.EnsureEnumerationPermitted(nameof(GetOpenWindowsAsync));
-        return GetOpenWindowsCoreAsync(ct);
+        return _work.RunAsync(GetOpenWindowsCoreAsync, ct);
     }
 
     private async Task<IReadOnlyList<OpenWindowCandidate>> GetOpenWindowsCoreAsync(CancellationToken ct)
     {
         if (_simulatedDelay > TimeSpan.Zero)
         {
-            await Task.Delay(_simulatedDelay, ct);
+            await Task.Delay(_simulatedDelay, ct).ConfigureAwait(false);
         }
 
         ct.ThrowIfCancellationRequested();
@@ -121,38 +111,42 @@ public sealed class MockWindowPickerService : IWindowPickerService
         nint windowHandle,
         int maxWidth = 320,
         int maxHeight = 180,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        int expectedProcessId = 0)
     {
         ct.ThrowIfCancellationRequested();
-        _scopeGuard?.EnsureWindowAccessPermitted(windowHandle, nameof(CaptureThumbnailAsync));
-        return CaptureThumbnailCoreAsync(windowHandle, maxWidth, maxHeight, ct);
+        var candidate = FindWindow(windowHandle);
+        _scopeGuard?.EnsureWindowAccessPermitted(windowHandle, candidate?.ProcessId ?? 0, nameof(CaptureThumbnailAsync));
+        return candidate is not null && (expectedProcessId <= 0 || candidate.ProcessId == expectedProcessId)
+            ? _work.RunAsync(token => CaptureThumbnailCoreAsync(candidate, maxWidth, maxHeight, token), ct)
+            : Task.FromResult<WindowThumbnailBytes?>(null);
     }
 
     private async Task<WindowThumbnailBytes?> CaptureThumbnailCoreAsync(
-        nint windowHandle,
+        OpenWindowCandidate original,
         int maxWidth,
         int maxHeight,
         CancellationToken ct)
     {
         if (_simulatedDelay > TimeSpan.Zero)
         {
-            await Task.Delay(_simulatedDelay, ct);
+            await Task.Delay(_simulatedDelay, ct).ConfigureAwait(false);
         }
 
         ct.ThrowIfCancellationRequested();
-        _scopeGuard?.EnsureWindowAccessPermitted(windowHandle, nameof(CaptureThumbnailAsync));
-
-        var candidate = _candidatesFactory().FirstOrDefault(item => item.Handle == windowHandle);
-        if (candidate is null || candidate.IsMinimized || maxWidth <= 0 || maxHeight <= 0)
+        var candidate = FindWindow(original.Handle);
+        _scopeGuard?.EnsureWindowAccessPermitted(original.Handle, candidate?.ProcessId ?? 0, nameof(CaptureThumbnailAsync));
+        if (candidate is null || candidate.ProcessId != original.ProcessId || candidate.IsMinimized ||
+            maxWidth <= 0 || maxHeight <= 0)
         {
             return null;
         }
 
-        var width = Math.Clamp(320, 16, maxWidth);
-        var height = Math.Clamp(180, 16, maxHeight);
+        var width = Math.Min(320, maxWidth);
+        var height = Math.Min(180, maxHeight);
         var stride = width * 4;
         var pixels = new byte[stride * height];
-        var seed = unchecked((uint)windowHandle.ToInt64());
+        var seed = unchecked((uint)candidate.Handle.ToInt64());
         var accentR = (byte)(60 + (seed * 37 % 140));
         var accentG = (byte)(80 + (seed * 73 % 130));
         var accentB = (byte)(100 + (seed * 19 % 140));
@@ -187,16 +181,28 @@ public sealed class MockWindowPickerService : IWindowPickerService
     public Task<WindowThumbnailBytes?> GetAppIconAsync(
         nint windowHandle,
         int size = 32,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        int expectedProcessId = 0)
     {
         ct.ThrowIfCancellationRequested();
-        _scopeGuard?.EnsureWindowAccessPermitted(windowHandle, nameof(GetAppIconAsync));
-        var candidate = _candidatesFactory().FirstOrDefault(item => item.Handle == windowHandle);
-        if (candidate is null || size <= 0)
+        var candidate = FindWindow(windowHandle);
+        _scopeGuard?.EnsureWindowAccessPermitted(windowHandle, candidate?.ProcessId ?? 0, nameof(GetAppIconAsync));
+        if (candidate is null || size <= 0 || (expectedProcessId > 0 && candidate.ProcessId != expectedProcessId))
         {
             return Task.FromResult<WindowThumbnailBytes?>(null);
         }
 
+        return _work.RunAsync(token =>
+        {
+            token.ThrowIfCancellationRequested();
+            var liveProcessId = FindWindow(windowHandle)?.ProcessId;
+            _scopeGuard?.EnsureWindowAccessPermitted(windowHandle, liveProcessId ?? 0, nameof(GetAppIconAsync));
+            return Task.FromResult(liveProcessId == candidate.ProcessId ? CreateIcon(windowHandle, size) : null);
+        }, ct);
+    }
+
+    private static WindowThumbnailBytes CreateIcon(nint windowHandle, int size)
+    {
         var clamped = Math.Clamp(size, 16, 64);
         var stride = clamped * 4;
         var pixels = new byte[stride * clamped];
@@ -218,6 +224,6 @@ public sealed class MockWindowPickerService : IWindowPickerService
             }
         }
 
-        return Task.FromResult<WindowThumbnailBytes?>(new WindowThumbnailBytes(clamped, clamped, stride, pixels));
+        return new WindowThumbnailBytes(clamped, clamped, stride, pixels);
     }
 }

@@ -12,8 +12,11 @@ public interface ICaptureScopeGuard
     /// </summary>
     CaptureScopeLock? CurrentLock { get; }
 
+    /// <summary>Raised when a window lock is engaged or released.</summary>
+    event EventHandler? LockChanged;
+
     /// <summary>
-    /// Gets whether capture scope is currently locked to a single window handle.
+    /// Gets whether capture scope is currently locked to a window and its owning process.
     /// </summary>
     bool IsWindowLocked { get; }
 
@@ -28,14 +31,14 @@ public interface ICaptureScopeGuard
     void ReleaseLock();
 
     /// <summary>
-    /// Returns whether operations targeting <paramref name="windowHandle"/> are permitted under the current lock state.
+    /// Checks the window handle and its current owning process against the same lock snapshot.
     /// </summary>
-    bool IsAccessPermitted(nint windowHandle);
+    bool IsAccessPermitted(nint windowHandle, int processId);
 
     /// <summary>
-    /// Throws <see cref="CaptureScopeViolationException"/> if <paramref name="windowHandle"/> falls outside the active lock.
+    /// Throws <see cref="CaptureScopeViolationException"/> when the handle and process do not match the active lock.
     /// </summary>
-    void EnsureWindowAccessPermitted(nint windowHandle, string operationName);
+    void EnsureWindowAccessPermitted(nint windowHandle, int processId, string operationName);
 
     /// <summary>
     /// Throws <see cref="CaptureScopeViolationException"/> when enumerating other open windows while locked.

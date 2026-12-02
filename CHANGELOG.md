@@ -14,6 +14,8 @@ All notable project changes are documented here. The format follows [Keep a Chan
 
 ### Fixed
 
+- Scoped window picker access to the window handle and live owning process, bounded picker work across refreshes, and added background recovery when a shared window closes or changes owners. Elapsed time tolerates clock rollbacks, and unexpected update-check errors use the existing retry state. [Runtime safety changes](DEVELOPMENT_GUIDE.md#phase-3-runtime-safety-hardening-2026-12-02)
+
 - Saved model disclosure acknowledgements locally. An acknowledged model now goes directly to Connecting after source selection. Replacing or removing a provider key clears only that provider’s model acknowledgements. Removed the repeat-session review card. [Disclosure flow](DESIGN.md)
 
 - Removed the translucent resize gutter around [MainWindow](src/DeskMate.App/MainWindow.axaml). The restored Windows 11 client fills its opaque `BorderOnly` frame, and [DWM chrome](src/DeskMate.App/NativeWindowsChrome.cs) supplies rounded corners and a 1px border that follows the app theme. The native taskbar animations, custom header, and all eight resize directions are preserved.

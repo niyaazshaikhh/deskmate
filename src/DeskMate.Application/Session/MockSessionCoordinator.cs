@@ -160,6 +160,11 @@ public sealed class MockSessionCoordinator
         }
 
         var selectedWindow = source == CaptureSource.Window ? windowTarget : null;
+        if (selectedWindow is { Handle: 0 } or { ProcessId: <= 0 })
+        {
+            throw new ArgumentException("A selected window requires a handle and owning process.", nameof(windowTarget));
+        }
+
         var context = CreateDisclosureContext(source, microphoneEnabled, selectedWindow);
         _recoveryFlow = State == SessionState.ReselectingSource;
         SelectedSource = source;
@@ -206,7 +211,6 @@ public sealed class MockSessionCoordinator
     public void CompleteMockConnection(DateTimeOffset nowUtc)
     {
         EnsureState(SessionState.Connecting);
-        EngageWindowLockIfNeeded(nowUtc);
         if (_hasBeenActive)
         {
             _activeTime.Resume(nowUtc);
@@ -259,16 +263,22 @@ public sealed class MockSessionCoordinator
 
     public void FailSource(SessionFailureCode failure)
     {
-        if (State is not (SessionState.Preflight or SessionState.SelectingSource or SessionState.ReselectingSource))
+        if (State is not (SessionState.Preflight or SessionState.SelectingSource or SessionState.ReselectingSource or SessionState.Disclosure))
         {
             throw new InvalidOperationException("Source failure must occur while choosing a source.");
         }
-        if (failure is not (SessionFailureCode.SourceUnavailable or SessionFailureCode.PermissionDenied))
+        if (failure is not (SessionFailureCode.SourceUnavailable or SessionFailureCode.PermissionDenied or SessionFailureCode.CaptureSourceLost))
         {
             throw new ArgumentOutOfRangeException(nameof(failure), "Only source or permission failures are valid here.");
         }
 
         _captureScopeGuard.ReleaseLock();
+        CurrentDisclosure = null;
+        if (failure == SessionFailureCode.CaptureSourceLost)
+        {
+            SelectedWindowTarget = null;
+        }
+
         if (_recoveryFlow || State == SessionState.ReselectingSource)
         {
             Failure = failure;
@@ -296,6 +306,7 @@ public sealed class MockSessionCoordinator
         {
             _captureScopeGuard.ReleaseLock();
             SelectedWindowTarget = null;
+            CurrentDisclosure = null;
         }
 
         _activeTime.Pause(nowUtc);
@@ -319,33 +330,51 @@ public sealed class MockSessionCoordinator
             return true;
         }
 
-        var activeLock = _captureScopeGuard.CurrentLock;
-        var targetHandle = activeLock?.LockedWindowHandle ?? SelectedWindowTarget?.Handle ?? nint.Zero;
-        var expectedProcessId = activeLock?.LockedProcessId ?? SelectedWindowTarget?.ProcessId ?? 0;
-
-        if (targetHandle != nint.Zero && windowIntegrityChecker(targetHandle, expectedProcessId))
+        if (SelectedWindowTarget is not { } target ||
+            (_captureScopeGuard.CurrentLock is { } activeLock &&
+             activeLock.LockedWindowHandle == target.Handle &&
+             activeLock.LockedProcessId == target.ProcessId &&
+             windowIntegrityChecker(activeLock.LockedWindowHandle, activeLock.LockedProcessId)))
         {
             return true;
         }
 
-        _captureScopeGuard.ReleaseLock();
-        SelectedWindowTarget = null;
+        FailLockedWindow(nowUtc);
+        return false;
+    }
 
+    /// <summary>Applies a watchdog result to the same lock on the session's owning thread.</summary>
+    public bool ReportLockedWindowLoss(CaptureScopeLock expectedLock, DateTimeOffset nowUtc)
+    {
+        if (!ReferenceEquals(_captureScopeGuard.CurrentLock, expectedLock) ||
+            State is not (SessionState.Active or SessionState.Connecting or SessionState.Interrupted))
+        {
+            return false;
+        }
+
+        FailLockedWindow(nowUtc);
+        return true;
+    }
+
+    private void FailLockedWindow(DateTimeOffset nowUtc)
+    {
         if (State == SessionState.Active)
         {
             Interrupt(SessionFailureCode.CaptureSourceLost, nowUtc);
-        }
-        else
-        {
-            CurrentDisclosure = null;
-            Failure = SessionFailureCode.CaptureSourceLost;
-            Notice = _recoveryFlow
-                ? "The logical session remains open and the active-time clock is paused."
-                : "The selected window is no longer available.";
-            TransitionTo(_recoveryFlow ? SessionState.Interrupted : SessionState.Idle);
+            return;
         }
 
-        return false;
+        _captureScopeGuard.ReleaseLock();
+        SelectedWindowTarget = null;
+        CurrentDisclosure = null;
+        Failure = SessionFailureCode.CaptureSourceLost;
+        Notice = _recoveryFlow
+            ? "The logical session remains open and the active-time clock is paused."
+            : "The selected window is no longer available.";
+        if (State == SessionState.Connecting)
+        {
+            TransitionTo(_recoveryFlow ? SessionState.Interrupted : SessionState.Idle);
+        }
     }
 
     public void RetryAndResume()
@@ -411,7 +440,7 @@ public sealed class MockSessionCoordinator
 
     private void EngageWindowLockIfNeeded(DateTimeOffset nowUtc)
     {
-        if (SelectedSource == CaptureSource.Window && SelectedWindowTarget is { Handle: not 0 } target)
+        if (SelectedSource == CaptureSource.Window && SelectedWindowTarget is { } target)
         {
             var current = _captureScopeGuard.CurrentLock;
             if (current is null ||

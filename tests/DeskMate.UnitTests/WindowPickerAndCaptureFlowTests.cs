@@ -102,7 +102,7 @@ public sealed class WindowPickerAndCaptureFlowTests
         var store = new MockUiStateStore();
         store.SaveMockProviderCredential("example-provider-a");
         var coordinator = new MockSessionCoordinator(store);
-        var target = new OpenWindowCandidate(0x4242, "Design Spec.md — VS Code", "Code", IsMinimized: false);
+        var target = new OpenWindowCandidate(0x4242, "Design Spec.md — VS Code", "Code", IsMinimized: false, ProcessId: 4242);
 
         var outcome = coordinator.BeginPreflight("example-a-guided", true, CaptureSource.Window, false, StartUtc);
         Assert.Equal(SessionPreflightOutcome.SourceSelectionRequired, outcome);
@@ -200,28 +200,31 @@ public sealed class WindowPickerAndCaptureFlowTests
 
         Assert.False(guard.IsWindowLocked);
         Assert.Null(guard.CurrentLock);
-        Assert.True(guard.IsAccessPermitted(0x1001));
+        Assert.True(guard.IsAccessPermitted(0x1001, 4242));
         guard.EnsureEnumerationPermitted("EnumWindows");
-        guard.EnsureWindowAccessPermitted(0x1001, "CaptureThumbnail");
+        guard.EnsureWindowAccessPermitted(0x1001, 4242, "CaptureThumbnail");
 
         guard.LockToWindow(0x1001, 4242, now);
 
         Assert.True(guard.IsWindowLocked);
         Assert.Equal(new CaptureScopeLock(0x1001, 4242, now), guard.CurrentLock);
-        Assert.True(guard.IsAccessPermitted(0x1001));
-        Assert.False(guard.IsAccessPermitted(0x1002));
-        Assert.False(guard.IsAccessPermitted(nint.Zero));
+        Assert.True(guard.IsAccessPermitted(0x1001, 4242));
+        Assert.False(guard.IsAccessPermitted(0x1002, 4242));
+        Assert.False(guard.IsAccessPermitted(nint.Zero, 4242));
+        Assert.False(guard.IsAccessPermitted(0x1001, 7777));
+        Assert.False(guard.IsAccessPermitted(0x1001, 0));
 
-        guard.EnsureWindowAccessPermitted(0x1001, "CaptureThumbnail");
-        Assert.Throws<CaptureScopeViolationException>(() => guard.EnsureWindowAccessPermitted(0x1002, "CaptureThumbnail"));
-        Assert.Throws<CaptureScopeViolationException>(() => guard.EnsureWindowAccessPermitted(nint.Zero, "GetAppIcon"));
+        guard.EnsureWindowAccessPermitted(0x1001, 4242, "CaptureThumbnail");
+        Assert.Throws<CaptureScopeViolationException>(() => guard.EnsureWindowAccessPermitted(0x1002, 4242, "CaptureThumbnail"));
+        Assert.Throws<CaptureScopeViolationException>(() => guard.EnsureWindowAccessPermitted(nint.Zero, 4242, "GetAppIcon"));
+        Assert.Throws<CaptureScopeViolationException>(() => guard.EnsureWindowAccessPermitted(0x1001, 7777, "CaptureThumbnail"));
         Assert.Throws<CaptureScopeViolationException>(() => guard.EnsureEnumerationPermitted("GetOpenWindows"));
 
         guard.ReleaseLock();
         Assert.False(guard.IsWindowLocked);
         Assert.Null(guard.CurrentLock);
         guard.EnsureEnumerationPermitted("EnumWindows");
-        guard.EnsureWindowAccessPermitted(0x1002, "CaptureThumbnail");
+        guard.EnsureWindowAccessPermitted(0x1002, 7777, "CaptureThumbnail");
     }
 
     [Fact]
@@ -251,7 +254,7 @@ public sealed class WindowPickerAndCaptureFlowTests
         Assert.NotNull(await mockPicker.GetAppIconAsync(0x1001, ct: ct));
         Assert.True(mockPicker.TryFocusWindow(0x1001));
 
-        // Guard enforcement runs synchronously prior to Win32/DWM/GDI P/Invoke on WindowsWindowPickerService too.
+        // The Windows picker also rejects requests before scheduling media work.
         if (OperatingSystem.IsWindows())
         {
             await AssertWindowsPickerEnforcesGuardAsync(guard, ct);

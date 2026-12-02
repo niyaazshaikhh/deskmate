@@ -1677,15 +1677,22 @@ public sealed class HeadlessUiSmokeTests
     }
 
     [AvaloniaFact]
-    public async Task MainWindow_WindowSession_EngagesScopeLock_ShowsScopeNotice_AndHandlesLossWithoutFallback()
+    public Task MainWindow_WindowSession_EngagesScopeLock_AndHandlesLossWhileMinimized() =>
+        AssertWindowSessionHandlesLossInBackgroundAsync(minimize: true);
+
+    [AvaloniaFact]
+    public Task MainWindow_WindowSession_EngagesScopeLock_AndHandlesLossWhileHidden() =>
+        AssertWindowSessionHandlesLossInBackgroundAsync(minimize: false);
+
+    private static async Task AssertWindowSessionHandlesLossInBackgroundAsync(bool minimize)
     {
-        var candidates = new List<OpenWindowCandidate>
-        {
+        OpenWindowCandidate[] candidates =
+        [
             new(0x1001, "DeskMate.sln — Visual Studio Code", "Code", IsMinimized: false, ProcessId: 1001),
             new(0x1002, "Pull Requests · DeskMate — Firefox", "firefox", IsMinimized: false, ProcessId: 1002)
-        };
+        ];
         var scopeGuard = new CaptureScopeGuard();
-        var pickerService = new MockWindowPickerService(() => candidates, TimeSpan.Zero, scopeGuard: scopeGuard);
+        var pickerService = new MockWindowPickerService(() => Volatile.Read(ref candidates), TimeSpan.Zero, scopeGuard: scopeGuard);
         using var services = new AppServices(
             NullUserPreferencesStore.Instance,
             new MockModelCatalogService(TimeSpan.Zero),
@@ -1746,7 +1753,19 @@ public sealed class HeadlessUiSmokeTests
                 "Locked to this window only — DeskMate cannot access other windows during the session.",
                 scopeNotice.Text);
 
-            candidates.RemoveAt(1);
+            if (minimize)
+            {
+                window.WindowState = WindowState.Minimized;
+                Assert.Equal(WindowState.Minimized, window.WindowState);
+            }
+            else
+            {
+                window.Hide();
+                Assert.False(window.IsVisible);
+            }
+
+            Dispatcher.UIThread.RunJobs();
+            Volatile.Write(ref candidates, [candidates[0]]);
             for (var attempt = 0; attempt < 25 && services.SessionCoordinator.State == SessionState.Active; attempt++)
             {
                 await Task.Delay(100, TestContext.Current.CancellationToken);

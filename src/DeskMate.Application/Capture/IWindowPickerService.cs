@@ -24,16 +24,24 @@ public interface IWindowPickerService
         nint windowHandle,
         int maxWidth = 320,
         int maxHeight = 180,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        int expectedProcessId = 0);
 
     Task<WindowThumbnailBytes?> GetAppIconAsync(
         nint windowHandle,
         int size = 32,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        int expectedProcessId = 0);
+
+    /// <summary>
+    /// Cancels and drains picker work. The returned lease keeps admission closed until disposed.
+    /// A null result means the caller must abandon the capture lock attempt.
+    /// </summary>
+    Task<IDisposable?> DrainPendingWorkAsync(TimeSpan timeout);
 
     OpenWindowCandidate? GetCurrentForegroundWindow();
 
-    bool TryFocusWindow(nint windowHandle);
+    bool TryFocusWindow(nint windowHandle, int expectedProcessId = 0);
 
     /// <summary>
     /// Verifies that <paramref name="windowHandle"/> still exists and matches <paramref name="expectedProcessId"/> when specified.

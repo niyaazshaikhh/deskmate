@@ -101,7 +101,7 @@ public partial class AboutView : UserControl
 
         try
         {
-            var result = await _updateCheckService.CheckForUpdatesAsync(versionText, cts.Token);
+            var result = await CheckForUpdatesSafelyAsync(_updateCheckService, versionText, cts.Token);
             if (!cts.IsCancellationRequested)
             {
                 ApplyUpdateResult(result);
@@ -119,6 +119,20 @@ public partial class AboutView : UserControl
             }
 
             cts.Dispose();
+        }
+    }
+
+    public static async Task<AppUpdateCheckResult> CheckForUpdatesSafelyAsync(
+        IUpdateCheckService service, string version, CancellationToken ct)
+    {
+        try
+        {
+            return await service.CheckForUpdatesAsync(version, ct).ConfigureAwait(false);
+        }
+        catch (Exception error) when (error is not
+            (OperationCanceledException or OutOfMemoryException or StackOverflowException or AccessViolationException))
+        {
+            return new AppUpdateCheckResult(AppUpdateStatus.OfflineOrError, version);
         }
     }
 

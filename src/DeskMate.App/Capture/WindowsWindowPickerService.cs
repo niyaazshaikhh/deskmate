@@ -152,6 +152,9 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
     private static readonly uint CurrentPid = unchecked((uint)Environment.ProcessId);
 
     private readonly ICaptureScopeGuard? _scopeGuard;
+    private readonly PickerWorkQueue _work = new();
+
+    public Task<IDisposable?> DrainPendingWorkAsync(TimeSpan timeout) => _work.DrainPendingWorkAsync(timeout);
 
     public WindowsWindowPickerService(ICaptureScopeGuard? scopeGuard = null)
     {
@@ -186,9 +189,9 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
     {
         ct.ThrowIfCancellationRequested();
         _scopeGuard?.EnsureEnumerationPermitted(nameof(GetOpenWindowsAsync));
-        return Task.Run<IReadOnlyList<OpenWindowCandidate>>(() =>
+        return _work.RunAsync(token => Task.Run<IReadOnlyList<OpenWindowCandidate>>(() =>
         {
-            ct.ThrowIfCancellationRequested();
+            token.ThrowIfCancellationRequested();
             _scopeGuard?.EnsureEnumerationPermitted(nameof(GetOpenWindowsAsync));
             if (!OperatingSystem.IsWindows())
             {
@@ -200,7 +203,7 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
 
             _ = EnumWindows((hWnd, lParam) =>
             {
-                if (ct.IsCancellationRequested)
+                if (token.IsCancellationRequested)
                 {
                     return false;
                 }
@@ -213,10 +216,10 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
                 return true;
             }, nint.Zero);
 
-            ct.ThrowIfCancellationRequested();
+            token.ThrowIfCancellationRequested();
             // Stable partition: visible live thumbnails first, minimized windows after.
             return results.OrderBy(item => item.IsMinimized).ToArray();
-        }, ct);
+        }, token), ct);
     }
 
     public OpenWindowCandidate? GetCurrentForegroundWindow()
@@ -237,14 +240,11 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
         return TryCreateCandidate(candidateHwnd, processNames: null);
     }
 
-    public bool TryFocusWindow(nint windowHandle)
+    public bool TryFocusWindow(nint windowHandle, int expectedProcessId = 0)
     {
-        if (!OperatingSystem.IsWindows() || windowHandle == nint.Zero || !IsWindow(windowHandle))
-        {
-            return false;
-        }
-
-        if (_scopeGuard is { IsWindowLocked: true } && !_scopeGuard.IsAccessPermitted(windowHandle))
+        var processId = GetOwningProcessId(windowHandle);
+        if (processId <= 0 || (expectedProcessId > 0 && expectedProcessId != processId) ||
+            _scopeGuard?.IsAccessPermitted(windowHandle, processId) == false)
         {
             return false;
         }
@@ -254,24 +254,20 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
             _ = ShowWindow(windowHandle, SwRestore);
         }
 
-        return SetForegroundWindow(windowHandle);
+        return GetOwningProcessId(windowHandle) == processId && SetForegroundWindow(windowHandle);
     }
 
     public bool ValidateWindowIntegrity(nint windowHandle, int expectedProcessId)
     {
-        if (!OperatingSystem.IsWindows() || windowHandle == nint.Zero || !IsWindow(windowHandle))
-        {
-            return false;
-        }
-
-        _ = GetWindowThreadProcessId(windowHandle, out var liveProcessId);
-        if (liveProcessId == 0)
-        {
-            return false;
-        }
-
-        return expectedProcessId <= 0 || unchecked((int)liveProcessId) == expectedProcessId;
+        var processId = GetOwningProcessId(windowHandle);
+        return processId > 0 && (expectedProcessId <= 0 || processId == expectedProcessId);
     }
+
+    private static int GetOwningProcessId(nint windowHandle) =>
+        OperatingSystem.IsWindows() && windowHandle != nint.Zero &&
+        GetWindowThreadProcessId(windowHandle, out var processId) != 0
+            ? unchecked((int)processId)
+            : 0;
 
     private OpenWindowCandidate? TryCreateCandidate(nint hWnd, Dictionary<uint, string>? processNames)
     {
@@ -287,7 +283,7 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
         }
 
         _ = GetWindowThreadProcessId(hWnd, out var processId);
-        if (processId == CurrentPid && CurrentPid != 0)
+        if (processId == 0 || processId == CurrentPid)
         {
             return null;
         }
@@ -348,41 +344,58 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
         nint windowHandle,
         int maxWidth = 320,
         int maxHeight = 180,
-        CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        _scopeGuard?.EnsureWindowAccessPermitted(windowHandle, nameof(CaptureThumbnailAsync));
-        return Task.Run(() =>
-        {
-            _scopeGuard?.EnsureWindowAccessPermitted(windowHandle, nameof(CaptureThumbnailAsync));
-            return CaptureThumbnailCore(windowHandle, maxWidth, maxHeight, ct);
-        }, ct);
-    }
+        CancellationToken ct = default,
+        int expectedProcessId = 0) =>
+        RunMediaAsync(windowHandle, expectedProcessId, nameof(CaptureThumbnailAsync),
+            (processId, token) => CaptureThumbnailCore(windowHandle, processId, maxWidth, maxHeight, token), ct);
 
     public Task<WindowThumbnailBytes?> GetAppIconAsync(
         nint windowHandle,
         int size = 32,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        int expectedProcessId = 0) =>
+        RunMediaAsync(windowHandle, expectedProcessId, nameof(GetAppIconAsync),
+            (_, token) => ExtractAppIconCore(windowHandle, size, token), ct);
+
+    private Task<WindowThumbnailBytes?> RunMediaAsync(
+        nint windowHandle,
+        int expectedProcessId,
+        string operation,
+        Func<int, CancellationToken, WindowThumbnailBytes?> load,
+        CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        _scopeGuard?.EnsureWindowAccessPermitted(windowHandle, nameof(GetAppIconAsync));
-        return Task.Run(() =>
+        var processId = GetOwningProcessId(windowHandle);
+        _scopeGuard?.EnsureWindowAccessPermitted(windowHandle, processId, operation);
+        if (processId <= 0 || (expectedProcessId > 0 && processId != expectedProcessId))
         {
-            _scopeGuard?.EnsureWindowAccessPermitted(windowHandle, nameof(GetAppIconAsync));
-            return ExtractAppIconCore(windowHandle, size, ct);
-        }, ct);
+            return Task.FromResult<WindowThumbnailBytes?>(null);
+        }
+
+        return _work.RunAsync(token => Task.Run(() =>
+        {
+            var liveProcessId = GetOwningProcessId(windowHandle);
+            _scopeGuard?.EnsureWindowAccessPermitted(windowHandle, liveProcessId, operation);
+            if (liveProcessId != processId)
+            {
+                return null;
+            }
+
+            var result = load(processId, token);
+            token.ThrowIfCancellationRequested();
+            return GetOwningProcessId(windowHandle) == processId ? result : null;
+        }, token), ct);
     }
 
     private static WindowThumbnailBytes? CaptureThumbnailCore(
         nint hWnd,
+        int processId,
         int maxWidth,
         int maxHeight,
         CancellationToken ct)
     {
-        if (!OperatingSystem.IsWindows() ||
-            ct.IsCancellationRequested ||
-            hWnd == nint.Zero ||
-            maxWidth <= 0 ||
+        ct.ThrowIfCancellationRequested();
+        if (maxWidth <= 0 ||
             maxHeight <= 0 ||
             !IsWindow(hWnd) ||
             !IsWindowVisible(hWnd) ||
@@ -392,13 +405,17 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
             return null;
         }
 
-        var fullWidth = winRect.Right - winRect.Left;
-        var fullHeight = winRect.Bottom - winRect.Top;
-        if (fullWidth <= 1 || fullHeight <= 1 || fullWidth > 16384 || fullHeight > 16384)
+        // A 4096 x 4096 source at 32 bits per pixel consumes 64 MiB.
+        const int maxSourceSide = 4096;
+        var width = (long)winRect.Right - winRect.Left;
+        var height = (long)winRect.Bottom - winRect.Top;
+        if (width is <= 1 or > maxSourceSide || height is <= 1 or > maxSourceSide)
         {
             return null;
         }
 
+        var fullWidth = (int)width;
+        var fullHeight = (int)height;
         var srcX = 0;
         var srcY = 0;
         var srcWidth = fullWidth;
@@ -440,6 +457,7 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
         try
         {
             fullDc = CreateCompatibleDC(screenDc);
+            ct.ThrowIfCancellationRequested();
             fullBitmap = CreateCompatibleBitmap(screenDc, fullWidth, fullHeight);
             if (fullDc == nint.Zero || fullBitmap == nint.Zero)
             {
@@ -447,8 +465,21 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
             }
 
             oldFullBitmap = SelectObject(fullDc, fullBitmap);
-            var printed = PrintWindow(hWnd, fullDc, PwRenderFullContent) || PrintWindow(hWnd, fullDc, 0);
-            if (!printed || ct.IsCancellationRequested)
+            ct.ThrowIfCancellationRequested();
+            if (GetOwningProcessId(hWnd) != processId)
+            {
+                return null;
+            }
+
+            var printed = PrintWindow(hWnd, fullDc, PwRenderFullContent);
+            ct.ThrowIfCancellationRequested();
+            if (!printed && GetOwningProcessId(hWnd) == processId)
+            {
+                printed = PrintWindow(hWnd, fullDc, 0);
+                ct.ThrowIfCancellationRequested();
+            }
+
+            if (!printed)
             {
                 return null;
             }
@@ -460,6 +491,7 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
             }
 
             var bmi = CreateTopDownBgraBitmapInfo(targetWidth, targetHeight);
+            ct.ThrowIfCancellationRequested();
             destBitmap = CreateDIBSection(destDc, ref bmi, DibRgbColors, out var bitsPtr, nint.Zero, 0);
             if (destBitmap == nint.Zero || bitsPtr == nint.Zero)
             {
@@ -475,10 +507,7 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
             }
 
             _ = GdiFlush();
-            if (ct.IsCancellationRequested)
-            {
-                return null;
-            }
+            ct.ThrowIfCancellationRequested();
 
             var stride = targetWidth * 4;
             var pixels = new byte[stride * targetHeight];
@@ -530,11 +559,8 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
 
     private static WindowThumbnailBytes? ExtractAppIconCore(nint hWnd, int size, CancellationToken ct)
     {
-        if (!OperatingSystem.IsWindows() ||
-            ct.IsCancellationRequested ||
-            hWnd == nint.Zero ||
-            size <= 0 ||
-            !IsWindow(hWnd))
+        ct.ThrowIfCancellationRequested();
+        if (size <= 0 || !IsWindow(hWnd))
         {
             return null;
         }
@@ -561,6 +587,7 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
             }
 
             var bmi = CreateTopDownBgraBitmapInfo(clampedSize, clampedSize);
+            ct.ThrowIfCancellationRequested();
             dibBitmap = CreateDIBSection(memDc, ref bmi, DibRgbColors, out var bitsPtr, nint.Zero, 0);
             if (dibBitmap == nint.Zero || bitsPtr == nint.Zero)
             {

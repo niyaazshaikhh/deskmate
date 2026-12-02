@@ -106,6 +106,7 @@ public partial class MainWindow : Window
         _homeView.SetNavigationHandler(tab => NavigateTo(tab));
         _shellActions = new DesktopShellActionHandler(new MainWindowShellHost(this));
         _homeView.SessionStateChanged += OnHomeSessionStateChanged;
+        _services.LockedWindowLost += OnLockedWindowLost;
         if (Avalonia.Application.Current is App deskMateApp)
         {
             deskMateApp.ShellActions = _shellActions;
@@ -911,6 +912,8 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnLockedWindowLost(object? sender, EventArgs e) => _homeView.RefreshAfterLockedWindowLoss();
+
     protected override void OnClosed(EventArgs e)
     {
         _isWindowClosed = true;
@@ -945,6 +948,8 @@ public partial class MainWindow : Window
         ReleaseGlobalHotkey();
         _mockState.SettingsChanged -= OnSharedSettingsChanged;
         _homeView.SessionStateChanged -= OnHomeSessionStateChanged;
+        _services.LockedWindowLost -= OnLockedWindowLost;
+        _services.CaptureScopeGuard.ReleaseLock();
         _homeView.DisposeOnShellClosed();
         _historyView.DisposeView();
 

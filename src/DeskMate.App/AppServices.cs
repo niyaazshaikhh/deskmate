@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using DeskMate.Application;
 using DeskMate.Application.Capture;
 using DeskMate.Application.Catalog;
@@ -15,6 +16,7 @@ namespace DeskMate.App;
 public sealed class AppServices : IDisposable
 {
     private readonly IDisposable? _preferencesDisposable;
+    private readonly SessionWindowWatchdog _windowWatchdog;
     private bool _disposed;
 
     public IUserPreferencesStore PreferencesStore { get; }
@@ -26,6 +28,8 @@ public sealed class AppServices : IDisposable
     public IModelProtocolAdapterRegistry ProtocolAdapterRegistry { get; }
     public MockUiStateStore SharedState { get; }
     public MockSessionCoordinator SessionCoordinator { get; }
+
+    internal event EventHandler? LockedWindowLost;
 
     public AppServices(
         IUserPreferencesStore? preferencesStore = null,
@@ -51,6 +55,14 @@ public sealed class AppServices : IDisposable
         ProtocolAdapterRegistry = protocolAdapterRegistry ?? CreateDefaultProtocolAdapterRegistry();
         SharedState = sharedState ?? new MockUiStateStore(PreferencesStore, ModelCatalogService);
         SessionCoordinator = sessionCoordinator ?? new MockSessionCoordinator(SharedState, CaptureScopeGuard);
+        _windowWatchdog = new SessionWindowWatchdog(CaptureScopeGuard, WindowPickerService.ValidateWindowIntegrity,
+            target => Dispatcher.UIThread.Post(() =>
+            {
+                if (!_disposed && SessionCoordinator.ReportLockedWindowLoss(target, DateTimeOffset.UtcNow))
+                {
+                    LockedWindowLost?.Invoke(this, EventArgs.Empty);
+                }
+            }));
     }
 
     /// <summary>
@@ -79,6 +91,8 @@ public sealed class AppServices : IDisposable
         }
 
         _disposed = true;
+        _windowWatchdog.Dispose();
+        CaptureScopeGuard.ReleaseLock();
         GlobalHotkeyService.Dispose();
         SharedState.Dispose();
         PreferencesStore.Flush();

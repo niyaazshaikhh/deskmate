@@ -24,6 +24,7 @@ namespace DeskMate.App.Views;
 public partial class HomeView : UserControl
 {
     private const string ShieldAlertPathData = "M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11ZM12 8v4M12 16h.01";
+    private static readonly TimeSpan PickerDrainTimeout = TimeSpan.FromMilliseconds(350);
     private Action<string> _navigate = static _ => { };
     private MockSessionCoordinator _session = new();
     private MockUiStateStore _sharedState = new();
@@ -40,6 +41,7 @@ public partial class HomeView : UserControl
     private bool _settingsSubscribed;
     private bool _isShellForegroundActive = true;
     private bool _timersHooked;
+    private bool _shellClosed;
 #if DEBUG
     private string? _stateSwitcherMessage;
 #endif
@@ -309,6 +311,7 @@ public partial class HomeView : UserControl
     /// <summary>Releases shared-store subscriptions and timer event hooks when the owning shell window closes.</summary>
     public void DisposeOnShellClosed()
     {
+        _shellClosed = true;
         DisposeSessionOnWindowClose();
         UnsubscribeSharedSettings();
         DetachTimerHandlers();
@@ -637,12 +640,33 @@ public partial class HomeView : UserControl
         bool standaloneFromBackground = false,
         OpenWindowCandidate? currentWorkingWindow = null)
     {
+        var selectionState = _session.State;
+        if (_shellClosed || selectionState is not (SessionState.Preflight or SessionState.SelectingSource or SessionState.ReselectingSource))
+        {
+            return;
+        }
+
+        using var pickerLease = windowTarget is null
+            ? null
+            : await _windowPickerService.DrainPendingWorkAsync(PickerDrainTimeout);
+        if (_shellClosed || _session.State != selectionState)
+        {
+            return;
+        }
+
+        if (windowTarget is not null &&
+            (pickerLease is null || !IsSelectedWindowAvailable(windowTarget)))
+        {
+            FailWindowSelection();
+            return;
+        }
+
         _selectedSource = source;
         if (_session.ChooseSource(source, microphoneEnabled, windowTarget, FocusBeforeWindowLock))
         {
             RenderSessionState();
             var confirmed = await ShowProviderDisclosureAsync(_session.CurrentDisclosure!, standaloneFromBackground);
-            if (_session.State != SessionState.Disclosure)
+            if (_shellClosed || _session.State != SessionState.Disclosure)
             {
                 return;
             }
@@ -666,6 +690,12 @@ public partial class HomeView : UserControl
                 return;
             }
 
+            if (windowTarget is not null && !IsSelectedWindowAvailable(windowTarget))
+            {
+                FailWindowSelection();
+                return;
+            }
+
             _session.ConfirmDisclosure(FocusBeforeWindowLock);
         }
 
@@ -683,10 +713,24 @@ public partial class HomeView : UserControl
                 currentWorkingWindow?.Handle);
             if (targetHandle is { } handle)
             {
-                _ = _windowPickerService.TryFocusWindow(handle);
+                var processId = handle == selectedWindow.Handle ? selectedWindow.ProcessId : currentWorkingWindow?.ProcessId ?? 0;
+                _ = _windowPickerService.TryFocusWindow(handle, processId);
+            }
+        }
+
+        void FailWindowSelection()
+        {
+            _session.FailSource(pickerLease is null ? SessionFailureCode.SourceUnavailable : SessionFailureCode.CaptureSourceLost);
+            RenderSessionState();
+            if (!standaloneFromBackground)
+            {
+                FocusFirstRecoveryAction();
             }
         }
     }
+
+    private bool IsSelectedWindowAvailable(OpenWindowCandidate target) =>
+        target.ProcessId > 0 && _windowPickerService.ValidateWindowIntegrity(target.Handle, target.ProcessId);
 
     private Task<bool> ShowProviderDisclosureAsync(ProviderDisclosureContext context, bool standaloneFromBackground)
     {
@@ -724,8 +768,7 @@ public partial class HomeView : UserControl
             return;
         }
 
-        if (_session.CaptureScopeGuard.IsWindowLocked &&
-            !_session.ValidateLockedWindowIntegrity(_windowPickerService.ValidateWindowIntegrity, DateTimeOffset.UtcNow))
+        if (!_session.ValidateLockedWindowIntegrity(_windowPickerService.ValidateWindowIntegrity, DateTimeOffset.UtcNow))
         {
             SyncActiveTimerState();
             RenderSessionState();
@@ -824,20 +867,19 @@ public partial class HomeView : UserControl
     {
         if (_session.State == SessionState.Active)
         {
-            if (_session.CaptureScopeGuard.IsWindowLocked &&
-                !_session.ValidateLockedWindowIntegrity(_windowPickerService.ValidateWindowIntegrity, DateTimeOffset.UtcNow))
-            {
-                _activeTimer.Stop();
-                RenderSessionState();
-                return;
-            }
-
             ActiveTimerText.Text = FormatElapsed(_session.ActiveElapsed(DateTimeOffset.UtcNow));
         }
         else
         {
             _activeTimer.Stop();
         }
+    }
+
+    internal void RefreshAfterLockedWindowLoss()
+    {
+        _connectionTimer.Stop();
+        SyncActiveTimerState();
+        RenderSessionState();
     }
 
     private void OnCancelSourceClick(object? sender, RoutedEventArgs e)
@@ -870,9 +912,7 @@ public partial class HomeView : UserControl
                 BeginSessionPreflight();
                 return;
             case "retry-resume":
-                _session.RetryAndResume();
-                BeginMockConnectionAfterTransition();
-                CancelConnectionButton.Focus();
+                await RetryAndResumeAsync();
                 return;
             case "choose-source":
                 _session.BeginSourceReselection();
@@ -932,11 +972,29 @@ public partial class HomeView : UserControl
         (_firstRecoveryAction ?? StartSessionButton).Focus();
     }
 
-    private void BeginMockConnectionAfterTransition()
+    private async Task RetryAndResumeAsync()
     {
-        _connectionTimer.Stop();
-        RenderSessionState();
-        _connectionTimer.Start();
+        var target = _session.SelectedWindowTarget;
+        var needsDrain = target is not null && !_session.CaptureScopeGuard.IsWindowLocked;
+        using var pickerLease = needsDrain ? await _windowPickerService.DrainPendingWorkAsync(PickerDrainTimeout) : null;
+        if (_shellClosed || _session.State != SessionState.Interrupted ||
+            !ReferenceEquals(_session.SelectedWindowTarget, target))
+        {
+            return;
+        }
+
+        if (needsDrain && (pickerLease is null || !IsSelectedWindowAvailable(target!)))
+        {
+            _session.BeginSourceReselection();
+            _session.FailSource(pickerLease is null ? SessionFailureCode.SourceUnavailable : SessionFailureCode.CaptureSourceLost);
+            RenderSessionState();
+            FocusFirstRecoveryAction();
+            return;
+        }
+
+        _session.RetryAndResume();
+        BeginMockConnection();
+        CancelConnectionButton.Focus();
     }
 
     private Control BuildRecoveryCard()
@@ -956,6 +1014,11 @@ public partial class HomeView : UserControl
                 "Choose a model first",
                 "Select a default model in the Model section before starting a session.",
                 new[] { ("Choose Model", "model", false) }),
+            SessionFailureCode.PermissionDenied or SessionFailureCode.SourceUnavailable when _session.State == SessionState.Interrupted => (
+                "IconMockShieldAlert",
+                "Source or permission unavailable",
+                "The session remains paused. Choose a source to try again.",
+                new[] { ("Choose Source", "choose-source", true), ("Stop Session", "stop", false) }),
             SessionFailureCode.PermissionDenied or SessionFailureCode.SourceUnavailable => (
                 "IconMockShieldAlert",
                 "Source or permission unavailable",

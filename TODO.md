@@ -25,6 +25,8 @@ Keep this file limited to open actions, aligned with the active phase in [`DEVEL
 
 ## Phase gates and later work
 
+- [ ] During native Windows UI review, exercise rapid picker refresh/reopen and a selected target closing while the shell is minimized or hidden. Confirm the existing modal transitions and recovery controls, and check the icon fallback when a source exceeds the thumbnail size limit. See the [Phase 3 runtime safety changes](DEVELOPMENT_GUIDE.md#phase-3-runtime-safety-hardening-2026-12-02).
+
 - [ ] Reconcile the live Git worktree before UI-lock closeout: review current dirty and untracked files, preserve unrelated user changes, and commit documentation/source changes only as approved scoped commits. The earlier expected four-source-file/untracked-`LucideIcon.cs` state is not the current live state; the current audit found dirty Markdown files and no untracked `LucideIcon.cs`.
 
 > Commit scope note: at this audit, Git reports seven dirty Markdown files and no untracked `LucideIcon.cs`; the previously mentioned source commit is historical. Do not assume there are four dirty source files if current `git status --short` differs. Commit documentation and source changes only after reviewing the live worktree.

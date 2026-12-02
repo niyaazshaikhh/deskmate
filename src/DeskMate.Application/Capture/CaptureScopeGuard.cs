@@ -11,6 +11,9 @@ public sealed class CaptureScopeGuard : ICaptureScopeGuard
     private CaptureScopeLock? _currentLock;
 
     /// <inheritdoc />
+    public event EventHandler? LockChanged;
+
+    /// <inheritdoc />
     public CaptureScopeLock? CurrentLock
     {
         get
@@ -42,12 +45,14 @@ public sealed class CaptureScopeGuard : ICaptureScopeGuard
             throw new ArgumentException("Window handle cannot be zero.", nameof(windowHandle));
         }
 
-        ArgumentOutOfRangeException.ThrowIfNegative(processId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(processId);
 
         using (_gate.EnterScope())
         {
             _currentLock = new CaptureScopeLock(windowHandle, processId, nowUtc);
         }
+
+        LockChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <inheritdoc />
@@ -55,38 +60,44 @@ public sealed class CaptureScopeGuard : ICaptureScopeGuard
     {
         using (_gate.EnterScope())
         {
+            if (_currentLock is null)
+            {
+                return;
+            }
+
             _currentLock = null;
         }
+
+        LockChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <inheritdoc />
-    public bool IsAccessPermitted(nint windowHandle)
+    public bool IsAccessPermitted(nint windowHandle, int processId)
     {
         using (_gate.EnterScope())
         {
-            if (_currentLock is null)
-            {
-                return true;
-            }
-
-            return windowHandle != nint.Zero && windowHandle == _currentLock.LockedWindowHandle;
+            return IsAccessPermittedLocked(windowHandle, processId);
         }
     }
 
     /// <inheritdoc />
-    public void EnsureWindowAccessPermitted(nint windowHandle, string operationName)
+    public void EnsureWindowAccessPermitted(nint windowHandle, int processId, string operationName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(operationName);
 
         using (_gate.EnterScope())
         {
-            if (_currentLock is not null && windowHandle != _currentLock.LockedWindowHandle)
+            if (!IsAccessPermittedLocked(windowHandle, processId))
             {
                 throw new CaptureScopeViolationException(
-                    $"Operation '{operationName}' on window 0x{windowHandle:X} is blocked while capture scope is locked to 0x{_currentLock.LockedWindowHandle:X} (PID {_currentLock.LockedProcessId}).");
+                    $"Operation '{operationName}' is blocked for a window outside the current capture scope.");
             }
         }
     }
+
+    private bool IsAccessPermittedLocked(nint windowHandle, int processId) =>
+        _currentLock is null ||
+        (windowHandle == _currentLock.LockedWindowHandle && processId == _currentLock.LockedProcessId);
 
     /// <inheritdoc />
     public void EnsureEnumerationPermitted(string operationName)
@@ -98,7 +109,7 @@ public sealed class CaptureScopeGuard : ICaptureScopeGuard
             if (_currentLock is not null)
             {
                 throw new CaptureScopeViolationException(
-                    $"Operation '{operationName}' is blocked while capture scope is locked to window 0x{_currentLock.LockedWindowHandle:X} (PID {_currentLock.LockedProcessId}).");
+                    $"Operation '{operationName}' is blocked while capture scope is locked to a single window.");
             }
         }
     }

@@ -384,6 +384,16 @@ DeskMate uses deterministic ownership and bounded long-lived state so multi-week
 
 ## Edit and progress log
 
+### Phase 3 runtime safety hardening (2026-12-02)
+
+SEC-05 and SEC-07 require matching the selected window handle and live owner PID and draining picker work before locking. A [shared four-worker queue](src/DeskMate.Application/Capture/PickerWorkQueue.cs) spans refreshes and dialogs. The 350ms handoff timeout leaves the session unlocked if a native worker stays blocked. [Windows thumbnail previews](src/DeskMate.App/Capture/WindowsWindowPickerService.cs) skip sources larger than 4096px on either side and keep the existing fallback.
+
+SEC-06 moves target checks to the [lock-scoped watchdog](src/DeskMate.Application/Capture/SessionWindowWatchdog.cs) owned by [AppServices](src/DeskMate.App/AppServices.cs). It probes once a second and dispatches loss recovery even with the shell minimized or hidden. [Home](src/DeskMate.App/Views/HomeView.axaml.cs) ticks only for visible elapsed-time updates. For SEC-11, [active time](src/DeskMate.Domain/Session/ActiveTimeTracker.cs) holds the last observed reading during a wall-clock rollback. SEC-16 routes unexpected nonfatal update errors to the [existing About retry state](src/DeskMate.App/Views/AboutView.axaml.cs).
+
+Debug and Release builds passed with zero warnings or errors. All 335 Release tests passed, including [unit coverage for the drain and watchdog](tests/DeskMate.UnitTests/CaptureRuntimeSafetyTests.cs) and [headless recovery checks](tests/DeskMate.UiTests/HeadlessUiSmokeTests.cs) with the shell minimized and hidden. Native animation timing remains part of [Windows UI review](TODO.md#phase-gates-and-later-work). Phase 3 remains **Awaiting user review**.
+
+### Historical entries
+
 Append one entry whenever implementation or product documentation changes. Keep this project-progress record distinct from user-facing product changes in `CHANGELOG.md`.
 
 Historical entries describe the state at the time they were written and are intentionally retained; use the current status and open-decision sections above for the present repository state.

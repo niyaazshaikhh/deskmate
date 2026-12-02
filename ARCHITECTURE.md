@@ -530,6 +530,8 @@ The logical boundaries remain owner-locked. The current scaffold has `DeskMate.A
 
 ## Windows portability checklist
 
+Window discovery and media access compare the selected handle with its live owner PID through the existing Win32 adapter. The shared [picker queue](src/DeskMate.Application/Capture/PickerWorkQueue.cs) drains before locking, and the [session watchdog](src/DeskMate.Application/Capture/SessionWindowWatchdog.cs) runs only while that lock is held. Both are platform-independent. A future Ubuntu adapter needs equivalent target identity and loss detection from the compositor or portal.
+
 Maintain this checklist throughout Phases 1–6. Every Windows-only import, OS API, or package must have a record below and an explicit adapter boundary. Update it in the same change that introduces or changes Windows-specific behavior.
 
 | Area | Portability rule / review question | Current prototype evidence / Windows dependency | Adapter boundary for implementation | Ubuntu equivalent or open risk |

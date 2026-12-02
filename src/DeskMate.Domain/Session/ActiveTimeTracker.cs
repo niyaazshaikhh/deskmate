@@ -4,6 +4,7 @@ namespace DeskMate.Domain.Session;
 public sealed class ActiveTimeTracker
 {
     private TimeSpan _accumulated;
+    private TimeSpan _segmentElapsed;
     private DateTimeOffset? _segmentStartedAtUtc;
 
     public bool IsRunning => _segmentStartedAtUtc is not null;
@@ -31,12 +32,8 @@ public sealed class ActiveTimeTracker
         EnsureUtc(nowUtc, nameof(nowUtc));
         if (_segmentStartedAtUtc is { } startedAt)
         {
-            if (nowUtc < startedAt)
-            {
-                throw new ArgumentOutOfRangeException(nameof(nowUtc), "Pause time cannot precede the active segment.");
-            }
-
-            _accumulated += nowUtc - startedAt;
+            _accumulated += ObserveSegmentElapsed(nowUtc - startedAt);
+            _segmentElapsed = TimeSpan.Zero;
             _segmentStartedAtUtc = null;
         }
 
@@ -51,18 +48,25 @@ public sealed class ActiveTimeTracker
             return _accumulated;
         }
 
-        if (nowUtc < startedAt)
-        {
-            throw new ArgumentOutOfRangeException(nameof(nowUtc), "Current time cannot precede the active segment.");
-        }
-
-        return _accumulated + (nowUtc - startedAt);
+        return _accumulated + ObserveSegmentElapsed(nowUtc - startedAt);
     }
 
     public void Reset()
     {
         _accumulated = TimeSpan.Zero;
+        _segmentElapsed = TimeSpan.Zero;
         _segmentStartedAtUtc = null;
+    }
+
+    private TimeSpan ObserveSegmentElapsed(TimeSpan elapsed)
+    {
+        // Keep the previous reading when the wall clock steps backwards.
+        if (elapsed > _segmentElapsed)
+        {
+            _segmentElapsed = elapsed;
+        }
+
+        return _segmentElapsed;
     }
 
     private static void EnsureUtc(DateTimeOffset value, string parameterName)

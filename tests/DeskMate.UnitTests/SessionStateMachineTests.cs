@@ -300,13 +300,19 @@ public sealed class SessionStateMachineTests
     }
 
     [Fact]
-    public void ActiveTimeTracker_RejectsNonUtcOrBackwardsTimestamps()
+    public void ActiveTimeTracker_ClampsBackwardsTimestampsAndRejectsNonUtc()
     {
         var clock = new ActiveTimeTracker();
         Assert.Throws<ArgumentException>(() => clock.Start(StartUtc.ToOffset(TimeSpan.FromHours(2))));
         clock.Start(StartUtc);
-        Assert.Throws<ArgumentOutOfRangeException>(() => clock.Pause(StartUtc.AddSeconds(-1)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => clock.ElapsedAt(StartUtc.AddSeconds(-1)));
+        Assert.Equal(TimeSpan.Zero, clock.ElapsedAt(StartUtc.AddSeconds(-1)));
+        Assert.Equal(TimeSpan.Zero, clock.Pause(StartUtc.AddSeconds(-1)));
+        clock.Resume(StartUtc.AddSeconds(-2));
+        Assert.Equal(TimeSpan.FromSeconds(5), clock.ElapsedAt(StartUtc.AddSeconds(3)));
+        Assert.Equal(TimeSpan.FromSeconds(5), clock.ElapsedAt(StartUtc.AddSeconds(1)));
+        Assert.Equal(TimeSpan.FromSeconds(5), clock.Pause(StartUtc.AddSeconds(-3)));
+        clock.Resume(StartUtc.AddSeconds(-3));
+        Assert.Equal(TimeSpan.FromSeconds(7), clock.ElapsedAt(StartUtc.AddSeconds(-1)));
     }
 
     [Fact]
