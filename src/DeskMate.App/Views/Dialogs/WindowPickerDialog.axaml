@@ -43,7 +43,8 @@
                                FontSize="19"
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource PrimaryTextBrush}" />
-                    <TextBlock Text="Select an open application window to lock for this session."
+                    <TextBlock x:Name="LocalPreviewNotice"
+                               Text="On-device thumbnails · Nothing sent before a session"
                                FontSize="12.5"
                                Foreground="{DynamicResource SecondaryTextBrush}"
                                TextWrapping="Wrap" />

@@ -426,7 +426,7 @@
                                          Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
                                          VerticalAlignment="Center" />
                     <TextBlock Grid.Column="1"
-                               Text="The Default badge matches Settings; choosing a mode here updates that setting too. Window opens the app picker; Full Screen requests OS capture consent."
+                               Text="Mode changes sync with Settings. This preview shows source selection without starting capture."
                                FontSize="12"
                                Foreground="{DynamicResource SecondaryTextBrush}"
                                TextWrapping="Wrap"

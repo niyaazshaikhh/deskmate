@@ -26,6 +26,7 @@ public partial class InstallerWindow : Window
 {
     private static readonly string[] StepNames = ["Welcome", "T&C", "Location", "API key", "Permissions", "Finish"];
     private readonly IReadOnlyList<ProviderCatalogEntry> _providers;
+    private readonly string _termsDirectory;
     private readonly List<Border> _stepIndicators = [];
     private int _stepIndex;
     private ComboBox? _providerSelector;
@@ -36,16 +37,17 @@ public partial class InstallerWindow : Window
     private TextBlock _browseFeedback = null!;
     private bool _termsAcceptedMock;
     private bool _ageConfirmedMock;
+    private bool _termsAvailable;
     private string? _apiOutcome;
-    private string _apiKeyDraft = string.Empty;
 
     public InstallerWindow() : this(MockModelCatalog.Providers)
     {
     }
 
-    public InstallerWindow(IReadOnlyList<ProviderCatalogEntry> providers)
+    public InstallerWindow(IReadOnlyList<ProviderCatalogEntry> providers, string? termsDirectory = null)
     {
         _providers = providers;
+        _termsDirectory = termsDirectory ?? AppContext.BaseDirectory;
         InitializeComponent();
         DeskMateWindowIcon.Apply(this);
         Closed += OnWindowClosed;
@@ -158,6 +160,7 @@ public partial class InstallerWindow : Window
             4 => BuildPermissionsStep(),
             _ => BuildFinishStep()
         };
+        PrimaryButton.IsEnabled = _stepIndex != 1 || _termsAvailable;
         FocusCurrentStepControl();
     }
 
@@ -199,7 +202,11 @@ public partial class InstallerWindow : Window
 
     private Control BuildTermsStep()
     {
-        var termsText = LoadDraftTerms();
+        var termsText = ReadBundledTerms(_termsDirectory);
+        var termsBlocks = termsText is null ? [] : ParseTermsMarkdown(termsText);
+        _termsAvailable = termsBlocks.Any(block => !string.IsNullOrWhiteSpace(block.Text));
+        _termsAcceptedMock = false;
+        _ageConfirmedMock = false;
         var content = new StackPanel { Spacing = 10 };
         content.Children.Add(new TextBlock
         {
@@ -207,6 +214,14 @@ public partial class InstallerWindow : Window
             FontSize = 21,
             FontWeight = MediaFontWeight.SemiBold
         });
+
+        if (!_termsAvailable)
+        {
+            content.Children.Add(BuildInfoCard("Terms unavailable",
+                "DeskMate couldn't load TERMS.md. Setup can't continue. Close this preview and restore the bundled Terms file."));
+            return content;
+        }
+
         content.Children.Add(new TextBlock
         {
             Text = "Read the terms. “I Accept” confirms you are at least 18 and agree.",
@@ -216,7 +231,7 @@ public partial class InstallerWindow : Window
         });
 
         var document = new StackPanel { Spacing = 8, Margin = new Thickness(14, 12) };
-        foreach (var block in ParseTermsMarkdown(termsText))
+        foreach (var block in termsBlocks)
         {
             document.Children.Add(block);
         }
@@ -323,14 +338,13 @@ public partial class InstallerWindow : Window
 
         _apiKeyInput = new TextBox
         {
-            Text = _apiKeyDraft,
             Classes = { "form-input" },
             PasswordChar = '●',
+            IsUndoEnabled = false,
             MinHeight = 42,
             PlaceholderText = "Enter API key"
         };
         Avalonia.Automation.AutomationProperties.SetName(_apiKeyInput, "Optional API key (masked)");
-        _apiKeyInput.TextChanged += (_, _) => _apiKeyDraft = _apiKeyInput.Text ?? string.Empty;
         var content = new StackPanel
         {
             Spacing = 12,
@@ -343,8 +357,8 @@ public partial class InstallerWindow : Window
             Spacing = 5,
             Children =
             {
-                new TextBlock { Text = "Connect an AI provider", FontSize = 21, FontWeight = MediaFontWeight.SemiBold },
-                new TextBlock { Text = "Optional. Leave blank to skip; a non-empty key follows a mock-only validation path.", FontSize = 13, Foreground = Brush("SecondaryTextBrush"), TextWrapping = TextWrapping.Wrap }
+                new TextBlock { Text = "Preview API key setup", FontSize = 21, FontWeight = MediaFontWeight.SemiBold },
+                new TextBlock { Text = "Optional. Leave blank to skip, or use sample text to try this step.", FontSize = 13, Foreground = Brush("SecondaryTextBrush"), TextWrapping = TextWrapping.Wrap }
             }
         });
         content.Children.Add(FormField("Provider", _providerSelector));
@@ -363,14 +377,7 @@ public partial class InstallerWindow : Window
             Foreground = Brush("AccessibleTertiaryTextBrush"),
             TextWrapping = TextWrapping.Wrap
         });
-        content.Children.Add(BuildInfoCard("Secure credential storage", "The intended storage location is your operating system’s secure credential store. Keys are not written to app settings or logs. This preview does not save keys."));
-        content.Children.Add(new TextBlock
-        {
-            Text = "The selected provider would receive the key for validation; any possible charge would be shown first. This mock sends nothing.",
-            FontSize = 12,
-            Foreground = Brush("SecondaryTextBrush"),
-            TextWrapping = TextWrapping.Wrap
-        });
+        content.Children.Add(BuildInfoCard("Preview only", "The draft is cleared when you leave this step."));
         return new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = content };
     }
 
@@ -408,7 +415,7 @@ public partial class InstallerWindow : Window
             {
                 new TextBlock
                 {
-                    Text = "Setup complete",
+                    Text = "Setup preview complete",
                     FontSize = 27,
                     FontWeight = MediaFontWeight.SemiBold,
                     HorizontalAlignment = HorizontalAlignment.Center,
@@ -416,7 +423,7 @@ public partial class InstallerWindow : Window
                 },
                 new TextBlock
                 {
-                    Text = "Click Finish to complete setup and open DeskMate for the first time.",
+                    Text = "Finish closes this preview and returns you to DeskMate.",
                     FontSize = 14,
                     Foreground = Brush("SecondaryTextBrush"),
                     HorizontalAlignment = HorizontalAlignment.Center,
@@ -477,41 +484,17 @@ public partial class InstallerWindow : Window
             ? brush
             : Brushes.Black;
 
-    private static string LoadDraftTerms()
+    public static string? ReadBundledTerms(string directory)
     {
-        var bundledTerms = Path.Combine(AppContext.BaseDirectory, "TERMS.md");
-        if (File.Exists(bundledTerms))
+        try
         {
-            return File.ReadAllText(bundledTerms);
+            var text = File.ReadAllText(Path.Combine(directory, "TERMS.md"), new UTF8Encoding(false, true));
+            return string.IsNullOrWhiteSpace(text) ? null : text;
         }
-
-#if DEBUG
-        var current = new DirectoryInfo(Directory.GetCurrentDirectory());
-        while (current is not null)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or DecoderFallbackException)
         {
-            var candidate = Path.Combine(current.FullName, "TERMS.md");
-            if (File.Exists(candidate))
-            {
-                return File.ReadAllText(candidate);
-            }
-
-            current = current.Parent;
+            return null;
         }
-
-        current = new DirectoryInfo(AppContext.BaseDirectory);
-        while (current is not null)
-        {
-            var candidate = Path.Combine(current.FullName, "TERMS.md");
-            if (File.Exists(candidate))
-            {
-                return File.ReadAllText(candidate);
-            }
-
-            current = current.Parent;
-        }
-#endif
-
-        return "Draft TERMS.md could not be found. Keep this setup preview in the repository source tree so the current full Terms draft can be reviewed.";
     }
 
     private static IReadOnlyList<TextBlock> ParseTermsMarkdown(string markdown)
@@ -653,7 +636,7 @@ public partial class InstallerWindow : Window
             case 0:
                 ShowStep(1);
                 break;
-            case 1:
+            case 1 when _termsAvailable:
                 _termsAcceptedMock = true;
                 _ageConfirmedMock = true;
                 ShowStep(2);
@@ -662,10 +645,9 @@ public partial class InstallerWindow : Window
                 ShowStep(3);
                 break;
             case 3:
-                // The key draft is retained only in this mock window so Back/Escape does not lose input.
-                var hasKeyInput = !string.IsNullOrWhiteSpace(_apiKeyDraft);
+                var hasKeyInput = !string.IsNullOrWhiteSpace(_apiKeyInput?.Text);
                 _apiOutcome = hasKeyInput
-                    ? "Mock validation was simulated. No provider was contacted and no key was saved."
+                    ? "API key entry was previewed. No key was sent or saved."
                     : "API key setup was skipped. No key was saved.";
                 ShowStep(4);
                 break;
@@ -673,7 +655,6 @@ public partial class InstallerWindow : Window
                 ShowStep(5);
                 break;
             case 5:
-                ClearSensitiveMockDraft();
                 Close(InstallerWizardResult.Finished);
                 break;
         }
@@ -685,7 +666,6 @@ public partial class InstallerWindow : Window
     {
         _termsAcceptedMock = false;
         _ageConfirmedMock = false;
-        ClearSensitiveMockDraft();
         Close(InstallerWizardResult.Declined);
     }
 
@@ -703,7 +683,6 @@ public partial class InstallerWindow : Window
     {
         _termsAcceptedMock = false;
         _ageConfirmedMock = false;
-        ClearSensitiveMockDraft();
         Close(InstallerWizardResult.Declined);
     }
 
@@ -744,6 +723,7 @@ public partial class InstallerWindow : Window
         }
 
         _providerSelector = null;
+        _apiKeyInput?.Clear();
         _apiKeyInput = null;
         _permissionRequestButtons.Clear();
     }
@@ -758,14 +738,12 @@ public partial class InstallerWindow : Window
         e.Handled = true;
         if (_stepIndex == 0)
         {
-            ClearSensitiveMockDraft();
             Close(InstallerWizardResult.Declined);
         }
         else if (_stepIndex == 1)
         {
             _termsAcceptedMock = false;
             _ageConfirmedMock = false;
-            ClearSensitiveMockDraft();
             Close(InstallerWizardResult.Declined);
         }
         else
@@ -781,6 +759,9 @@ public partial class InstallerWindow : Window
             case 1 when _termsDocumentScroll is not null:
                 _termsDocumentScroll.Focus(NavigationMethod.Unspecified, KeyModifiers.None);
                 break;
+            case 1:
+                DeclineButton.Focus(NavigationMethod.Unspecified, KeyModifiers.None);
+                break;
             case 2 when _browseButton is not null:
                 _browseButton.Focus(NavigationMethod.Unspecified, KeyModifiers.None);
                 break;
@@ -794,11 +775,5 @@ public partial class InstallerWindow : Window
                 PrimaryButton.Focus(NavigationMethod.Unspecified, KeyModifiers.None);
                 break;
         }
-    }
-
-    private void ClearSensitiveMockDraft()
-    {
-        _apiKeyDraft = string.Empty;
-        _apiKeyInput?.Clear();
     }
 }

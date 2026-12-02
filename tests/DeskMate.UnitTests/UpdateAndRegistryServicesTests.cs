@@ -95,19 +95,21 @@ public sealed class UpdateAndRegistryServicesTests
     }
 
     [Fact]
-    public async Task MockUpdateCheckService_SupportsUpToDateUpdateAvailableAndOfflineOutcomes()
+    public async Task MockUpdateCheckService_IdentifiesAllSimulatedOutcomesAsPreview()
     {
         var ct = TestContext.Current.CancellationToken;
         var service = new MockUpdateCheckService(TimeSpan.Zero);
 
         var upToDate = await service.CheckForUpdatesAsync("v0.1.0", ct);
         Assert.Equal(AppUpdateStatus.UpToDate, upToDate.Status);
+        Assert.True(upToDate.IsPreview);
         Assert.Equal("v0.1.0", upToDate.CurrentVersion);
         Assert.Null(upToDate.AvailableUpdate);
 
         service.MockOutcome = AppUpdateStatus.UpdateAvailable;
         var available = await service.CheckForUpdatesAsync("v0.1.0", ct);
         Assert.Equal(AppUpdateStatus.UpdateAvailable, available.Status);
+        Assert.True(available.IsPreview);
         Assert.NotNull(available.AvailableUpdate);
         Assert.False(string.IsNullOrWhiteSpace(available.AvailableUpdate!.Version));
         Assert.False(string.IsNullOrWhiteSpace(available.AvailableUpdate.Sha256.Hex));
@@ -116,7 +118,8 @@ public sealed class UpdateAndRegistryServicesTests
         service.MockOutcome = AppUpdateStatus.OfflineOrError;
         var offline = await service.CheckForUpdatesAsync("v0.1.0", ct);
         Assert.Equal(AppUpdateStatus.OfflineOrError, offline.Status);
-        Assert.Contains("Couldn't check for updates", offline.ErrorMessage, StringComparison.Ordinal);
+        Assert.True(offline.IsPreview);
+        Assert.Equal("Preview build · Simulated update check failure.", offline.ErrorMessage);
     }
 
     [Fact]

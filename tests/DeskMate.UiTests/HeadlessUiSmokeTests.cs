@@ -34,6 +34,29 @@ namespace DeskMate.UiTests;
 public sealed class HeadlessUiSmokeTests
 {
     [AvaloniaFact]
+    public void ApiKeySetupDialog_ShowsPreviewCredentialStatus()
+    {
+        using var store = new MockUiStateStore();
+        store.SaveMockProviderCredential("example-provider-a");
+        var dialog = new ApiKeySetupDialog(store);
+        try
+        {
+            dialog.Show();
+            Dispatcher.UIThread.RunJobs();
+            var providers = dialog.FindControl<StackPanel>("ConfiguredProvidersList")!;
+            Assert.Contains(providers.GetVisualDescendants().OfType<TextBlock>(),
+                block => block.Text == "Configured (preview · in-memory only)");
+            Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<TextBlock>(),
+                block => block.Text?.Contains("DeskMate stores this key", StringComparison.Ordinal) == true);
+        }
+        finally
+        {
+            dialog.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task FailedDisclosureWrite_ShowsNonBlockingWarningAfterTheModalCloses()
     {
         var directory = Directory.CreateTempSubdirectory("DeskMatePreferencesUi-").FullName;
@@ -284,6 +307,98 @@ public sealed class HeadlessUiSmokeTests
             window.Close();
             SessionOverlayWindow.CloseAllOpenOverlays();
             Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void InstallerWindow_MissingTermsBlocksAcceptanceEvenWhenInvokedDirectly()
+    {
+        var directory = Directory.CreateTempSubdirectory("DeskMateInstallerMissingTerms-").FullName;
+        var installer = new InstallerWindow(MockModelCatalog.Providers, directory);
+        try
+        {
+            installer.Show();
+            var primary = installer.FindControl<Button>("PrimaryButton")!;
+            primary.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Contains(installer.GetVisualDescendants().OfType<TextBlock>(), block => block.Text == "Terms unavailable");
+            Assert.False(primary.IsEnabled);
+            Assert.True(installer.FindControl<Button>("DeclineButton")!.IsEnabled);
+            primary.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.False(installer.MockTermsAccepted);
+            Assert.False(installer.MockAgeConfirmed);
+            Assert.Equal("I Accept", primary.Content);
+        }
+        finally
+        {
+            installer.Close();
+            Directory.Delete(directory, recursive: true);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void InstallerWindow_ClearsMaskedDraftOnContinueBackEscapeAndClose()
+    {
+        var directory = Directory.CreateTempSubdirectory("DeskMateInstallerDraft-").FullName;
+        File.WriteAllText(System.IO.Path.Combine(directory, "TERMS.md"), "# Terms fixture\n\nRead these test terms.");
+        var installer = new InstallerWindow(MockModelCatalog.Providers, directory);
+        try
+        {
+            installer.Show();
+            var primary = installer.FindControl<Button>("PrimaryButton")!;
+            var back = installer.FindControl<Button>("BackButton")!;
+            Click(primary);
+            Assert.True(primary.IsEnabled);
+            Click(primary);
+            Assert.True(installer.MockTermsAccepted);
+            Assert.True(installer.MockAgeConfirmed);
+            Click(primary);
+
+            var draft = EnterSample();
+            Click(primary);
+            Assert.True(string.IsNullOrEmpty(draft.Text));
+            Click(back);
+            draft = EnterSample();
+            Click(back);
+            Assert.True(string.IsNullOrEmpty(draft.Text));
+            Click(primary);
+
+            draft = EnterSample();
+            PressKey(installer, Key.Escape, RawInputModifiers.None, PhysicalKey.Escape);
+            Assert.True(string.IsNullOrEmpty(draft.Text));
+            Click(primary);
+
+            draft = EnterSample();
+            installer.Close();
+            Assert.True(string.IsNullOrEmpty(draft.Text));
+        }
+        finally
+        {
+            if (installer.IsVisible)
+            {
+                installer.Close();
+            }
+
+            Directory.Delete(directory, recursive: true);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        static void Click(Button button)
+        {
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        TextBox EnterSample()
+        {
+            var input = Assert.Single(installer.GetVisualDescendants().OfType<TextBox>(),
+                box => box.PasswordChar != '\0');
+            Assert.True(string.IsNullOrEmpty(input.Text));
+            Assert.False(input.IsUndoEnabled);
+            input.Text = "sample-preview-key";
+            return input;
         }
     }
 
@@ -1113,6 +1228,7 @@ public sealed class HeadlessUiSmokeTests
             var recheckButton = aboutView.FindControl<Button>("RecheckUpdateButton")!;
             var updateAvailableBadge = aboutView.FindControl<Border>("UpdateAvailableBadge")!;
             var updateAvailablePanel = aboutView.FindControl<Grid>("UpdateAvailablePanel")!;
+            var updateFeedback = aboutView.FindControl<TextBlock>("UpdateFeedback")!;
             var mockDebugPanel = aboutView.FindControl<StackPanel>("MockUpdateDebugPanel")!;
 
 #if DEBUG
@@ -1132,6 +1248,13 @@ public sealed class HeadlessUiSmokeTests
             Assert.True(idleWebsiteBottom <= scrollViewer.Viewport.Height);
             Assert.True(idleSupportBottom <= scrollViewer.Viewport.Height);
 
+            Assert.Equal("Run preview check", updateButton.Content);
+            updateButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(AboutView.PreviewUpdateNotice, updateFeedback.Text);
+            Assert.True(updateFeedback.IsVisible);
+            Assert.DoesNotContain("update-status-success", updateFeedback.Classes);
+
             // Trigger UpdateAvailable: replaces redundant Check button with compact Download + Release notes row + header recheck icon.
             mockUpdater.MockOutcome = AppUpdateStatus.UpdateAvailable;
             updateButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -1141,6 +1264,7 @@ public sealed class HeadlessUiSmokeTests
             Assert.True(recheckButton.IsVisible);
             Assert.True(updateAvailableBadge.IsVisible);
             Assert.True(updateAvailablePanel.IsVisible);
+            Assert.StartsWith("Simulated update", aboutView.FindControl<TextBlock>("UpdateAvailableBadgeText")!.Text);
             Assert.True(
                 scrollViewer.Extent.Height <= scrollViewer.Viewport.Height + 1d,
                 $"UpdateAvailable AboutView overflowed 960x540 viewport: Extent={scrollViewer.Extent.Height:0.##}, Viewport={scrollViewer.Viewport.Height:0.##}");
@@ -1431,6 +1555,18 @@ public sealed class HeadlessUiSmokeTests
             var shareButton = dialog.FindControl<Button>("ShareWindowButton")!;
             var emptyPanel = dialog.FindControl<Border>("EmptyStatePanel")!;
             var currentBanner = dialog.FindControl<Border>("CurrentWindowBanner")!;
+            var localPreviewNotice = dialog.FindControl<TextBlock>("LocalPreviewNotice")!;
+
+            foreach (var size in new[] { new Size(768, 432), new Size(960, 540) })
+            {
+                dialog.Width = size.Width;
+                dialog.Height = size.Height;
+                Dispatcher.UIThread.RunJobs();
+                dialog.UpdateLayout();
+                Assert.True(localPreviewNotice.IsVisible);
+                Assert.Equal("On-device thumbnails · Nothing sent before a session", localPreviewNotice.Text);
+                Assert.Single(localPreviewNotice.TextLayout.TextLines);
+            }
 
             Assert.False(currentBanner.IsVisible);
             Assert.False(emptyPanel.IsVisible);
@@ -1792,6 +1928,8 @@ public sealed class HeadlessUiSmokeTests
 
             var scopeNotice = homeView.FindControl<TextBlock>("SessionGuidanceScopeNotice")!;
             Assert.True(scopeNotice.IsVisible);
+            Assert.Contains(homeView.GetVisualDescendants().OfType<TextBlock>(),
+                block => block.IsEffectivelyVisible && block.Text == "Session preview · No provider is connected.");
             Assert.Equal(
                 "Locked to this window only — DeskMate cannot access other windows during the session.",
                 scopeNotice.Text);

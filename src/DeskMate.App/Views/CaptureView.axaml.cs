@@ -30,7 +30,7 @@ public static class CaptureViewLogic
 {
     public static CaptureStatusInfo ResolveStatus(bool isMockSessionActive) =>
         isMockSessionActive
-            ? new CaptureStatusInfo("Capture active", IsActive: true)
+            ? new CaptureStatusInfo("Capture active (preview)", IsActive: true)
             : new CaptureStatusInfo("Capture is off", IsActive: false);
 
     public static CaptureSelectionPresentation ResolveSelection(CaptureSource selectedSource)

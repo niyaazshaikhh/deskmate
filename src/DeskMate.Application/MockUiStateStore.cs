@@ -16,7 +16,7 @@ public sealed record ConfiguredProviderCredential(
     string StatusLabel = ConfiguredProviderCredential.DefaultStatusLabel)
 {
     public const string FixedMaskPlaceholder = "••••••••";
-    public const string DefaultStatusLabel = "Configured · Stored in OS credential store";
+    public const string DefaultStatusLabel = "Configured (preview · in-memory only)";
 }
 
 /// <summary>Pixel coordinates remembered for the floating session overlay within a mock run.</summary>

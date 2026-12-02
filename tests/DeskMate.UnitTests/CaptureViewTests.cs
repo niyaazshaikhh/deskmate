@@ -15,7 +15,7 @@ public sealed class CaptureViewTests
         Assert.False(idle.IsActive);
 
         var active = CaptureViewLogic.ResolveStatus(isMockSessionActive: true);
-        Assert.Equal("Capture active", active.Label);
+        Assert.Equal("Capture active (preview)", active.Label);
         Assert.True(active.IsActive);
     }
 

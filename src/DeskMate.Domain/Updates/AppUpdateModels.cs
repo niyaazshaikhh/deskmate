@@ -62,4 +62,5 @@ public sealed record AppUpdateCheckResult(
     AppUpdateStatus Status,
     string CurrentVersion,
     AppUpdateInfo? AvailableUpdate = null,
-    string? ErrorMessage = null);
+    string? ErrorMessage = null,
+    bool IsPreview = false);

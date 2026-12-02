@@ -256,7 +256,7 @@ public partial class ApiKeySetupDialog : Window
             Height = 32,
             CornerRadius = new CornerRadius(16)
         };
-        AutomationProperties.SetName(removeButton, $"Remove local API key for {credential.ProviderDisplayName}");
+        AutomationProperties.SetName(removeButton, $"Remove preview configuration for {credential.ProviderDisplayName}");
         removeButton.Click += (_, _) => HandleRemoveProvider(credential.ProviderId, credential.ProviderDisplayName);
 
         var actionButtons = new StackPanel
@@ -367,14 +367,14 @@ public partial class ApiKeySetupDialog : Window
         }
 
         _hasAnyCredentialChange = true;
-        _pendingOwnerToast = "API key removed";
+        _pendingOwnerToast = "API key preview removed";
         if (_syncLegacyAvailability)
         {
             MockCredentialAvailability.MarkRemoved(providerId);
         }
 
         ShowListView(
-            $"Removed DeskMate's local mock key for {providerDisplayName}. Complete key revocation directly with {providerDisplayName} in your provider dashboard.",
+            $"Removed the preview configuration for {providerDisplayName}.",
             isSuccessFeedback: false);
 
         if (EmptyStatePanel.IsVisible)
@@ -461,7 +461,7 @@ public partial class ApiKeySetupDialog : Window
         }
 
         _hasAnyCredentialChange = true;
-        _pendingOwnerToast = "API key saved";
+        _pendingOwnerToast = "API key preview configured";
         if (_syncLegacyAvailability)
         {
             MockCredentialAvailability.MarkConfigured(providerId);
@@ -477,8 +477,8 @@ public partial class ApiKeySetupDialog : Window
 
         var providerName = outcome.SavedCredential?.ProviderDisplayName ?? providerId;
         var feedback = _editingProviderId is null
-            ? $"Mock key saved for {providerName}."
-            : $"Mock key updated for {providerName}. The next session with each of its models will show the disclosure.";
+            ? $"Preview configured for {providerName}. Only the configuration status is kept in memory."
+            : $"Preview configuration updated for {providerName}. The next session with each model will show the disclosure.";
         ShowListView(
             feedback,
             isSuccessFeedback: true);
@@ -745,7 +745,7 @@ public static class MockApiKeyManagerLogic
         return new MockApiKeySaveOutcome(
             Succeeded: true,
             MockApiKeyValidationResult.Accepted,
-            $"Mock format accepted for {saved.ProviderDisplayName}. No key was sent or stored outside mock state.",
+            $"Preview format check passed for {saved.ProviderDisplayName}. The key was neither sent nor saved.",
             saved);
     }
 }

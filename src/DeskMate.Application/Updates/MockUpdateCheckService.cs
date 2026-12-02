@@ -88,15 +88,18 @@ public sealed class MockUpdateCheckService : IUpdateCheckService
         {
             AppUpdateStatus.UpToDate => new AppUpdateCheckResult(
                 AppUpdateStatus.UpToDate,
-                normalizedVersion),
+                normalizedVersion,
+                IsPreview: true),
             AppUpdateStatus.UpdateAvailable => new AppUpdateCheckResult(
                 AppUpdateStatus.UpdateAvailable,
                 normalizedVersion,
-                updateInfo),
+                updateInfo,
+                IsPreview: true),
             AppUpdateStatus.OfflineOrError => new AppUpdateCheckResult(
                 AppUpdateStatus.OfflineOrError,
                 normalizedVersion,
-                ErrorMessage: "Couldn't check for updates. Check your internet connection and try again."),
+                ErrorMessage: "Preview build · Simulated update check failure.",
+                IsPreview: true),
             _ => throw new InvalidOperationException($"Unsupported update outcome: {outcome}.")
         };
     }

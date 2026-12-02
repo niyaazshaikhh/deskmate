@@ -10,10 +10,12 @@ namespace DeskMate.App.Views;
 
 public partial class AboutView : UserControl
 {
+    public const string PreviewUpdateNotice = "Preview build · Live update checks are not connected yet";
     private IUpdateCheckService _updateCheckService = new MockUpdateCheckService(TimeSpan.Zero);
     private MainWindow? _ownerWindow;
     private CancellationTokenSource? _updateCheckCts;
     private AppUpdateInfo? _pendingAvailableUpdate;
+    private bool UsesMockUpdates => _updateCheckService is MockUpdateCheckService;
 
     private static bool IsDebugMode =>
 #if DEBUG
@@ -26,6 +28,7 @@ public partial class AboutView : UserControl
     {
         InitializeComponent();
         VersionBadge.Text = FormatAssemblyVersion(typeof(AboutView).Assembly.GetName().Version);
+        RestoreIdleUpdateButton();
         ConfigureExternalLinkMetadata();
         ConfigureDebugControls();
         DetachedFromVisualTree += OnAboutDetachedFromVisualTree;
@@ -81,6 +84,7 @@ public partial class AboutView : UserControl
         VersionBadge.Text = string.IsNullOrWhiteSpace(version)
             ? FormatAssemblyVersion(typeof(AboutView).Assembly.GetName().Version)
             : version;
+        RestoreIdleUpdateButton();
         ConfigureDebugControls();
     }
 
@@ -145,12 +149,12 @@ public partial class AboutView : UserControl
         UpdateHelperText.IsVisible = false;
         UpdateButton.IsVisible = true;
         UpdateButton.IsEnabled = false;
-        UpdateButton.Content = "Checking...";
+        UpdateButton.Content = UsesMockUpdates ? "Running preview..." : "Checking...";
         UpdateFeedback.Classes.Remove("update-status-success");
         UpdateFeedback.Classes.Remove("update-status-error");
-        UpdateFeedback.Text = "Checking for updates...";
+        UpdateFeedback.Text = UsesMockUpdates ? "Running the local update preview..." : "Checking for updates...";
         UpdateFeedback.IsVisible = true;
-        AutomationProperties.SetName(UpdateButton, $"Checking for updates for {currentVersion}");
+        AutomationProperties.SetName(UpdateButton, UsesMockUpdates ? "Running the local update preview" : $"Checking for updates for {currentVersion}");
     }
 
     private void RestoreIdleUpdateButton()
@@ -160,11 +164,13 @@ public partial class AboutView : UserControl
         UpdateAvailableBadge.IsVisible = false;
         UpdateFeedback.IsVisible = false;
         UpdateFeedback.Text = string.Empty;
+        UpdateHelperText.Text = UsesMockUpdates ? PreviewUpdateNotice : "Updates are checked and installed manually.";
         UpdateHelperText.IsVisible = true;
         UpdateButton.IsVisible = true;
         UpdateButton.IsEnabled = true;
-        UpdateButton.Content = "Check for updates";
-        AutomationProperties.SetName(UpdateButton, "Check for updates");
+        var actionLabel = UsesMockUpdates ? "Run preview check" : "Check for updates";
+        UpdateButton.Content = actionLabel;
+        AutomationProperties.SetName(UpdateButton, actionLabel);
     }
 
     private void ApplyUpdateResult(AppUpdateCheckResult result)
@@ -177,15 +183,13 @@ public partial class AboutView : UserControl
         {
             case AppUpdateStatus.UpToDate:
                 _pendingAvailableUpdate = null;
-                RecheckUpdateButton.IsVisible = false;
-                UpdateAvailablePanel.IsVisible = false;
-                UpdateAvailableBadge.IsVisible = false;
+                RestoreIdleUpdateButton();
                 UpdateHelperText.IsVisible = false;
-                UpdateButton.IsVisible = true;
-                UpdateButton.Content = "Check for updates";
-                AutomationProperties.SetName(UpdateButton, "Check for updates");
-                UpdateFeedback.Classes.Add("update-status-success");
-                UpdateFeedback.Text = "DeskMate is up to date";
+                if (!result.IsPreview)
+                {
+                    UpdateFeedback.Classes.Add("update-status-success");
+                }
+                UpdateFeedback.Text = result.IsPreview ? PreviewUpdateNotice : "DeskMate is up to date";
                 UpdateFeedback.IsVisible = true;
                 break;
 
@@ -195,7 +199,12 @@ public partial class AboutView : UserControl
                 var formattedVersion = available.Version.StartsWith('v')
                     ? available.Version
                     : $"v{available.Version}";
-                UpdateAvailableBadgeText.Text = $"Update available ({formattedVersion})";
+                UpdateAvailableBadgeText.Text = result.IsPreview
+                    ? $"Simulated update ({formattedVersion})"
+                    : $"Update available ({formattedVersion})";
+                MockDownloadUpdateButton.Content = result.IsPreview ? "Preview download" : "Download";
+                AutomationProperties.SetName(MockDownloadUpdateButton, result.IsPreview ? "Preview installer download" : "Download installer");
+                AutomationProperties.SetName(RecheckUpdateButton, result.IsPreview ? "Run preview check again" : "Check for updates again");
                 UpdateAvailableBadge.IsVisible = true;
                 UpdateHelperText.IsVisible = false;
                 UpdateFeedback.IsVisible = false;
@@ -220,7 +229,7 @@ public partial class AboutView : UserControl
                 UpdateHelperText.IsVisible = false;
                 UpdateButton.IsVisible = true;
                 UpdateButton.Content = "Try again";
-                AutomationProperties.SetName(UpdateButton, "Try again to check for updates");
+                AutomationProperties.SetName(UpdateButton, result.IsPreview ? "Run preview check again" : "Try again to check for updates");
                 UpdateFeedback.Classes.Add("update-status-error");
                 UpdateFeedback.Text = string.IsNullOrWhiteSpace(result.ErrorMessage)
                     ? "Couldn't check for updates. Check your internet connection and try again."
@@ -247,14 +256,10 @@ public partial class AboutView : UserControl
             : $"v{_pendingAvailableUpdate.Version}";
         UpdateAvailableBadge.IsVisible = false;
         UpdateFeedback.Classes.Remove("update-status-error");
-        UpdateFeedback.Classes.Add("update-status-success");
-        UpdateFeedback.Text = IsDebugMode
-            ? $"Mock download queued for {formattedVersion} (offline preview · no file fetched)."
-            : $"Installer download for {formattedVersion} is not enabled yet.";
+        UpdateFeedback.Classes.Remove("update-status-success");
+        UpdateFeedback.Text = $"Download preview for {formattedVersion}. No file was fetched.";
         UpdateFeedback.IsVisible = true;
-        _ownerWindow?.ShowToast(IsDebugMode
-            ? $"Update package download mocked for {formattedVersion}"
-            : $"Update {formattedVersion} download is not enabled yet");
+        _ownerWindow?.ShowToast("Installer download previewed");
     }
 
     private void OnCycleMockUpdateOutcomeClick(object? sender, RoutedEventArgs e)

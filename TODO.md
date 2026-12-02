@@ -25,6 +25,8 @@ Keep this file limited to open actions, aligned with the active phase in [`DEVEL
 
 ## Phase gates and later work
 
+- [ ] During native UI review, check the picker subtitle and lock footer at compact and standard sizes, the Capture and About preview labels, and the disabled **I Accept** action with missing bundled Terms. [Preview transparency](./DEVELOPMENT_GUIDE.md#phase-3-preview-transparency-2026-12-02)
+
 - [ ] During native UI review, verify the preference-save warning after disclosure confirmation and credential replacement when the settings location is unwritable. Confirm the warning appears in the main window after modal close or restore. [Preference storage hardening](./DEVELOPMENT_GUIDE.md#phase-3-preference-storage-hardening-2026-12-02)
 
 - [ ] During native Windows UI review, exercise rapid picker refresh/reopen and a selected target closing while the shell is minimized or hidden. Confirm the existing modal transitions and recovery controls, and check the icon fallback when a source exceeds the thumbnail size limit. See the [Phase 3 runtime safety changes](DEVELOPMENT_GUIDE.md#phase-3-runtime-safety-hardening-2026-12-02).

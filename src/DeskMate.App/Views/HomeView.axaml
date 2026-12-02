@@ -278,7 +278,7 @@
                 <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Spacing="3">
                         <TextBlock Text="Session guidance" FontSize="19" FontWeight="SemiBold" />
-                        <TextBlock Text="Responses from your active session appear here." FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <TextBlock Text="Session preview · No provider is connected." FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
                     </StackPanel>
                     <Border x:Name="SessionGuidanceMockBadge" Grid.Column="1" Classes="mock-active-badge" IsVisible="{x:Static views:HomeView.IsDebugBuild}"><TextBlock Text="MOCK EXAMPLE" FontSize="10" FontWeight="SemiBold" /></Border>
                 </Grid>

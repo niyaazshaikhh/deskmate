@@ -205,10 +205,11 @@
                             <TextBox x:Name="ApiKeyInput"
                                      Classes="form-input"
                                      PasswordChar="●"
+                                     IsUndoEnabled="False"
                                      MinHeight="42"
                                      PlaceholderText="Enter API key"
                                      AutomationProperties.Name="API key (masked)" />
-                            <TextBlock Text="The key stays masked and cannot be revealed after saving. Mock format checks never contact a provider."
+                            <TextBlock Text="Use sample text to try the local format check."
                                        FontSize="11.5"
                                        Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
                                        TextWrapping="Wrap" />
@@ -227,23 +228,19 @@
                                                      Foreground="{DynamicResource SuccessBrush}"
                                                      VerticalAlignment="Top" />
                                 <StackPanel Grid.Column="1" Spacing="4">
-                                    <TextBlock Text="Secure credential storage"
+                                    <TextBlock Text="Preview credential setup"
                                                FontSize="13"
                                                FontWeight="SemiBold"
                                                Foreground="{DynamicResource PrimaryTextBrush}" />
-                                    <TextBlock Text="DeskMate stores this key in your operating system's secure credential store. It is not written to app settings or logs."
+                                    <TextBlock Text="Only the configured status is kept in memory. The entered key is discarded."
                                                FontSize="12"
                                                Foreground="{DynamicResource SecondaryTextBrush}"
-                                               TextWrapping="Wrap" />
-                                    <TextBlock Text="Mock preview: no real credential vault entry or network request is made."
-                                               FontSize="11"
-                                               Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
                                                TextWrapping="Wrap" />
                                 </StackPanel>
                             </Grid>
                         </Border>
 
-                        <TextBlock Text="The selected provider receives the key for validation; any possible charge is shown first."
+                        <TextBlock Text="This preview makes no provider request and creates no credential store entry."
                                    FontSize="12"
                                    Foreground="{DynamicResource SecondaryTextBrush}"
                                    TextWrapping="Wrap" />
@@ -284,7 +281,7 @@
                                 Classes="phase-primary dialog-footer-button"
                                 Content="Save"
                                 Click="OnSaveClick"
-                                AutomationProperties.Name="Save API key (mock only)" />
+                                AutomationProperties.Name="Save preview configuration" />
                     </StackPanel>
                 </Grid>
             </Grid>

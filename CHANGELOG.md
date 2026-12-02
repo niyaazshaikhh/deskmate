@@ -18,6 +18,8 @@ All notable project changes are documented here. The format follows [Keep a Chan
 
 ### Fixed
 
+- Clarified local picker thumbnails and preview-only capture, credentials, and update checks. Installer previews require readable bundled Terms for acceptance and clear the masked key draft when leaving the step. [Preview transparency](./DEVELOPMENT_GUIDE.md#phase-3-preview-transparency-2026-12-02)
+
 - Scoped model selection and consent to the provider, strengthened manifest validation, and added typed digest and HTTPS verification contracts. CI uses commit-pinned actions and locked restores for both configurations. [Manifest and artifact contracts](./DEVELOPMENT_GUIDE.md#phase-3-manifest-and-artifact-contracts-2026-12-02)
 
 - Bounded local preferences loading, guarded settings paths and concurrent writes, and surfaced failed persistence in the shell. Saved model options now follow installed model settings definitions, and session-start diagnostics redact credentials. [Preference storage hardening](./DEVELOPMENT_GUIDE.md#phase-3-preference-storage-hardening-2026-12-02)

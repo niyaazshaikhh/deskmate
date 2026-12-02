@@ -143,7 +143,7 @@ public sealed class MockUiStateStoreTests
         var savedA = store.SaveMockProviderCredential("example-provider-a");
         Assert.Equal("Example Provider A", savedA.ProviderDisplayName);
         Assert.Equal(ConfiguredProviderCredential.FixedMaskPlaceholder, savedA.MaskedPlaceholder);
-        Assert.Equal(ConfiguredProviderCredential.DefaultStatusLabel, savedA.StatusLabel);
+        Assert.Equal("Configured (preview · in-memory only)", savedA.StatusLabel);
         Assert.Equal(1, savedA.Revision);
         Assert.Equal(["example-provider-b"], store.GetUnconfiguredProviders().Select(p => p.Id));
 
