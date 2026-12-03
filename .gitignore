@@ -1,31 +1,44 @@
-# .NET build output
+# .NET, MSBuild, test, and release outputs
 bin/
 obj/
-artifacts/
 TestResults/
-*.nupkg
+artifacts/
+publish/
 PublishProfiles/
+*.trx
+*.coverage
+*.nupkg
+*.snupkg
 
-# Visual Studio
+# Visual Studio, VS Code, Rider, and OS local state
 .vs/
+.vscode/*
+.idea/
 *.user
 *.suo
 *.userosscache
 *.sln.docstates
-
-# VS Code workspace state
-.vscode/
-
-# Windows Explorer and local recycle data
 Thumbs.db
 Desktop.ini
+.DS_Store
 $RECYCLE.BIN/
 
-# Local application databases and SQLite sidecars
+# Secrets, signing keys, and local configuration overrides
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+*.snk
+*secret*.json
+*.local.json
+
+# Local runtime databases, logs, and scratch files
 *.db
-*.sqlite
-*.sqlite3
 *.db-shm
 *.db-wal
-*.sqlite-shm
-*.sqlite-wal
+*.sqlite*
+*.log
+*.tmp
+output.txt
