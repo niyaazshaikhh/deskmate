@@ -441,6 +441,42 @@
                 </Grid>
             </Button>
         </Grid>
+
+        <!-- Full-width Developer preference (strictly local folder only) -->
+        <Border Classes="content-card settings-card">
+            <Grid ColumnDefinitions="20,*"
+                  RowDefinitions="Auto,Auto,Auto"
+                  ColumnSpacing="12"
+                  RowSpacing="4">
+                <controls:LucideIcon Grid.Row="0" Grid.Column="0"
+                                     Width="20" Height="20"
+                                     IconData="{StaticResource IconShieldCheck}"
+                                     Foreground="{DynamicResource PrimaryTextBrush}"
+                                     VerticalAlignment="Center" />
+                <TextBlock Grid.Row="0" Grid.Column="1"
+                           Text="Developer"
+                           FontSize="15"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+                <CheckBox x:Name="AllowUnsignedLocalPacksCheckBox"
+                          Grid.Row="1" Grid.Column="1"
+                          Margin="0,4,0,0"
+                          IsChecked="False"
+                          IsCheckedChanged="OnAllowUnsignedLocalPacksChanged"
+                          AutomationProperties.Name="Allow local unsigned model packs">
+                    <TextBlock Text="Allow local unsigned model packs"
+                               FontSize="13"
+                               FontWeight="Medium"
+                               Foreground="{DynamicResource PrimaryTextBrush}"
+                               TextWrapping="Wrap" />
+                </CheckBox>
+                <TextBlock Grid.Row="2" Grid.Column="1"
+                           Text="Off by default. Permits unsigned local .dll packs from your local providers folder only—never remote downloads. Local .dll adapters run with full app permissions; enable only for code you wrote or audited."
+                           FontSize="11.5"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           TextWrapping="Wrap" />
+            </Grid>
+        </Border>
         </StackPanel>
     </StackPanel>
 

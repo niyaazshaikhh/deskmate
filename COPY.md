@@ -83,7 +83,7 @@
 <a id="copy-appearance"></a>
 ### Appearance
 
-- In `RESOURCES/UI/settings-consolidated-refined-sample.svg`, **System** is the selected default theme. Light and Dark remain available choices. Keep Appearance limited to theme selection. Separate from Appearance, the bottom-right **Session icon** card displays live summary copy (`"Opacity 100% · Size 100% · White"`) and opens the **Session icon** modal containing **Opacity** (`10%–100%`, default `100%`, 10% visual floor), **Size** (`75%–150%`, default `100%`), and **Icon color** (`White` default / `Black`); adjusting any option shows a temporary non-activating floating desktop preview when idle (without starting a session or capture), updates the active overlay live during a session, and persists the final values. **Status: mock-only proposal.**
+- In `RESOURCES/UI/settings-consolidated-refined-sample.svg`, **System** is the selected default theme. Light and Dark remain available choices. Keep Appearance limited to theme selection. Separate from Appearance, the bottom-right **Session icon** card displays live summary copy (`"Opacity 100% · Size 100% · White"`) and opens the **Session icon** modal containing **Opacity** (`10%–100%`, default `100%`, 10% visual floor), **Size** (`75%–150%`, default `100%`), and **Icon color** (`White` default / `Black`); adjusting any option shows a temporary non-activating floating desktop preview when idle (without starting a session or capture), updates the active overlay live during a session, and persists the final values. **Status: mock-only proposal.** The **Developer** card at the bottom of Settings exposes **Allow local unsigned model packs** (`AllowUnsignedLocalPacks`, off by default) strictly for manually staged `.dll` packs in the user's local providers folder, with an explicit warning that local `.dll` adapters run with full app permissions and never bypass remote signature verification.
 
 <a id="copy-model-capture-defaults"></a>
 ### Default model and capture source
@@ -179,8 +179,9 @@ Model registry labels & toasts (`ModelView`):
 
 - `Installed` | `Browse`
 - `Download` / `Downloading...` / `Update` / `Update available` / `Remove` (`Remove provider`)
+- Provenance badges & links: `Local · Unverified` badge on unsigned local `.dll` packs, and `View source` link button when a provider declares an `https://` `sourceUrl`
 - `Offline — showing cached providers` / `Remote registry not configured — showing local packs.`
-- In-window `ToastOverlay` confirmations & errors: `"Provider installed"`, `"Provider updated"`, `"Provider removed"`, `"Stop the active session before installing or updating this provider."`, `"Verification failed — package did not match expected checksum or signature."`
+- In-window `ToastOverlay` confirmations & errors: `"Provider installed"`, `"Provider updated"`, `"Provider removed"`, `"Developer mode enabled for local unsigned packs"`, `"Developer mode disabled for local unsigned packs"`, `"Stop the active session before installing or updating this provider."`, `"Verification failed — package did not match expected checksum or signature."`
 
 All update and registry feedback stays strictly in-window as card status or in `ToastOverlay`. Never create Windows OS toast notifications.
 

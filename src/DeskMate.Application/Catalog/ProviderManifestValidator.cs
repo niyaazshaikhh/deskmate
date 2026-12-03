@@ -18,6 +18,7 @@ public enum ProviderManifestValidationErrorCode
     UnsupportedProtocolAdapter,
     InsecureEndpoint,
     InsecureTermsUrl,
+    InsecureSourceUrl,
     InvalidAuthContract,
     SecretValueForbidden,
     MissingModels,
@@ -219,6 +220,12 @@ public sealed partial class ProviderManifestValidator
                 "$.termsUrl",
                 ProviderManifestValidationErrorCode.InsecureTermsUrl,
                 errors);
+            var sourceUrl = ReadAndValidateOptionalPublicHttpsUrl(
+                root,
+                "sourceUrl",
+                "$.sourceUrl",
+                ProviderManifestValidationErrorCode.InsecureSourceUrl,
+                errors);
             var summary = ReadRequiredText(root, "summary", "$.summary", errors);
             var auth = ReadAndValidateAuth(root, id, errors);
             var providerAdapterOptions = ReadAdapterOptions(root, "$.adapterOptions", errors);
@@ -242,7 +249,8 @@ public sealed partial class ProviderManifestValidator
                 Summary: summary,
                 Models: Array.AsReadOnly(models.ToArray()),
                 AdapterOptions: providerAdapterOptions,
-                AdapterPack: adapterPack);
+                AdapterPack: adapterPack,
+                SourceUrl: sourceUrl);
 
             return new ProviderManifestValidationResult(true, manifest, Array.Empty<ProviderManifestValidationError>());
         }
@@ -571,6 +579,44 @@ public sealed partial class ProviderManifestValidator
 
     private static bool IsLocalRuntimeAdapter(string protocolAdapter) =>
         protocolAdapter.EndsWith("-local", StringComparison.OrdinalIgnoreCase);
+
+    private static Uri? ReadAndValidateOptionalPublicHttpsUrl(
+        JsonElement obj,
+        string propertyName,
+        string path,
+        ProviderManifestValidationErrorCode errorCode,
+        List<ProviderManifestValidationError> errors)
+    {
+        if (!obj.TryGetProperty(propertyName, out var prop) || prop.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        if (prop.ValueKind != JsonValueKind.String)
+        {
+            errors.Add(new ProviderManifestValidationError(
+                errorCode,
+                path,
+                $"Field '{propertyName}' must be a public HTTPS URL string."));
+            return null;
+        }
+
+        var raw = prop.GetString()?.Trim();
+        if (string.IsNullOrEmpty(raw) ||
+            !Uri.TryCreate(raw, UriKind.Absolute, out var uri) ||
+            uri.Scheme != Uri.UriSchemeHttps ||
+            !ProviderEndpointPolicy.HasOrigin(uri) ||
+            !ProviderEndpointPolicy.IsPublicHost(uri))
+        {
+            errors.Add(new ProviderManifestValidationError(
+                errorCode,
+                path,
+                $"Field '{propertyName}' must use a public HTTPS URL without user information."));
+            return null;
+        }
+
+        return uri;
+    }
 
     private static string ReadAndValidateHttpsUrl(
         JsonElement obj,

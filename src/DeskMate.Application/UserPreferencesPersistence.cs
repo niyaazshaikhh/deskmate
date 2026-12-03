@@ -132,6 +132,41 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
         return Path.Combine(localAppData, "DeskMate", "settings.json");
     }
 
+    public static bool TryReadAllowUnsignedLocalPacks(string filePath)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(filePath))
+            {
+                return false;
+            }
+
+            var fullPath = Path.GetFullPath(filePath);
+            var dir = Path.GetDirectoryName(fullPath);
+            if (string.IsNullOrWhiteSpace(dir) || !File.Exists(fullPath))
+            {
+                return false;
+            }
+
+            Storage.LocalStoragePaths.EnsureRegularDirectories(dir);
+            Storage.LocalStoragePaths.EnsureRegularFileIfPresent(fullPath);
+            var info = new FileInfo(fullPath);
+            if (!info.Exists || info.Length is <= 0 or > MaxFileBytes)
+            {
+                return false;
+            }
+
+            using var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var doc = JsonDocument.Parse(stream, new JsonDocumentOptions { MaxDepth = MaxJsonDepth });
+            return doc.RootElement.ValueKind == JsonValueKind.Object &&
+                   ReadOptionalBool(doc.RootElement, "AllowUnsignedLocalPacks") == true;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+        {
+            return false;
+        }
+    }
+
     public PersistedUserState? Load()
     {
         lock (_ioLock)
@@ -433,6 +468,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
                 : null,
             ModelOptions: ModelOptionSecurity.SanitizeModelOptions(settings.ModelOptions, _modelLookup),
             FocusSharedWindowOnStart: settings.FocusSharedWindowOnStart,
+            AllowUnsignedLocalPacks: settings.AllowUnsignedLocalPacks,
             AcknowledgedDisclosureModelIds: PersistedUserState.ResolveAcknowledgements(
                     state.AcknowledgedDisclosureModelIds, _modelLookup)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -468,6 +504,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
 
         var captureSource = ReadOptionalEnum<CaptureSource>(root, "CaptureSource") ?? defaults.CaptureSource;
         var focusSharedWindowOnStart = ReadOptionalBool(root, "FocusSharedWindowOnStart") ?? defaults.FocusSharedWindowOnStart;
+        var allowUnsignedLocalPacks = ReadOptionalBool(root, "AllowUnsignedLocalPacks") ?? defaults.AllowUnsignedLocalPacks;
         var theme = ReadOptionalEnum<AppearanceTheme>(root, "Theme") ?? defaults.Theme;
         var closeBehavior = ReadOptionalEnum<CloseBehavior>(root, "CloseBehavior") ?? defaults.CloseBehavior;
         var shortcut = ReadShortcut(root, defaults.Shortcut);
@@ -492,6 +529,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
             SessionIconOpacity = opacity,
             SessionIconSize = size,
             SessionIconColor = color,
+            AllowUnsignedLocalPacks = allowUnsignedLocalPacks,
             ModelOptions = modelOptions
         };
 
@@ -712,5 +750,6 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
         IReadOnlyList<string> AcknowledgedDisclosureModelIds,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ModelOptions = null,
-        bool FocusSharedWindowOnStart = true);
+        bool FocusSharedWindowOnStart = true,
+        bool AllowUnsignedLocalPacks = false);
 }

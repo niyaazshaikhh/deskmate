@@ -38,11 +38,13 @@ public sealed record RemoteRegistryProviderEntry(
     Sha256Digest? AdapterPackSha256 = null,
     string? AdapterPackSignature = null,
     string? TermsUrl = null,
-    string ProtocolAdapter = "external")
+    string ProtocolAdapter = "external",
+    Uri? SourceUrl = null)
 {
     public ProviderCatalogEntry ToCatalogEntry(
         ProviderInstallState installState,
-        string? installedVersion = null)
+        string? installedVersion = null,
+        bool isUnverifiedLocalPack = false)
     {
         var manifestVersion = installedVersion ?? Version;
         var availableVersion = installState == ProviderInstallState.UpdateAvailable ? Version : null;
@@ -56,7 +58,9 @@ public sealed record RemoteRegistryProviderEntry(
             TermsUrl: TermsUrl,
             Summary: Summary,
             Origin: ProviderOrigin.Registry,
-            InstallState: installState);
+            InstallState: installState,
+            SourceUrl: SourceUrl,
+            IsUnverifiedLocalPack: isUnverifiedLocalPack);
     }
 }
 

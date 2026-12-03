@@ -98,13 +98,15 @@ public sealed record ProviderManifest(
     string Summary,
     IReadOnlyList<ProviderManifestModel> Models,
     IReadOnlyDictionary<string, string>? AdapterOptions = null,
-    AdapterPackDescriptor? AdapterPack = null)
+    AdapterPackDescriptor? AdapterPack = null,
+    Uri? SourceUrl = null)
 {
     /// <summary>Maps this validated manifest cleanly onto a single canonical <see cref="ProviderCatalogEntry"/>.</summary>
     public ProviderCatalogEntry ToCatalogEntry(
         ProviderOrigin origin = ProviderOrigin.Registry,
         ProviderInstallState installState = ProviderInstallState.Available,
-        string? availableVersion = null) =>
+        string? availableVersion = null,
+        bool isUnverifiedLocalPack = false) =>
         new(
             Id: Id,
             DisplayName: DisplayName,
@@ -118,7 +120,9 @@ public sealed record ProviderManifest(
             InstallState: installState,
             Endpoint: Endpoint,
             Auth: Auth,
-            AdapterOptions: AdapterOptions);
+            AdapterOptions: AdapterOptions,
+            SourceUrl: SourceUrl,
+            IsUnverifiedLocalPack: isUnverifiedLocalPack);
 }
 
 /// <summary>Single security helper blocking API keys, tokens, and credential secrets from non-secret model options.</summary>

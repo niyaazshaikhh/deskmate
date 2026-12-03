@@ -86,6 +86,12 @@ public sealed record AppSettings
     public OverlayIconColor SessionIconColor { get; init; } = OverlayIconColor.White;
 
     /// <summary>
+    /// Opt-in developer preference allowing unsigned local <c>.dll</c> adapter packs under
+    /// <c>%LocalAppData%\DeskMate\providers\</c>. Never bypasses remote registry signature checks.
+    /// </summary>
+    public bool AllowUnsignedLocalPacks { get; init; } = false;
+
+    /// <summary>
     /// Optional non-secret per-model option overrides keyed by model ID then option key
     /// (for example <c>voiceName</c>). API keys and tokens are strictly forbidden here.
     /// </summary>
@@ -115,6 +121,7 @@ public sealed record AppSettings
                SessionIconOpacity == other.SessionIconOpacity &&
                SessionIconSize == other.SessionIconSize &&
                SessionIconColor == other.SessionIconColor &&
+               AllowUnsignedLocalPacks == other.AllowUnsignedLocalPacks &&
                AreModelOptionsEqual(ModelOptions, other.ModelOptions);
     }
 
@@ -131,6 +138,7 @@ public sealed record AppSettings
         hash.Add(SessionIconOpacity);
         hash.Add(SessionIconSize);
         hash.Add(SessionIconColor);
+        hash.Add(AllowUnsignedLocalPacks);
         hash.Add(ModelOptions?.Count ?? 0);
         return hash.ToHashCode();
     }

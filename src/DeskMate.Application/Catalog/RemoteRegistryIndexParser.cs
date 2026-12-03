@@ -244,6 +244,18 @@ public static class RemoteRegistryIndexParser
             termsUrl = termsUri.ToString();
         }
 
+        Uri? sourceUrl = null;
+        if (item.TryGetProperty("sourceUrl", out var sourceProp) && sourceProp.ValueKind != JsonValueKind.Null)
+        {
+            if (sourceProp.ValueKind != JsonValueKind.String ||
+                !Uri.TryCreate(sourceProp.GetString()?.Trim(), UriKind.Absolute, out sourceUrl) ||
+                !VerifiedHttpDownloader.IsTrustedHttpsUrl(sourceUrl))
+            {
+                error = $"Registry entry '{providerId}' sourceUrl must be a valid public HTTPS URL.";
+                return false;
+            }
+        }
+
         var protocolAdapter = ReadOptionalText(item, "protocolAdapter") ?? "external";
         if (!TryParseModels(item, providerId, out var models, out error))
         {
@@ -263,7 +275,8 @@ public static class RemoteRegistryIndexParser
             adapterPackSha256,
             adapterPackSignature,
             termsUrl,
-            protocolAdapter);
+            protocolAdapter,
+            sourceUrl);
         return true;
     }
 

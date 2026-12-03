@@ -33,8 +33,11 @@ public sealed class RemoteUpdateCheckService : IUpdateCheckService
     private readonly Uri? _manifestOrigin;
     private readonly Uri? _trustedDownloadOrigin;
     private readonly IAuthenticodeVerifier _authenticodeVerifier;
+    private readonly object _sync = new();
     private readonly IReadOnlyCollection<string> _allowedPublisherThumbprints;
     private readonly string _architecture;
+    private string? _cachedETag;
+    private AppUpdateCheckResult? _cachedResult;
 
     public RemoteUpdateCheckService(
         VerifiedHttpDownloader downloader,
@@ -89,11 +92,30 @@ public sealed class RemoteUpdateCheckService : IUpdateCheckService
                 IsPreview: false);
         }
 
+        string? currentIfNoneMatch;
+        lock (_sync)
+        {
+            currentIfNoneMatch = _cachedETag;
+        }
+
         var download = await _downloader.DownloadJsonAsync(
             _updateManifestUrl!,
             _manifestOrigin!,
             VerifiedHttpDownloader.MaxRegistryOrUpdateJsonBytes,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            currentIfNoneMatch).ConfigureAwait(false);
+
+        if (download.Succeeded && download.NotModified)
+        {
+            lock (_sync)
+            {
+                if (_cachedResult is { } cached)
+                {
+                    _cachedETag = download.ETag ?? _cachedETag;
+                    return cached with { CurrentVersion = displayCurrentVersion };
+                }
+            }
+        }
 
         if (!download.Succeeded || download.Bytes is null)
         {
@@ -114,19 +136,24 @@ public sealed class RemoteUpdateCheckService : IUpdateCheckService
                 IsPreview: false);
         }
 
-        if (remoteSemVer > currentSemVer)
-        {
-            return new AppUpdateCheckResult(
+        var result = remoteSemVer > currentSemVer
+            ? new AppUpdateCheckResult(
                 AppUpdateStatus.UpdateAvailable,
                 displayCurrentVersion,
                 info,
+                IsPreview: false)
+            : new AppUpdateCheckResult(
+                AppUpdateStatus.UpToDate,
+                displayCurrentVersion,
                 IsPreview: false);
+
+        lock (_sync)
+        {
+            _cachedETag = download.ETag;
+            _cachedResult = result;
         }
 
-        return new AppUpdateCheckResult(
-            AppUpdateStatus.UpToDate,
-            displayCurrentVersion,
-            IsPreview: false);
+        return result;
     }
 
     /// <summary>

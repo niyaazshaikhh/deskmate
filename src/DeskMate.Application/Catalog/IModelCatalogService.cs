@@ -18,6 +18,7 @@ public interface IModelCatalogService
 
     ModelCatalogEntry? FindInstalledModel(string modelId);
     Task RefreshCatalogAsync(CancellationToken cancellationToken = default);
+    Task RefreshLocalPacksAsync(CancellationToken cancellationToken = default) => RefreshCatalogAsync(cancellationToken);
     Task<CatalogInstallResult> InstallProviderAsync(string providerId, CancellationToken cancellationToken = default);
     Task<CatalogInstallResult> UpdateProviderAsync(string providerId, CancellationToken cancellationToken = default);
     Task<bool> RemoveProviderAsync(string providerId, CancellationToken cancellationToken = default);

@@ -29,6 +29,13 @@ public interface IAdapterPackVerifier
         AdapterPackDescriptor descriptor,
         ReadOnlySpan<byte> assemblyBytes,
         bool isLocalDevPack = false);
+
+    AdapterPackVerificationResult Verify(
+        AdapterPackDescriptor descriptor,
+        ReadOnlySpan<byte> assemblyBytes,
+        bool isLocalDevPack,
+        bool isLocalUserFolderPack) =>
+        Verify(descriptor, assemblyBytes, isLocalDevPack);
 }
 
 /// <summary>
@@ -42,11 +49,13 @@ public sealed class EcdsaAdapterPackVerifier : IAdapterPackVerifier
 
     private readonly byte[][] _trustedSpkiKeys;
     private readonly bool _allowUnsignedLocalDevPacks;
+    private readonly Func<bool>? _allowOptInUnsignedLocalUserPacks;
 
     public EcdsaAdapterPackVerifier(
         IEnumerable<string>? trustedPublicKeyPems = null,
         IEnumerable<ReadOnlyMemory<byte>>? trustedSpkiKeys = null,
-        bool allowUnsignedLocalDevPacks = false)
+        bool allowUnsignedLocalDevPacks = false,
+        Func<bool>? allowOptInUnsignedLocalUserPacks = null)
     {
         var keys = new List<byte[]>();
         if (trustedPublicKeyPems is not null)
@@ -84,6 +93,7 @@ public sealed class EcdsaAdapterPackVerifier : IAdapterPackVerifier
         }
 
         _trustedSpkiKeys = keys.ToArray();
+        _allowOptInUnsignedLocalUserPacks = allowOptInUnsignedLocalUserPacks;
 #if DEBUG
         _allowUnsignedLocalDevPacks = allowUnsignedLocalDevPacks;
 #else
@@ -96,7 +106,14 @@ public sealed class EcdsaAdapterPackVerifier : IAdapterPackVerifier
     public AdapterPackVerificationResult Verify(
         AdapterPackDescriptor descriptor,
         ReadOnlySpan<byte> assemblyBytes,
-        bool isLocalDevPack = false)
+        bool isLocalDevPack = false) =>
+        Verify(descriptor, assemblyBytes, isLocalDevPack, isLocalUserFolderPack: false);
+
+    public AdapterPackVerificationResult Verify(
+        AdapterPackDescriptor descriptor,
+        ReadOnlySpan<byte> assemblyBytes,
+        bool isLocalDevPack,
+        bool isLocalUserFolderPack)
     {
         if (descriptor is null || assemblyBytes.IsEmpty)
         {
@@ -119,13 +136,20 @@ public sealed class EcdsaAdapterPackVerifier : IAdapterPackVerifier
         if (string.IsNullOrWhiteSpace(descriptor.Signature))
         {
 #if DEBUG
-            if (_allowUnsignedLocalDevPacks && isLocalDevPack)
+            if (_allowUnsignedLocalDevPacks && isLocalDevPack && !isLocalUserFolderPack)
             {
                 return new AdapterPackVerificationResult(
                     Succeeded: true,
                     IsVerifiedSigned: false);
             }
 #endif
+            if (isLocalUserFolderPack && !isLocalDevPack && _allowOptInUnsignedLocalUserPacks?.Invoke() == true)
+            {
+                return new AdapterPackVerificationResult(
+                    Succeeded: true,
+                    IsVerifiedSigned: false);
+            }
+
             return new AdapterPackVerificationResult(
                 Succeeded: false,
                 IsVerifiedSigned: false,

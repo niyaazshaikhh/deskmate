@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -16,6 +18,8 @@ namespace DeskMate.Application.Catalog;
 /// </summary>
 public sealed class RemoteModelCatalogService : IModelCatalogService
 {
+    public static readonly TimeSpan DefaultRefreshInterval = TimeSpan.FromHours(24);
+    private static readonly TimeSpan MaxRefreshJitter = TimeSpan.FromMinutes(30);
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     private readonly object _sync = new();
@@ -23,6 +27,9 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
     private readonly IAdapterPackVerifier _adapterPackVerifier;
     private readonly ProviderManifestValidator _manifestValidator;
     private readonly VerifiedHttpDownloader _downloader;
+    private readonly TimeProvider _timeProvider;
+    private readonly TimeSpan _refreshInterval;
+    private readonly TimeSpan _deterministicJitter;
     private readonly Uri? _registryIndexUrl;
     private readonly Uri? _trustedOrigin;
     private readonly string _registryCacheFilePath;
@@ -34,6 +41,8 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
     private IReadOnlyList<ProviderCatalogEntry> _localProviders = [];
     private List<RemoteRegistryEntryState> _registryEntries = [];
     private string? _cachedETag;
+    private byte[]? _cachedRawIndexBytes;
+    private DateTimeOffset? _lastCheckedUtc;
     private bool _isOfflineCache;
     private string? _registryStatusMessage;
 
@@ -47,18 +56,25 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
         string? userProvidersDirectory = null,
         Func<string, bool>? isProviderInUse = null,
         IReadOnlyList<ProviderCatalogEntry>? builtInProviders = null,
-        string? currentAppVersion = null)
+        string? currentAppVersion = null,
+        TimeProvider? timeProvider = null,
+        string? jitterSeed = null,
+        TimeSpan? refreshInterval = null)
     {
         _externalPackHost = externalPackHost ?? throw new ArgumentNullException(nameof(externalPackHost));
         _adapterPackVerifier = adapterPackVerifier ?? throw new ArgumentNullException(nameof(adapterPackVerifier));
         _manifestValidator = manifestValidator ?? throw new ArgumentNullException(nameof(manifestValidator));
         _downloader = downloader ?? throw new ArgumentNullException(nameof(downloader));
+        _timeProvider = timeProvider ?? TimeProvider.System;
+        _refreshInterval = refreshInterval is { } interval && interval > TimeSpan.Zero ? interval : DefaultRefreshInterval;
         _registryCacheFilePath = string.IsNullOrWhiteSpace(registryCacheFilePath)
             ? GetDefaultRegistryCachePath()
             : Path.GetFullPath(registryCacheFilePath);
         _userProvidersDirectory = string.IsNullOrWhiteSpace(userProvidersDirectory)
             ? ExternalModelPackLoader.GetDefaultUserProvidersDirectory()
             : Path.GetFullPath(userProvidersDirectory);
+        _deterministicJitter = ComputeDeterministicJitter(
+            string.IsNullOrWhiteSpace(jitterSeed) ? $"{Environment.MachineName}|{_registryCacheFilePath}" : jitterSeed);
         _isProviderInUse = isProviderInUse;
 
         _builtInProviders = (builtInProviders ?? MockModelCatalog.Providers)
@@ -105,6 +121,36 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
             "registry-cache.json");
 
     public bool IsRegistryConfigured => _registryIndexUrl is not null && _trustedOrigin is not null;
+    public TimeSpan RefreshInterval => _refreshInterval;
+    public TimeSpan DeterministicRefreshJitter => _deterministicJitter;
+
+    public DateTimeOffset? LastCheckedUtc
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _lastCheckedUtc;
+            }
+        }
+    }
+
+    public bool IsAutoRefreshDue
+    {
+        get
+        {
+            if (!IsRegistryConfigured)
+            {
+                return false;
+            }
+
+            lock (_sync)
+            {
+                return _lastCheckedUtc is not { } lastChecked ||
+                       (_timeProvider.GetUtcNow() - lastChecked) >= (_refreshInterval + _deterministicJitter);
+            }
+        }
+    }
 
     public IReadOnlyList<ProviderCatalogEntry> InstalledProviders
     {
@@ -165,6 +211,28 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
         }
     }
 
+    public Task RefreshLocalPacksAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var refreshedLocal = FilterNonConflictingLocalProviders(_externalPackHost.DiscoverAndLoadAll());
+        lock (_sync)
+        {
+            _localProviders = refreshedLocal;
+            RecomputeRegistryInstallStatesLocked();
+        }
+
+        OnCatalogChanged();
+        return Task.CompletedTask;
+    }
+
+    public Task RefreshIfDueAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return IsAutoRefreshDue
+            ? RefreshCatalogAsync(cancellationToken)
+            : RefreshLocalPacksAsync(cancellationToken);
+    }
+
     public async Task RefreshCatalogAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -208,11 +276,23 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
 
         if (download.Succeeded && download.NotModified)
         {
+            var checkedAt = _timeProvider.GetUtcNow();
+            byte[]? rawToSave;
+            string? currentETag;
             lock (_sync)
             {
+                _lastCheckedUtc = checkedAt;
                 _isOfflineCache = false;
                 _registryStatusMessage = null;
+                rawToSave = _cachedRawIndexBytes;
+                currentETag = download.ETag ?? _cachedETag;
+                _cachedETag = currentETag;
                 RecomputeRegistryInstallStatesLocked();
+            }
+
+            if (rawToSave is not null)
+            {
+                TrySaveCachedIndex(rawToSave, currentETag, checkedAt);
             }
 
             OnCatalogChanged();
@@ -224,10 +304,13 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
             var parsed = RemoteRegistryIndexParser.ParseAndValidate(download.Bytes, _trustedOrigin);
             if (parsed.IsValid && parsed.Index is not null)
             {
-                TrySaveCachedIndex(download.Bytes, download.ETag);
+                var checkedAt = _timeProvider.GetUtcNow();
+                TrySaveCachedIndex(download.Bytes, download.ETag, checkedAt);
                 lock (_sync)
                 {
                     _cachedETag = download.ETag;
+                    _cachedRawIndexBytes = download.Bytes;
+                    _lastCheckedUtc = checkedAt;
                     _isOfflineCache = false;
                     _registryStatusMessage = null;
                     ApplyParsedIndexLocked(parsed.Index);
@@ -722,6 +805,18 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
                 _cachedETag = etagProp.GetString();
             }
 
+            if (doc.RootElement.TryGetProperty("lastCheckedUtc", out var checkedProp) &&
+                checkedProp.ValueKind == JsonValueKind.String &&
+                DateTimeOffset.TryParse(
+                    checkedProp.GetString(),
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                    out var parsedLastChecked))
+            {
+                _lastCheckedUtc = parsedLastChecked;
+            }
+
+            _cachedRawIndexBytes = bytes;
             ApplyParsedIndexLocked(parsed.Index);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or DecoderFallbackException or JsonException)
@@ -730,7 +825,7 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
         }
     }
 
-    private void TrySaveCachedIndex(byte[] rawIndexBytes, string? etag)
+    private void TrySaveCachedIndex(byte[] rawIndexBytes, string? etag, DateTimeOffset checkedAtUtc)
     {
         try
         {
@@ -746,19 +841,21 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
             LocalStoragePaths.EnsureRegularFileIfPresent(_registryCacheFilePath);
 
             var payloadToWrite = rawIndexBytes;
-            if (!string.IsNullOrWhiteSpace(etag))
+            var span = rawIndexBytes.AsSpan();
+            if (span.StartsWith(Encoding.UTF8.Preamble))
             {
-                var span = rawIndexBytes.AsSpan();
-                if (span.StartsWith(Encoding.UTF8.Preamble))
-                {
-                    span = span[Encoding.UTF8.Preamble.Length..];
-                }
+                span = span[Encoding.UTF8.Preamble.Length..];
+            }
 
-                if (JsonNode.Parse(StrictUtf8.GetString(span)) is JsonObject obj)
+            if (JsonNode.Parse(StrictUtf8.GetString(span)) is JsonObject obj)
+            {
+                if (!string.IsNullOrWhiteSpace(etag))
                 {
                     obj["cachedETag"] = etag;
-                    payloadToWrite = StrictUtf8.GetBytes(obj.ToJsonString());
                 }
+
+                obj["lastCheckedUtc"] = checkedAtUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+                payloadToWrite = StrictUtf8.GetBytes(obj.ToJsonString());
             }
 
             if (payloadToWrite.Length > RemoteRegistryIndexParser.MaxIndexBytes)
@@ -776,6 +873,14 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
         {
             // Cache write failures are non-fatal.
         }
+    }
+
+    private static TimeSpan ComputeDeterministicJitter(string seed)
+    {
+        var digest = SHA256.HashData(StrictUtf8.GetBytes(seed));
+        var bucket = BitConverter.ToUInt32(digest, 0);
+        var maxSeconds = (long)MaxRefreshJitter.TotalSeconds;
+        return TimeSpan.FromSeconds(bucket % (uint)(maxSeconds + 1));
     }
 
     private static CatalogInstallResult MapDownloadFailure(VerifiedDownloadError error, string? message) =>

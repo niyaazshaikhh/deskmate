@@ -663,6 +663,12 @@ public sealed class MockUiStateStore : IDisposable
     public void SetSessionIconColor(OverlayIconColor color) =>
         UpdateIfChanged(settings => settings with { SessionIconColor = color });
 
+    public void SetAllowUnsignedLocalPacks(bool allow)
+    {
+        UpdateIfChanged(settings => settings with { AllowUnsignedLocalPacks = allow });
+        _ = _catalogService.RefreshLocalPacksAsync();
+    }
+
     /// <summary>
     /// Returns effective non-secret options for <paramref name="modelId"/> by merging
     /// manifest <see cref="ModelCatalogEntry.SettingDefinitions"/> defaults with persisted user overrides.

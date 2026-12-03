@@ -4,9 +4,9 @@
 >
 > **Related docs:** [Contributing](./CONTRIBUTING.md) · [Model guide](./MODEL_IMPLEMENTATION_GUIDE.md) · [Security](./SECURITY.md) · [Architecture](./ARCHITECTURE.md) · [Copy deck](./COPY.md) · [Draft Terms](./TERMS.md) · [UI context](./RESOURCES/UI/deskmate_ui_context.md) · [Tasks](./TODO.md)
 
-> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1–6B complete · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
+> **Baseline:** `v0.1.0` · Phase 3 UI lock approved · Phase 4 active, Milestones 1–6C complete (Windows x64 `WDA_EXCLUDEFROMCAPTURE` verified; ARM64 overlay exclusion fail-closed) · owner-locked C#/.NET 10 LTS + Avalonia 12.2 core. Phase 0 Windows x64 build/publish, `win-arm64` cross-publish, and host Win32 binding smoke checks passed; the Windows floor is build 26100+ on an actively serviced Windows 11 release. Approved Avalonia package versions are pinned. [`DeskMate.sln`](./DeskMate.sln) is the sole supported implementation; the legacy Phase 0 Python prototype has been permanently removed.
 
-DeskMate implements provider-neutral contracts, manifest validation, verified collectible external pack loading, verified HTTPS remote registry/update checks (`RemoteModelCatalogService`, `RemoteUpdateCheckService`, failing closed on placeholder `example.com` URLs), local credential storage and Windows capture. Phase 4 Milestone 6A decouples the host binary from `DeskMate.Providers.GeminiLive`, and Milestone 6B implements live SHA-256 + ECDSA + Authenticode verification boundaries. Public availability of live providers still requires provider clearance, and Milestone 6C overlay verification remains gated. [Phase gates](./DEVELOPMENT_GUIDE.md#phase-readiness-artifacts) · [Security controls](./SECURITY.md)
+DeskMate implements provider-neutral contracts, manifest validation, the three-lane open-source pack verification model (ECDSA-signed registry packs, safe Tier 1 JSON manifests with optional `sourceUrl`, and opt-in local-only `AllowUnsignedLocalPacks` developer mode), verified HTTPS remote registry/update checks with `ETag` + 24h jittered CDN caching (`RemoteModelCatalogService`, `RemoteUpdateCheckService`, failing closed on placeholder `example.com` URLs), local credential storage, Windows capture, and verified Windows x64 `SessionOverlayWindow` exclusion. Public availability of live providers still requires provider clearance. [Phase gates](./DEVELOPMENT_GUIDE.md#phase-readiness-artifacts) · [Security controls](./SECURITY.md)
 
 ## Provider-neutral BYOK boundary
 
@@ -95,7 +95,7 @@ In Phase 3, the installer preview and Settings use local format validation, and 
 
 ## Modular Provider Registry & Plugin Architecture
 
-Live runtime services use [`RemoteModelCatalogService`](./src/DeskMate.Application/Catalog/RemoteModelCatalogService.cs) over [`VerifiedHttpDownloader`](./src/DeskMate.Application/Network/VerifiedHttpDownloader.cs) (in-memory tests retain `MockModelCatalogService`). When `AppLinks.RegistryIndexUrl` is still a placeholder (`example.com`), `RemoteModelCatalogService` fails closed without network requests and serves local packs plus any cached `registry-cache.json`. [Catalog port](./src/DeskMate.Application/Catalog/IModelCatalogService.cs) · [Registry plan](./DEVELOPMENT_GUIDE.md#feature-2--remote-provider--model-registry-imodelcatalogservice) · [Preview UI](./DESIGN.md#modelview-remote-registry)
+Live runtime services use [`RemoteModelCatalogService`](./src/DeskMate.Application/Catalog/RemoteModelCatalogService.cs) over [`VerifiedHttpDownloader`](./src/DeskMate.Application/Network/VerifiedHttpDownloader.cs) (in-memory tests retain `MockModelCatalogService`). `RemoteModelCatalogService` uses conditional `ETag` (`If-None-Match` `304 NotModified`) requests on a 24-hour + deterministic jitter CDN refresh schedule backed by atomic `registry-cache.json` (`cachedETag` + `lastCheckedUtc`). When `AppLinks.RegistryIndexUrl` is still a placeholder (`example.com`), it fails closed without network requests and serves local packs plus any cached index. All remote `.dll` downloads unconditionally enforce SHA-256 + multi-key ECDSA P-256 signatures; opt-in Developer Mode (`AppSettings.AllowUnsignedLocalPacks`, default `false`) applies solely to manually staged `%LocalAppData%\DeskMate\providers\` folders and marks those models `Local · Unverified`. [Catalog port](./src/DeskMate.Application/Catalog/IModelCatalogService.cs) · [Registry plan](./DEVELOPMENT_GUIDE.md#feature-2--remote-provider--model-registry-imodelcatalogservice) · [Preview UI](./DESIGN.md#modelview-remote-registry)
 
 - **Contributor walkthrough:** See [`./MODEL_IMPLEMENTATION_GUIDE.md`](./MODEL_IMPLEMENTATION_GUIDE.md) for the step-by-step developer guide covering Path 1 declarative JSON manifests, Path 2 verified collectible C# protocol adapter packs, automatic `ProviderDisclosureDialog` & `SettingsView` propagation, and the verification checklist.
 
@@ -127,6 +127,7 @@ Remote catalog `registry.json` example ([`RemoteRegistryIndex`](./src/DeskMate.D
       "minAppVersion": "0.1.0",
       "protocolAdapter": "openai-compatible",
       "termsUrl": "https://provider.deskmate.dev/terms",
+      "sourceUrl": "https://github.com/deskmate/example-provider-a",
       "models": [
         {
           "id": "example-a-guided",

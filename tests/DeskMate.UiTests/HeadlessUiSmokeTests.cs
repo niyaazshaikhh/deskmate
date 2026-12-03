@@ -874,6 +874,42 @@ public sealed class HeadlessUiSmokeTests
     }
 
     [AvaloniaFact]
+    public void SettingsView_DeveloperToggle_DefaultsOff_AndUpdatesStoreCleanly()
+    {
+        var store = new MockUiStateStore();
+        var window = new MainWindow(store);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        try
+        {
+            var settingsView = new SettingsView();
+            settingsView.Initialize(store, window);
+            window.PageContent.Content = settingsView;
+            Dispatcher.UIThread.RunJobs();
+
+            var checkbox = settingsView.FindControl<CheckBox>("AllowUnsignedLocalPacksCheckBox")!;
+            Assert.NotNull(checkbox);
+            Assert.False(checkbox.IsChecked == true);
+            Assert.False(store.Settings.AllowUnsignedLocalPacks);
+
+            checkbox.IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(store.Settings.AllowUnsignedLocalPacks);
+
+            checkbox.IsChecked = false;
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(store.Settings.AllowUnsignedLocalPacks);
+        }
+        finally
+        {
+            window.Close();
+            SessionOverlayWindow.CloseAllOpenOverlays();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
     public void HomeView_SourceSelectionButtonsShareCanonicalGeometry_AndSubdueHeroStartDuringDisclosure()
     {
         var store = new MockUiStateStore();

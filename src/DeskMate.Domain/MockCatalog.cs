@@ -59,7 +59,9 @@ public sealed record ProviderCatalogEntry(
     ProviderInstallState InstallState = ProviderInstallState.BuiltIn,
     string? Endpoint = null,
     ProviderAuthContract? Auth = null,
-    IReadOnlyDictionary<string, string>? AdapterOptions = null)
+    IReadOnlyDictionary<string, string>? AdapterOptions = null,
+    Uri? SourceUrl = null,
+    bool IsUnverifiedLocalPack = false)
 {
     public bool IsInstalled =>
         InstallState is ProviderInstallState.BuiltIn or ProviderInstallState.Installed or ProviderInstallState.UpdateAvailable;

@@ -161,7 +161,8 @@ public sealed class ExternalModelPackLoader : IExternalModelPackHost
 
                 if (_loadedPacks.TryGetValue(manifest.Id, out var existing))
                 {
-                    if (IsProviderActive(manifest.Id) || MatchesLoadedPack(existing, candidate, manifest))
+                    if (IsProviderActive(manifest.Id) ||
+                        (MatchesLoadedPack(existing, candidate, manifest) && IsLoadedPackStillPermitted(existing, manifest)))
                     {
                         continue;
                     }
@@ -472,6 +473,46 @@ public sealed class ExternalModelPackLoader : IExternalModelPackHost
         return true;
     }
 
+    private bool IsLoadedPackStillPermitted(LoadedPackEntry existing, ProviderManifest manifest)
+    {
+        if (!existing.Info.IsUserInstalled ||
+            !existing.Info.HasAdapterAssembly ||
+            existing.Info.IsVerifiedSigned ||
+            manifest.AdapterPack is not { } packDescriptor)
+        {
+            return true;
+        }
+
+        return _verifier.Verify(
+            packDescriptor,
+            ReadBoundedAssemblyOrEmpty(existing.Info.PackDirectory, packDescriptor.AssemblyFile),
+            isLocalDevPack: false,
+            isLocalUserFolderPack: true).Succeeded;
+    }
+
+    private static byte[] ReadBoundedAssemblyOrEmpty(string packDirectory, string assemblyFile)
+    {
+        try
+        {
+            var assemblyPath = Path.GetFullPath(Path.Combine(packDirectory, assemblyFile));
+            LocalStoragePaths.EnsureRegularDirectories(packDirectory);
+            LocalStoragePaths.EnsureRegularFileIfPresent(assemblyPath);
+            using var stream = new FileStream(assemblyPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (stream.Length is <= 0 or > MaxAssemblyBytes)
+            {
+                return [];
+            }
+
+            var bytes = new byte[stream.Length];
+            stream.ReadExactly(bytes);
+            return bytes;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
     private static bool MatchesLoadedPack(
         LoadedPackEntry existing,
         DiscoveredPackCandidate candidate,
@@ -571,7 +612,11 @@ public sealed class ExternalModelPackLoader : IExternalModelPackHost
         }
 
         var effectiveLocalDevPack = candidate.IsLocalDevPack && !candidate.IsUserInstalled;
-        var verification = _verifier.Verify(packDescriptor, assemblyBytes, effectiveLocalDevPack);
+        var verification = _verifier.Verify(
+            packDescriptor,
+            assemblyBytes,
+            effectiveLocalDevPack,
+            isLocalUserFolderPack: candidate.IsUserInstalled);
         if (!verification.Succeeded)
         {
             failureReason = verification.FailureReason ?? "Adapter assembly cryptographic verification failed.";
@@ -588,7 +633,11 @@ public sealed class ExternalModelPackLoader : IExternalModelPackHost
             return false;
         }
 
-        var catalogEntry = manifest.ToCatalogEntry(origin, ProviderInstallState.Installed);
+        var isUnverifiedLocalPack = !verification.IsVerifiedSigned;
+        var catalogEntry = manifest.ToCatalogEntry(
+            origin,
+            ProviderInstallState.Installed,
+            isUnverifiedLocalPack: isUnverifiedLocalPack);
         packInfo = new ExternalModelPackInfo(
             manifest.Id,
             catalogEntry,

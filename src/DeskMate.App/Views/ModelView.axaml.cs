@@ -53,6 +53,7 @@ public partial class ModelView : UserControl
         ConfigureDebugControls();
         UpdateToolbarState();
         RenderCatalog();
+        TriggerDueAutoRefresh();
     }
 
     private void OnModelAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
@@ -67,6 +68,23 @@ public partial class ModelView : UserControl
         if (ModelCards.Children.Count == 0)
         {
             RenderCatalog();
+        }
+
+        TriggerDueAutoRefresh();
+    }
+
+    private void TriggerDueAutoRefresh()
+    {
+        if (_catalogService is RemoteModelCatalogService { IsAutoRefreshDue: true } remoteCatalog &&
+            _catalogOperationCts is null)
+        {
+            _ = ExecuteCatalogActionAsync(
+                async token =>
+                {
+                    await remoteCatalog.RefreshIfDueAsync(token);
+                    return false;
+                },
+                string.Empty);
         }
     }
 
@@ -333,6 +351,16 @@ public partial class ModelView : UserControl
             chips.Children.Add(CreateBadge($"Default level: {level}"));
         }
 
+        if (provider.IsUnverifiedLocalPack)
+        {
+            chips.Children.Add(CreateUnverifiedLocalBadge());
+        }
+
+        if (provider.SourceUrl is { } sourceUrl)
+        {
+            chips.Children.Add(CreateViewSourceButton(provider.DisplayName, sourceUrl));
+        }
+
         leftColumn.Children.Add(chips);
 
         var rightTopRow = new StackPanel
@@ -556,6 +584,16 @@ public partial class ModelView : UserControl
             if (!string.IsNullOrWhiteSpace(provider.TermsUrl))
             {
                 badges.Children.Add(CreateBadge("Terms declared"));
+            }
+
+            if (provider.IsUnverifiedLocalPack)
+            {
+                badges.Children.Add(CreateUnverifiedLocalBadge());
+            }
+
+            if (provider.SourceUrl is { } sourceUrl)
+            {
+                badges.Children.Add(CreateViewSourceButton(provider.DisplayName, sourceUrl));
             }
 
             leftColumn.Children.Add(badges);
@@ -859,6 +897,61 @@ public partial class ModelView : UserControl
             Classes = { "model-badge-text" }
         }
     };
+
+    private static Border CreateUnverifiedLocalBadge()
+    {
+        var badge = new Border
+        {
+            Classes = { "model-badge-unverified" },
+            Child = new TextBlock
+            {
+                Text = "Local · Unverified",
+                Classes = { "model-badge-unverified-text" }
+            }
+        };
+        AutomationProperties.SetName(badge, "Local, unverified unsigned adapter pack");
+        return badge;
+    }
+
+    private Button CreateViewSourceButton(string providerName, Uri sourceUrl)
+    {
+        var icon = new LucideIcon
+        {
+            Width = 12,
+            Height = 12,
+            IconData = FindIcon("IconExternalLink"),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var text = new TextBlock
+        {
+            Text = "View source",
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var button = new Button
+        {
+            Classes = { "model-source-link" },
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 5,
+                VerticalAlignment = VerticalAlignment.Center,
+                IsHitTestVisible = false,
+                Children = { icon, text }
+            }
+        };
+        icon[!ForegroundProperty] = new Binding(nameof(Foreground)) { Source = button };
+        text[!TextBlock.ForegroundProperty] = new Binding(nameof(Foreground)) { Source = button };
+        ToolTip.SetTip(button, $"Open public source repository ({sourceUrl})");
+        AutomationProperties.SetName(button, $"View source code for {providerName}");
+        RegisterClick(button, async (_, _) =>
+        {
+            if (TopLevel.GetTopLevel(this) is { } topLevel)
+            {
+                _ = await topLevel.Launcher.LaunchUriAsync(sourceUrl);
+            }
+        });
+        return button;
+    }
 
     private async void OnSelectModelClick(object? sender, RoutedEventArgs e)
     {

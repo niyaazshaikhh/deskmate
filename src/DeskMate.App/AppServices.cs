@@ -84,12 +84,24 @@ public sealed class AppServices : IDisposable
             httpDownloader = _ownedHttpDownloader;
         }
 
+        var settingsFilePath = JsonFileUserPreferencesStore.GetDefaultFilePath();
+        var initialAllowUnsignedLocalPacks = preferencesStore switch
+        {
+            NullUserPreferencesStore => false,
+            null => JsonFileUserPreferencesStore.TryReadAllowUnsignedLocalPacks(settingsFilePath),
+            _ => preferencesStore.Load()?.Settings.AllowUnsignedLocalPacks == true
+        };
+        Func<bool> allowOptInUnsignedLocalUserPacks = () =>
+            SharedState is not null
+                ? SharedState.Settings.AllowUnsignedLocalPacks
+                : initialAllowUnsignedLocalPacks;
+
         Func<string, bool> isProviderInUse = providerId => SessionCoordinator?.IsProviderInActiveSession(providerId) == true;
         if (modelCatalogService is null)
         {
             if (useLiveNetworkServices)
             {
-                var packVerifier = CreatePackVerifier(trustedMaintainerPublicKeys);
+                var packVerifier = CreatePackVerifier(trustedMaintainerPublicKeys, allowOptInUnsignedLocalUserPacks);
                 var validator = new ProviderManifestValidator(ProtocolAdapterRegistry);
                 ExternalModelPackHost = externalModelPackHost ?? CreateDefaultExternalPackHost(
                     ProtocolAdapterRegistry,
@@ -120,7 +132,7 @@ public sealed class AppServices : IDisposable
             ModelCatalogService = modelCatalogService;
         }
         PreferencesStore = preferencesStore ?? new JsonFileUserPreferencesStore(
-            JsonFileUserPreferencesStore.GetDefaultFilePath(),
+            settingsFilePath,
             JsonFileUserPreferencesStore.DefaultDebounceDelay,
             ModelCatalogService.FindInstalledModel);
         _preferencesDisposable = PreferencesStore as IDisposable;
@@ -320,12 +332,20 @@ public sealed class AppServices : IDisposable
             ? new WindowsAuthenticodeVerifier()
             : UnsupportedAuthenticodeVerifier.Instance;
 
-    private static IAdapterPackVerifier CreatePackVerifier(IReadOnlyCollection<string>? trustedMaintainerPublicKeys)
+    private static IAdapterPackVerifier CreatePackVerifier(
+        IReadOnlyCollection<string>? trustedMaintainerPublicKeys,
+        Func<bool> allowOptInUnsignedLocalUserPacks)
     {
 #if DEBUG
-        return new EcdsaAdapterPackVerifier(trustedMaintainerPublicKeys, allowUnsignedLocalDevPacks: true);
+        return new EcdsaAdapterPackVerifier(
+            trustedMaintainerPublicKeys,
+            allowUnsignedLocalDevPacks: true,
+            allowOptInUnsignedLocalUserPacks: allowOptInUnsignedLocalUserPacks);
 #else
-        return new EcdsaAdapterPackVerifier(trustedMaintainerPublicKeys, allowUnsignedLocalDevPacks: false);
+        return new EcdsaAdapterPackVerifier(
+            trustedMaintainerPublicKeys,
+            allowUnsignedLocalDevPacks: false,
+            allowOptInUnsignedLocalUserPacks: allowOptInUnsignedLocalUserPacks);
 #endif
     }
 

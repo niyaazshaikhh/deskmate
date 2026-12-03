@@ -227,6 +227,7 @@ public partial class SettingsView : UserControl
             .FirstOrDefault(item => StringComparer.Ordinal.Equals(item.Tag as string, settings.CloseBehavior.ToString()));
         ShortcutReadout.Text = settings.Shortcut.ToString();
         ApplyThemeChoice(settings.Theme);
+        AllowUnsignedLocalPacksCheckBox.IsChecked = settings.AllowUnsignedLocalPacks;
         SessionOverlayWindow.SetSessionAppearance(
             settings.SessionIconOpacity.Value,
             settings.SessionIconSize.Value,
@@ -315,6 +316,25 @@ public partial class SettingsView : UserControl
         }
 
         _state.SetCloseBehavior(closeBehavior);
+    }
+
+    private void OnAllowUnsignedLocalPacksChanged(object? sender, RoutedEventArgs e)
+    {
+        if (_initializing || _state is null)
+        {
+            return;
+        }
+
+        var enabled = AllowUnsignedLocalPacksCheckBox.IsChecked == true;
+        if (_state.Settings.AllowUnsignedLocalPacks == enabled)
+        {
+            return;
+        }
+
+        _state.SetAllowUnsignedLocalPacks(enabled);
+        (_owner as MainWindow)?.ShowToast(enabled
+            ? "Developer mode enabled for local unsigned packs"
+            : "Developer mode disabled for local unsigned packs");
     }
 
     private void OnLightThemeClick(object? sender, RoutedEventArgs e) => ChangeTheme(AppearanceTheme.Light);

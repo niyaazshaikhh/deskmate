@@ -57,6 +57,7 @@ Every provider manifest parses forward-compatibly (unknown future JSON fields ar
 | `endpoint` | Yes | `string` | Public HTTPS or WSS endpoint without URI user info. Reviewed `-local` adapters stay on loopback. |
 | `auth` | Yes | `object` | Non-secret metadata. Set `credentialKey` to the provider ID. Mode `None` may omit the key. |
 | `termsUrl` | Yes | `string` | Public HTTPS link without URI user info for the official terms shown in the disclosure. |
+| `sourceUrl` | Optional | `string` | Public HTTPS link (no `UserInfo`, no private/loopback IPs) to the provider's source repository (`ModelView` renders a `View source` external link). |
 | `summary` | Yes | `string` | Concise one-sentence summary shown on cards in `Model > Browse`. |
 | `adapterOptions` | Optional | `object` | Non-secret string/boolean/number key-value flags passed to the provider adapter (`SecretValueForbidden` rejects key/token names). |
 | `adapterPack` | Optional | `object` | Tier 2 compiled adapter descriptor (`assemblyFile` filename-only `.dll`, 64-hex `sha256`, base64 ECDSA P-256 `signature` required in Release, optional SemVer `minContractVersion`). |
@@ -139,6 +140,7 @@ Published static `registry.json` entries conform to [`RemoteRegistryIndex`](./sr
       "minAppVersion": "0.1.0",
       "protocolAdapter": "openai-compatible",
       "termsUrl": "https://acme-ai.deskmate.dev/legal/api-terms",
+      "sourceUrl": "https://github.com/acme-ai/deskmate-acme-provider",
       "models": [
         {
           "id": "acme-guided-reasoner",
@@ -157,11 +159,14 @@ Published static `registry.json` entries conform to [`RemoteRegistryIndex`](./sr
 
 ---
 
-## 3. Path 2 — Custom Protocol Adapter (Tier 2 Verified Collectible Pack)
+## 3. Path 2 — Custom Protocol Adapter (Three-Lane Trust Policy)
 
 Choose Path 2 when the provider uses a wire protocol that no reviewed built-in adapter supports.
 
-> **Security boundary:** `AssemblyLoadContext` provides no OS sandbox. Milestone 6A/6B loads external `.dll` adapter packs via [`ExternalModelPackLoader`](./src/DeskMate.Application/Catalog/ExternalModelPackLoader.cs) (`isCollectible: true`, `LoadFromStream`, zero file locks) only after [`VerifiedHttpDownloader`](./src/DeskMate.Application/Network/VerifiedHttpDownloader.cs) and [`EcdsaAdapterPackVerifier`](./src/DeskMate.Application/Catalog/AdapterPackVerifier.cs) verify SHA-256 and a NIST P-256 ECDSA signature over the in-memory bytes (Release and all remote downloads unconditionally reject unsigned `.dll` packs; see [`./API.md#tier-2--verified-collectible-net-adapter-packs-milestone-6a`](./API.md#tier-2--verified-collectible-net-adapter-packs-milestone-6a)).
+DeskMate enforces a **three-lane open-source model trust model** via [`ExternalModelPackLoader`](./src/DeskMate.Application/Catalog/ExternalModelPackLoader.cs), [`VerifiedHttpDownloader`](./src/DeskMate.Application/Network/VerifiedHttpDownloader.cs), and [`EcdsaAdapterPackVerifier`](./src/DeskMate.Application/Catalog/AdapterPackVerifier.cs):
+1. **Verified Community Registry packs (Lane 1):** SHA-256 + NIST P-256 ECDSA signed against active or backup maintainer keys; required unconditionally for all remote downloads in Release builds.
+2. **Tier 1 Custom JSON manifests (Lane 2):** Safe declarative `manifest.json` configs paired with reviewed built-in adapters and validated by [`ProviderManifestValidator`](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs) (optional `sourceUrl` shows a `View source` link).
+3. **Opt-in Local Developer Mode (Lane 3):** Off by default (`AppSettings.AllowUnsignedLocalPacks`). Applies strictly to local `%LocalAppData%\DeskMate\providers\` folders (never bypasses remote download verification), enforces SHA-256, 8 MiB cap, reparse-point checks, and manifest schema validation, and labels those cards `Local · Unverified`. (`AssemblyLoadContext` provides no OS sandbox; see [`./API.md#tier-2--verified-collectible-net-adapter-packs-milestone-6a`](./API.md#tier-2--verified-collectible-net-adapter-packs-milestone-6a).)
 
 ### Implementation Rules for Custom C# Adapters
 
