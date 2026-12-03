@@ -43,7 +43,7 @@ deskmate/
 ├── ARCHITECTURE.md                   System design, component/data flows, security, trade-offs, and portability checklists
 ├── CHANGELOG.md                      Notable project changes
 ├── CONTRIBUTING.md                   Contributor workflow
-├── DeskMate.sln                       Current solution (App, Domain, Application, UnitTests)
+├── DeskMate.sln                       Host solution (Contracts, Domain, Application, App, UnitTests, UiTests)
 ├── COPY.md                           UI copy and interaction-state copy deck
 ├── DESIGN.md                         UI/resource inventory and design specification
 ├── DeskMate_Context.md               Canonical product requirements and phase plan
@@ -85,15 +85,13 @@ deskmate/
 │   │   ├── History/                   `IHistoryRepository.cs` and `InMemoryHistoryRepository.cs`
 │   │   ├── Storage/                   Shared regular-path checks (`LocalStoragePaths.cs`)
 │   │   └── packages.lock.json         NuGet lock file
-│   ├── DeskMate.Providers.GeminiLive/ Isolated .NET 10 adapter compiling solely against `DeskMate.Contracts` (`Private=false`). Staged in Debug only.
-│   │   └── packages.lock.json         NuGet lock file
 │   └── DeskMate.App/Controls/         Shared Avalonia controls
 │       └── LucideIcon.cs              Lucide-style icon binding control
-├── providers/                        Declarative local testing manifests copied to Debug output
 ├── tools/
 │   └── deskmate-registry-template/    Self-contained starter repo blueprint (`README.md`, `CONTRIBUTING_MODELS.md`, `manifests/`, `adapters/`, `scripts/Sign-Pack.ps1`, `.github/workflows/`)
 ├── tests/
 │   ├── DeskMate.UnitTests/            xUnit v3 unit tests
+│   │   ├── Fixtures/Registry/        Offline example adapter, manifest, and signed index
 │   │   ├── CredentialVaultTests.cs    Vault validation, hydration, persistence and provider isolation
 │   │   ├── SqliteHistoryRepositoryTests.cs   SQLite round-trip, privacy, retention, recovery and restart
 │   │   └── packages.{Debug,Release}.lock.json
@@ -110,6 +108,8 @@ deskmate/
         └── OLD UI Sketch/ (10 original PNG references)
 ```
 
+The host ships without provider packs in Debug and Release. Real adapters and manifests are maintained in the separate [DeskMate Registry](https://github.com/niyaazshaikhh/deskmate-registry).
+
 ## Root files and authority
 
 | Path | Use it for | Authority / caution |
@@ -123,7 +123,7 @@ deskmate/
 | [`DESIGN.md`](DESIGN.md) | Screen/resource inventory, navigation, layout, design tokens | Design proposal and review record; not an implementation claim. |
 | [`COPY.md`](COPY.md) | Labels, helper text, errors, onboarding and interaction copy | Copy proposal; respect approval status and unresolved items. |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Full proposed system design: components, data/session flows, security controls, options/trade-offs, OS boundaries, and build matrices | Design proposal; distinguish recommendations from confirmed requirements and implemented code. |
-| [`API.md`](API.md) | Provider-neutral API contracts, community provider plug-in contract, BYOK, data disclosures, and provider references | Source contributions are reviewed and shipped in official releases; runtime user-installed plug-ins are not in the MVP. Integration is gated until explicit UI-lock approval. |
+| [`API.md`](API.md) | Provider-neutral API contracts, community provider plug-in contract, BYOK, data disclosures, and provider references | Provider contributions are reviewed and distributed through the registry. Manual Developer Mode testing is limited to the local user providers folder. Integration is gated until explicit UI-lock approval. |
 | [`TODO.md`](TODO.md) | Actionable work grouped by phase | Follow the current phase only. |
 | [`ROADMAP.md`](ROADMAP.md) | Phase sequence and status summary | Keep aligned with `DEVELOPMENT_GUIDE.md`. |
 | [`CHANGELOG.md`](CHANGELOG.md) | Notable project changes | Not a release or implementation-status claim. |

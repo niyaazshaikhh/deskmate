@@ -1,6 +1,6 @@
 namespace DeskMate.Domain;
 
-/// <summary>Stable fictional catalog used by the mock screens, state store, and registry previews.</summary>
+/// <summary>Stable fictional catalog for in-memory test and design-time composition.</summary>
 public static class MockModelCatalog
 {
     private static readonly IReadOnlyList<ExtendedThinkingLevel> AdjustableLevels = Array.AsReadOnly(
@@ -44,7 +44,7 @@ public static class MockModelCatalog
                     Capabilities: Array.AsReadOnly(["Live audio", "Text + images"]))
             ]),
             ManifestVersion: "1.0.0",
-            ProtocolAdapter: "google-gemini",
+            ProtocolAdapter: "example-live-bidi",
             TermsUrl: "https://example.com/providers/example-b/terms",
             Summary: "Built-in fictional low-latency live voice provider (mock catalog only).",
             Origin: ProviderOrigin.BuiltIn,
@@ -112,7 +112,7 @@ public static class MockModelCatalog
             ]),
             ManifestVersion: "1.1.0",
             AvailableVersion: "1.3.0",
-            ProtocolAdapter: "google-gemini",
+            ProtocolAdapter: "example-live-bidi",
             TermsUrl: "https://example.com/providers/example-e/terms",
             Summary: "Fictional multimodal assistant plug-in from the mock remote registry.",
             Origin: ProviderOrigin.Registry,

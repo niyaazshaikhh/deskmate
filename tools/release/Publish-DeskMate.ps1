@@ -102,11 +102,11 @@ function Assert-CleanReleasePublish {
         throw "Release publish for '$RuntimeIdentifier' must not contain .pdb symbols. Found: $sample"
     }
 
-    $leakedGeminiFiles = @(Get-ChildItem -LiteralPath $PublishDirectory -Recurse -File | Where-Object {
-            $_.Name -like 'DeskMate.Providers.GeminiLive*' -or $_.FullName -match '[\\/]providers[\\/]'
+    $leakedProviderFiles = @(Get-ChildItem -LiteralPath $PublishDirectory -Recurse -File | Where-Object {
+            $_.Name -like 'DeskMate.Providers.*.dll' -or $_.FullName -match '[\\/]providers[\\/]'
         })
-    if ($leakedGeminiFiles.Count -gt 0) {
-        $sample = ($leakedGeminiFiles | Select-Object -First 5 | ForEach-Object { $_.FullName }) -join ', '
+    if ($leakedProviderFiles.Count -gt 0) {
+        $sample = ($leakedProviderFiles | Select-Object -First 5 | ForEach-Object { $_.FullName }) -join ', '
         throw "Release publish for '$RuntimeIdentifier' leaked unbundled provider pack files: $sample"
     }
 

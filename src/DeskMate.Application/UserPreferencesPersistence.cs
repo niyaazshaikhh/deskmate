@@ -22,13 +22,15 @@ public sealed record PersistedUserState
     public IReadOnlyList<string> AcknowledgedDisclosureModelIds { get; init; } = [];
 
     internal static IEnumerable<string> ResolveAcknowledgements(
-        IEnumerable<string> storedIds, Func<string, ModelCatalogEntry?> findInstalledModel)
+        IEnumerable<string> storedIds,
+        Func<string, ModelCatalogEntry?> findInstalledModel,
+        Func<string, ModelCatalogEntry?>? findLegacyModel = null)
     {
         foreach (var raw in storedIds)
         {
             var id = raw.Trim();
-            // Only shipped identities establish the original owner of a legacy, bare acknowledgement.
-            var qualified = id.Contains('/') ? id : MockModelCatalog.FindAnyModel(id)?.QualifiedId;
+            // A bare model ID cannot establish the provider that received the original acknowledgement.
+            var qualified = id.Contains('/') ? id : findLegacyModel?.Invoke(id)?.QualifiedId;
             if (qualified is not null && findInstalledModel(qualified) is { ProviderId: not null } model)
             {
                 yield return model.QualifiedId;
@@ -89,6 +91,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
     private readonly string _mutexName;
     private readonly TimeSpan _debounceDelay;
     private readonly Func<string, ModelCatalogEntry?> _modelLookup;
+    private readonly Func<string, ModelCatalogEntry?>? _legacyModelLookup;
     private readonly object _stateLock = new();
     private readonly object _ioLock = new();
     private Timer? _debounceTimer;
@@ -124,6 +127,8 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
             ? delay
             : TimeSpan.Zero;
         _modelLookup = modelLookup ?? MockModelCatalog.FindModel;
+        // Preserve known fixture identities in the in-memory test composition.
+        _legacyModelLookup = modelLookup is null ? MockModelCatalog.FindAnyModel : null;
     }
 
     public static string GetDefaultFilePath()
@@ -470,7 +475,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
             FocusSharedWindowOnStart: settings.FocusSharedWindowOnStart,
             AllowUnsignedLocalPacks: settings.AllowUnsignedLocalPacks,
             AcknowledgedDisclosureModelIds: PersistedUserState.ResolveAcknowledgements(
-                    state.AcknowledgedDisclosureModelIds, _modelLookup)
+                    state.AcknowledgedDisclosureModelIds, _modelLookup, _legacyModelLookup)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray());
     }
@@ -554,7 +559,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
         var storedIds = ids.EnumerateArray()
             .Where(id => id.ValueKind == JsonValueKind.String)
             .Select(id => id.GetString()!);
-        return PersistedUserState.ResolveAcknowledgements(storedIds, _modelLookup)
+        return PersistedUserState.ResolveAcknowledgements(storedIds, _modelLookup, _legacyModelLookup)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }

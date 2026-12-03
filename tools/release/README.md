@@ -4,7 +4,7 @@ This directory contains DeskMate's reproducible Windows release packaging script
 
 ## Contents
 
-- `Publish-DeskMate.ps1`: Validates root `VERSION` (`MAJOR.MINOR.PATCH`), verifies NuGet lockfiles (`--locked-mode`), runs Release tests, publishes self-contained `DeskMate.App` outputs (`win-x64` / `win-arm64`) with zero `.pdb` symbols and zero unbundled Debug provider packs (`DeskMate.Providers.GeminiLive`), packages portable `.zip` archives (and optional Inno Setup `.exe` installers via `-PackageInstaller`), writes `SHA256SUMS.txt`, and emits `update.json`.
+- `Publish-DeskMate.ps1`: Validates root `VERSION` (`MAJOR.MINOR.PATCH`), verifies NuGet lockfiles (`--locked-mode`), runs Release tests, publishes self-contained `DeskMate.App` outputs (`win-x64` / `win-arm64`) with checks for zero `.pdb` files, `DeskMate.Providers.*.dll` assemblies, and staged `providers/` output, packages portable `.zip` archives (and optional Inno Setup `.exe` installers via `-PackageInstaller`), writes `SHA256SUMS.txt`, and emits `update.json`.
 - `New-UpdateManifest.ps1`: Generates `update.json` (`schemaVersion: 1`) matching `DeskMate.Application.Updates.RemoteUpdateCheckService` (`assets.x64` / `assets.arm64` URLs and SHA-256 digests).
 - `installer/DeskMate.iss` & `installer/Build-Installer.ps1`: Per-user Inno Setup 6 installer (`%LocalAppData%\Programs\DeskMate`, `PrivilegesRequired=lowest` with zero UAC elevation, Start Menu shortcut, optional Desktop and sign-in launch tasks, bundled `TERMS.md`, `LICENSE`, and third-party notices, plus clean Add/Remove Programs uninstall).
 

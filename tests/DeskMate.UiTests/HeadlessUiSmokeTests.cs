@@ -1787,7 +1787,7 @@ public sealed class HeadlessUiSmokeTests
             using var host = new ExternalModelPackLoader(registry, verifier, validator, providersDir);
             var catalog = new RemoteModelCatalogService(host, verifier, validator, downloader,
                 new Uri("https://registry.deskmate.dev/index.json"), System.IO.Path.Combine(tempRoot.FullName, "registry-cache.json"),
-                providersDir, builtInProviders: []);
+                providersDir);
             await catalog.RefreshCatalogAsync(token);
             Assert.Equal(ProviderInstallState.Available, Assert.Single(catalog.RemoteCatalogProviders).InstallState);
 

@@ -14,7 +14,6 @@ using DeskMate.Application.Session;
 using DeskMate.Application.Updates;
 using DeskMate.Domain;
 using DeskMate.Domain.Updates;
-using DeskMate.Providers.GeminiLive;
 using Xunit;
 
 namespace DeskMate.UnitTests;
@@ -26,7 +25,6 @@ public sealed class RemoteRegistryAndUpdateTests
     private static readonly Uri TrustedUpdateOrigin = new("https://releases.deskmate.dev/");
     private static readonly Uri TrustedUpdateManifestUrl = new("https://releases.deskmate.dev/latest.json");
 
-    private static string GeminiFixturePath => Path.Combine(AppContext.BaseDirectory, "Fixtures", "google-gemini.json");
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Theory]
@@ -166,10 +164,10 @@ public sealed class RemoteRegistryAndUpdateTests
         // Unmodified Sign-Pack outputs from deskmate-registry.pages.dev, captured on 2026-12-03.
         const string providerId = "example-tier2-provider";
         const string providerPath = "/providers/" + providerId;
-        var fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Registry");
+        var fixtures = RegistryAdapterFixture.DirectoryPath;
         var indexBytes = await File.ReadAllBytesAsync(Path.Combine(fixtures, "index.json"), Token);
         var manifestBytes = await File.ReadAllBytesAsync(Path.Combine(fixtures, "manifest.json"), Token);
-        var assemblyBytes = await File.ReadAllBytesAsync(Path.Combine(fixtures, "ExampleProviderAdapter.dll.fixture"), Token);
+        var assemblyBytes = await File.ReadAllBytesAsync(RegistryAdapterFixture.AssemblyPath, Token);
         if (tamperWithAssembly)
         {
             assemblyBytes[^1] ^= 1;
@@ -197,7 +195,7 @@ public sealed class RemoteRegistryAndUpdateTests
             using var host = new ExternalModelPackLoader(registry, verifier, validator, providersDir);
             var catalog = new RemoteModelCatalogService(host, verifier, validator, downloader,
                 ReleaseTrustConfiguration.RegistryIndexUri, Path.Combine(tempRoot.FullName, "registry-cache.json"),
-                providersDir, builtInProviders: []);
+                providersDir);
             await catalog.RefreshCatalogAsync(Token);
 
             var states = new List<ProviderInstallState?>();
@@ -259,14 +257,14 @@ public sealed class RemoteRegistryAndUpdateTests
             var tier1V2Bytes = Encoding.UTF8.GetBytes(BuildTier1ManifestJson("acme-tier1", "1.1.0"));
             var tier1V2Sha = Sha256Digest.ComputeHex(tier1V2Bytes);
 
-            // Prepare Tier 2 ECDSA-signed GeminiLive pack.
-            var dllBytes = await File.ReadAllBytesAsync(typeof(GeminiLiveBidiAdapter).Assembly.Location, Token);
+            // Prepare Tier 2 ECDSA-signed fixture pack.
+            var dllBytes = await File.ReadAllBytesAsync(RegistryAdapterFixture.AssemblyPath, Token);
             var dllSha = Sha256Digest.ComputeHex(dllBytes);
             using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
             var publicPem = ecdsa.ExportSubjectPublicKeyInfoPem();
             var dllSignature = Convert.ToBase64String(ecdsa.SignData(dllBytes, HashAlgorithmName.SHA256));
-            var geminiManifestBytes = Encoding.UTF8.GetBytes(BuildGeminiPackManifestJson("1.0.0", dllSha, dllSignature));
-            var geminiManifestSha = Sha256Digest.ComputeHex(geminiManifestBytes);
+            var tier2ManifestBytes = Encoding.UTF8.GetBytes(RegistryAdapterFixture.CreateManifest(dllSha, dllSignature));
+            var tier2ManifestSha = Sha256Digest.ComputeHex(tier2ManifestBytes);
 
             var serveV2 = false;
             var handler = new FakeHttpMessageHandler(req =>
@@ -278,13 +276,13 @@ public sealed class RemoteRegistryAndUpdateTests
                         tier1Version: serveV2 ? "1.1.0" : "1.0.0",
                         tier1Sha: serveV2 ? tier1V2Sha : tier1V1Sha,
                         tier1Url: serveV2 ? "https://providers.deskmate.dev/acme-v2.json" : "https://providers.deskmate.dev/acme-v1.json",
-                        geminiManifestSha: geminiManifestSha,
-                        geminiDllSha: dllSha,
-                        geminiDllSig: dllSignature)),
+                        tier2ManifestSha: tier2ManifestSha,
+                        tier2DllSha: dllSha,
+                        tier2DllSig: dllSignature)),
                     "/acme-v1.json" => tier1V1Bytes,
                     "/acme-v2.json" => tier1V2Bytes,
-                    "/google-gemini.json" => geminiManifestBytes,
-                    "/DeskMate.Providers.GeminiLive.dll" => dllBytes,
+                    "/example-tier2-provider.json" => tier2ManifestBytes,
+                    "/ExampleProviderAdapter.dll" => dllBytes,
                     _ => null
                 };
 
@@ -302,7 +300,7 @@ public sealed class RemoteRegistryAndUpdateTests
 
             var registry = new ModelProtocolAdapterRegistry();
             registry.Register(new MockProtocolAdapter());
-            var packVerifier = new EcdsaAdapterPackVerifier([publicPem], allowUnsignedLocalDevPacks: false);
+            var packVerifier = new EcdsaAdapterPackVerifier([publicPem]);
             var manifestValidator = new ProviderManifestValidator(registry, "0.1.0");
             MockSessionCoordinator? coordinator = null;
             using var packHost = new ExternalModelPackLoader(
@@ -361,35 +359,35 @@ public sealed class RemoteRegistryAndUpdateTests
             // 4. Install Tier 2 ECDSA-signed pack and verify adapter registration + active-session guard + clean removal.
             var tier2States = new List<ProviderInstallState>();
             EventHandler observeTier2 = (_, _) => tier2States.Add(
-                catalog.RemoteCatalogProviders.Single(p => p.Id == "google-gemini").InstallState);
+                catalog.RemoteCatalogProviders.Single(p => p.Id == "example-tier2-provider").InstallState);
             catalog.CatalogChanged += observeTier2;
-            var tier2Install = await catalog.InstallProviderAsync("google-gemini", Token);
+            var tier2Install = await catalog.InstallProviderAsync("example-tier2-provider", Token);
             catalog.CatalogChanged -= observeTier2;
             Assert.True(tier2Install.Succeeded);
             Assert.Equal([ProviderInstallState.Downloading, ProviderInstallState.Installed], tier2States);
-            Assert.True(registry.TryResolve("gemini-live-bidi", out _));
+            Assert.True(registry.TryResolve("example-tier2-adapter", out _));
 
-            state.SelectModelFromModelPage("google-gemini/gemini-3.8-live-extended-thinking", ExtendedThinkingLevel.Low);
-            state.SaveProviderCredential("google-gemini", "test-key", out _);
+            state.SelectModelFromModelPage("example-tier2-provider/example-tier2-model", ExtendedThinkingLevel.Low);
+            state.SaveProviderCredential("example-tier2-provider", "test-key", out _);
             Assert.Equal(
                 SessionPreflightOutcome.SourceSelectionRequired,
-                coordinator.BeginPreflight("google-gemini/gemini-3.8-live-extended-thinking", true, CaptureSource.FullScreen, false, DateTimeOffset.UtcNow));
+                coordinator.BeginPreflight("example-tier2-provider/example-tier2-model", true, CaptureSource.FullScreen, false, DateTimeOffset.UtcNow));
             Assert.True(coordinator.ChooseSource(CaptureSource.FullScreen, false));
             coordinator.ConfirmDisclosure();
 
             // Active session blocks removal and install/update.
-            Assert.False(await catalog.RemoveProviderAsync("google-gemini", Token));
-            var activeUpdateAttempt = await catalog.UpdateProviderAsync("google-gemini", Token);
+            Assert.False(await catalog.RemoveProviderAsync("example-tier2-provider", Token));
+            var activeUpdateAttempt = await catalog.UpdateProviderAsync("example-tier2-provider", Token);
             Assert.False(activeUpdateAttempt.Succeeded);
             Assert.Equal(CatalogInstallStatus.ActiveSessionInProgress, activeUpdateAttempt.Status);
 
             coordinator.CancelConnecting();
 
-            Assert.True(await catalog.RemoveProviderAsync("google-gemini", Token));
-            Assert.Equal(ProviderInstallState.Available, catalog.RemoteCatalogProviders.Single(p => p.Id == "google-gemini").InstallState);
-            Assert.False(registry.TryResolve("gemini-live-bidi", out _));
-            Assert.False(Directory.Exists(Path.Combine(providersDir, "google-gemini")));
-            Assert.NotEqual("google-gemini/gemini-3.8-live-extended-thinking", state.Settings.SelectedModelId);
+            Assert.True(await catalog.RemoveProviderAsync("example-tier2-provider", Token));
+            Assert.Equal(ProviderInstallState.Available, catalog.RemoteCatalogProviders.Single(p => p.Id == "example-tier2-provider").InstallState);
+            Assert.False(registry.TryResolve("example-tier2-adapter", out _));
+            Assert.False(Directory.Exists(Path.Combine(providersDir, "example-tier2-provider")));
+            Assert.NotEqual("example-tier2-provider/example-tier2-model", state.Settings.SelectedModelId);
 
             Assert.True(await catalog.RemoveProviderAsync("acme-tier1", Token));
             Assert.False(Directory.Exists(Path.Combine(providersDir, "acme-tier1")));
@@ -412,15 +410,15 @@ public sealed class RemoteRegistryAndUpdateTests
             var cachePath = Path.Combine(tempRoot.FullName, "registry-cache.json");
             var providersDir = Path.Combine(tempRoot.FullName, "providers");
 
-            var dllBytes = await File.ReadAllBytesAsync(typeof(GeminiLiveBidiAdapter).Assembly.Location, Token);
+            var dllBytes = await File.ReadAllBytesAsync(RegistryAdapterFixture.AssemblyPath, Token);
             var dllSha = Sha256Digest.ComputeHex(dllBytes);
             using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
             var publicPem = ecdsa.ExportSubjectPublicKeyInfoPem();
             var validSig = Convert.ToBase64String(ecdsa.SignData(dllBytes, HashAlgorithmName.SHA256));
 
-            var unsignedManifestBytes = Encoding.UTF8.GetBytes(BuildGeminiPackManifestJson("1.0.0", dllSha, signature: null));
+            var unsignedManifestBytes = Encoding.UTF8.GetBytes(RegistryAdapterFixture.CreateManifest(dllSha, signature: null));
             var unsignedManifestSha = Sha256Digest.ComputeHex(unsignedManifestBytes);
-            var signedManifestBytes = Encoding.UTF8.GetBytes(BuildGeminiPackManifestJson("1.0.0", dllSha, signature: validSig));
+            var signedManifestBytes = Encoding.UTF8.GetBytes(RegistryAdapterFixture.CreateManifest(dllSha, signature: validSig));
             var signedManifestSha = Sha256Digest.ComputeHex(signedManifestBytes);
 
             var offline = false;
@@ -452,7 +450,7 @@ public sealed class RemoteRegistryAndUpdateTests
                     };
                 }
 
-                if (path == "/google-gemini.json")
+                if (path == "/example-tier2-provider.json")
                 {
                     return new HttpResponseMessage(HttpStatusCode.OK)
                     {
@@ -461,7 +459,7 @@ public sealed class RemoteRegistryAndUpdateTests
                     };
                 }
 
-                if (path == "/DeskMate.Providers.GeminiLive.dll")
+                if (path == "/ExampleProviderAdapter.dll")
                 {
                     var bytes = dllBytes.ToArray();
                     if (serveTamperedDll)
@@ -480,8 +478,8 @@ public sealed class RemoteRegistryAndUpdateTests
             });
 
             var registry = new ModelProtocolAdapterRegistry();
-            // Even when allowUnsignedLocalDevPacks is true in Debug, remote packs pass isLocalDevPack: false and must be signed.
-            var verifier = new EcdsaAdapterPackVerifier([publicPem], allowUnsignedLocalDevPacks: true);
+            // Developer Mode still requires signatures on remote downloads.
+            var verifier = new EcdsaAdapterPackVerifier([publicPem], allowOptInUnsignedLocalUserPacks: () => true);
             var validator = new ProviderManifestValidator(registry, "0.1.0");
             using var packHost = new ExternalModelPackLoader(registry, verifier, validator, userProvidersDirectory: providersDir);
             using var downloader = new VerifiedHttpDownloader(handler);
@@ -499,20 +497,20 @@ public sealed class RemoteRegistryAndUpdateTests
             Assert.False(catalog.IsOfflineCache);
 
             // 1. Missing ECDSA signature rejected on remote install.
-            var unsignedResult = await catalog.InstallProviderAsync("google-gemini", Token);
+            var unsignedResult = await catalog.InstallProviderAsync("example-tier2-provider", Token);
             Assert.False(unsignedResult.Succeeded);
             Assert.Equal(CatalogInstallStatus.VerificationFailed, unsignedResult.Status);
-            Assert.False(registry.TryResolve("gemini-live-bidi", out _));
+            Assert.False(registry.TryResolve("example-tier2-adapter", out _));
 
             // 2. Signed manifest with tampered DLL rejected before touching disk.
             serveUnsignedManifest = false;
             serveTamperedDll = true;
             await catalog.RefreshCatalogAsync(Token);
 
-            var tamperResult = await catalog.InstallProviderAsync("google-gemini", Token);
+            var tamperResult = await catalog.InstallProviderAsync("example-tier2-provider", Token);
             Assert.False(tamperResult.Succeeded);
             Assert.Equal(CatalogInstallStatus.VerificationFailed, tamperResult.Status);
-            Assert.False(Directory.Exists(Path.Combine(providersDir, "google-gemini")));
+            Assert.False(Directory.Exists(Path.Combine(providersDir, "example-tier2-provider")));
 
             // 3. Offline refresh falls back cleanly to registry-cache.json.
             offline = true;
@@ -578,12 +576,12 @@ public sealed class RemoteRegistryAndUpdateTests
             });
             using var downloader = new VerifiedHttpDownloader(handler);
             var catalog = new RemoteModelCatalogService(host, verifier, validator, downloader, TrustedRegistryIndexUrl,
-                Path.Combine(tempRoot.FullName, "registry-cache.json"), providersDir, builtInProviders: []);
+                Path.Combine(tempRoot.FullName, "registry-cache.json"), providersDir);
 
             await catalog.RefreshCatalogAsync(Token);
             var tier1 = Assert.Single(catalog.RemoteCatalogProviders, p => p.Id == "acme-tier1");
             Assert.Equal(registryDeclaresAdapter ? ProviderInstallState.Unavailable : ProviderInstallState.Available, tier1.InstallState);
-            var tier2 = Assert.Single(catalog.RemoteCatalogProviders, p => p.Id == "google-gemini");
+            var tier2 = Assert.Single(catalog.RemoteCatalogProviders, p => p.Id == "example-tier2-provider");
             Assert.Equal(ProviderInstallState.Available, tier2.InstallState);
 
             var result = await catalog.InstallProviderAsync("acme-tier1", Token);
@@ -636,7 +634,7 @@ public sealed class RemoteRegistryAndUpdateTests
             using var host = new ExternalModelPackLoader(registry, verifier, validator, providersDir);
             using var downloader = new VerifiedHttpDownloader(handler);
             var catalog = new RemoteModelCatalogService(host, verifier, validator, downloader, TrustedRegistryIndexUrl,
-                Path.Combine(tempRoot.FullName, "registry-cache.json"), providersDir, builtInProviders: []);
+                Path.Combine(tempRoot.FullName, "registry-cache.json"), providersDir);
             await catalog.RefreshCatalogAsync(Token);
 
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
@@ -881,7 +879,6 @@ public sealed class RemoteRegistryAndUpdateTests
         var allowLocalUnsigned = false;
         var verifier = new EcdsaAdapterPackVerifier(
             trustedPublicKeyPems: [primaryKey.ExportSubjectPublicKeyInfoPem(), backupKey.ExportSubjectPublicKeyInfoPem()],
-            allowUnsignedLocalDevPacks: false,
             allowOptInUnsignedLocalUserPacks: () => allowLocalUnsigned);
 
         var primarySig = Convert.ToBase64String(primaryKey.SignData(payload, HashAlgorithmName.SHA256));
@@ -898,7 +895,6 @@ public sealed class RemoteRegistryAndUpdateTests
         Assert.False(verifier.Verify(
             new AdapterPackDescriptor("a.dll", digest, null),
             payload,
-            isLocalDevPack: false,
             isLocalUserFolderPack: true).Succeeded);
 
         // Opt-in enabled: unsigned local folder pack succeeds and flags IsVerifiedSigned = false.
@@ -906,7 +902,6 @@ public sealed class RemoteRegistryAndUpdateTests
         var localOptInResult = verifier.Verify(
             new AdapterPackDescriptor("a.dll", digest, null),
             payload,
-            isLocalDevPack: false,
             isLocalUserFolderPack: true);
         Assert.True(localOptInResult.Succeeded);
         Assert.False(localOptInResult.IsVerifiedSigned);
@@ -915,7 +910,6 @@ public sealed class RemoteRegistryAndUpdateTests
         var remoteUnsignedResult = verifier.Verify(
             new AdapterPackDescriptor("a.dll", digest, null),
             payload,
-            isLocalDevPack: false,
             isLocalUserFolderPack: false);
         Assert.False(remoteUnsignedResult.Succeeded);
         Assert.Equal(AdapterPackVerificationFailure.MissingSignature, remoteUnsignedResult.Failure);
@@ -932,25 +926,25 @@ public sealed class RemoteRegistryAndUpdateTests
             var settingsPath = Path.Combine(tempRoot.FullName, "settings.json");
             Directory.CreateDirectory(providersDir);
 
-            // Stage an unsigned Tier 2 pack manually into %LocalAppData%\DeskMate\providers\google-gemini\.
-            var sourceDll = typeof(GeminiLiveBidiAdapter).Assembly.Location;
-            var localPackDir = Path.Combine(providersDir, "google-gemini");
+            // Stage an unsigned Tier 2 pack manually into %LocalAppData%\DeskMate\providers\example-tier2-provider\.
+            var sourceDll = RegistryAdapterFixture.AssemblyPath;
+            var localPackDir = Path.Combine(providersDir, "example-tier2-provider");
             Directory.CreateDirectory(localPackDir);
-            File.Copy(sourceDll, Path.Combine(localPackDir, "DeskMate.Providers.GeminiLive.dll"));
-            var dllBytes = await File.ReadAllBytesAsync(Path.Combine(localPackDir, "DeskMate.Providers.GeminiLive.dll"), Token);
+            File.Copy(sourceDll, Path.Combine(localPackDir, RegistryAdapterFixture.AssemblyFile));
+            var dllBytes = await File.ReadAllBytesAsync(Path.Combine(localPackDir, RegistryAdapterFixture.AssemblyFile), Token);
             var dllSha = Sha256Digest.ComputeHex(dllBytes);
             await File.WriteAllTextAsync(
                 Path.Combine(localPackDir, "manifest.json"),
-                BuildGeminiPackManifestJson("1.0.0", dllSha, signature: null),
+                RegistryAdapterFixture.CreateManifest(dllSha, signature: null),
                 Token);
 
             // Remote registry offers a signed Tier 1 manifest plus an UNSIGNED Tier 2 pack (must still fail!).
             var tier1Json = BuildTier1ManifestJson("acme-tier1", "1.0.0");
             var tier1Sha = Sha256Digest.ComputeHex(Encoding.UTF8.GetBytes(tier1Json));
             var indexJson = BuildRegistryIndexJson("1.0.0", tier1Sha, "https://providers.deskmate.dev/acme-tier1.json",
-                Sha256Digest.ComputeHex(Encoding.UTF8.GetBytes(BuildGeminiPackManifestJson("1.0.0", dllSha, signature: null))),
+                Sha256Digest.ComputeHex(Encoding.UTF8.GetBytes(RegistryAdapterFixture.CreateManifest(dllSha, signature: null))),
                 dllSha,
-                geminiDllSig: null);
+                tier2DllSig: null);
 
             var timeProvider = new ManualTimeProvider(new DateTimeOffset(2026, 12, 3, 0, 0, 0, TimeSpan.Zero));
             var handler = new FakeHttpMessageHandler(req =>
@@ -973,16 +967,16 @@ public sealed class RemoteRegistryAndUpdateTests
                     return ok;
                 }
 
-                if (req.RequestUri == new Uri("https://providers.deskmate.dev/google-gemini.json"))
+                if (req.RequestUri == new Uri("https://providers.deskmate.dev/example-tier2-provider.json"))
                 {
                     return new HttpResponseMessage(HttpStatusCode.OK)
                     {
                         RequestMessage = req,
-                        Content = new StringContent(BuildGeminiPackManifestJson("1.0.0", dllSha, signature: null), Encoding.UTF8, "application/json")
+                        Content = new StringContent(RegistryAdapterFixture.CreateManifest(dllSha, signature: null), Encoding.UTF8, "application/json")
                     };
                 }
 
-                if (req.RequestUri == new Uri("https://providers.deskmate.dev/DeskMate.Providers.GeminiLive.dll"))
+                if (req.RequestUri == new Uri("https://providers.deskmate.dev/ExampleProviderAdapter.dll"))
                 {
                     return new HttpResponseMessage(HttpStatusCode.OK)
                     {
@@ -1005,9 +999,8 @@ public sealed class RemoteRegistryAndUpdateTests
             var initialDevMode = JsonFileUserPreferencesStore.TryReadAllowUnsignedLocalPacks(settingsPath);
             var verifier = new EcdsaAdapterPackVerifier(
                 [trustedKey.ExportSubjectPublicKeyInfoPem()],
-                allowUnsignedLocalDevPacks: false,
                 allowOptInUnsignedLocalUserPacks: () => store?.Settings.AllowUnsignedLocalPacks ?? initialDevMode);
-            using var packHost = new ExternalModelPackLoader(registry, verifier, validator, providersDir, null);
+            using var packHost = new ExternalModelPackLoader(registry, verifier, validator, providersDir);
             var catalog = new RemoteModelCatalogService(
                 packHost,
                 verifier,
@@ -1022,7 +1015,7 @@ public sealed class RemoteRegistryAndUpdateTests
 
             // 1. Default AllowUnsignedLocalPacks == false: unsigned local pack blocked & 24h auto-refresh fetches once.
             Assert.False(store.Settings.AllowUnsignedLocalPacks);
-            Assert.DoesNotContain(catalog.InstalledProviders, p => p.Id == "google-gemini");
+            Assert.DoesNotContain(catalog.InstalledProviders, p => p.Id == "example-tier2-provider");
 
             Assert.True(catalog.IsAutoRefreshDue);
             await catalog.RefreshIfDueAsync(Token);
@@ -1042,29 +1035,34 @@ public sealed class RemoteRegistryAndUpdateTests
             store.SetAllowUnsignedLocalPacks(true);
             Assert.True(store.Settings.AllowUnsignedLocalPacks);
             Assert.True(JsonFileUserPreferencesStore.TryReadAllowUnsignedLocalPacks(settingsPath));
-            var loadedLocal = Assert.Single(catalog.InstalledProviders, p => p.Id == "google-gemini");
+            var loadedLocal = Assert.Single(catalog.InstalledProviders, p => p.Id == "example-tier2-provider");
             Assert.True(loadedLocal.IsUnverifiedLocalPack);
 
-            // ...while unsigned REMOTE download STILL fails!
-            Directory.Delete(localPackDir, recursive: true);
+            // Marking a pack as user-installed cannot grant unsigned access outside the configured root.
+            var outsidePackDir = Path.Combine(tempRoot.FullName, "example-tier2-provider");
+            Directory.Move(localPackDir, outsidePackDir);
             await catalog.RefreshLocalPacksAsync(Token);
-            var remoteUnsignedInstall = await catalog.InstallProviderAsync("google-gemini", Token);
+            Assert.False(packHost.LoadPack(outsidePackDir, isUserInstalled: true, out _, out var loadFailure));
+            Assert.Contains("signature is required", loadFailure, StringComparison.OrdinalIgnoreCase);
+
+            // Developer Mode still requires signatures for downloads.
+            var remoteUnsignedInstall = await catalog.InstallProviderAsync("example-tier2-provider", Token);
             Assert.False(remoteUnsignedInstall.Succeeded);
             Assert.Equal(CatalogInstallStatus.VerificationFailed, remoteUnsignedInstall.Status);
 
             // 3. Re-stage and disable AllowUnsignedLocalPacks: immediately unloads unsigned local pack.
             Directory.CreateDirectory(localPackDir);
-            File.Copy(sourceDll, Path.Combine(localPackDir, "DeskMate.Providers.GeminiLive.dll"));
+            File.Copy(sourceDll, Path.Combine(localPackDir, RegistryAdapterFixture.AssemblyFile));
             await File.WriteAllTextAsync(
                 Path.Combine(localPackDir, "manifest.json"),
-                BuildGeminiPackManifestJson("1.0.0", dllSha, signature: null),
+                RegistryAdapterFixture.CreateManifest(dllSha, signature: null),
                 Token);
             await catalog.RefreshLocalPacksAsync(Token);
-            Assert.Contains(catalog.InstalledProviders, p => p.Id == "google-gemini");
+            Assert.Contains(catalog.InstalledProviders, p => p.Id == "example-tier2-provider");
 
             store.SetAllowUnsignedLocalPacks(false);
             Assert.False(store.Settings.AllowUnsignedLocalPacks);
-            Assert.DoesNotContain(catalog.InstalledProviders, p => p.Id == "google-gemini");
+            Assert.DoesNotContain(catalog.InstalledProviders, p => p.Id == "example-tier2-provider");
             store.Dispose();
         }
         finally
@@ -1112,35 +1110,16 @@ public sealed class RemoteRegistryAndUpdateTests
         """;
     }
 
-    private string BuildGeminiPackManifestJson(string version, string dllSha256, string? signature)
-    {
-        var root = JsonNode.Parse(File.ReadAllText(GeminiFixturePath))!.AsObject();
-        root["manifestVersion"] = version;
-        var pack = new JsonObject
-        {
-            ["assemblyFile"] = "DeskMate.Providers.GeminiLive.dll",
-            ["sha256"] = dllSha256,
-            ["minContractVersion"] = "1.0.0"
-        };
-        if (signature is not null)
-        {
-            pack["signature"] = signature;
-        }
-
-        root["adapterPack"] = pack;
-        return root.ToJsonString();
-    }
-
     private static string BuildRegistryIndexJson(
         string tier1Version,
         string tier1Sha,
         string tier1Url,
-        string geminiManifestSha,
-        string geminiDllSha,
-        string? geminiDllSig)
+        string tier2ManifestSha,
+        string tier2DllSha,
+        string? tier2DllSig)
     {
-        var sigLine = geminiDllSig is null ? string.Empty : $"""
-            "adapterPackSignature": "{geminiDllSig}",
+        var sigLine = tier2DllSig is null ? string.Empty : $"""
+            "adapterPackSignature": "{tier2DllSig}",
             """;
 
         return $$"""
@@ -1168,24 +1147,24 @@ public sealed class RemoteRegistryAndUpdateTests
               ]
             },
             {
-              "providerId": "google-gemini",
-              "displayName": "Google Gemini (Remote Test)",
+              "providerId": "example-tier2-provider",
+              "displayName": "Example Tier 2 Provider",
               "version": "1.0.0",
               "summary": "Tier 2 remote test provider.",
-              "manifestUrl": "https://providers.deskmate.dev/google-gemini.json",
-              "manifestSha256": "{{geminiManifestSha}}",
-              "adapterPackUrl": "https://providers.deskmate.dev/DeskMate.Providers.GeminiLive.dll",
-              "adapterPackSha256": "{{geminiDllSha}}",
+              "manifestUrl": "https://providers.deskmate.dev/example-tier2-provider.json",
+              "manifestSha256": "{{tier2ManifestSha}}",
+              "adapterPackUrl": "https://providers.deskmate.dev/ExampleProviderAdapter.dll",
+              "adapterPackSha256": "{{tier2DllSha}}",
               {{sigLine}}
               "minAppVersion": "0.1.0",
-              "protocolAdapter": "gemini-live-bidi",
-              "termsUrl": "https://ai.google.dev/gemini-api/terms",
+              "protocolAdapter": "example-tier2-adapter",
+              "termsUrl": "https://example-tier2.deskmate.dev/terms",
               "models": [
                 {
-                  "id": "gemini-3.8-live-extended-thinking",
-                  "displayName": "Gemini 3.8 Live (Extended Thinking)",
-                  "description": "Live multimodal assistant.",
-                  "capabilities": ["Live audio", "Text + images", "Extended reasoning"],
+                  "id": "example-tier2-model",
+                  "displayName": "Example Tier 2 Model",
+                  "description": "Compiled plugin starter for custom streaming protocols.",
+                  "capabilities": ["Text", "Vision", "Extended reasoning"],
                   "supportedExtendedThinkingLevels": ["Low", "Medium", "High"],
                   "defaultExtendedThinkingLevel": "Low"
                 }

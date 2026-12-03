@@ -14,7 +14,7 @@
 
 - Product name: **DeskMate**
 - Required capture shortcut: **Ctrl + Alt + G**
-- Provider/model labels and descriptions come from the supported catalog exposed by reviewed provider plug-ins shipped with DeskMate; do not hardcode Gemini as the only provider or imply user-installed plug-ins in the MVP.
+- Provider/model labels and descriptions come from the supported catalog exposed by installed provider packs. Derive each label from the catalog.
 - Installer **Finish** completes setup and automatically launches DeskMate for its first run. The initial version uses clearly marked example.com placeholders for About links; replace them before public release.
 - Audience confirmation: “I confirm I am 18 years or older.” Do not request a date of birth for this confirmation.
 - T&C gate: show the scrollable DeskMate Terms & Conditions in setup step 2. **I Accept** confirms the user is at least 18 and accepts the current Terms revision; **Decline** exits setup. The T&C page is not shown as a modal in the installed app.
@@ -108,7 +108,7 @@
 <a id="copy-api-key-setup"></a>
 ### API key setup
 
-- Settings labels a Windows credential **Configured · Stored in Windows Credential Manager** and a fallback credential **Configured (preview · in-memory only)**. The form asks for a key from the user's own provider account with access to the model. Debug example providers accept sample keys. **Saving a key makes no provider request. Using a model can incur provider charges.** The **About API keys and billing** link opens the credential guide. [API key dialog](./src/DeskMate.App/Views/Dialogs/ApiKeySetupDialog.axaml)
+- Settings labels a Windows credential **Configured · Stored in Windows Credential Manager** and a fallback credential **Configured (preview · in-memory only)**. The form asks for a key from the user's own provider account with access to the model. In-memory test fixtures accept sample keys. **Saving a key makes no provider request. Using a model can incur provider charges.** The **About API keys and billing** link opens the credential guide. [API key dialog](./src/DeskMate.App/Views/Dialogs/ApiKeySetupDialog.axaml)
 - The manager confirms **Saved the key for {provider}**, **Replaced the key for {provider}**, or **Removed the key for {provider}**. Removal deletes the local entry. Send users to the provider dashboard for revocation. Vault errors are shown in the form or list without including the entered key. [Dialog feedback](./src/DeskMate.App/Views/Dialogs/ApiKeySetupDialog.axaml.cs)
 
 - Proposal in `RESOURCES/UI/setup-api-key-refined-sample.svg`: supported-provider selector and generic masked API-key entry. User chooses a provider and enters that provider's own key. Secure-storage message: “DeskMate stores this key in your operating system’s secure credential store. It is not written to app settings or logs.” **Status: proposal only; copy not approved.** Leave the field blank and **Skip & Continue** advances without setting up a credential. If non-empty, validate before secure storage and continue only on success; after a failure the user may correct or clear the field to continue without a key. The single **Skip & Continue** action handles both paths. The field remains masked with no reveal control; validation failure stays on this step with an inline recovery message.
@@ -195,13 +195,13 @@ All update and registry feedback stays strictly in-window as card status or in `
 - The installed app's Close behavior is owner-confirmed: default X hides to tray and preserves the running process, shortcut, and any active session; selecting **Close the application** in Settings makes X stop/cancel work, release resources, and exit. Tray **Exit DeskMate** always stops/cancels work and exits. Installer-cancel consequences remain to be decided before wiring. Do not add separate Launch, Exit, or Help buttons to the current mock.
 - About, HomeView, provider-disclosure, and support destinations currently use clearly marked `https://example.com/` placeholders in [`AboutView.axaml`](src/DeskMate.App/Views/AboutView.axaml), [`ProviderDisclosureDialog.axaml`](src/DeskMate.App/Views/Dialogs/ProviderDisclosureDialog.axaml), and [`MockSessionCoordinator.cs`](src/DeskMate.Application/Session/MockSessionCoordinator.cs) until owner and reviewed provider URLs are supplied; replace all three locations before public release.
 
-## Debug live provider copy
+## Live provider copy
 
-- Model and credential setup identify Google Gemini as `local testing`. Use your own eligible provider account key in Settings.
-- The first-use disclosure names the recipient and exact source. It explains that JPEGs and submitted prompts go to the provider while active and that unmuting in Home also sends microphone audio. It describes unpaid review and improvement, possible paid charges and retention, regional restrictions, and links the provider terms.
+- Model and credential setup identify the installed provider. Use your own eligible provider account key in Settings.
+- The first-use disclosure names the recipient and exact source. It explains which inputs go to the provider while the session is active and when unmuting sends microphone audio. It includes the applicable account, billing, and data-use details with a link to the provider terms.
 - Home uses `Ask DeskMate about this screen…`, `Send`, and the statuses `Ready`, `Listening`, `Thinking…` and `Responding`. Enter sends the prompt and keeps focus in the field. Replies are transient.
 - Home displays `Unmute microphone` or `Mute microphone` and identifies the recipient of microphone audio. Home and Capture show `Microphone On` or `Microphone Off` during live capture. If Windows denies access, Home gives a reason and opens `Windows microphone settings` on request. Missing speakers show `Voice playback unavailable. Replies will appear as text.`
-- Capture uses `Capture active · Streaming to <ProviderName>` after the first successful frame send. Debug appends frame metadata. Local capture with an example provider uses `Capture active (local · provider preview)` in Release.
+- Capture uses `Capture active · Streaming to <ProviderName>` after the first successful frame send. Debug appends frame metadata. In-memory capture previews use `Capture active (local · provider preview)`.
 
 ## Review record
 

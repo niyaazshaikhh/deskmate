@@ -28,33 +28,24 @@ public interface IAdapterPackVerifier
     AdapterPackVerificationResult Verify(
         AdapterPackDescriptor descriptor,
         ReadOnlySpan<byte> assemblyBytes,
-        bool isLocalDevPack = false);
-
-    AdapterPackVerificationResult Verify(
-        AdapterPackDescriptor descriptor,
-        ReadOnlySpan<byte> assemblyBytes,
-        bool isLocalDevPack,
-        bool isLocalUserFolderPack) =>
-        Verify(descriptor, assemblyBytes, isLocalDevPack);
+        bool isLocalUserFolderPack = false);
 }
 
 /// <summary>
 /// Verifies Tier 2 adapter assembly bytes using constant-time SHA-256 comparison and
 /// NIST P-256 ECDSA (<see cref="HashAlgorithmName.SHA256"/>) against trusted maintainer public keys.
-/// Release builds unconditionally enforce cryptographic signatures with zero unsigned fallback.
+/// Unsigned assemblies require explicit opt-in and must come from the local user providers folder.
 /// </summary>
 public sealed class EcdsaAdapterPackVerifier : IAdapterPackVerifier
 {
     public const int MaxSignatureBase64Length = ProviderManifestValidator.MaxAdapterPackSignatureBase64Length;
 
     private readonly byte[][] _trustedSpkiKeys;
-    private readonly bool _allowUnsignedLocalDevPacks;
     private readonly Func<bool>? _allowOptInUnsignedLocalUserPacks;
 
     public EcdsaAdapterPackVerifier(
         IEnumerable<string>? trustedPublicKeyPems = null,
         IEnumerable<ReadOnlyMemory<byte>>? trustedSpkiKeys = null,
-        bool allowUnsignedLocalDevPacks = false,
         Func<bool>? allowOptInUnsignedLocalUserPacks = null)
     {
         var keys = new List<byte[]>();
@@ -94,26 +85,12 @@ public sealed class EcdsaAdapterPackVerifier : IAdapterPackVerifier
 
         _trustedSpkiKeys = keys.ToArray();
         _allowOptInUnsignedLocalUserPacks = allowOptInUnsignedLocalUserPacks;
-#if DEBUG
-        _allowUnsignedLocalDevPacks = allowUnsignedLocalDevPacks;
-#else
-        _allowUnsignedLocalDevPacks = false;
-#endif
     }
 
-    public bool AllowUnsignedLocalDevPacks => _allowUnsignedLocalDevPacks;
-
     public AdapterPackVerificationResult Verify(
         AdapterPackDescriptor descriptor,
         ReadOnlySpan<byte> assemblyBytes,
-        bool isLocalDevPack = false) =>
-        Verify(descriptor, assemblyBytes, isLocalDevPack, isLocalUserFolderPack: false);
-
-    public AdapterPackVerificationResult Verify(
-        AdapterPackDescriptor descriptor,
-        ReadOnlySpan<byte> assemblyBytes,
-        bool isLocalDevPack,
-        bool isLocalUserFolderPack)
+        bool isLocalUserFolderPack = false)
     {
         if (descriptor is null || assemblyBytes.IsEmpty)
         {
@@ -135,15 +112,7 @@ public sealed class EcdsaAdapterPackVerifier : IAdapterPackVerifier
 
         if (string.IsNullOrWhiteSpace(descriptor.Signature))
         {
-#if DEBUG
-            if (_allowUnsignedLocalDevPacks && isLocalDevPack && !isLocalUserFolderPack)
-            {
-                return new AdapterPackVerificationResult(
-                    Succeeded: true,
-                    IsVerifiedSigned: false);
-            }
-#endif
-            if (isLocalUserFolderPack && !isLocalDevPack && _allowOptInUnsignedLocalUserPacks?.Invoke() == true)
+            if (isLocalUserFolderPack && _allowOptInUnsignedLocalUserPacks?.Invoke() == true)
             {
                 return new AdapterPackVerificationResult(
                     Succeeded: true,

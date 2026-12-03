@@ -58,7 +58,7 @@ This is the proposed design for the first DeskMate application, written for prod
 
 ### Owner-locked system baseline
 
-The owner-locked first architecture is a **single-user desktop process with a modular monolith**: one installed application, one process while resident, one shared UI, local persistence, and replaceable provider/platform adapters. Its logical project boundaries are `DeskMate.Domain`, `DeskMate.Application`, `DeskMate.Providers`, `DeskMate.Storage`, `DeskMate.Platform.Windows`, `DeskMate.Platform.Linux`, and `DeskMate.App`. Keep the MVP simple; use module boundaries instead of starting multiple services or adding a runtime plug-in host. Provider plug-ins are source modules reviewed and shipped with official releases. BYOK direct-to-provider networking and no DeskMate-operated model relay are confirmed; the MVP also has no DeskMate-operated analytics, telemetry, crash upload, or session-content collection.
+The owner-locked first architecture is a **single-user desktop process with a modular monolith**: one installed application, one process while resident, one shared UI, local persistence, and replaceable provider/platform adapters. The host uses the `DeskMate.Contracts`, `DeskMate.Domain`, `DeskMate.Application`, and `DeskMate.App` projects. Provider packs are reviewed and distributed through the registry and load into the desktop process. BYOK direct-to-provider networking and no DeskMate-operated model relay are confirmed; the MVP also has no DeskMate-operated analytics, telemetry, crash upload, or session-content collection.
 
 ```mermaid
 flowchart LR
@@ -114,7 +114,7 @@ Under the confirmed BYOK design, the selected provider receives content directly
 
 Keep the application as a modular monolith until a measured requirement justifies another process or deployment unit. Shared workflows own the contracts (ports); provider, storage, credential, and platform modules implement those contracts. Domain and application rules must not depend on Avalonia, a concrete provider SDK/protocol, SQLite, or Windows APIs. The composition root is the only place that wires concrete implementations. Avoid service locators and cross-module reach-throughs that hide dependencies.
 
-Ship a versioned, developer-maintained provider/model catalog with the app. It is data, not executable instructions. Each catalog entry must correspond to a reviewed provider plug-in shipped in the official build and carry provider/model IDs, fixed hosts, modality/capability and limits, authentication/validation details, tier/region/age/use restrictions, current pricing and policy references, data-use/retention disclosures, and review date. Model names and capabilities must not be hard-coded across UI and workflows. The plug-in performs capability negotiation and translates protocol-specific events/errors into typed application events; the UI renders common capabilities and explicit provider-specific disclosures.
+Distribute the versioned provider catalog through the registry. Each declarative catalog entry describes a compatible protocol adapter and carries provider/model IDs, fixed hosts, modality/capability and limits, authentication/validation details, tier/region/age/use restrictions, current pricing and policy references, data-use/retention disclosures, and review date. Model names and capabilities must not be hard-coded across UI and workflows. The plug-in performs capability negotiation and translates protocol-specific events/errors into typed application events; the UI renders common capabilities and explicit provider-specific disclosures.
 
 Growth path: add a provider through a modular source-level plug-in that implements the existing provider port and catalog contract; community submissions enter the project through code review and security, policy, test, and license checks, then ship only as part of an official DeskMate release. Add an OS integration by implementing the platform port and evolve local data with explicit versioned migrations. MVP does not load user-installed executable plug-in packages, arbitrary endpoints, or unsigned remote catalog configuration. A later runtime plug-in mechanism requires a separately approved trust, signing, permission, isolation, update, and revocation design. Keep test seams at each boundary without making the MVP prematurely distributed.
 
@@ -166,7 +166,7 @@ The visible setup flow is Welcome → T&C → Install location → API key → P
 
 1. `deskmate.exe` acts as the setup host: validate OS/architecture and show Welcome followed by the mandatory scrollable T&C page. **I Accept** confirms the user is 18+ and accepts the current Terms revision; do not add a separate checkbox or collect/store date of birth. Persist the accepted revision, timestamp, and 18+ boolean locally. If the user selects **Decline**, exit before installing app files, validating a provider key, or requesting OS permissions.
 2. After acceptance, collect the install destination and keep installation per-user, with no service or administrator elevation by default. Continue the wizard; do not treat consent as permission to capture or send content.
-3. Continue to the optional API-key step. The provider selector lists only reviewed providers shipped with DeskMate; it does not claim every arbitrary API is integrated. Keep model/provider catalog entries and adapters in sync.
+3. Continue to the optional API-key step. The provider selector lists supported providers from the installed catalog. Keep model/provider catalog entries and adapters in sync.
 4. If the field is empty, **Skip & Continue** advances without a credential or provider request. If populated, keep the key masked with no reveal icon, enforce bounded/provider-specific input validation, and reject control characters and malformed values. Never use `eval`, a shell, a script engine, or a user-supplied endpoint to validate the text.
 5. Only after the accepted Terms gate may a reviewed provider adapter make a minimal authentication/validation request over TLS, without screen/audio/prompt content. Put credentials in the documented auth header or SDK field, never a URL query or log. Disclose any possible validation charge. If validation fails or the network is unavailable, do not store the new key; preserve an existing valid key during replacement. A provider without approval cannot be selected for a real validation request.
 6. Only after a valid response does the credential adapter write the key to the Windows user credential vault. Clear the field and transient buffers as soon as practical. Save only provider/account ID and a non-secret credential reference in settings. Keep credentials for separate providers/accounts isolated; adding one must not replace another.
@@ -474,8 +474,6 @@ deskmate/
 │   │   └── packages.lock.json
 │   └── DeskMate.Application/            # OS-agnostic workflows referencing Domain & Contracts (`Capture/`, `Catalog/`, `Network/`, `Providers/`, `Updates/`, `Hotkeys/`, persistence)
 │       └── packages.lock.json
-│   └── DeskMate.Providers.GeminiLive/   # isolated Debug adapter pack compiling solely against `DeskMate.Contracts`
-│       └── packages.lock.json
 ├── tools/
 │   └── deskmate-registry-template/      # non-compiled public `deskmate-registry` template (manifests, Tier 2 adapter skeleton, `Sign-Pack.ps1`, PR/publish GitHub Actions)
 ├── tests/
@@ -521,7 +519,7 @@ flowchart TD
 - Keep the required product and workflow Markdown files at the repository root. Add a focused `docs/decisions/` record only when a consequential decision is not already captured in the canonical documents.
 - Add package folders only when implementation needs them; avoid empty placeholder packages and broad catch-all modules.
 
-The logical boundaries remain owner-locked. The solution contains `DeskMate.Contracts`, `DeskMate.Domain`, `DeskMate.Application`, `DeskMate.App`, `DeskMate.Providers.GeminiLive`, and the unit and headless UI test projects. [Current runtime status](#current-status) · [Project map](./PROJECT_MAP.md)
+The logical boundaries remain owner-locked. The solution contains `DeskMate.Contracts`, `DeskMate.Domain`, `DeskMate.Application`, `DeskMate.App`, and the unit and headless UI test projects. The [DeskMate Registry](https://github.com/niyaazshaikhh/deskmate-registry) owns provider assemblies and manifests. [Current runtime status](#current-status) · [Project map](./PROJECT_MAP.md)
 
 ## Portability rules
 

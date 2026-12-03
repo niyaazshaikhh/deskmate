@@ -12,23 +12,23 @@ namespace DeskMate.UnitTests;
 
 public sealed class ExtensibilityContractsTests
 {
-    private const string Gemini38LiveManifestJson = """
+    private const string ExampleLiveManifestJson = """
         {
           "schemaVersion": 1,
           "futureRootProperty": { "ignored": true },
-          "id": "google-gemini-live",
-          "displayName": "Google Gemini Live",
+          "id": "example-live-provider",
+          "displayName": "Example Live Provider",
           "manifestVersion": "1.0.0",
           "minAppVersion": "0.1.0",
-          "protocolAdapter": "gemini-live-bidi",
-          "endpoint": "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent",
+          "protocolAdapter": "example-live-bidi",
+          "endpoint": "wss://api.example-live.deskmate.dev/ws/stream",
           "auth": {
-            "credentialKey": "google-gemini-live",
+            "credentialKey": "example-live-provider",
             "mode": "QueryParam",
             "headerOrParamName": "key"
           },
-          "termsUrl": "https://ai.google.dev/gemini-api/terms",
-          "summary": "Bidirectional Gemini Live streaming vision and speech with asynchronous extended reasoning.",
+          "termsUrl": "https://example-live.deskmate.dev/terms",
+          "summary": "Bidirectional Example Live streaming vision and speech with asynchronous extended reasoning.",
           "adapterOptions": {
             "apiVersion": "v1beta",
             "audioInputSampleRateHz": 16000,
@@ -37,12 +37,12 @@ public sealed class ExtensibilityContractsTests
           },
           "models": [
             {
-              "id": "gemini-3.8-live-extended-thinking",
+              "id": "example-live-reasoning",
               "futureModelField": "ignored-for-forward-compatibility",
-              "displayName": "Gemini 3.8 Live Extended Thinking",
+              "displayName": "Example Live Extended Thinking",
               "description": "Multimodal real-time screen and voice assistant with asynchronous background reasoning.",
               "isRecommended": true,
-              "apiModelPath": "models/gemini-3.8-live-extended-thinking",
+              "apiModelPath": "models/example-live-reasoning",
               "capabilities": ["Live audio", "Text + images", "Extended reasoning"],
               "supportedExtendedThinkingLevels": ["Low", "Medium", "High"],
               "defaultExtendedThinkingLevel": "Low",
@@ -53,7 +53,7 @@ public sealed class ExtensibilityContractsTests
                   "kind": "Choice",
                   "defaultValue": "Puck",
                   "allowedValues": ["Puck", "Charon", "Kore", "Fenrir", "Aoede"],
-                  "description": "Prebuilt spoken voice used by Gemini Live audio responses."
+                  "description": "Prebuilt spoken voice used by Example Live audio responses."
                 },
                 {
                   "key": "maxOutputTokens",
@@ -85,20 +85,20 @@ public sealed class ExtensibilityContractsTests
     private static ProviderManifestValidator CreateManifestValidator()
     {
         var registry = new ModelProtocolAdapterRegistry();
-        registry.Register(new MockProtocolAdapter("gemini-live-bidi"));
+        registry.Register(new MockProtocolAdapter("example-live-bidi"));
         return new ProviderManifestValidator(registry, "0.1.0");
     }
 
     [Fact]
     public void ManifestCredentialsRequireTheProviderNamespaceAndApprovedOrigin()
     {
-        var json = JsonNode.Parse(Gemini38LiveManifestJson)!;
+        var json = JsonNode.Parse(ExampleLiveManifestJson)!;
         json["auth"]!["credentialKey"] = "other-provider";
         var validator = CreateManifestValidator();
         Assert.Contains(validator.ParseAndValidate(json.ToJsonString()).Errors,
             error => error.Code == ProviderManifestValidationErrorCode.InvalidAuthContract && error.FieldPath == "$.auth.credentialKey");
 
-        var manifest = Assert.IsType<ProviderManifest>(validator.ParseAndValidate(Gemini38LiveManifestJson).Manifest);
+        var manifest = Assert.IsType<ProviderManifest>(validator.ParseAndValidate(ExampleLiveManifestJson).Manifest);
         var approved = new Uri(manifest.Endpoint);
         Assert.True(manifest.Auth.CanSendCredential(manifest.Id, approved, new Uri(approved, "/next")));
         Assert.False(manifest.Auth.CanSendCredential("other-provider", approved, approved));
@@ -122,7 +122,7 @@ public sealed class ExtensibilityContractsTests
     [InlineData("wss://[::ffff:192.168.0.1]/")]
     public void ManifestRejectsNonpublicOrUserInfoRemoteEndpoints(string endpoint)
     {
-        var json = JsonNode.Parse(Gemini38LiveManifestJson)!;
+        var json = JsonNode.Parse(ExampleLiveManifestJson)!;
         json["endpoint"] = endpoint;
         Assert.Contains(CreateManifestValidator().ParseAndValidate(json.ToJsonString()).Errors,
             error => error.Code == ProviderManifestValidationErrorCode.InsecureEndpoint);
@@ -133,7 +133,7 @@ public sealed class ExtensibilityContractsTests
     [InlineData("https://192.168.1.1/")]
     public void ManifestRequiresPublicTermsWithoutUserInfo(string termsUrl)
     {
-        var json = JsonNode.Parse(Gemini38LiveManifestJson)!;
+        var json = JsonNode.Parse(ExampleLiveManifestJson)!;
         json["termsUrl"] = termsUrl;
         Assert.Contains(CreateManifestValidator().ParseAndValidate(json.ToJsonString()).Errors,
             error => error.Code == ProviderManifestValidationErrorCode.InsecureTermsUrl);
@@ -148,7 +148,7 @@ public sealed class ExtensibilityContractsTests
     public void ManifestRejectsUnsafeProviderFileNames(string id)
     {
         Assert.Throws<ArgumentException>(() => ProviderManifestValidator.GetSafeManifestFileName(id));
-        var json = JsonNode.Parse(Gemini38LiveManifestJson)!;
+        var json = JsonNode.Parse(ExampleLiveManifestJson)!;
         json["id"] = id;
         json["auth"]!["credentialKey"] = id;
         Assert.Contains(CreateManifestValidator().ParseAndValidate(json.ToJsonString()).Errors,
@@ -165,12 +165,12 @@ public sealed class ExtensibilityContractsTests
         Assert.Contains(validator.ParseAndValidate(oversize).Errors,
             error => error.Code == ProviderManifestValidationErrorCode.ManifestLimitExceeded);
 
-        var json = JsonNode.Parse(Gemini38LiveManifestJson)!;
+        var json = JsonNode.Parse(ExampleLiveManifestJson)!;
         json["summary"] = new string('a', 2049);
         Assert.Contains(validator.ParseAndValidate(json.ToJsonString()).Errors,
             error => error.Code == ProviderManifestValidationErrorCode.ManifestLimitExceeded);
 
-        json = JsonNode.Parse(Gemini38LiveManifestJson)!;
+        json = JsonNode.Parse(ExampleLiveManifestJson)!;
         var models = json["models"]!.AsArray();
         while (models.Count < 65)
         {
@@ -180,7 +180,7 @@ public sealed class ExtensibilityContractsTests
         Assert.Contains(validator.ParseAndValidate(json.ToJsonString()).Errors,
             error => error.Code == ProviderManifestValidationErrorCode.ManifestLimitExceeded && error.FieldPath == "$.models");
 
-        json = JsonNode.Parse(Gemini38LiveManifestJson)!;
+        json = JsonNode.Parse(ExampleLiveManifestJson)!;
         var settings = json["models"]![0]!["settingDefinitions"]!.AsArray();
         while (settings.Count < 17)
         {
@@ -202,7 +202,7 @@ public sealed class ExtensibilityContractsTests
         Assert.True(ProviderManifestValidator.TryParseSemVer("1.0.10", out var parsed));
         Assert.Equal(new Version(1, 0, 10), parsed);
 
-        var json = JsonNode.Parse(Gemini38LiveManifestJson)!;
+        var json = JsonNode.Parse(ExampleLiveManifestJson)!;
         json["manifestVersion"] = version;
         Assert.Contains(CreateManifestValidator().ParseAndValidate(json.ToJsonString()).Errors,
             error => error.FieldPath == "$.manifestVersion");
@@ -244,28 +244,28 @@ public sealed class ExtensibilityContractsTests
     }
 
     [Fact]
-    public void ManifestValidator_ParsesAndMapsGemini38LiveManifestForwardCompatibly()
+    public void ManifestValidator_ParsesAndMapsExampleLiveManifestForwardCompatibly()
     {
         var registry = new ModelProtocolAdapterRegistry();
-        registry.Register(new MockProtocolAdapter("gemini-live-bidi"));
+        registry.Register(new MockProtocolAdapter("example-live-bidi"));
         var validator = new ProviderManifestValidator(registry, defaultAppVersion: "0.1.0");
 
-        var result = validator.ParseAndValidate(Gemini38LiveManifestJson);
+        var result = validator.ParseAndValidate(ExampleLiveManifestJson);
 
         Assert.Empty(result.Errors);
         Assert.True(result.IsValid);
         var manifest = Assert.IsType<ProviderManifest>(result.Manifest);
-        Assert.Equal("google-gemini-live", manifest.Id);
+        Assert.Equal("example-live-provider", manifest.Id);
         Assert.Equal(ProviderAuthMode.QueryParam, manifest.Auth.Mode);
-        Assert.Equal("google-gemini-live", manifest.Auth.CredentialKey);
+        Assert.Equal("example-live-provider", manifest.Auth.CredentialKey);
         Assert.Equal("key", manifest.Auth.HeaderOrParamName);
         Assert.Equal("v1beta", manifest.AdapterOptions!["apiVersion"]);
         Assert.Equal("16000", manifest.AdapterOptions["audioInputSampleRateHz"]);
 
         var catalogEntry = Assert.IsType<ProviderCatalogEntry>(result.ToCatalogEntry(ProviderOrigin.Registry, ProviderInstallState.Installed));
         var model = Assert.Single(catalogEntry.Models);
-        Assert.Equal("gemini-3.8-live-extended-thinking", model.Id);
-        Assert.Equal("models/gemini-3.8-live-extended-thinking", model.ApiModelPath);
+        Assert.Equal("example-live-reasoning", model.Id);
+        Assert.Equal("models/example-live-reasoning", model.ApiModelPath);
         Assert.Equal(ExtendedThinkingLevel.Low, model.DefaultExtendedThinkingLevel);
         Assert.Equal([ExtendedThinkingLevel.Low, ExtendedThinkingLevel.Medium, ExtendedThinkingLevel.High], model.SupportedExtendedThinkingLevels);
         var voiceSetting = Assert.Single(model.SettingDefinitions!, definition => definition.Key == "voiceName");
@@ -279,47 +279,47 @@ public sealed class ExtensibilityContractsTests
     public void ManifestValidator_EnforcesSecuritySemVerThinkingAndAdapterRules()
     {
         var registry = new ModelProtocolAdapterRegistry();
-        registry.Register(new MockProtocolAdapter("gemini-live-bidi"));
+        registry.Register(new MockProtocolAdapter("example-live-bidi"));
         registry.Register(new MockProtocolAdapter("openai-compatible"));
         registry.Register(new MockProtocolAdapter("ollama-local"));
         var validator = new ProviderManifestValidator(registry, defaultAppVersion: "0.1.0");
 
-        var badEndpointJson = Gemini38LiveManifestJson.Replace(
-            "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent",
+        var badEndpointJson = ExampleLiveManifestJson.Replace(
+            "wss://api.example-live.deskmate.dev/ws/stream",
             "http://api.insecure.example.test/v1");
         var endpointResult = validator.ParseAndValidate(badEndpointJson);
         Assert.False(endpointResult.IsValid);
         Assert.Contains(endpointResult.Errors, e => e.Code == ProviderManifestValidationErrorCode.InsecureEndpoint);
 
-        var localhostOnCloudAdapter = Gemini38LiveManifestJson.Replace(
-            "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent",
+        var localhostOnCloudAdapter = ExampleLiveManifestJson.Replace(
+            "wss://api.example-live.deskmate.dev/ws/stream",
             "http://localhost:11434");
         Assert.Contains(
             validator.ParseAndValidate(localhostOnCloudAdapter).Errors,
             e => e.Code == ProviderManifestValidationErrorCode.InsecureEndpoint);
 
-        var badTermsJson = Gemini38LiveManifestJson.Replace(
-            "https://ai.google.dev/gemini-api/terms",
-            "http://ai.google.dev/gemini-api/terms");
+        var badTermsJson = ExampleLiveManifestJson.Replace(
+            "https://example-live.deskmate.dev/terms",
+            "http://example-live.deskmate.dev/terms");
         Assert.Contains(
             validator.ParseAndValidate(badTermsJson).Errors,
             e => e.Code == ProviderManifestValidationErrorCode.InsecureTermsUrl);
 
-        var newerVersionJson = Gemini38LiveManifestJson.Replace(
+        var newerVersionJson = ExampleLiveManifestJson.Replace(
             "\"minAppVersion\": \"0.1.0\"",
             "\"minAppVersion\": \"9.0.0\"");
         Assert.Contains(
             validator.ParseAndValidate(newerVersionJson).Errors,
             e => e.Code == ProviderManifestValidationErrorCode.RequiresAppUpdate);
 
-        var unsupportedAdapterJson = Gemini38LiveManifestJson.Replace(
-            "\"protocolAdapter\": \"gemini-live-bidi\"",
+        var unsupportedAdapterJson = ExampleLiveManifestJson.Replace(
+            "\"protocolAdapter\": \"example-live-bidi\"",
             "\"protocolAdapter\": \"unknown-future-adapter\"");
         Assert.Contains(
             validator.ParseAndValidate(unsupportedAdapterJson).Errors,
             e => e.Code == ProviderManifestValidationErrorCode.UnsupportedProtocolAdapter);
 
-        var badThinkingJson = Gemini38LiveManifestJson.Replace(
+        var badThinkingJson = ExampleLiveManifestJson.Replace(
             "\"supportedExtendedThinkingLevels\": [\"Low\", \"Medium\", \"High\"]",
             "\"supportedExtendedThinkingLevels\": [\"Medium\", \"High\"]");
         Assert.Contains(
@@ -357,13 +357,13 @@ public sealed class ExtensibilityContractsTests
     public void ModelOptions_RoundTripPersistSafelyStripSecretsAndKeepBackwardCompat()
     {
         var registry = new ModelProtocolAdapterRegistry();
-        registry.Register(new MockProtocolAdapter("gemini-live-bidi"));
+        registry.Register(new MockProtocolAdapter("example-live-bidi"));
         var validator = new ProviderManifestValidator(registry, "0.1.0");
-        var geminiEntry = validator.ParseAndValidate(Gemini38LiveManifestJson)
+        var exampleEntry = validator.ParseAndValidate(ExampleLiveManifestJson)
             .ToCatalogEntry(ProviderOrigin.BuiltIn, ProviderInstallState.BuiltIn)!;
         var catalog = new MockModelCatalogService(
             TimeSpan.Zero,
-            builtInProviders: [geminiEntry, .. MockModelCatalog.Providers],
+            builtInProviders: [exampleEntry, .. MockModelCatalog.Providers],
             registryProviders: Array.Empty<ProviderCatalogEntry>());
 
         var filePath = CreateTempSettingsPath(out var tempDir);
@@ -374,38 +374,38 @@ public sealed class ExtensibilityContractsTests
                 var store = new MockUiStateStore(jsonStore, catalog);
 
                 // Default choice setting comes from manifest SettingDefinitions even before user edits.
-                Assert.Equal("Puck", store.GetModelOptions("gemini-3.8-live-extended-thinking")["voiceName"]);
+                Assert.Equal("Puck", store.GetModelOptions("example-live-reasoning")["voiceName"]);
 
-                Assert.Throws<ArgumentException>(() => store.SetModelOption("gemini-3.8-live-extended-thinking", "apiKey", "bad-secret"));
-                Assert.Throws<ArgumentException>(() => store.SetModelOption("gemini-3.8-live-extended-thinking", "token", "bad-token"));
-                Assert.Throws<ArgumentException>(() => store.SetModelOption("gemini-3.8-live-extended-thinking", "password", "bad-pass"));
-                Assert.Throws<ArgumentException>(() => store.SetModelOption("gemini-3.8-live-extended-thinking", "undeclared", "value"));
-                Assert.Throws<ArgumentException>(() => store.SetModelOption("gemini-3.8-live-extended-thinking", "voiceName", "invalid"));
-                Assert.Throws<ArgumentException>(() => store.SetModelOption("gemini-3.8-live-extended-thinking", "renderHints", "yes"));
-                Assert.Throws<ArgumentException>(() => store.SetModelOption("gemini-3.8-live-extended-thinking", "maxOutputTokens", new string('x', 257)));
+                Assert.Throws<ArgumentException>(() => store.SetModelOption("example-live-reasoning", "apiKey", "bad-secret"));
+                Assert.Throws<ArgumentException>(() => store.SetModelOption("example-live-reasoning", "token", "bad-token"));
+                Assert.Throws<ArgumentException>(() => store.SetModelOption("example-live-reasoning", "password", "bad-pass"));
+                Assert.Throws<ArgumentException>(() => store.SetModelOption("example-live-reasoning", "undeclared", "value"));
+                Assert.Throws<ArgumentException>(() => store.SetModelOption("example-live-reasoning", "voiceName", "invalid"));
+                Assert.Throws<ArgumentException>(() => store.SetModelOption("example-live-reasoning", "renderHints", "yes"));
+                Assert.Throws<ArgumentException>(() => store.SetModelOption("example-live-reasoning", "maxOutputTokens", new string('x', 257)));
 
-                store.SetModelOption("gemini-3.8-live-extended-thinking", "voiceName", "Fenrir");
-                store.SetModelOption("gemini-3.8-live-extended-thinking", "maxOutputTokens", "2048");
+                store.SetModelOption("example-live-reasoning", "voiceName", "Fenrir");
+                store.SetModelOption("example-live-reasoning", "maxOutputTokens", "2048");
 
                 // Switching active model preserves other model's saved options.
                 store.SelectModelFromModelPage("example-a-guided", ExtendedThinkingLevel.High);
-                Assert.Equal("Fenrir", store.GetModelOptions("gemini-3.8-live-extended-thinking")["voiceName"]);
-                Assert.Equal("2048", store.GetModelOptions("gemini-3.8-live-extended-thinking")["maxOutputTokens"]);
+                Assert.Equal("Fenrir", store.GetModelOptions("example-live-reasoning")["voiceName"]);
+                Assert.Equal("2048", store.GetModelOptions("example-live-reasoning")["maxOutputTokens"]);
             }
 
             using (var reloadJson = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero, catalog.FindInstalledModel))
             {
                 var reloaded = new MockUiStateStore(reloadJson, catalog);
                 Assert.Equal("example-provider-a/example-a-guided", reloaded.Settings.SelectedModelId);
-                Assert.Equal("Fenrir", reloaded.GetModelOptions("gemini-3.8-live-extended-thinking")["voiceName"]);
-                Assert.Equal("2048", reloaded.GetModelOptions("gemini-3.8-live-extended-thinking")["maxOutputTokens"]);
+                Assert.Equal("Fenrir", reloaded.GetModelOptions("example-live-reasoning")["voiceName"]);
+                Assert.Equal("2048", reloaded.GetModelOptions("example-live-reasoning")["maxOutputTokens"]);
             }
 
             // Legacy camelCase options and scalar values use the same schema as UI edits.
             var tampered = JsonSerializer.Deserialize<Dictionary<string, object>>(File.ReadAllText(filePath))!;
             tampered["modelOptions"] = new Dictionary<string, Dictionary<string, object>>
             {
-                ["gemini-3.8-live-extended-thinking"] = new()
+                ["example-live-reasoning"] = new()
                 {
                     ["voiceName"] = "Invalid choice",
                     ["renderHints"] = true,
@@ -424,7 +424,7 @@ public sealed class ExtensibilityContractsTests
             {
                 var loaded = strictReload.Load()!;
                 var bucket = Assert.Single(loaded.Settings.ModelOptions!);
-                Assert.Equal("google-gemini-live/gemini-3.8-live-extended-thinking", bucket.Key);
+                Assert.Equal("example-live-provider/example-live-reasoning", bucket.Key);
                 Assert.Equal(new KeyValuePair<string, string>("renderHints", "true"), Assert.Single(bucket.Value));
 
                 // Direct persistence callers also get validation against installed definitions.

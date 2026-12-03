@@ -2,7 +2,7 @@
 
 > [Overview](./README.md) · [Architecture](./ARCHITECTURE.md) · [API & Registry](./API.md) · [Security](./SECURITY.md) · [Development Guide](./DEVELOPMENT_GUIDE.md) · [Contributing](./CONTRIBUTING.md) · [Tasks](./TODO.md)
 
-DeskMate provides manifest validation, verified collectible external pack loading, verified HTTPS remote registry & update checks, a flat `Model > Installed` list, synchronized model selection, and a zero-dependency [`DeskMate.Contracts`](./src/DeskMate.Contracts/DeskMate.Contracts.csproj) SDK (`tools/deskmate-registry-template/`). Phase 4 Milestone 1 adds Windows Credential Manager storage. Milestone 4 adds Gemini Live in Debug. Milestone 5 adds Windows voice playback and opt-in microphone capture. Milestone 6A decouples `DeskMate.App` from `DeskMate.Providers.GeminiLive` using `ExternalModelPackLoader` and `EcdsaAdapterPackVerifier`. Milestone 6B adds [`VerifiedHttpDownloader`](./src/DeskMate.Application/Network/VerifiedHttpDownloader.cs), [`RemoteModelCatalogService`](./src/DeskMate.Application/Catalog/RemoteModelCatalogService.cs), and [`RemoteUpdateCheckService`](./src/DeskMate.Application/Updates/RemoteUpdateCheckService.cs) (failing closed on placeholder `example.com` endpoints until production URLs/keys are pinned). Milestone 6D extracts external-adapter contracts into NuGet-packable [`DeskMate.Contracts`](./src/DeskMate.Contracts/DeskMate.Contracts.csproj) and adds [`tools/deskmate-registry-template/`](./tools/deskmate-registry-template/README.md). [Milestone record](./DEVELOPMENT_GUIDE.md#phase-4-milestone-6d--nuget-ready-deskmatecontracts-and-registry-template)
+DeskMate provides manifest validation, collectible pack loading, HTTPS registry and update checks, shared model selection, Windows voice, and the zero-dependency [`DeskMate.Contracts`](./src/DeskMate.Contracts/DeskMate.Contracts.csproj) SDK. Both app builds ship without models. The [DeskMate Registry](https://github.com/niyaazshaikhh/deskmate-registry) distributes real adapters and manifests.
 
 ---
 
@@ -30,7 +30,7 @@ When a provider is installed, updated, or removed via `IModelCatalogService`:
 
 ## 2. Path 1 — Declarative JSON Provider Manifest (Recommended)
 
-Tier 1 pairs declarative JSON with a reviewed protocol adapter selected by `protocolAdapter`. Both builds register `mock-guided`. Debug also registers `gemini-live-bidi` for local testing. The remaining rows describe planned adapters.
+Tier 1 pairs declarative JSON with an adapter already registered by an installed pack. The examples below describe protocol mappings. Automated tests can register a fictional adapter.
 
 | `protocolAdapter` | Wire Protocol / Auth Pattern | Intended Providers |
 |---|---|---|
@@ -182,7 +182,7 @@ DeskMate enforces a **three-lane open-source model trust model** via [`ExternalM
 
 ## 4. Worked Example: Implementing `gemini-3.8-live-extended-thinking`
 
-This design example includes optional settings beyond the current voice integration. The checked-in Debug manifest is the contract for the current models. [Standalone manifest](./providers/google-gemini.json) · [Manifest validator](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs)
+This worked example illustrates optional settings. Consult the registry for current provider manifests. [Manifest validator](./src/DeskMate.Application/Catalog/ProviderManifestValidator.cs)
 
 ### Step 1 — Plug-and-Play JSON Manifest (`google-gemini-live.json`)
 
@@ -238,7 +238,7 @@ This design example includes optional settings beyond the current voice integrat
 
 ### Step 2 — Exact C# Protocol Adapter Rules (`gemini-live-bidi`)
 
-Milestone 4 implements `GeminiLiveBidiAdapter` and `GeminiLiveSessionClient` in the isolated provider project. Milestone 5 wires the audio paths through the Windows adapters. [Provider implementation](./src/DeskMate.Providers.GeminiLive/GeminiLiveSessionClient.cs)
+The provider implementation belongs to the [DeskMate Registry](https://github.com/niyaazshaikhh/deskmate-registry). The host supplies Windows playback and opt-in microphone capture through its shared audio ports.
 
 1. Bind the connection and credential to the reviewed provider origin. Confirm the current authentication requirements with the provider before implementing the adapter. If query authentication is required and approved, keep the authenticated URI out of all diagnostics and prevent cross-origin redirects from forwarding the credential. [Credential and origin rules](./SECURITY.md#provider-manifests-consent-and-artifacts)
 2. **Handshake (`BidiGenerateContentSetup`):**
@@ -287,7 +287,7 @@ Because session orchestration talks strictly to [`IModelProtocolAdapter`](./src/
 
 ### Staging Local Provider Packs (`%LocalAppData%\DeskMate\providers\`)
 
-- **Active in Milestone 6A/6B:** External Tier 1 JSON manifests and signed Tier 2 `.dll` packs load from `%LocalAppData%\DeskMate\providers\<provider-id>\` (and `#if DEBUG`-only bundled testing packs from `AppContext.BaseDirectory\providers\<provider-id>\`). [`RemoteModelCatalogService`](./src/DeskMate.Application/Catalog/RemoteModelCatalogService.cs) caches validated remote registry indexes atomically in `registry-cache.json` and fails closed when `AppLinks.RegistryIndexUrl` is still a placeholder (`DESKMATE_DEBUG_REGISTRY_URL` overrides only in `#if DEBUG`):
+- **Active in Milestone 6A/6B:** External Tier 1 JSON manifests and signed Tier 2 `.dll` packs load from `%LocalAppData%\DeskMate\providers\<provider-id>\`. [`RemoteModelCatalogService`](./src/DeskMate.Application/Catalog/RemoteModelCatalogService.cs) caches validated remote registry indexes atomically in `registry-cache.json` and fails closed when the configured registry URL is a placeholder (`DESKMATE_DEBUG_REGISTRY_URL` overrides only in `#if DEBUG`):
   ```text
   %LocalAppData%\DeskMate\
   ├── settings.json                     (User preferences & window/overlay placement — non-secret only)
@@ -298,14 +298,14 @@ Because session orchestration talks strictly to [`IModelProtocolAdapter`](./src/
           ├── manifest.json             (Validated Tier 1 or Tier 2 provider manifest)
           └── <AssemblyFile>.dll        (Optional Tier 2 adapter pack; SHA-256 + ECDSA P-256 verified)
   ```
-- **Testing locally today:** Debug builds stage `DeskMate.Providers.GeminiLive.dll` + `manifest.json` under `$(OutputPath)providers\google-gemini\` (`IsLocalDevPack: true`). To test a custom pack end-to-end against `ModelView`, `SettingsView`, `HomeView`, `ApiKeySetupDialog`, and `MockUiStateStore`:
-  1. Place a Tier 1 `manifest.json` (or signed Tier 2 `manifest.json` + `.dll`) under `%LocalAppData%\DeskMate\providers\<provider-id>\` (or construct `ExternalModelPackLoader` against an isolated temp folder in tests).
+- **Local testing.** Verify installation, selection, credentials, and disclosure through the same host flow in both configurations.
+  1. Place a Tier 1 `manifest.json` for a registered adapter or a Tier 2 `manifest.json` and assembly under `%LocalAppData%\DeskMate\providers\<provider-id>\`. Enable Developer Mode in Settings to try an unsigned Tier 2 pack with a valid SHA-256 digest. Point `ExternalModelPackLoader` at an isolated temp folder for automated tests.
   2. Follow the locked restore, build, and Release test commands. [Local verification](./CONTRIBUTING.md#quick-setup--verification)
   3. Launch the desktop app locally and verify all affected surfaces visually in **Light** and **Dark** themes at both `768×432` (compact) and `960×540` (standard):
      - **`Model` > `Installed`**: Your model card renders cleanly in the single flat list without duplicate provider section headers, with `Recommended`, capability badges, and `ExtendedThinkingLevel` pills aligned cleanly.
      - **`Model` > `Browse`**: Provider summary, version badge, `termsUrl` indicator, and `Download` / `Remove` state transitions work smoothly.
      - **`Settings` > `Default model`**: Dropdown updates immediately when providers install/update/remove, syncs bidirectionally with `ModelView`, and persists cleanly across restarts via `%LocalAppData%\DeskMate\settings.json`.
-     - **Dialogs**: `ThinkingLevelDialog` opens if `supportedExtendedThinkingLevels` is populated; `ApiKeySetupDialog` lists the provider cleanly; `ProviderDisclosureDialog` displays `DisplayName` and `termsUrl` before mock connection.
+     - **Dialogs**: `ThinkingLevelDialog` opens if `supportedExtendedThinkingLevels` is populated; `ApiKeySetupDialog` lists the provider cleanly; `ProviderDisclosureDialog` displays `DisplayName` and `termsUrl` before connecting.
 
 ---
 

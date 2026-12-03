@@ -35,7 +35,6 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
     private readonly string _registryCacheFilePath;
     private readonly string _userProvidersDirectory;
     private readonly Func<string, bool>? _isProviderInUse;
-    private readonly IReadOnlyList<ProviderCatalogEntry> _builtInProviders;
     private readonly Version _currentAppVersion;
 
     private readonly HashSet<string> _installingProviderIds = new(StringComparer.OrdinalIgnoreCase);
@@ -56,7 +55,6 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
         string? registryCacheFilePath = null,
         string? userProvidersDirectory = null,
         Func<string, bool>? isProviderInUse = null,
-        IReadOnlyList<ProviderCatalogEntry>? builtInProviders = null,
         string? currentAppVersion = null,
         TimeProvider? timeProvider = null,
         string? jitterSeed = null,
@@ -78,14 +76,6 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
             string.IsNullOrWhiteSpace(jitterSeed) ? $"{Environment.MachineName}|{_registryCacheFilePath}" : jitterSeed);
         _isProviderInUse = isProviderInUse;
 
-        _builtInProviders = (builtInProviders ?? GetDefaultBuiltInProviders())
-            .Select(provider => provider with
-            {
-                Origin = ProviderOrigin.BuiltIn,
-                InstallState = ProviderInstallState.BuiltIn
-            })
-            .ToArray();
-
         if (!string.IsNullOrWhiteSpace(currentAppVersion) &&
             ProviderManifestValidator.TryParseSemVer(currentAppVersion, out var parsedAppVer))
         {
@@ -105,10 +95,12 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
             _trustedOrigin = new Uri(registryIndexUrl!.GetLeftPart(UriPartial.Authority), UriKind.Absolute);
         }
 
-        _localProviders = FilterNonConflictingLocalProviders(_externalPackHost.DiscoverAndLoadAll());
-        TryLoadCachedIndexLocked();
-
-        if (!IsRegistryConfigured)
+        _localProviders = _externalPackHost.DiscoverAndLoadAll();
+        if (IsRegistryConfigured)
+        {
+            TryLoadCachedIndexLocked();
+        }
+        else
         {
             _isOfflineCache = true;
             _registryStatusMessage = "Remote registry not configured — showing local packs.";
@@ -120,13 +112,6 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "DeskMate",
             "registry-cache.json");
-
-    public static IReadOnlyList<ProviderCatalogEntry> GetDefaultBuiltInProviders() =>
-#if DEBUG
-        MockModelCatalog.Providers;
-#else
-        Array.Empty<ProviderCatalogEntry>();
-#endif
 
     public bool IsRegistryConfigured => _registryIndexUrl is not null && _trustedOrigin is not null;
     public TimeSpan RefreshInterval => _refreshInterval;
@@ -166,7 +151,7 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
         {
             lock (_sync)
             {
-                return EnumerateInstalledProvidersLocked().ToArray();
+                return _localProviders.ToArray();
             }
         }
     }
@@ -215,14 +200,14 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
 
         lock (_sync)
         {
-            return ProviderModelIdentity.Resolve(EnumerateInstalledProvidersLocked(), modelId);
+            return ProviderModelIdentity.Resolve(_localProviders, modelId);
         }
     }
 
     public Task RefreshLocalPacksAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var refreshedLocal = FilterNonConflictingLocalProviders(_externalPackHost.DiscoverAndLoadAll());
+        var refreshedLocal = _externalPackHost.DiscoverAndLoadAll();
         lock (_sync)
         {
             _localProviders = refreshedLocal;
@@ -245,7 +230,7 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var refreshedLocal = FilterNonConflictingLocalProviders(_externalPackHost.DiscoverAndLoadAll());
+        var refreshedLocal = _externalPackHost.DiscoverAndLoadAll();
         lock (_sync)
         {
             _localProviders = refreshedLocal;
@@ -387,11 +372,6 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
         RemoteRegistryProviderEntry entry;
         lock (_sync)
         {
-            if (_builtInProviders.Any(p => StringComparer.OrdinalIgnoreCase.Equals(p.Id, normalizedId)))
-            {
-                return CatalogInstallResult.IdentityConflict;
-            }
-
             var index = FindRegistryEntryIndexLocked(normalizedId);
             if (index < 0)
             {
@@ -517,8 +497,7 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
 
                 var sigVerification = _adapterPackVerifier.Verify(
                     effectiveDescriptor,
-                    dllDownload.Bytes,
-                    isLocalDevPack: false);
+                    dllDownload.Bytes);
                 if (!sigVerification.Succeeded)
                 {
                     return CatalogInstallResult.Failed(
@@ -579,7 +558,6 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
             if (!_externalPackHost.LoadPack(
                     targetDir,
                     isUserInstalled: true,
-                    isLocalDevPack: false,
                     out _,
                     out var loadFailure))
             {
@@ -589,7 +567,7 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
                 {
                     Directory.Move(backupDir, targetDir);
                     backupDir = null;
-                    _externalPackHost.LoadPack(targetDir, isUserInstalled: true, isLocalDevPack: false, out _, out _);
+                    _externalPackHost.LoadPack(targetDir, isUserInstalled: true, out _, out _);
                 }
 
                 return CatalogInstallResult.Failed(
@@ -605,8 +583,7 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
 
             lock (_sync)
             {
-                _localProviders = FilterNonConflictingLocalProviders(
-                    _externalPackHost.LoadedPacks.Select(p => p.CatalogEntry));
+                _localProviders = _externalPackHost.LoadedPacks.Select(pack => pack.CatalogEntry).ToArray();
             }
 
             return CatalogInstallResult.FromVerifiedArtifact(verifiedArtifact);
@@ -659,33 +636,12 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
                 return Task.FromResult(false);
             }
 
-            _localProviders = FilterNonConflictingLocalProviders(
-                _externalPackHost.LoadedPacks.Select(pack => pack.CatalogEntry));
+            _localProviders = _externalPackHost.LoadedPacks.Select(pack => pack.CatalogEntry).ToArray();
             RecomputeRegistryInstallStatesLocked();
         }
 
         OnCatalogChanged();
         return Task.FromResult(true);
-    }
-
-    private IEnumerable<ProviderCatalogEntry> EnumerateInstalledProvidersLocked() =>
-        _builtInProviders.Concat(_localProviders);
-
-    private IReadOnlyList<ProviderCatalogEntry> FilterNonConflictingLocalProviders(IEnumerable<ProviderCatalogEntry> loaded)
-    {
-        var accepted = new List<ProviderCatalogEntry>();
-        foreach (var provider in loaded)
-        {
-            if (_builtInProviders.Any(existing => StringComparer.OrdinalIgnoreCase.Equals(existing.Id, provider.Id)))
-            {
-                _externalPackHost.UnloadPack(provider.Id);
-                continue;
-            }
-
-            accepted.Add(provider);
-        }
-
-        return accepted.ToArray();
     }
 
     private void ApplyParsedIndexLocked(RemoteRegistryIndex index)

@@ -381,12 +381,6 @@
           "DeskMate.Contracts": "[0.1.0, )"
         }
       },
-      "deskmate.providers.geminilive": {
-        "type": "Project",
-        "dependencies": {
-          "DeskMate.Contracts": "[0.1.0, )"
-        }
-      },
       "Avalonia": {
         "type": "CentralTransitive",
         "requested": "[12.2.0, )",

@@ -13,7 +13,6 @@ public sealed record ExternalModelPackInfo(
     ProviderCatalogEntry CatalogEntry,
     string PackDirectory,
     bool IsUserInstalled,
-    bool IsLocalDevPack,
     bool HasAdapterAssembly,
     bool IsVerifiedSigned,
     IReadOnlyList<string> RegisteredAdapterIds);
@@ -33,7 +32,6 @@ public interface IExternalModelPackHost : IProviderManifestLoader, IDisposable
     bool LoadPack(
         string packDirectory,
         bool isUserInstalled,
-        bool isLocalDevPack,
         out ExternalModelPackInfo? pack,
         out string? failureReason);
 
@@ -57,7 +55,6 @@ public sealed class ExternalModelPackLoader : IExternalModelPackHost
     private readonly IAdapterPackVerifier _verifier;
     private readonly ProviderManifestValidator _validator;
     private readonly string? _userProvidersDirectory;
-    private readonly string? _debugLocalProvidersDirectory;
     private readonly Func<string, bool>? _isProviderInUse;
     private readonly Version _hostContractVersion;
     private readonly Dictionary<string, LoadedPackEntry> _loadedPacks = new(StringComparer.OrdinalIgnoreCase);
@@ -68,7 +65,6 @@ public sealed class ExternalModelPackLoader : IExternalModelPackHost
         IAdapterPackVerifier verifier,
         ProviderManifestValidator validator,
         string? userProvidersDirectory = null,
-        string? debugLocalProvidersDirectory = null,
         Func<string, bool>? isProviderInUse = null,
         Version? hostContractVersion = null)
     {
@@ -77,14 +73,7 @@ public sealed class ExternalModelPackLoader : IExternalModelPackHost
         _validator = validator ?? throw new ArgumentNullException(nameof(validator));
         _userProvidersDirectory = string.IsNullOrWhiteSpace(userProvidersDirectory)
             ? null
-            : Path.GetFullPath(userProvidersDirectory);
-#if DEBUG
-        _debugLocalProvidersDirectory = string.IsNullOrWhiteSpace(debugLocalProvidersDirectory)
-            ? null
-            : Path.GetFullPath(debugLocalProvidersDirectory);
-#else
-        _debugLocalProvidersDirectory = null;
-#endif
+            : Path.TrimEndingDirectorySeparator(Path.GetFullPath(userProvidersDirectory));
         _isProviderInUse = isProviderInUse;
         _hostContractVersion = hostContractVersion ?? DefaultHostContractVersion;
     }
@@ -120,12 +109,7 @@ public sealed class ExternalModelPackLoader : IExternalModelPackHost
             var candidates = new List<DiscoveredPackCandidate>();
             if (_userProvidersDirectory is not null)
             {
-                CollectRootCandidates(_userProvidersDirectory, isUserInstalled: true, isLocalDevPack: false, candidates);
-            }
-
-            if (_debugLocalProvidersDirectory is not null)
-            {
-                CollectRootCandidates(_debugLocalProvidersDirectory, isUserInstalled: false, isLocalDevPack: true, candidates);
+                CollectRootCandidates(_userProvidersDirectory, candidates);
             }
 
             var activeCandidateIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -202,7 +186,6 @@ public sealed class ExternalModelPackLoader : IExternalModelPackHost
     public bool LoadPack(
         string packDirectory,
         bool isUserInstalled,
-        bool isLocalDevPack,
         out ExternalModelPackInfo? pack,
         out string? failureReason)
     {
@@ -229,7 +212,6 @@ public sealed class ExternalModelPackLoader : IExternalModelPackHost
                 fullDir,
                 manifestPath,
                 isUserInstalled,
-                isLocalDevPack,
                 IsTopLevelFile: false);
 
             if (!TryPeekValidManifest(candidate, out var manifest) || manifest is null)
@@ -351,8 +333,6 @@ public sealed class ExternalModelPackLoader : IExternalModelPackHost
 
     private void CollectRootCandidates(
         string rootDirectory,
-        bool isUserInstalled,
-        bool isLocalDevPack,
         List<DiscoveredPackCandidate> candidates)
     {
         try
@@ -375,8 +355,7 @@ public sealed class ExternalModelPackLoader : IExternalModelPackHost
                         candidates.Add(new DiscoveredPackCandidate(
                             Path.GetFullPath(dir),
                             manifestPath,
-                            isUserInstalled,
-                            isLocalDevPack,
+                            IsUserInstalled: true,
                             IsTopLevelFile: false));
                     }
                 }
@@ -392,8 +371,7 @@ public sealed class ExternalModelPackLoader : IExternalModelPackHost
                     candidates.Add(new DiscoveredPackCandidate(
                         rootDirectory,
                         Path.GetFullPath(file),
-                        isUserInstalled,
-                        isLocalDevPack,
+                        IsUserInstalled: true,
                         IsTopLevelFile: true));
                 }
             }
@@ -486,7 +464,6 @@ public sealed class ExternalModelPackLoader : IExternalModelPackHost
         return _verifier.Verify(
             packDescriptor,
             ReadBoundedAssemblyOrEmpty(existing.Info.PackDirectory, packDescriptor.AssemblyFile),
-            isLocalDevPack: false,
             isLocalUserFolderPack: true).Succeeded;
     }
 
@@ -553,7 +530,6 @@ public sealed class ExternalModelPackLoader : IExternalModelPackHost
                 entry,
                 candidate.PackDirectory,
                 candidate.IsUserInstalled,
-                candidate.IsLocalDevPack,
                 HasAdapterAssembly: false,
                 IsVerifiedSigned: false,
                 RegisteredAdapterIds: []);
@@ -611,12 +587,11 @@ public sealed class ExternalModelPackLoader : IExternalModelPackHost
             return false;
         }
 
-        var effectiveLocalDevPack = candidate.IsLocalDevPack && !candidate.IsUserInstalled;
         var verification = _verifier.Verify(
             packDescriptor,
             assemblyBytes,
-            effectiveLocalDevPack,
-            isLocalUserFolderPack: candidate.IsUserInstalled);
+            isLocalUserFolderPack: candidate.IsUserInstalled &&
+                StringComparer.OrdinalIgnoreCase.Equals(_userProvidersDirectory, Path.GetDirectoryName(candidate.PackDirectory)));
         if (!verification.Succeeded)
         {
             failureReason = verification.FailureReason ?? "Adapter assembly cryptographic verification failed.";
@@ -643,7 +618,6 @@ public sealed class ExternalModelPackLoader : IExternalModelPackHost
             catalogEntry,
             candidate.PackDirectory,
             candidate.IsUserInstalled,
-            candidate.IsLocalDevPack,
             HasAdapterAssembly: true,
             IsVerifiedSigned: verification.IsVerifiedSigned,
             RegisteredAdapterIds: registeredAdapterIds);
@@ -759,7 +733,6 @@ public sealed class ExternalModelPackLoader : IExternalModelPackHost
         string PackDirectory,
         string ManifestFilePath,
         bool IsUserInstalled,
-        bool IsLocalDevPack,
         bool IsTopLevelFile);
 
     private sealed record LoadedPackEntry(

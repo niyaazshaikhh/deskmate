@@ -73,9 +73,6 @@ public sealed class HistoryViewTests
         Assert.Equal("Session #0142", HistoryViewLogic.FormatSessionBadge(interrupted.Id));
         Assert.Equal("Session #0139", HistoryViewLogic.FormatSessionBadge(completed.Id));
 
-        Assert.Equal("Aster Guided", HistoryViewLogic.ResolveModelShortLabel(interrupted.ModelId));
-        Assert.Equal("Birch Guided", HistoryViewLogic.ResolveModelShortLabel(completed.ModelId));
-
         Assert.Equal("Window", HistoryViewLogic.ResolveCaptureLabel(interrupted.CaptureKind));
         Assert.Equal("Main display", HistoryViewLogic.ResolveCaptureLabel(completed.CaptureKind));
 

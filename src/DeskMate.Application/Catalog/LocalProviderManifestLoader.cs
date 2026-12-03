@@ -9,7 +9,7 @@ public interface IProviderManifestLoader
     IReadOnlyList<ProviderCatalogEntry> LoadProviders();
 }
 
-/// <summary>Reads validated, locally bundled development manifests without network access.</summary>
+/// <summary>Reads validated declarative manifests from a local directory without network access.</summary>
 public sealed class LocalProviderManifestLoader(string directory, ProviderManifestValidator validator) : IProviderManifestLoader
 {
     private const int MaxManifestFiles = 32;

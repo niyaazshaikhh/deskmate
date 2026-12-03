@@ -36,6 +36,9 @@ jobs:
       - name: Build (Debug)
         run: dotnet build DeskMate.sln -c Debug --no-restore
 
+      - name: Run tests (Debug)
+        run: dotnet test DeskMate.sln -c Debug --no-build --verbosity normal
+
       - name: Restore dependencies (Release)
         run: dotnet restore DeskMate.sln --locked-mode -p:Configuration=Release
 

@@ -130,7 +130,7 @@ public sealed class ReleaseGatingAndAppLinksTests
     }
 
     [Fact]
-    public void ReleaseCatalogAndAppServices_DeMockBuiltInProvidersAndAdaptersInRelease()
+    public void LiveAppServices_StartsWithNoBundledProvidersOrMockAdapters()
     {
         var tempRoot = Directory.CreateTempSubdirectory("DeskMateReleaseCatalog_");
         try
@@ -138,7 +138,7 @@ public sealed class ReleaseGatingAndAppLinksTests
             var settingsPath = Path.Combine(tempRoot.FullName, "settings.json");
             var providersDir = Path.Combine(tempRoot.FullName, "providers");
             var registry = new DeskMate.Application.Providers.ModelProtocolAdapterRegistry();
-            var verifier = new EcdsaAdapterPackVerifier(allowUnsignedLocalDevPacks: false);
+            var verifier = new EcdsaAdapterPackVerifier();
             var validator = new ProviderManifestValidator(registry, "0.1.0");
             using var packHost = new ExternalModelPackLoader(registry, verifier, validator, providersDir);
             using var downloader = new VerifiedHttpDownloader(new System.Net.Http.HttpClientHandler());
@@ -159,19 +159,11 @@ public sealed class ReleaseGatingAndAppLinksTests
                 registryIndexUrl: new Uri("https://example.com/deskmate/providers/registry.json"),
                 updateManifestUrl: new Uri("https://example.com/deskmate/updates/latest.json"));
 
-#if DEBUG
-            Assert.NotEmpty(RemoteModelCatalogService.GetDefaultBuiltInProviders());
-            Assert.NotEmpty(services.ModelCatalogService.InstalledProviders);
-            Assert.True(services.ProtocolAdapterRegistry.TryResolve("mock-guided", out _));
-#else
-            Assert.Empty(RemoteModelCatalogService.GetDefaultBuiltInProviders());
+            Assert.IsType<RemoteModelCatalogService>(services.ModelCatalogService);
             Assert.Empty(services.ModelCatalogService.InstalledProviders);
+            Assert.Empty(services.SharedState.InstalledModels);
             Assert.Null(services.SharedState.Settings.SelectedModelId);
-            Assert.False(services.ProtocolAdapterRegistry.TryResolve("mock-guided", out _));
-            Assert.DoesNotContain(
-                services.ModelCatalogService.InstalledProviders,
-                p => p.Id.Contains("example", StringComparison.OrdinalIgnoreCase));
-#endif
+            Assert.Empty(services.ProtocolAdapterRegistry.RegisteredAdapterIds);
         }
         finally
         {
@@ -211,7 +203,7 @@ public sealed class ReleaseGatingAndAppLinksTests
             Assert.True(distinctKeys.Add(key.ExportSubjectPublicKeyInfoPem()));
         }
 
-        var verifier = new EcdsaAdapterPackVerifier(pins, allowUnsignedLocalDevPacks: false);
+        var verifier = new EcdsaAdapterPackVerifier(pins);
         using var unknownSigner = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var payloadBytes = "deskmate-unknown-signer-test"u8.ToArray();
         var signature = unknownSigner.SignData(payloadBytes, HashAlgorithmName.SHA256);
@@ -219,7 +211,7 @@ public sealed class ReleaseGatingAndAppLinksTests
             "sample.dll",
             new Sha256Digest(Sha256Digest.ComputeHex(payloadBytes)),
             Signature: Convert.ToBase64String(signature));
-        var verifyResult = verifier.Verify(descriptor, payloadBytes, isLocalDevPack: false);
+        var verifyResult = verifier.Verify(descriptor, payloadBytes);
         Assert.False(verifyResult.Succeeded);
         Assert.Equal(AdapterPackVerificationFailure.SignatureMismatch, verifyResult.Failure);
     }
@@ -305,13 +297,23 @@ public sealed class ReleaseGatingAndAppLinksTests
     }
 
     [Fact]
-    public void ReleasePipeline_ExcludesGeminiLiveFromReleaseProjectAndShipsAutomation()
+    public void HostSource_ExcludesBundledProvidersAndRetainsReleaseAutomation()
     {
         var repoRoot = LocateRepositoryRoot();
-        var csprojText = File.ReadAllText(Path.Combine(repoRoot, "src", "DeskMate.App", "DeskMate.App.csproj"));
-        Assert.Contains("DeskMate.Providers.GeminiLive.csproj", csprojText, StringComparison.Ordinal);
-        Assert.Contains("Condition=\"'$(Configuration)' == 'Debug'\"", csprojText, StringComparison.Ordinal);
-        Assert.Contains("ReferenceOutputAssembly=\"false\"", csprojText, StringComparison.Ordinal);
+        var solution = File.ReadAllText(Path.Combine(repoRoot, "DeskMate.sln"));
+        Assert.DoesNotContain("DeskMate.Providers.", solution, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(Directory.EnumerateFiles(
+            Path.Combine(repoRoot, "src"), "DeskMate.Providers.*.*proj", SearchOption.AllDirectories));
+        Assert.False(Directory.Exists(Path.Combine(repoRoot, "providers")));
+
+        var appProject = File.ReadAllText(Path.Combine(repoRoot, "src", "DeskMate.App", "DeskMate.App.csproj"));
+        Assert.DoesNotContain("DeskMate.Providers.", appProject, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("StageDebugProviderPacks", appProject, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(typeof(AppServices).Assembly.GetReferencedAssemblies(), reference =>
+            reference.Name?.StartsWith("DeskMate.Providers.", StringComparison.OrdinalIgnoreCase) == true);
+        var appOutput = Path.GetDirectoryName(typeof(AppServices).Assembly.Location)!;
+        Assert.False(Directory.Exists(Path.Combine(appOutput, "providers")));
+        Assert.Empty(Directory.EnumerateFiles(appOutput, "DeskMate.Providers.*.dll", SearchOption.AllDirectories));
 
         Assert.True(File.Exists(Path.Combine(repoRoot, "tools", "release", "Publish-DeskMate.ps1")));
         Assert.True(File.Exists(Path.Combine(repoRoot, "tools", "release", "New-UpdateManifest.ps1")));

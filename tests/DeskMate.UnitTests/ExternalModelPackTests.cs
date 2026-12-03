@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using System.Security.Cryptography;
@@ -15,14 +14,12 @@ using DeskMate.Application.Providers;
 using DeskMate.Application.Session;
 using DeskMate.Domain;
 using DeskMate.Domain.Updates;
-using DeskMate.Providers.GeminiLive;
 using Xunit;
 
 namespace DeskMate.UnitTests;
 
 public sealed class ExternalModelPackTests
 {
-    private static string GeminiFixturePath => Path.Combine(AppContext.BaseDirectory, "Fixtures", "google-gemini.json");
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -35,13 +32,13 @@ public sealed class ExternalModelPackTests
         using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var signature = Convert.ToBase64String(ecdsa.SignData(dummyDll, HashAlgorithmName.SHA256));
 
-        var manifestJson = BuildGeminiPackManifestJson(sha256, signature, "1.0.0");
+        var manifestJson = RegistryAdapterFixture.CreateManifest(sha256, signature, "1.0.0");
         var result = validator.ParseAndValidate(manifestJson);
 
         Assert.True(result.IsValid, string.Join(Environment.NewLine, result.Errors));
         var manifest = Assert.IsType<ProviderManifest>(result.Manifest);
         var pack = Assert.IsType<AdapterPackDescriptor>(manifest.AdapterPack);
-        Assert.Equal("DeskMate.Providers.GeminiLive.dll", pack.AssemblyFile);
+        Assert.Equal(RegistryAdapterFixture.AssemblyFile, pack.AssemblyFile);
         Assert.Equal(sha256, pack.Sha256.Hex);
         Assert.Equal(signature, pack.Signature);
         Assert.Equal("1.0.0", pack.MinContractVersion);
@@ -60,7 +57,7 @@ public sealed class ExternalModelPackTests
     {
         var validator = new ProviderManifestValidator(new ModelProtocolAdapterRegistry(), "0.1.0");
         var sha256 = Sha256Digest.ComputeHex("payload"u8);
-        var json = JsonNode.Parse(BuildGeminiPackManifestJson(sha256, signature: null))!;
+        var json = JsonNode.Parse(RegistryAdapterFixture.CreateManifest(sha256, signature: null))!;
         json["adapterPack"]!["assemblyFile"] = assemblyFile;
 
         var result = validator.ParseAndValidate(json.ToJsonString());
@@ -76,19 +73,19 @@ public sealed class ExternalModelPackTests
         var validator = new ProviderManifestValidator(new ModelProtocolAdapterRegistry(), "0.1.0");
         var validSha = Sha256Digest.ComputeHex("payload"u8);
 
-        var badShaJson = JsonNode.Parse(BuildGeminiPackManifestJson(validSha, signature: null))!;
+        var badShaJson = JsonNode.Parse(RegistryAdapterFixture.CreateManifest(validSha, signature: null))!;
         badShaJson["adapterPack"]!["sha256"] = "not-a-valid-sha";
         Assert.Contains(validator.ParseAndValidate(badShaJson.ToJsonString()).Errors, e =>
             e.Code == ProviderManifestValidationErrorCode.InvalidAdapterPack &&
             e.FieldPath == "$.adapterPack.sha256");
 
-        var badSigJson = JsonNode.Parse(BuildGeminiPackManifestJson(validSha, signature: null))!;
+        var badSigJson = JsonNode.Parse(RegistryAdapterFixture.CreateManifest(validSha, signature: null))!;
         badSigJson["adapterPack"]!["signature"] = "not!base64!";
         Assert.Contains(validator.ParseAndValidate(badSigJson.ToJsonString()).Errors, e =>
             e.Code == ProviderManifestValidationErrorCode.InvalidAdapterPack &&
             e.FieldPath == "$.adapterPack.signature");
 
-        var badContractJson = JsonNode.Parse(BuildGeminiPackManifestJson(validSha, signature: null, minContractVersion: "1.0.0-beta"))!;
+        var badContractJson = JsonNode.Parse(RegistryAdapterFixture.CreateManifest(validSha, signature: null, minContractVersion: "1.0.0-beta"))!;
         Assert.Contains(validator.ParseAndValidate(badContractJson.ToJsonString()).Errors, e =>
             e.Code == ProviderManifestValidationErrorCode.InvalidAdapterPack &&
             e.FieldPath == "$.adapterPack.minContractVersion");
@@ -108,7 +105,7 @@ public sealed class ExternalModelPackTests
         var validDerSig = Convert.ToBase64String(trustedKey.SignData(payload, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence));
         var wrongKeySig = Convert.ToBase64String(untrustedKey.SignData(payload, HashAlgorithmName.SHA256));
 
-        var verifier = new EcdsaAdapterPackVerifier([publicPem], allowUnsignedLocalDevPacks: false);
+        var verifier = new EcdsaAdapterPackVerifier([publicPem]);
 
         // Valid IEEE P1363 & DER signatures pass.
         var okResult = verifier.Verify(new AdapterPackDescriptor("adapter.dll", digest, validSig), payload);
@@ -139,43 +136,36 @@ public sealed class ExternalModelPackTests
         Assert.False(tamperedSigResult.Succeeded);
         Assert.Equal(AdapterPackVerificationFailure.SignatureMismatch, tamperedSigResult.Failure);
 
-        // Missing signature fails when allowUnsignedLocalDevPacks == false.
+        // Missing signature fails by default.
         var missingSigResult = verifier.Verify(new AdapterPackDescriptor("adapter.dll", digest, null), payload);
         Assert.False(missingSigResult.Succeeded);
         Assert.Equal(AdapterPackVerificationFailure.MissingSignature, missingSigResult.Failure);
 
         // Empty trusted key list fails even for signed descriptors.
-        var noKeysVerifier = new EcdsaAdapterPackVerifier(allowUnsignedLocalDevPacks: false);
+        var noKeysVerifier = new EcdsaAdapterPackVerifier();
         var noKeysResult = noKeysVerifier.Verify(new AdapterPackDescriptor("adapter.dll", digest, validSig), payload);
         Assert.False(noKeysResult.Succeeded);
         Assert.Equal(AdapterPackVerificationFailure.NoTrustedKeys, noKeysResult.Failure);
     }
 
     [Fact]
-    public void EcdsaVerifier_RejectsWeakCurveAndEnforcesBuildUnsignedPolicy()
+    public void EcdsaVerifier_RejectsWeakCurveAndRequiresOptInForUnsignedLocalPacks()
     {
         using var p384 = ECDsa.Create(ECCurve.NamedCurves.nistP384);
         Assert.Throws<ArgumentException>(() => new EcdsaAdapterPackVerifier([p384.ExportSubjectPublicKeyInfoPem()]));
 
         var payload = "local-dev-bytes"u8.ToArray();
         var digest = new Sha256Digest(Sha256Digest.ComputeHex(payload));
-        var devVerifier = new EcdsaAdapterPackVerifier(allowUnsignedLocalDevPacks: true);
+        var unsignedPack = new AdapterPackDescriptor("adapter.dll", digest, null);
+        var verifier = new EcdsaAdapterPackVerifier();
+        var localWithoutOptIn = verifier.Verify(unsignedPack, payload, isLocalUserFolderPack: true);
+        Assert.Equal(AdapterPackVerificationFailure.MissingSignature, localWithoutOptIn.Failure);
 
-#if DEBUG
-        Assert.True(devVerifier.AllowUnsignedLocalDevPacks);
-        var localDevResult = devVerifier.Verify(new AdapterPackDescriptor("adapter.dll", digest, null), payload, isLocalDevPack: true);
-        Assert.True(localDevResult.Succeeded);
-        Assert.False(localDevResult.IsVerifiedSigned);
-
-        // Non-local packs still require a signature even in Debug.
-        var nonLocalResult = devVerifier.Verify(new AdapterPackDescriptor("adapter.dll", digest, null), payload, isLocalDevPack: false);
-        Assert.False(nonLocalResult.Succeeded);
-#else
-        Assert.False(devVerifier.AllowUnsignedLocalDevPacks);
-        var releaseResult = devVerifier.Verify(new AdapterPackDescriptor("adapter.dll", digest, null), payload, isLocalDevPack: true);
-        Assert.False(releaseResult.Succeeded);
-        Assert.Equal(AdapterPackVerificationFailure.MissingSignature, releaseResult.Failure);
-#endif
+        var devVerifier = new EcdsaAdapterPackVerifier(allowOptInUnsignedLocalUserPacks: () => true);
+        var localWithOptIn = devVerifier.Verify(unsignedPack, payload, isLocalUserFolderPack: true);
+        Assert.True(localWithOptIn.Succeeded);
+        Assert.False(localWithOptIn.IsVerifiedSigned);
+        Assert.Equal(AdapterPackVerificationFailure.MissingSignature, devVerifier.Verify(unsignedPack, payload).Failure);
     }
 
     [Fact]
@@ -184,11 +174,11 @@ public sealed class ExternalModelPackTests
         var tempRoot = Directory.CreateTempSubdirectory("DeskMatePackTest_");
         try
         {
-            var packDir = Path.Combine(tempRoot.FullName, "google-gemini");
+            var packDir = Path.Combine(tempRoot.FullName, "example-tier2-provider");
             Directory.CreateDirectory(packDir);
 
-            var sourceDllPath = typeof(GeminiLiveBidiAdapter).Assembly.Location;
-            var targetDllPath = Path.Combine(packDir, "DeskMate.Providers.GeminiLive.dll");
+            var sourceDllPath = RegistryAdapterFixture.AssemblyPath;
+            var targetDllPath = Path.Combine(packDir, RegistryAdapterFixture.AssemblyFile);
             File.Copy(sourceDllPath, targetDllPath);
             var dllBytes = await File.ReadAllBytesAsync(targetDllPath, Token);
             var sha256 = Sha256Digest.ComputeHex(dllBytes);
@@ -199,7 +189,7 @@ public sealed class ExternalModelPackTests
 
             await File.WriteAllTextAsync(
                 Path.Combine(packDir, "manifest.json"),
-                BuildGeminiPackManifestJson(sha256, signature, "1.0.0"),
+                RegistryAdapterFixture.CreateManifest(sha256, signature, "1.0.0"),
                 Token);
 
             // 1. Load, verify type unification, select model, and remove inside a non-inlined frame
@@ -229,7 +219,7 @@ public sealed class ExternalModelPackTests
     {
         var registry = new ModelProtocolAdapterRegistry();
         registry.Register(new MockProtocolAdapter());
-        var verifier = new EcdsaAdapterPackVerifier([publicPem], allowUnsignedLocalDevPacks: false);
+        var verifier = new EcdsaAdapterPackVerifier([publicPem]);
         using var loader = new ExternalModelPackLoader(
             registry,
             verifier,
@@ -244,34 +234,34 @@ public sealed class ExternalModelPackTests
             new InMemoryHistoryRepository());
 
         // Adapter registered and type-unified cleanly across AssemblyLoadContext boundary.
-        Assert.True(registry.TryResolve("gemini-live-bidi", out var adapter));
+        Assert.True(registry.TryResolve("example-tier2-adapter", out var adapter));
         Assert.NotNull(adapter);
-        Assert.True(adapter!.IsLive);
-        Assert.True(loader.TryGetPack("google-gemini", out var packInfo));
+        Assert.Equal("example-tier2-adapter", adapter!.AdapterId);
+        Assert.True(loader.TryGetPack("example-tier2-provider", out var packInfo));
         Assert.NotNull(packInfo);
         Assert.True(packInfo!.IsVerifiedSigned);
         Assert.True(packInfo.HasAdapterAssembly);
         Assert.True(packInfo.IsUserInstalled);
 
-        var geminiProvider = Assert.Single(catalog.InstalledProviders, p => p.Id == "google-gemini");
-        Assert.Equal(ProviderOrigin.External, geminiProvider.Origin);
-        var geminiModel = Assert.Single(geminiProvider.Models, m => m.Id == "gemini-3.8-live-extended-thinking");
-        Assert.True(adapter.CanHandle(geminiProvider, geminiModel with { ProviderId = geminiProvider.Id }));
+        var provider = Assert.Single(catalog.InstalledProviders, p => p.Id == "example-tier2-provider");
+        Assert.Equal(ProviderOrigin.External, provider.Origin);
+        var model = Assert.Single(provider.Models, m => m.Id == "example-tier2-model");
+        Assert.True(adapter.CanHandle(provider, model with { ProviderId = provider.Id }));
         await using (var client = adapter.CreateSessionClient())
         {
             Assert.NotNull(client);
         }
 
-        // Select Gemini model in shared state, then remove provider and confirm fallback + zero disk lock.
-        state.SelectModelFromModelPage("google-gemini/gemini-3.8-live-extended-thinking", ExtendedThinkingLevel.Medium);
-        Assert.Equal("google-gemini/gemini-3.8-live-extended-thinking", state.Settings.SelectedModelId);
+        // Select the external model in shared state, then remove provider and confirm fallback + zero disk lock.
+        state.SelectModelFromModelPage("example-tier2-provider/example-tier2-model", ExtendedThinkingLevel.Medium);
+        Assert.Equal("example-tier2-provider/example-tier2-model", state.Settings.SelectedModelId);
 
         var alcWeakRef = GetAdapterLoadContextWeakReference(adapter);
         Assert.NotNull(alcWeakRef.Target);
-        Assert.NotSame(AssemblyLoadContext.Default, alcWeakRef.Target);
+        Assert.True(Assert.IsAssignableFrom<AssemblyLoadContext>(alcWeakRef.Target).IsCollectible);
 
-        Assert.True(await catalog.RemoveProviderAsync("google-gemini", Token));
-        Assert.False(registry.TryResolve("gemini-live-bidi", out _));
+        Assert.True(await catalog.RemoveProviderAsync("example-tier2-provider", Token));
+        Assert.False(registry.TryResolve("example-tier2-adapter", out _));
         Assert.Empty(loader.LoadedPacks);
         Assert.False(Directory.Exists(packDir));
         Assert.Equal("example-provider-a/example-a-guided", state.Settings.SelectedModelId);
@@ -285,11 +275,11 @@ public sealed class ExternalModelPackTests
         var tempRoot = Directory.CreateTempSubdirectory("DeskMatePackGuard_");
         try
         {
-            var packDir = Path.Combine(tempRoot.FullName, "google-gemini");
+            var packDir = Path.Combine(tempRoot.FullName, "example-tier2-provider");
             Directory.CreateDirectory(packDir);
 
-            var targetDllPath = Path.Combine(packDir, "DeskMate.Providers.GeminiLive.dll");
-            File.Copy(typeof(GeminiLiveBidiAdapter).Assembly.Location, targetDllPath);
+            var targetDllPath = Path.Combine(packDir, RegistryAdapterFixture.AssemblyFile);
+            File.Copy(RegistryAdapterFixture.AssemblyPath, targetDllPath);
             var dllBytes = await File.ReadAllBytesAsync(targetDllPath, Token);
             var sha256 = Sha256Digest.ComputeHex(dllBytes);
 
@@ -303,11 +293,11 @@ public sealed class ExternalModelPackTests
             await File.WriteAllBytesAsync(targetDllPath, tamperedBytes, Token);
             await File.WriteAllTextAsync(
                 Path.Combine(packDir, "manifest.json"),
-                BuildGeminiPackManifestJson(sha256, signature),
+                RegistryAdapterFixture.CreateManifest(sha256, signature),
                 Token);
 
             var registry = new ModelProtocolAdapterRegistry();
-            var verifier = new EcdsaAdapterPackVerifier([publicPem], allowUnsignedLocalDevPacks: false);
+            var verifier = new EcdsaAdapterPackVerifier([publicPem]);
             MockSessionCoordinator? coordinator = null;
             using var loader = new ExternalModelPackLoader(
                 registry,
@@ -317,7 +307,7 @@ public sealed class ExternalModelPackTests
                 isProviderInUse: id => coordinator?.IsProviderInActiveSession(id) == true);
 
             Assert.Empty(loader.DiscoverAndLoadAll());
-            Assert.False(registry.TryResolve("gemini-live-bidi", out _));
+            Assert.False(registry.TryResolve("example-tier2-adapter", out _));
 
             // 2. Restore valid DLL, load, start session, and verify removal/unload is rejected while active.
             await File.WriteAllBytesAsync(targetDllPath, dllBytes, Token);
@@ -331,11 +321,11 @@ public sealed class ExternalModelPackTests
                 new InMemoryCredentialVault(),
                 new InMemoryHistoryRepository());
             coordinator = new MockSessionCoordinator(state);
-            state.SaveProviderCredential("google-gemini", "test-key-value", out _);
+            state.SaveProviderCredential("example-tier2-provider", "test-key-value", out _);
 
             Assert.Single(loader.LoadedPacks);
             var outcome = coordinator.BeginPreflight(
-                "google-gemini/gemini-3.8-live-extended-thinking",
+                "example-tier2-provider/example-tier2-model",
                 mockCredentialAvailable: true,
                 CaptureSource.FullScreen,
                 microphoneEnabled: false,
@@ -345,15 +335,15 @@ public sealed class ExternalModelPackTests
             coordinator.ConfirmDisclosure();
 
             // Active/connecting session prevents unload and removal.
-            Assert.False(loader.UnloadPack("google-gemini"));
-            Assert.False(await catalog.RemoveProviderAsync("google-gemini", Token));
-            Assert.True(registry.TryResolve("gemini-live-bidi", out _));
+            Assert.False(loader.UnloadPack("example-tier2-provider"));
+            Assert.False(await catalog.RemoveProviderAsync("example-tier2-provider", Token));
+            Assert.True(registry.TryResolve("example-tier2-adapter", out _));
             Assert.True(Directory.Exists(packDir));
 
             // Stop session -> removal now succeeds cleanly.
             coordinator.CancelConnecting();
-            Assert.True(await catalog.RemoveProviderAsync("google-gemini", Token));
-            Assert.False(registry.TryResolve("gemini-live-bidi", out _));
+            Assert.True(await catalog.RemoveProviderAsync("example-tier2-provider", Token));
+            Assert.False(registry.TryResolve("example-tier2-adapter", out _));
             Assert.False(Directory.Exists(packDir));
         }
         finally
@@ -363,29 +353,6 @@ public sealed class ExternalModelPackTests
                 Directory.Delete(tempRoot.FullName, recursive: true);
             }
         }
-    }
-
-    [Fact]
-    public void DeskMateApp_HasZeroCompileTimeReferenceToGeminiLive()
-    {
-        var referencedAssemblies = typeof(AppServices).Assembly.GetReferencedAssemblies();
-        Assert.DoesNotContain(referencedAssemblies, name =>
-            string.Equals(name.Name, "DeskMate.Providers.GeminiLive", StringComparison.OrdinalIgnoreCase));
-
-#if !DEBUG
-        var guard = new CaptureScopeGuard();
-        using var services = new AppServices(
-            preferencesStore: NullUserPreferencesStore.Instance,
-            globalHotkeyService: NullGlobalHotkeyService.Instance,
-            captureScopeGuard: guard,
-            windowPickerService: new MockWindowPickerService(scopeGuard: guard),
-            credentialVault: new InMemoryCredentialVault(),
-            historyRepository: new InMemoryHistoryRepository(),
-            screenCaptureService: new MockScreenCaptureService(guard));
-        Assert.DoesNotContain(services.ModelCatalogService.InstalledProviders, p => p.Id == "google-gemini");
-        Assert.False(services.ProtocolAdapterRegistry.TryResolve(GeminiLiveBidiAdapter.ProtocolId, out _));
-        Assert.False(Directory.Exists(Path.Combine(AppContext.BaseDirectory, "providers")));
-#endif
     }
 
     [Fact]
@@ -421,7 +388,7 @@ public sealed class ExternalModelPackTests
 
             var registry = new ModelProtocolAdapterRegistry();
             registry.Register(new MockProtocolAdapter());
-            var verifier = new EcdsaAdapterPackVerifier(allowUnsignedLocalDevPacks: false);
+            var verifier = new EcdsaAdapterPackVerifier();
             var loader = new ExternalModelPackLoader(
                 registry,
                 verifier,
@@ -466,7 +433,7 @@ public sealed class ExternalModelPackTests
     }
 
     [Fact]
-    public void DeskMateContracts_AndGeminiLive_IsolateExternalContractClosure()
+    public void DeskMateContracts_AndFixtureAdapter_IsolateExternalContractClosure()
     {
         var contractsAssembly = typeof(IModelProtocolAdapter).Assembly;
         Assert.Equal("DeskMate.Contracts", contractsAssembly.GetName().Name);
@@ -476,23 +443,31 @@ public sealed class ExternalModelPackTests
             contractsAssembly.GetReferencedAssemblies(),
             asm => asm.Name is not null && asm.Name.StartsWith("DeskMate.", StringComparison.OrdinalIgnoreCase));
 
-        var geminiRefs = typeof(GeminiLiveBidiAdapter).Assembly.GetReferencedAssemblies()
-            .Select(asm => asm.Name)
-            .ToArray();
-        Assert.Contains("DeskMate.Contracts", geminiRefs, StringComparer.OrdinalIgnoreCase);
-        Assert.DoesNotContain("DeskMate.Domain", geminiRefs, StringComparer.OrdinalIgnoreCase);
-        Assert.DoesNotContain("DeskMate.Application", geminiRefs, StringComparer.OrdinalIgnoreCase);
-        Assert.DoesNotContain("DeskMate.App", geminiRefs, StringComparer.OrdinalIgnoreCase);
+        var fixtureContext = new AssemblyLoadContext(nameof(RegistryAdapterFixture), isCollectible: true);
+        try
+        {
+            using var stream = File.OpenRead(RegistryAdapterFixture.AssemblyPath);
+            var fixtureAssembly = fixtureContext.LoadFromStream(stream);
+            var fixtureRefs = fixtureAssembly.GetReferencedAssemblies()
+                .Select(asm => asm.Name)
+                .ToArray();
+            Assert.Contains("DeskMate.Contracts", fixtureRefs, StringComparer.OrdinalIgnoreCase);
+            Assert.DoesNotContain(fixtureRefs, name =>
+                name is not null && name.StartsWith("DeskMate.", StringComparison.OrdinalIgnoreCase) &&
+                !name.Equals("DeskMate.Contracts", StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            fixtureContext.Unload();
+        }
 
         var repoRoot = FindRepositoryRoot();
-        var csprojPath = Path.Combine(repoRoot, "src", "DeskMate.Providers.GeminiLive", "DeskMate.Providers.GeminiLive.csproj");
+        var csprojPath = Path.Combine(repoRoot, "tools", "deskmate-registry-template", "adapters", "example-tier2", "ExampleProviderAdapter.csproj");
         var doc = XDocument.Load(csprojPath);
-        var projectRefs = doc.Descendants("ProjectReference")
-            .Select(el => el.Attribute("Include")?.Value ?? string.Empty)
-            .ToArray();
-        var singleRef = Assert.Single(projectRefs);
-        Assert.Contains("DeskMate.Contracts.csproj", singleRef, StringComparison.OrdinalIgnoreCase);
-        Assert.Empty(doc.Descendants("PackageReference"));
+        Assert.Empty(doc.Descendants("ProjectReference"));
+        var sdkReference = Assert.Single(doc.Descendants("PackageReference"));
+        Assert.Equal("DeskMate.Contracts", sdkReference.Attribute("Include")?.Value);
+        Assert.Equal("runtime", sdkReference.Attribute("ExcludeAssets")?.Value);
     }
 
     [Fact]
@@ -541,27 +516,4 @@ public sealed class ExternalModelPackTests
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference GetAdapterLoadContextWeakReference(IModelProtocolAdapter adapter) =>
         new(AssemblyLoadContext.GetLoadContext(adapter.GetType().Assembly));
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static string BuildGeminiPackManifestJson(string sha256, string? signature, string? minContractVersion = null)
-    {
-        var root = JsonNode.Parse(File.ReadAllText(GeminiFixturePath))!.AsObject();
-        var pack = new JsonObject
-        {
-            ["assemblyFile"] = "DeskMate.Providers.GeminiLive.dll",
-            ["sha256"] = sha256
-        };
-        if (signature is not null)
-        {
-            pack["signature"] = signature;
-        }
-
-        if (minContractVersion is not null)
-        {
-            pack["minContractVersion"] = minContractVersion;
-        }
-
-        root["adapterPack"] = pack;
-        return root.ToJsonString();
-    }
 }

@@ -76,8 +76,7 @@ public sealed class AppServices : IDisposable
         Uri? updateManifestUrl = null)
     {
         var useLiveNetworkServices = preferencesStore is not NullUserPreferencesStore;
-        var includeMockAdapter = !useLiveNetworkServices || IsDebugBuild;
-        ProtocolAdapterRegistry = protocolAdapterRegistry ?? CreateDefaultProtocolAdapterRegistry(includeMockAdapter);
+        ProtocolAdapterRegistry = protocolAdapterRegistry ?? new ModelProtocolAdapterRegistry();
         AuthenticodeVerifier = authenticodeVerifier ?? CreateDefaultAuthenticodeVerifier();
         if (useLiveNetworkServices && httpDownloader is null && (modelCatalogService is null || updateCheckService is null))
         {
@@ -102,9 +101,9 @@ public sealed class AppServices : IDisposable
         {
             if (useLiveNetworkServices)
             {
-                var packVerifier = CreatePackVerifier(
-                trustedMaintainerPublicKeys ?? ReleaseTrustConfiguration.PinnedAdapterSigningPublicKeysPem,
-                allowOptInUnsignedLocalUserPacks);
+                var packVerifier = new EcdsaAdapterPackVerifier(
+                    trustedMaintainerPublicKeys ?? ReleaseTrustConfiguration.PinnedAdapterSigningPublicKeysPem,
+                    allowOptInUnsignedLocalUserPacks: allowOptInUnsignedLocalUserPacks);
                 var validator = new ProviderManifestValidator(ProtocolAdapterRegistry);
                 ExternalModelPackHost = externalModelPackHost ?? CreateDefaultExternalPackHost(
                     ProtocolAdapterRegistry,
@@ -117,14 +116,11 @@ public sealed class AppServices : IDisposable
                     validator,
                     httpDownloader!,
                     registryIndexUrl ?? ResolveRegistryIndexUrl(),
-                    isProviderInUse: isProviderInUse,
-                    builtInProviders: RemoteModelCatalogService.GetDefaultBuiltInProviders());
+                    isProviderInUse: isProviderInUse);
             }
             else
             {
-                ExternalModelPackHost = externalModelPackHost ?? CreateDebugLocalOnlyPackHost(
-                    ProtocolAdapterRegistry,
-                    isProviderInUse);
+                ExternalModelPackHost = externalModelPackHost;
                 ModelCatalogService = new MockModelCatalogService(
                     externalPackHost: ExternalModelPackHost,
                     isProviderInUse: isProviderInUse);
@@ -199,6 +195,8 @@ public sealed class AppServices : IDisposable
     public static AppServices CreateInMemory(MockUiStateStore? sharedState = null)
     {
         var captureScopeGuard = new CaptureScopeGuard();
+        var registry = new ModelProtocolAdapterRegistry();
+        registry.Register(new MockProtocolAdapter());
         return new(
             NullUserPreferencesStore.Instance,
             sharedState?.CatalogService ?? new MockModelCatalogService(TimeSpan.Zero),
@@ -206,7 +204,7 @@ public sealed class AppServices : IDisposable
             NullGlobalHotkeyService.Instance,
             sharedState,
             windowPickerService: new MockWindowPickerService(scopeGuard: captureScopeGuard),
-            protocolAdapterRegistry: CreateDefaultProtocolAdapterRegistry(includeMockAdapter: true),
+            protocolAdapterRegistry: registry,
             captureScopeGuard: captureScopeGuard,
             credentialVault: new InMemoryCredentialVault(),
             historyRepository: sharedState is null ? new InMemoryHistoryRepository() : null,
@@ -325,45 +323,10 @@ public sealed class AppServices : IDisposable
     private static ICredentialVault CreateDefaultCredentialVault() =>
         OperatingSystem.IsWindows() ? new WindowsCredentialVault() : new InMemoryCredentialVault();
 
-    private const bool IsDebugBuild =
-#if DEBUG
-        true;
-#else
-        false;
-#endif
-
-    private static IModelProtocolAdapterRegistry CreateDefaultProtocolAdapterRegistry(bool includeMockAdapter = true)
-    {
-        var registry = new ModelProtocolAdapterRegistry();
-        if (includeMockAdapter)
-        {
-            registry.Register(new MockProtocolAdapter());
-        }
-
-        return registry;
-    }
-
     private static IAuthenticodeVerifier CreateDefaultAuthenticodeVerifier() =>
         OperatingSystem.IsWindows()
             ? new WindowsAuthenticodeVerifier()
             : UnsupportedAuthenticodeVerifier.Instance;
-
-    private static IAdapterPackVerifier CreatePackVerifier(
-        IReadOnlyCollection<string>? trustedMaintainerPublicKeys,
-        Func<bool> allowOptInUnsignedLocalUserPacks)
-    {
-#if DEBUG
-        return new EcdsaAdapterPackVerifier(
-            trustedMaintainerPublicKeys,
-            allowUnsignedLocalDevPacks: true,
-            allowOptInUnsignedLocalUserPacks: allowOptInUnsignedLocalUserPacks);
-#else
-        return new EcdsaAdapterPackVerifier(
-            trustedMaintainerPublicKeys,
-            allowUnsignedLocalDevPacks: false,
-            allowOptInUnsignedLocalUserPacks: allowOptInUnsignedLocalUserPacks);
-#endif
-    }
 
     private static Uri ResolveRegistryIndexUrl()
     {
@@ -408,36 +371,11 @@ public sealed class AppServices : IDisposable
         IModelProtocolAdapterRegistry registry,
         IAdapterPackVerifier verifier,
         ProviderManifestValidator validator,
-        Func<string, bool> isProviderInUse)
-    {
-#if DEBUG
-        var debugProvidersDir = Path.Combine(AppContext.BaseDirectory, "providers");
-#else
-        string? debugProvidersDir = null;
-#endif
-        return new ExternalModelPackLoader(
+        Func<string, bool> isProviderInUse) =>
+        new ExternalModelPackLoader(
             registry,
             verifier,
             validator,
             userProvidersDirectory: ExternalModelPackLoader.GetDefaultUserProvidersDirectory(),
-            debugLocalProvidersDirectory: debugProvidersDir,
             isProviderInUse: isProviderInUse);
-    }
-
-    private static IExternalModelPackHost? CreateDebugLocalOnlyPackHost(
-        IModelProtocolAdapterRegistry registry,
-        Func<string, bool> isProviderInUse)
-    {
-#if DEBUG
-        return new ExternalModelPackLoader(
-            registry,
-            new EcdsaAdapterPackVerifier(allowUnsignedLocalDevPacks: true),
-            new ProviderManifestValidator(registry),
-            userProvidersDirectory: null,
-            debugLocalProvidersDirectory: Path.Combine(AppContext.BaseDirectory, "providers"),
-            isProviderInUse: isProviderInUse);
-#else
-        return null;
-#endif
-    }
 }

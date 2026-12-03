@@ -49,12 +49,6 @@ public static class HistoryViewLogic
         _ => recordId
     };
 
-    public static string ResolveModelShortLabel(string modelId)
-    {
-        var model = MockModelCatalog.FindAnyModel(modelId);
-        return model is not null ? model.DisplayName : modelId;
-    }
-
     public static string ResolveCaptureLabel(HistoryCaptureKind kind) => kind switch
     {
         HistoryCaptureKind.Window => "Window",
@@ -250,8 +244,21 @@ public partial class HistoryView : UserControl
     private bool IsCompactWidth =>
         _isCompactWidth || Classes.Contains("compact-width");
 
-    private string ResolveModelLabel(string modelId) =>
-        _state?.FindInstalledModel(modelId)?.DisplayName ?? HistoryViewLogic.ResolveModelShortLabel(modelId);
+    private string ResolveModelLabel(string modelId)
+    {
+#if DEBUG
+        if (_previewPopulated == true)
+        {
+            return modelId switch
+            {
+                "example-a-guided" => "Aster Guided",
+                "example-b-guided" => "Birch Guided",
+                _ => modelId
+            };
+        }
+#endif
+        return _state?.FindInstalledModel(modelId)?.DisplayName ?? modelId;
+    }
 
     public HistoryView()
     {
