@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text.Json;
 using DeskMate.App;
 using DeskMate.App.Views;
@@ -103,9 +104,11 @@ public sealed class ReleaseGatingAndAppLinksTests
             Assert.False(string.IsNullOrWhiteSpace(label));
             Assert.True(Uri.TryCreate(url, UriKind.Absolute, out var uri));
             Assert.Equal(Uri.UriSchemeHttps, uri!.Scheme);
-            Assert.True(AppLinks.IsPlaceholderUrl(url));
+            Assert.Equal(label != "GitHub", AppLinks.IsPlaceholderUrl(url));
         }
 
+        Assert.Equal("https://github.com/niyaazshaikhh/deskmate", AppLinks.GitHubUrl);
+        Assert.Contains(("GitHub", AppLinks.GitHubUrl), AppLinks.AllDestinations);
         Assert.False(AppLinks.IsPlaceholderUrl("https://deskmate.app/download"));
         Assert.False(AppLinks.IsPlaceholderUrl(null));
     }
@@ -113,14 +116,14 @@ public sealed class ReleaseGatingAndAppLinksTests
     [Fact]
     public void AppLinks_FormatsCleanProductionTooltipsAndFeedback()
     {
-        var liveToolTip = AppLinks.FormatDestinationToolTip("GitHub", "https://github.com/deskmate-app/deskmate", isDebugBuild: false);
-        var liveAccessibleName = AppLinks.FormatDestinationAccessibleName("GitHub", "https://github.com/deskmate-app/deskmate", isDebugBuild: false);
+        var liveToolTip = AppLinks.FormatDestinationToolTip("GitHub", AppLinks.GitHubUrl, isDebugBuild: false);
+        var liveAccessibleName = AppLinks.FormatDestinationAccessibleName("GitHub", AppLinks.GitHubUrl, isDebugBuild: false);
         var releaseFeedback = AppLinks.FormatLinkClickFeedback(AppLinks.WebsiteUrl, isDebugBuild: false);
         var releaseUpdate = AppLinks.FormatUpdateCheckFeedback("v0.1.0", isDebugBuild: false);
         var debugUpdate = AppLinks.FormatUpdateCheckFeedback("v0.1.0", isDebugBuild: true);
 
-        Assert.Equal("Open GitHub (https://github.com/deskmate-app/deskmate)", liveToolTip);
-        Assert.Equal("GitHub, opens https://github.com/deskmate-app/deskmate", liveAccessibleName);
+        Assert.Equal("Open GitHub (https://github.com/niyaazshaikhh/deskmate)", liveToolTip);
+        Assert.Equal("GitHub, opens https://github.com/niyaazshaikhh/deskmate", liveAccessibleName);
         Assert.DoesNotContain("mock", releaseFeedback, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("mock", releaseUpdate, StringComparison.OrdinalIgnoreCase);
         Assert.StartsWith("Mock check:", debugUpdate, StringComparison.Ordinal);
@@ -180,38 +183,45 @@ public sealed class ReleaseGatingAndAppLinksTests
     }
 
     [Fact]
-    public async Task ReleaseTrustConfiguration_FailsClosedByDefaultAndAlignsWithAppLinks()
+    public void ReleaseTrustConfiguration_PinsProductionEndpointsAndRequiresInstallerThumbprints()
     {
+        Assert.Equal("https://deskmate-registry.pages.dev/index.json", ReleaseTrustConfiguration.RegistryIndexUrl);
+        Assert.Equal("https://github.com/niyaazshaikhh/deskmate/releases/latest/download/update.json", ReleaseTrustConfiguration.UpdateManifestUrl);
+        Assert.Equal("https://github.com/niyaazshaikhh/deskmate/releases/download", ReleaseTrustConfiguration.ReleaseDownloadOriginUrl);
         Assert.Equal(AppLinks.RegistryIndexUrl, ReleaseTrustConfiguration.RegistryIndexUrl);
         Assert.Equal(AppLinks.UpdateManifestUrl, ReleaseTrustConfiguration.UpdateManifestUrl);
-        Assert.Empty(ReleaseTrustConfiguration.PinnedAdapterSigningPublicKeysPem);
         Assert.Empty(ReleaseTrustConfiguration.PinnedInstallerPublisherThumbprints);
-        Assert.False(ReleaseTrustConfiguration.IsLiveRegistryConfigured);
+        Assert.True(ReleaseTrustConfiguration.IsLiveRegistryConfigured);
         Assert.False(ReleaseTrustConfiguration.IsLiveUpdatesConfigured);
         Assert.False(ReleaseTrustConfiguration.IsLiveTrustConfigured);
+    }
 
-        using var downloader = new VerifiedHttpDownloader(new HttpClientHandler());
-        var updateService = new RemoteUpdateCheckService(
-            downloader,
-            ReleaseTrustConfiguration.UpdateManifestUri,
-            allowedPublisherThumbprints: ReleaseTrustConfiguration.PinnedInstallerPublisherThumbprints,
-            trustedDownloadOrigin: ReleaseTrustConfiguration.ReleaseDownloadOriginUri);
+    [Fact]
+    public void ReleaseTrustConfiguration_PinsDistinctP256KeysAndRejectsUnknownSigner()
+    {
+        var pins = ReleaseTrustConfiguration.PinnedAdapterSigningPublicKeysPem;
+        Assert.Equal(2, pins.Count);
+        var distinctKeys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var pem in pins)
+        {
+            using var key = ECDsa.Create();
+            key.ImportFromPem(pem);
+            Assert.Equal(256, key.KeySize);
+            Assert.Equal(ECCurve.NamedCurves.nistP256.Oid.Value, key.ExportParameters(false).Curve.Oid.Value);
+            Assert.True(distinctKeys.Add(key.ExportSubjectPublicKeyInfoPem()));
+        }
 
-        var checkResult = await updateService.CheckForUpdatesAsync("0.1.0", TestContext.Current.CancellationToken);
-        Assert.Equal(AppUpdateStatus.Unconfigured, checkResult.Status);
-        Assert.False(updateService.IsConfigured);
-
-        var verifier = new EcdsaAdapterPackVerifier(
-            ReleaseTrustConfiguration.PinnedAdapterSigningPublicKeysPem,
-            allowUnsignedLocalDevPacks: false);
-        var payloadBytes = "deskmate-unsigned-pack-test"u8.ToArray();
+        var verifier = new EcdsaAdapterPackVerifier(pins, allowUnsignedLocalDevPacks: false);
+        using var unknownSigner = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var payloadBytes = "deskmate-unknown-signer-test"u8.ToArray();
+        var signature = unknownSigner.SignData(payloadBytes, HashAlgorithmName.SHA256);
         var descriptor = new AdapterPackDescriptor(
             "sample.dll",
             new Sha256Digest(Sha256Digest.ComputeHex(payloadBytes)),
-            Signature: "AAAA");
+            Signature: Convert.ToBase64String(signature));
         var verifyResult = verifier.Verify(descriptor, payloadBytes, isLocalDevPack: false);
         Assert.False(verifyResult.Succeeded);
-        Assert.Equal(AdapterPackVerificationFailure.NoTrustedKeys, verifyResult.Failure);
+        Assert.Equal(AdapterPackVerificationFailure.SignatureMismatch, verifyResult.Failure);
     }
 
     [Fact]

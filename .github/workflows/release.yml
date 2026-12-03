@@ -90,7 +90,7 @@ jobs:
       #     # 2. Re-compute SHA256SUMS.txt and update.json so digests match the Authenticode-signed executables.
 
       - name: Generate build provenance attestations
-        uses: actions/attest-build-provenance@c074443f1aaf8d4ea7a0f19953b9f1ef3252c7d9 # v2.2.3
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: |
             artifacts/release/v${{ env.DESKMATE_VERSION }}/packages/*

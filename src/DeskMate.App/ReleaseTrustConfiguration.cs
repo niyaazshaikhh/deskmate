@@ -7,30 +7,26 @@ namespace DeskMate.App;
 /// verified registry index, release update manifest, ECDSA P-256 adapter-pack signing keys, and
 /// Windows Authenticode publisher certificate thumbprints.
 /// <para>
-/// Placeholder (<c>https://example.com/</c>) endpoints and empty key/thumbprint sets intentionally
-/// fail closed across both Release and live verification paths until Milestone 8B live cutover.
+/// Registry and update endpoints are pinned. Installer verification fails closed until a production
+/// Authenticode publisher certificate is provisioned and its thumbprint is pinned.
 /// </para>
 /// </summary>
 public static class ReleaseTrustConfiguration
 {
     /// <summary>
-    /// Pre-release placeholder for the pinned HTTPS remote model pack registry index URL.
-    /// Replace with the verified production registry URL in Milestone 8B.
+    /// Pinned HTTPS remote model pack registry index.
     /// </summary>
-    public const string RegistryIndexUrl = "https://example.com/deskmate/providers/registry.json";
+    public const string RegistryIndexUrl = "https://deskmate-registry.pages.dev/index.json";
 
     /// <summary>
-    /// Pre-release placeholder for the pinned HTTPS release update manifest (<c>update.json</c>) URL.
-    /// Replace with the verified production update manifest URL in Milestone 8B.
+    /// Pinned HTTPS URL for the latest GitHub Release update manifest (<c>update.json</c>).
     /// </summary>
-    public const string UpdateManifestUrl = "https://example.com/deskmate/updates/latest.json";
+    public const string UpdateManifestUrl = "https://github.com/niyaazshaikhh/deskmate/releases/latest/download/update.json";
 
     /// <summary>
-    /// Pre-release placeholder for the pinned HTTPS download origin hosting verified Windows release
-    /// installers referenced by <c>update.json</c>. Replace alongside <see cref="UpdateManifestUrl"/>
-    /// in Milestone 8B when installer binaries live on a separate HTTPS origin (for example GitHub Releases).
+    /// GitHub Releases download base URL for Windows release assets referenced by <c>update.json</c>.
     /// </summary>
-    public const string ReleaseDownloadOriginUrl = "https://example.com/deskmate/updates";
+    public const string ReleaseDownloadOriginUrl = "https://github.com/niyaazshaikhh/deskmate/releases/download";
 
     /// <summary>Absolute URI parsed from <see cref="RegistryIndexUrl"/>.</summary>
     public static Uri RegistryIndexUri { get; } = new(RegistryIndexUrl, UriKind.Absolute);
@@ -42,16 +38,29 @@ public static class ReleaseTrustConfiguration
     public static Uri ReleaseDownloadOriginUri { get; } = new(ReleaseDownloadOriginUrl, UriKind.Absolute);
 
     /// <summary>
-    /// Pinned ECDSA P-256 SubjectPublicKeyInfo (SPKI) PEM public keys trusted to verify signed
-    /// remote adapter packs. Empty by default so remote executable pack installation fails closed
-    /// until Milestone 8B key provisioning.
+    /// Primary and backup ECDSA P-256 SPKI public keys trusted to verify signed remote adapter packs.
     /// </summary>
-    public static IReadOnlyList<string> PinnedAdapterSigningPublicKeysPem { get; } = [];
+    public static IReadOnlyList<string> PinnedAdapterSigningPublicKeysPem { get; } =
+    [
+        // Primary production key.
+        """
+        -----BEGIN PUBLIC KEY-----
+        MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJHmKt0xn1XaDBSluGK9KCNU4gq9E
+        BVomJXuKPvCj84oZyZrhtojxFEiAH3ZtyBan7V9BXug9ptEmEJpQLJi+YQ==
+        -----END PUBLIC KEY-----
+        """,
+        // Backup production key for rotation.
+        """
+        -----BEGIN PUBLIC KEY-----
+        MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE9ThsimTHqmcsoxlzfMy1+CZ4Q9i8
+        lQgGalXsBswrZiHOut/DM0DzQYyQLj6XYO3NmZSLdoChMOTNcDcRJGHhaw==
+        -----END PUBLIC KEY-----
+        """
+    ];
 
     /// <summary>
     /// Pinned Authenticode signing certificate thumbprints trusted for downloaded Windows
-    /// installers. Empty by default so live installer verification fails closed until Milestone 8B
-    /// signing provisioning.
+    /// installers. Keep empty until the production code-signing certificate is provisioned.
     /// </summary>
     public static IReadOnlyList<string> PinnedInstallerPublisherThumbprints { get; } = [];
 
@@ -64,8 +73,8 @@ public static class ReleaseTrustConfiguration
         PinnedAdapterSigningPublicKeysPem.Count > 0;
 
     /// <summary>
-    /// Returns <c>true</c> only when the live update manifest URL is non-placeholder HTTPS, the
-    /// download origin is non-placeholder HTTPS, and at least one Authenticode thumbprint is pinned.
+    /// Returns <c>true</c> when the manifest and download origin use non-placeholder HTTPS
+    /// and at least one Authenticode publisher thumbprint is pinned.
     /// </summary>
     public static bool IsLiveUpdatesConfigured =>
         VerifiedHttpDownloader.IsTrustedHttpsUrl(UpdateManifestUri) &&

@@ -10,7 +10,7 @@ param(
     [switch]$ValidateOnly,
     [string]$RootDirectory = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path,
     [string]$OutputDirectory = "dist",
-    [string]$Origin = "https://providers.deskmate.dev",
+    [string]$Origin = "https://deskmate-registry.pages.dev",
     [string]$PrivateKeyPem = $env:DESKMATE_SIGNING_PRIVATE_KEY_PEM
 )
 
@@ -83,11 +83,24 @@ if (-not $ValidateOnly) {
 [System.Security.Cryptography.ECDsa]$signingKey = $null
 if (-not [string]::IsNullOrWhiteSpace($PrivateKeyPem)) {
     $signingKey = [System.Security.Cryptography.ECDsa]::Create()
-    $signingKey.ImportFromPem($PrivateKeyPem)
+    if (-not ('DeskMateEcdsaHelper' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System.Security.Cryptography;
+
+public static class DeskMateEcdsaHelper
+{
+    public static void ImportPem(ECDsa key, string pem) => key.ImportFromPem(pem);
+
+    public static byte[] SignSha256(ECDsa key, byte[] data) =>
+        key.SignData(data, HashAlgorithmName.SHA256);
+}
+'@
+    }
+    [DeskMateEcdsaHelper]::ImportPem($signingKey, $PrivateKeyPem)
 }
 
 try {
-    $providersOut = New-Object System.Collections.Generic.List[object]
+    $providersOut = [System.Collections.Generic.List[object]]::new()
     $seenIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 
     # 1. Process declarative Tier 1 manifests under manifests/*/manifest.json
@@ -196,7 +209,7 @@ try {
                 throw "DESKMATE_SIGNING_PRIVATE_KEY_PEM is required when publishing Tier 2 adapter packs."
             }
 
-            $sigBytes = $signingKey.SignData($dllBytes, [System.Security.Cryptography.HashAlgorithmName]::SHA256)
+            $sigBytes = [DeskMateEcdsaHelper]::SignSha256($signingKey, $dllBytes)
             $sigBase64 = [Convert]::ToBase64String($sigBytes)
 
             $manifest.adapterPack.sha256 = $dllSha
@@ -247,7 +260,7 @@ try {
         $indexObj = [ordered]@{
             schemaVersion  = 1
             publishedAtUtc = [DateTimeOffset]::UtcNow.ToString("O")
-            providers      = @($providersOut)
+            providers      = $providersOut.ToArray()
         }
         $indexJson = $indexObj | ConvertTo-Json -Depth 16
         [System.IO.File]::WriteAllText((Join-Path $distPath "index.json"), $indexJson, $Utf8NoBom)

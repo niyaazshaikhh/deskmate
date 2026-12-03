@@ -383,6 +383,14 @@ DeskMate uses deterministic ownership and bounded long-lived state so multi-week
 
 ## Edit and progress log
 
+### Phase 4 Milestone 8B — Live registry and update URL cutover
+
+- **Live registry.** [`ReleaseTrustConfiguration`](./src/DeskMate.App/ReleaseTrustConfiguration.cs) pins `https://deskmate-registry.pages.dev/index.json` and the primary and backup production ECDSA P-256 SPKI keys. Release can browse the registry and verify signed remote adapter packs. Gemini Live remains Debug-only, and live Release composition omits `mock-guided`.
+- **Update and About URLs.** [`ReleaseTrustConfiguration`](./src/DeskMate.App/ReleaseTrustConfiguration.cs) pins the GitHub Releases manifest and download URLs. The public manifest URL returned HTTP 404 during cutover verification. The HTTPS downloader still rejects redirects, and the installer path fails closed with an empty Authenticode publisher allowlist. [`AppLinks`](./src/DeskMate.App/AppLinks.cs) points GitHub at the official repository. The remaining About links await owner URLs.
+- **Publishing automation.** Synced the [registry template](./tools/deskmate-registry-template/README.md) with the deployed Pages project, manifest provenance links, and PowerShell 7 signing fixes. The template uses the Pages host for publish and PR validation. The Windows [release workflow](./.github/workflows/release.yml) now pins provenance attestation v4 and continues to create draft releases.
+- **Verification on 2026-12-03.** Both live manifest digests matched, and the published Tier 2 assembly verified against the primary key. Workflow lint and the PowerShell 7 registry signing smoke test passed. Locked restore and Debug and Release builds passed with zero warnings and errors. Each test configuration reported 517 passed, 0 failed, and 2 skips for Windows symlink privileges.
+- **Remaining release gates.** Make `update.json` available through the approved HTTPS transport, provision and pin the production Authenticode certificate, verify overlay capture exclusion on native Windows ARM64, and clear provider eligibility and public-release Terms. [Tasks](./TODO.md#phase-gates-and-later-work)
+
 ### Phase 4 Milestone 8A — Windows release publish pipeline and trust-pinning seam
 
 - **Centralized production trust seam.** Added [`ReleaseTrustConfiguration`](./src/DeskMate.App/ReleaseTrustConfiguration.cs) as the single compile-time seam for live registry/update URLs, `ReleaseDownloadOriginUri`, `PinnedAdapterSigningPublicKeysPem`, and `PinnedInstallerPublisherThumbprints`. Wired [`AppServices`](./src/DeskMate.App/AppServices.cs) and [`AppLinks`](./src/DeskMate.App/AppLinks.cs) directly to `ReleaseTrustConfiguration` while keeping placeholder `example.com` endpoints and empty key/thumbprint sets failing closed until Milestone 8B live cutover.

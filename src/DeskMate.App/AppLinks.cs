@@ -3,9 +3,7 @@ using DeskMate.Domain;
 namespace DeskMate.App;
 
 /// <summary>
-/// Centralized external links displayed on the About screen and live catalog/update endpoints.
-/// Replace these <c>https://example.com/</c> pre-release placeholder URLs with approved
-/// owner destinations in this single file before shipping a public release.
+/// Centralized About destinations and aliases for the pinned registry and update endpoints.
 /// </summary>
 public static class AppLinks
 {
@@ -15,8 +13,8 @@ public static class AppLinks
     /// <summary>Canonical reference to <see cref="ReleaseTrustConfiguration.UpdateManifestUrl"/>.</summary>
     public const string UpdateManifestUrl = ReleaseTrustConfiguration.UpdateManifestUrl;
 
-    /// <summary>Pre-release placeholder for the official DeskMate GitHub repository URL.</summary>
-    public const string GitHubUrl = "https://example.com/deskmate/github";
+    /// <summary>Official DeskMate GitHub repository URL.</summary>
+    public const string GitHubUrl = "https://github.com/niyaazshaikhh/deskmate";
 
     /// <summary>Pre-release placeholder for the developer LinkedIn profile URL.</summary>
     public const string LinkedInUrl = "https://example.com/deskmate/linkedin";
