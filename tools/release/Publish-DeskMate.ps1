@@ -24,6 +24,8 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+. "$PSScriptRoot/Get-Sha256Hex.ps1"
+
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -193,7 +195,7 @@ try {
     }
 
     $checksumLines = foreach ($pkg in $packageFiles) {
-        $hash = (Get-FileHash -LiteralPath $pkg.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        $hash = Get-Sha256Hex -Path $pkg.FullName
         "$hash *$($pkg.Name)"
     }
     $checksumsPath = Join-Path $packagesDir 'SHA256SUMS.txt'

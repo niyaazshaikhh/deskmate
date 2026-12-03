@@ -28,6 +28,11 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+. "$PSScriptRoot/Get-Sha256Hex.ps1"
+
+# Load the JSON and host cmdlets from this PowerShell installation.
+Import-Module -Name "$PSHOME/Modules/Microsoft.PowerShell.Utility/Microsoft.PowerShell.Utility.psd1"
+
 function Assert-ValidSemVer {
     param([string]$RawVersion)
 
@@ -90,7 +95,7 @@ function Resolve-Sha256Hex {
             throw "Installer/archive file for '$ArchitectureLabel' was not found at '$FilePath'."
         }
 
-        $computed = (Get-FileHash -LiteralPath $FilePath -Algorithm SHA256).Hash.ToLowerInvariant()
+        $computed = Get-Sha256Hex -Path $FilePath
         if (-not [string]::IsNullOrWhiteSpace($ExplicitSha256) -and
             $ExplicitSha256.Trim().ToLowerInvariant() -ne $computed) {
             throw "Provided SHA-256 for '$ArchitectureLabel' does not match computed hash '$computed'."

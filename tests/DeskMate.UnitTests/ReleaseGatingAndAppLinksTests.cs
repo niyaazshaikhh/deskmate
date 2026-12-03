@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Text.Json;
 using DeskMate.App;
 using DeskMate.App.Views;
 using DeskMate.Application;
@@ -230,11 +231,13 @@ public sealed class ReleaseGatingAndAppLinksTests
         {
             var dummyX64 = Path.Combine(tempDir.FullName, "DeskMate-v0.2.0-win-x64-portable.zip");
             var dummyArm64 = Path.Combine(tempDir.FullName, "DeskMate-v0.2.0-win-arm64-portable.zip");
-            await File.WriteAllBytesAsync(dummyX64, "deskmate-x64-payload"u8.ToArray(), TestContext.Current.CancellationToken);
-            await File.WriteAllBytesAsync(dummyArm64, "deskmate-arm64-payload"u8.ToArray(), TestContext.Current.CancellationToken);
+            var x64Payload = "deskmate-x64-payload"u8.ToArray();
+            var arm64Payload = "deskmate-arm64-payload"u8.ToArray();
+            await File.WriteAllBytesAsync(dummyX64, x64Payload, TestContext.Current.CancellationToken);
+            await File.WriteAllBytesAsync(dummyArm64, arm64Payload, TestContext.Current.CancellationToken);
             var outputJsonPath = Path.Combine(tempDir.FullName, "update.json");
 
-            using var process = Process.Start(new ProcessStartInfo
+            var startInfo = new ProcessStartInfo
             {
                 FileName = "powershell.exe",
                 Arguments =
@@ -250,8 +253,10 @@ public sealed class ReleaseGatingAndAppLinksTests
                 RedirectStandardError = true,
                 UseShellExecute = false,
                 CreateNoWindow = true
-            });
+            };
+            startInfo.Environment.Remove("PSModulePath");
 
+            using var process = Process.Start(startInfo);
             Assert.NotNull(process);
             var stdout = await process!.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
             var stderr = await process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
@@ -259,11 +264,14 @@ public sealed class ReleaseGatingAndAppLinksTests
             Assert.True(process.ExitCode == 0, $"New-UpdateManifest.ps1 failed ({process.ExitCode}): {stdout}\n{stderr}");
 
             var manifestBytes = await File.ReadAllBytesAsync(outputJsonPath, TestContext.Current.CancellationToken);
+            using var manifest = JsonDocument.Parse(manifestBytes);
+            var assets = manifest.RootElement.GetProperty("assets");
             var handler = new ManifestResponseHandler(manifestBytes);
             using var downloader = new VerifiedHttpDownloader(handler);
 
-            foreach (var arch in new[] { "x64", "arm64" })
+            foreach (var (arch, payload) in new[] { ("x64", x64Payload), ("arm64", arm64Payload) })
             {
+                Assert.Equal(Sha256Digest.ComputeHex(payload), assets.GetProperty(arch).GetProperty("sha256").GetString());
                 var service = new RemoteUpdateCheckService(
                     downloader,
                     new Uri("https://releases.deskmate.dev/update.json"),
