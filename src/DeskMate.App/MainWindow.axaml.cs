@@ -23,7 +23,9 @@ using DeskMate.App.Views;
 using DeskMate.App.Views.Dialogs;
 using DeskMate.App.Views.Installer;
 using DeskMate.App.Views.Overlay;
+#if DEBUG
 using DeskMate.App.Views.Previews;
+#endif
 using System.Diagnostics;
 
 namespace DeskMate.App;
@@ -56,6 +58,7 @@ public partial class MainWindow : Window
     private bool _pendingPreferencesWarning;
     private string? _pendingHistoryWarning;
 
+    internal bool IsTrayAvailable { get; set; }
     internal MockUiStateStore SharedStateStore => _mockState;
     public AppServices Services => _services;
     public DesktopShellActionHandler ShellActions => _shellActions;
@@ -235,6 +238,28 @@ public partial class MainWindow : Window
             NavigateTo("Home");
         }
 
+        _homeView.TriggerSessionShortcut(
+            triggeredFromBackground: isBackgroundTrigger,
+            currentWorkingWindow: currentWorkingWindow);
+    }
+
+    internal void StartSessionFromTray()
+    {
+        if (_isWindowClosed || _forceApplicationShutdown || _homeView.CurrentSessionState != SessionState.Idle)
+        {
+            return;
+        }
+
+        if (TryBringActiveModalToFront())
+        {
+            return;
+        }
+
+        var isBackgroundTrigger = BackgroundShortcutPolicy.IsBackgroundTrigger(
+            IsVisible,
+            WindowState == WindowState.Minimized,
+            IsActive);
+        var currentWorkingWindow = _services.WindowPickerService.GetCurrentForegroundWindow();
         _homeView.TriggerSessionShortcut(
             triggeredFromBackground: isBackgroundTrigger,
             currentWorkingWindow: currentWorkingWindow);
@@ -883,7 +908,7 @@ public partial class MainWindow : Window
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         var isAppOrOsShutdown = e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown;
-        var hasRestoreSurface = _shellActions.HasLiveSystemTray || Views.Overlay.SessionOverlayWindow.HasActiveSessionOverlay;
+        var hasRestoreSurface = _shellActions.HasLiveSystemTray;
         var disposition = ExitGuardPolicy.ResolveCloseDisposition(
             _mockState.Settings.CloseBehavior,
             _homeView.CurrentSessionState,
@@ -1043,7 +1068,7 @@ public partial class MainWindow : Window
     {
         public DeskMate.Domain.Session.SessionState CurrentSessionState => owner._homeView.CurrentSessionState;
 
-        public bool HasLiveSystemTray => false;
+        public bool HasLiveSystemTray => owner.IsTrayAvailable;
 
         public void ShowRestoreAndActivateMainWindow() => owner.RestoreAndActivateMainWindow();
 
@@ -1061,6 +1086,12 @@ public partial class MainWindow : Window
 
             owner._homeView.ForceEndSessionOnExit();
             owner._mockState.FlushPreferences();
+        }
+
+        public void ConfirmCloseOrShutdown()
+        {
+            owner.RestoreAndActivateMainWindow();
+            owner.PromptConfirmExitOnActiveSession();
         }
 
         public void CloseAllWindowsAndShutdown()

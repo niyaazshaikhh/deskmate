@@ -1,5 +1,12 @@
 using DeskMate.App;
 using DeskMate.App.Views;
+using DeskMate.Application;
+using DeskMate.Application.Catalog;
+using DeskMate.Application.Credentials;
+using DeskMate.Application.History;
+using DeskMate.Application.Hotkeys;
+using DeskMate.Application.Network;
+using DeskMate.Application.Session;
 using DeskMate.Domain.Session;
 using Xunit;
 
@@ -111,5 +118,58 @@ public sealed class ReleaseGatingAndAppLinksTests
         Assert.DoesNotContain("mock", releaseFeedback, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("mock", releaseUpdate, StringComparison.OrdinalIgnoreCase);
         Assert.StartsWith("Mock check:", debugUpdate, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReleaseCatalogAndAppServices_DeMockBuiltInProvidersAndAdaptersInRelease()
+    {
+        var tempRoot = Directory.CreateTempSubdirectory("DeskMateReleaseCatalog_");
+        try
+        {
+            var settingsPath = Path.Combine(tempRoot.FullName, "settings.json");
+            var providersDir = Path.Combine(tempRoot.FullName, "providers");
+            var registry = new DeskMate.Application.Providers.ModelProtocolAdapterRegistry();
+            var verifier = new EcdsaAdapterPackVerifier(allowUnsignedLocalDevPacks: false);
+            var validator = new ProviderManifestValidator(registry, "0.1.0");
+            using var packHost = new ExternalModelPackLoader(registry, verifier, validator, providersDir);
+            using var downloader = new VerifiedHttpDownloader(new System.Net.Http.HttpClientHandler());
+            var guard = new DeskMate.Application.Capture.CaptureScopeGuard();
+
+            using var services = new AppServices(
+                preferencesStore: new JsonFileUserPreferencesStore(settingsPath, TimeSpan.Zero),
+                globalHotkeyService: NullGlobalHotkeyService.Instance,
+                captureScopeGuard: guard,
+                windowPickerService: new DeskMate.Application.Capture.MockWindowPickerService(scopeGuard: guard),
+                credentialVault: new InMemoryCredentialVault(),
+                historyRepository: new InMemoryHistoryRepository(),
+                screenCaptureService: new DeskMate.Application.Capture.MockScreenCaptureService(guard),
+                audioPlaybackService: new DeskMate.Application.Audio.MockAudioPlaybackService(),
+                audioCaptureService: new DeskMate.Application.Audio.MockAudioCaptureService(),
+                externalModelPackHost: packHost,
+                httpDownloader: downloader,
+                registryIndexUrl: new Uri("https://example.com/deskmate/providers/registry.json"),
+                updateManifestUrl: new Uri("https://example.com/deskmate/updates/latest.json"));
+
+#if DEBUG
+            Assert.NotEmpty(RemoteModelCatalogService.GetDefaultBuiltInProviders());
+            Assert.NotEmpty(services.ModelCatalogService.InstalledProviders);
+            Assert.True(services.ProtocolAdapterRegistry.TryResolve("mock-guided", out _));
+#else
+            Assert.Empty(RemoteModelCatalogService.GetDefaultBuiltInProviders());
+            Assert.Empty(services.ModelCatalogService.InstalledProviders);
+            Assert.Null(services.SharedState.Settings.SelectedModelId);
+            Assert.False(services.ProtocolAdapterRegistry.TryResolve("mock-guided", out _));
+            Assert.DoesNotContain(
+                services.ModelCatalogService.InstalledProviders,
+                p => p.Id.Contains("example", StringComparison.OrdinalIgnoreCase));
+#endif
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot.FullName))
+            {
+                Directory.Delete(tempRoot.FullName, recursive: true);
+            }
+        }
     }
 }

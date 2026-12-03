@@ -29,12 +29,17 @@ public readonly record struct CaptureSelectionPresentation(
 /// </summary>
 public static class CaptureViewLogic
 {
-    public static CaptureStatusInfo ResolveStatus(bool isMockSessionActive, bool isLocallyCapturing = false, string? streamingProvider = null) =>
+    public static CaptureStatusInfo ResolveStatus(
+        bool isMockSessionActive,
+        bool isLocallyCapturing = false,
+        string? streamingProvider = null,
+        bool isDebugBuild = true) =>
         isLocallyCapturing
-            ? new CaptureStatusInfo(streamingProvider is null ? "Capture active (local · provider preview)"
+            ? new CaptureStatusInfo(streamingProvider is null
+                ? "Capture active (local)"
                 : $"Capture active · Streaming to {streamingProvider}", IsActive: true)
             : isMockSessionActive
-            ? new CaptureStatusInfo("Capture active (preview)", IsActive: true)
+            ? new CaptureStatusInfo(isDebugBuild ? "Capture active (preview)" : "Capture active", IsActive: true)
             : new CaptureStatusInfo("Capture is off", IsActive: false);
 
     public static CaptureSelectionPresentation ResolveSelection(CaptureSource selectedSource)
@@ -265,7 +270,11 @@ public partial class CaptureView : UserControl
     private void UpdateCaptureStatus()
     {
         var local = _usesLiveCapture && _screenCapture?.IsCapturing == true;
-        var status = CaptureViewLogic.ResolveStatus(SessionOverlayWindow.HasActiveSessionOverlay, local, _streamingProvider?.Invoke());
+        var status = CaptureViewLogic.ResolveStatus(
+            SessionOverlayWindow.HasActiveSessionOverlay,
+            local,
+            _streamingProvider?.Invoke(),
+            HomeView.IsDebugBuild);
         UpdateCaptureLabel(status.Label);
 #if DEBUG
         if (local && _isShellForegroundActive && this.IsAttachedToVisualTree())

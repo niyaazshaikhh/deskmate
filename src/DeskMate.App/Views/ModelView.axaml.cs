@@ -298,6 +298,52 @@ public partial class ModelView : UserControl
                 ModelCards.Children.Add(BuildInstalledModelCard(provider, model, settings));
             }
         }
+
+        if (ModelCards.Children.Count == 0)
+        {
+            var browseButton = CreateIconActionButton(
+                label: "Browse registry",
+                iconResourceKey: "IconDownload",
+                styleClass: "model-action-outline",
+                accessibleName: "Browse remote model registry");
+            RegisterClick(browseButton, (_, _) => SwitchTab(CatalogTab.Browse));
+
+            var textStack = new StackPanel
+            {
+                Spacing = 4,
+                Children =
+                {
+                    new TextBlock
+                    {
+                        Text = "No models installed yet",
+                        FontSize = 16,
+                        FontWeight = FontWeight.SemiBold,
+                        Classes = { "model-name" }
+                    },
+                    new TextBlock
+                    {
+                        Text = "Install a verified provider pack from Browse or add a provider folder under %LocalAppData%\\DeskMate\\providers\\.",
+                        FontSize = 13,
+                        TextWrapping = TextWrapping.Wrap,
+                        Classes = { "model-description" }
+                    }
+                }
+            };
+
+            var grid = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+                ColumnSpacing = 18,
+                Children = { textStack, browseButton }
+            };
+            Grid.SetColumn(browseButton, 1);
+
+            ModelCards.Children.Add(new Border
+            {
+                Classes = { "model-card" },
+                Child = grid
+            });
+        }
     }
 
     private Border BuildInstalledModelCard(

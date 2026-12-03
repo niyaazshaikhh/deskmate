@@ -1,5 +1,6 @@
 using Avalonia;
 using System;
+using DeskMate.App.Shell;
 
 namespace DeskMate.App;
 
@@ -11,8 +12,26 @@ public sealed class Program
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
     // yet and stuff might break.
     [STAThread]
-    public static void Main(string[] args) => BuildAvaloniaApp()
-        .StartWithClassicDesktopLifetime(args);
+    public static void Main(string[] args)
+    {
+        if (!SingleInstanceCoordinator.TryAcquireDefault(out var singleInstance))
+        {
+            return;
+        }
+
+        using (singleInstance)
+        {
+            App.ActiveSingleInstanceCoordinator = singleInstance;
+            try
+            {
+                BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            }
+            finally
+            {
+                App.ActiveSingleInstanceCoordinator = null;
+            }
+        }
+    }
 
     // Avalonia configuration, don't remove; also used by visual designer.
     public static AppBuilder BuildAvaloniaApp()

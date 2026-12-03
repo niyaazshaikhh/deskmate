@@ -732,8 +732,16 @@ public partial class HomeView : UserControl
         _selectedSource = source;
         if (_session.ChooseSource(source, microphoneEnabled, windowTarget, FocusBeforeWindowLock))
         {
+            var restoreForFullScreenDisclosure = standaloneFromBackground && source == CaptureSource.FullScreen;
+            if (restoreForFullScreenDisclosure)
+            {
+                _ownerWindow?.ShellActions.OpenMainWindow();
+                _navigate("Home");
+            }
+
             RenderSessionState();
-            var confirmed = await ShowProviderDisclosureAsync(_session.CurrentDisclosure!, standaloneFromBackground);
+            var standaloneDisclosure = standaloneFromBackground && !restoreForFullScreenDisclosure;
+            var confirmed = await ShowProviderDisclosureAsync(_session.CurrentDisclosure!, standaloneDisclosure);
             if (_shellClosed || _session.State != SessionState.Disclosure)
             {
                 return;
@@ -743,7 +751,7 @@ public partial class HomeView : UserControl
             {
                 _session.CancelDisclosure();
                 RenderSessionState();
-                if (!standaloneFromBackground)
+                if (!standaloneDisclosure)
                 {
                     if (_session.State == SessionState.Interrupted)
                     {
@@ -1271,6 +1279,11 @@ public partial class HomeView : UserControl
         bool saved;
         if (mainWindow is not null)
         {
+            if (!mainWindow.IsVisible || mainWindow.WindowState == WindowState.Minimized)
+            {
+                mainWindow.ShellActions.OpenMainWindow();
+            }
+
             saved = await mainWindow.ShowModalDialogAsync<bool>(
                 _ => new ApiKeySetupDialog(_sharedState, preferredProviderId, startInAddMode: true),
                 suppressedResult: false,

@@ -37,7 +37,9 @@ public partial class ApiKeySetupDialog : Window
         InitializeComponent();
         CredentialStorageDescription.Text = _state.UsesOsCredentialVault
             ? "Windows Credential Manager stores the key for your Windows account."
-            : "This preview keeps the key in memory until DeskMate closes.";
+            : HomeView.IsDebugBuild
+                ? "This preview keeps the key in memory until DeskMate closes."
+                : "Keys stay in memory until DeskMate closes.";
         DeskMateWindowIcon.Apply(this);
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
         ResponsiveWindowSizing.FitToPrimaryWorkArea(this);
@@ -123,7 +125,10 @@ public partial class ApiKeySetupDialog : Window
         EmptyStatePanel.IsVisible = !hasConfigured;
         ConfiguredKeysPanel.IsVisible = hasConfigured;
 
-        ConfiguredCountText.Text = $"{configured.Count} of {_state.Providers.Count} configured";
+        var providerCount = _state.Providers.Count;
+        ConfiguredCountText.Text = providerCount == 0
+            ? "No providers installed"
+            : $"{configured.Count} of {providerCount} configured";
 
         foreach (var entry in configured)
         {
@@ -131,8 +136,15 @@ public partial class ApiKeySetupDialog : Window
         }
 
         var unconfiguredCount = _state.GetUnconfiguredProviders().Count;
-        var canAddMore = unconfiguredCount > 0;
+        var canAddMore = providerCount > 0 && unconfiguredCount > 0;
         AddApiKeyButton.IsEnabled = canAddMore;
+        EmptyAddApiKeyButton.IsEnabled = providerCount > 0;
+        EmptyStateDescriptionText.Text = providerCount == 0
+            ? "Install a model provider in the Model tab first before adding an API key."
+            : "Add a key for a provider installed in DeskMate.";
+        AllProvidersConfiguredHint.Text = providerCount == 0
+            ? "Install a provider in Model first before adding an API key."
+            : "All installed providers have keys configured. Use Edit to replace a key.";
         AllProvidersConfiguredHint.IsVisible = !canAddMore;
     }
 
@@ -247,9 +259,11 @@ public partial class ApiKeySetupDialog : Window
         DialogTitleText.Text = "Set up API key";
         DialogSubtitleText.Text = "Choose a provider and enter a key.";
         ApiKeyFieldLabel.Text = "API key";
-        ProviderHelperText.Text = _state.Providers.Any(provider => provider.Origin is ProviderOrigin.LocalTesting or ProviderOrigin.External)
-            ? "Use your own API key for a local testing or external provider. Example providers accept sample keys."
-            : "Use a sample key with the example providers.";
+        ProviderHelperText.Text = !HomeView.IsDebugBuild
+            ? "Enter the API key issued by your selected provider."
+            : _state.Providers.Any(provider => provider.Origin is ProviderOrigin.LocalTesting or ProviderOrigin.External)
+                ? "Use your own API key for a local testing or external provider. Example providers accept sample keys."
+                : "Use a sample key with the example providers.";
 
         var unconfigured = _state.GetUnconfiguredProviders();
         var options = unconfigured.Count > 0 ? unconfigured : _state.Providers;

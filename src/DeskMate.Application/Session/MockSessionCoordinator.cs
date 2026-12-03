@@ -23,7 +23,8 @@ public sealed record ProviderDisclosureContext(
     string TermsUrl,
     OpenWindowCandidate? WindowTarget = null,
     bool IsLocalTesting = false,
-    string? ProviderDataUse = null)
+    string? ProviderDataUse = null,
+    bool IsLiveExternalProvider = false)
 {
     public string QualifiedModelId => ProviderModelIdentity.Create(ProviderId, ModelId);
 
@@ -831,7 +832,8 @@ public sealed class MockSessionCoordinator
             provider.TermsUrl ?? "https://example.com/",
             windowTarget,
             provider.Origin == ProviderOrigin.LocalTesting && !_isDebugPreview,
-            provider.Summary);
+            provider.Summary,
+            provider.Origin is ProviderOrigin.External or ProviderOrigin.Registry && !_isDebugPreview);
     }
 
     private void TransitionTo(SessionState target)

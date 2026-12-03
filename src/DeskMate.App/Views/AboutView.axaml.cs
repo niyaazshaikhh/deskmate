@@ -242,7 +242,7 @@ public partial class AboutView : UserControl
                 RestoreIdleUpdateButton();
                 UpdateHelperText.IsVisible = false;
                 UpdateFeedback.Text = string.IsNullOrWhiteSpace(result.ErrorMessage)
-                    ? PreviewUpdateNotice
+                    ? (UsesMockUpdates ? PreviewUpdateNotice : "Automatic update endpoint is not configured.")
                     : result.ErrorMessage;
                 UpdateFeedback.IsVisible = true;
                 break;

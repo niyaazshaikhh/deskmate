@@ -75,9 +75,10 @@ public sealed class AppServices : IDisposable
         Uri? registryIndexUrl = null,
         Uri? updateManifestUrl = null)
     {
-        ProtocolAdapterRegistry = protocolAdapterRegistry ?? CreateDefaultProtocolAdapterRegistry();
-        AuthenticodeVerifier = authenticodeVerifier ?? CreateDefaultAuthenticodeVerifier();
         var useLiveNetworkServices = preferencesStore is not NullUserPreferencesStore;
+        var includeMockAdapter = !useLiveNetworkServices || IsDebugBuild;
+        ProtocolAdapterRegistry = protocolAdapterRegistry ?? CreateDefaultProtocolAdapterRegistry(includeMockAdapter);
+        AuthenticodeVerifier = authenticodeVerifier ?? CreateDefaultAuthenticodeVerifier();
         if (useLiveNetworkServices && httpDownloader is null && (modelCatalogService is null || updateCheckService is null))
         {
             _ownedHttpDownloader = new VerifiedHttpDownloader();
@@ -114,7 +115,8 @@ public sealed class AppServices : IDisposable
                     validator,
                     httpDownloader!,
                     registryIndexUrl ?? ResolveRegistryIndexUrl(),
-                    isProviderInUse: isProviderInUse);
+                    isProviderInUse: isProviderInUse,
+                    builtInProviders: RemoteModelCatalogService.GetDefaultBuiltInProviders());
             }
             else
             {
@@ -201,7 +203,7 @@ public sealed class AppServices : IDisposable
             NullGlobalHotkeyService.Instance,
             sharedState,
             windowPickerService: new MockWindowPickerService(scopeGuard: captureScopeGuard),
-            protocolAdapterRegistry: CreateDefaultProtocolAdapterRegistry(),
+            protocolAdapterRegistry: CreateDefaultProtocolAdapterRegistry(includeMockAdapter: true),
             captureScopeGuard: captureScopeGuard,
             credentialVault: new InMemoryCredentialVault(),
             historyRepository: sharedState is null ? new InMemoryHistoryRepository() : null,
@@ -320,10 +322,21 @@ public sealed class AppServices : IDisposable
     private static ICredentialVault CreateDefaultCredentialVault() =>
         OperatingSystem.IsWindows() ? new WindowsCredentialVault() : new InMemoryCredentialVault();
 
-    private static IModelProtocolAdapterRegistry CreateDefaultProtocolAdapterRegistry()
+    private const bool IsDebugBuild =
+#if DEBUG
+        true;
+#else
+        false;
+#endif
+
+    private static IModelProtocolAdapterRegistry CreateDefaultProtocolAdapterRegistry(bool includeMockAdapter = true)
     {
         var registry = new ModelProtocolAdapterRegistry();
-        registry.Register(new MockProtocolAdapter());
+        if (includeMockAdapter)
+        {
+            registry.Register(new MockProtocolAdapter());
+        }
+
         return registry;
     }
 

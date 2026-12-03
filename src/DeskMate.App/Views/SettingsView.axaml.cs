@@ -199,6 +199,9 @@ public partial class SettingsView : UserControl
         }
 
         DefaultModelSelector.ItemsSource = options;
+        var hasModels = options.Count > 0;
+        DefaultModelSelector.IsEnabled = hasModels;
+        DefaultModelSelector.PlaceholderText = hasModels ? "Select a model…" : "No models installed";
     }
 
     private void PopulateCaptureOptions()

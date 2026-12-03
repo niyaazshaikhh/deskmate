@@ -27,6 +27,11 @@
     <ProjectReference Include="..\DeskMate.Application\DeskMate.Application.csproj" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <Compile Remove="Views\Previews\TrayMenuPreviewWindow.axaml.cs" />
+    <AvaloniaXaml Remove="Views\Previews\TrayMenuPreviewWindow.axaml" />
+  </ItemGroup>
+
   <ItemGroup>
     <Content Include="..\..\TERMS.md" Link="TERMS.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <AvaloniaResource Include="..\..\RESOURCES\new-deskmate-app-icon-black-svg.svg" Link="Assets\Brand\DeskMateIconBlack.svg" />

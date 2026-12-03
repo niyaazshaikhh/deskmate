@@ -34,6 +34,7 @@ public interface IDesktopShellHost
     bool StopActiveOrConnectingSession();
     void FinalizeSessionForShutdown();
     void CloseAllWindowsAndShutdown();
+    void ConfirmCloseOrShutdown() => CloseAllWindowsAndShutdown();
 }
 
 /// <summary>
@@ -131,6 +132,22 @@ public sealed class DesktopShellActionHandler
                 // Keep shutdown teardown deterministic even if one subsystem throws during disposal.
             }
         }
+    }
+
+    public void RequestExitWithConfirmation()
+    {
+        if (IsShuttingDown)
+        {
+            return;
+        }
+
+        if (_host.CurrentSessionState is SessionState.Active or SessionState.Connecting)
+        {
+            _host.ConfirmCloseOrShutdown();
+            return;
+        }
+
+        CloseApplicationCompletely();
     }
 
     /// <summary>

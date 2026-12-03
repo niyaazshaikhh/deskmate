@@ -77,7 +77,7 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
             string.IsNullOrWhiteSpace(jitterSeed) ? $"{Environment.MachineName}|{_registryCacheFilePath}" : jitterSeed);
         _isProviderInUse = isProviderInUse;
 
-        _builtInProviders = (builtInProviders ?? MockModelCatalog.Providers)
+        _builtInProviders = (builtInProviders ?? GetDefaultBuiltInProviders())
             .Select(provider => provider with
             {
                 Origin = ProviderOrigin.BuiltIn,
@@ -119,6 +119,13 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "DeskMate",
             "registry-cache.json");
+
+    public static IReadOnlyList<ProviderCatalogEntry> GetDefaultBuiltInProviders() =>
+#if DEBUG
+        MockModelCatalog.Providers;
+#else
+        Array.Empty<ProviderCatalogEntry>();
+#endif
 
     public bool IsRegistryConfigured => _registryIndexUrl is not null && _trustedOrigin is not null;
     public TimeSpan RefreshInterval => _refreshInterval;

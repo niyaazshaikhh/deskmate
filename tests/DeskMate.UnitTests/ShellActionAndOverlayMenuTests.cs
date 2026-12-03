@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Input;
 using DeskMate.App;
+using DeskMate.App.Shell;
 using DeskMate.App.Views.Overlay;
 using DeskMate.Application;
 using DeskMate.Application.Session;
@@ -159,6 +160,84 @@ public sealed class ShellActionAndOverlayMenuTests
     }
 
     [Fact]
+    public void TrayMenuPresentation_SwitchesStartStopAndTooltipBySessionState()
+    {
+        var idle = TrayMenuPresentation.FromSessionState(SessionState.Idle);
+        Assert.Equal("DeskMate", idle.TooltipText);
+        Assert.Equal("Start Session", idle.SessionActionLabel);
+        Assert.True(idle.CanInvokeSessionAction);
+        Assert.False(idle.StopInsteadOfStart);
+
+        foreach (var liveState in new[] { SessionState.Connecting, SessionState.Active, SessionState.Interrupted })
+        {
+            var live = TrayMenuPresentation.FromSessionState(liveState);
+            Assert.Equal("DeskMate · Session active", live.TooltipText);
+            Assert.Equal("Stop Session", live.SessionActionLabel);
+            Assert.True(live.CanInvokeSessionAction);
+            Assert.True(live.StopInsteadOfStart);
+        }
+
+        var stopping = TrayMenuPresentation.FromSessionState(SessionState.Stopping);
+        Assert.Equal("DeskMate · Stopping session", stopping.TooltipText);
+        Assert.Equal("Stopping session…", stopping.SessionActionLabel);
+        Assert.False(stopping.CanInvokeSessionAction);
+        Assert.False(stopping.StopInsteadOfStart);
+    }
+
+    [Fact]
+    public void SharedShellHandler_RequestExitWithConfirmation_ConfirmsActiveAndDirectlyExitsIdle()
+    {
+        var idleCoordinator = new MockSessionCoordinator();
+        var idleHost = new CoordinatorShellHost(idleCoordinator);
+        var idleShell = new DesktopShellActionHandler(idleHost);
+
+        idleShell.RequestExitWithConfirmation();
+        Assert.Equal(0, idleHost.ConfirmCloseCalls);
+        Assert.Equal(1, idleHost.ShutdownCalls);
+
+        var activeCoordinator = new MockSessionCoordinator();
+        activeCoordinator.PreviewActive("example-a-guided", CaptureSource.FullScreen, false, DateTimeOffset.UtcNow);
+        var activeHost = new CoordinatorShellHost(activeCoordinator);
+        var activeShell = new DesktopShellActionHandler(activeHost);
+
+        activeShell.RequestExitWithConfirmation();
+        Assert.Equal(1, activeHost.ConfirmCloseCalls);
+        Assert.Equal(0, activeHost.ShutdownCalls);
+    }
+
+    [Fact]
+    public async Task SingleInstanceCoordinator_AcquiresOnceAndSignalsPrimaryOverCurrentUserPipe()
+    {
+        var suffix = Guid.NewGuid().ToString("N");
+        var mutexName = $@"Local\DeskMate.UnitTest.SingleInstance.{suffix}";
+        var pipeName = $"DeskMate.UnitTest.SingleInstance.{suffix}";
+
+        Assert.True(SingleInstanceCoordinator.TryAcquireOrSignalPrimary(mutexName, pipeName, out var primary));
+        Assert.NotNull(primary);
+
+        var activated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        primary!.StartListening(() => activated.TrySetResult());
+
+        try
+        {
+            // Second attempt must fail mutex acquisition cleanly and wake the primary instance via pipe.
+            Assert.False(SingleInstanceCoordinator.TryAcquireOrSignalPrimary(mutexName, pipeName, out var secondary, connectTimeoutMs: 1000));
+            Assert.Null(secondary);
+
+            await activated.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            primary.Dispose();
+        }
+
+        // After primary teardown, a fresh instance acquires cleanly.
+        Assert.True(SingleInstanceCoordinator.TryAcquireOrSignalPrimary(mutexName, pipeName, out var restarted));
+        Assert.NotNull(restarted);
+        restarted!.Dispose();
+    }
+
+    [Fact]
     public void SharedShellHandler_EnsureMainWindowVisibleIfNoTray_RespectsTrayPresence()
     {
         var coordinator = new MockSessionCoordinator();
@@ -181,8 +260,11 @@ public sealed class ShellActionAndOverlayMenuTests
         public int EnsureVisibleCalls { get; private set; }
         public int FinalizeShutdownCalls { get; private set; }
         public int ShutdownCalls { get; private set; }
+        public int ConfirmCloseCalls { get; private set; }
 
         public void ShowRestoreAndActivateMainWindow() => OpenCalls++;
+
+        public void ConfirmCloseOrShutdown() => ConfirmCloseCalls++;
 
         public void EnsureMainWindowVisibleIfNoTray() => EnsureVisibleCalls++;
 

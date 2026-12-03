@@ -17,6 +17,18 @@ public sealed class CaptureViewTests
         var active = CaptureViewLogic.ResolveStatus(isMockSessionActive: true);
         Assert.Equal("Capture active (preview)", active.Label);
         Assert.True(active.IsActive);
+
+        var releaseActive = CaptureViewLogic.ResolveStatus(isMockSessionActive: true, isDebugBuild: false);
+        Assert.Equal("Capture active", releaseActive.Label);
+        Assert.True(releaseActive.IsActive);
+
+        var localRelease = CaptureViewLogic.ResolveStatus(
+            isMockSessionActive: false,
+            isLocallyCapturing: true,
+            streamingProvider: null,
+            isDebugBuild: false);
+        Assert.Equal("Capture active (local)", localRelease.Label);
+        Assert.DoesNotContain("preview", localRelease.Label, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

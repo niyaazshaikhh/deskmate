@@ -31,12 +31,17 @@ public partial class ProviderDisclosureDialog : Window
     {
         ProviderModelText.Text = $"{context.ProviderName} · {context.ModelName}";
         SourceText.Text = $"Selected source: {context.SourceLabel}";
-        MicrophoneText.Text = $"Microphone audio: {(context.MicrophoneEnabled ? "On (mock state)" : "Off")}";
-        if (context.IsLocalTesting)
+        var isLiveOrRelease = context.IsLocalTesting || context.IsLiveExternalProvider || !HomeView.IsDebugBuild;
+        MicrophoneText.Text = $"Microphone audio: {(context.MicrophoneEnabled ? (isLiveOrRelease ? "On" : "On (mock state)") : "Off")}";
+        if (context.IsLocalTesting || context.IsLiveExternalProvider)
         {
-            RecipientText.Text = $"Recipient: {context.ProviderName} · Live API";
+            RecipientText.Text = context.IsLocalTesting
+                ? $"Recipient: {context.ProviderName} · Live API"
+                : $"Recipient: {context.ProviderName} · External provider API";
             ProviderDataUseText.Text = context.ProviderDataUse ?? ProviderDataUseText.Text;
-            ContentSharingText.Text = "Local professional testing only. By continuing, confirm you are 18 or older, your plan and region are eligible under the provider terms, and you will share only non-sensitive test content. While active, DeskMate sends JPEG frames from the selected source and the prompts you submit. If you unmute the microphone in Home, DeskMate also sends your microphone audio to this provider until you mute or stop the session.";
+            ContentSharingText.Text = context.IsLocalTesting
+                ? "Local professional testing only. By continuing, confirm you are 18 or older, your plan and region are eligible under the provider terms, and you will share only non-sensitive test content. While active, DeskMate sends JPEG frames from the selected source and the prompts you submit. If you unmute the microphone in Home, DeskMate also sends your microphone audio to this provider until you mute or stop the session."
+                : "By continuing, confirm you are 18 or older, your plan and region are eligible under the provider terms, and you will avoid sharing sensitive or confidential content. While active, DeskMate sends frames from the selected source, your submitted prompts, and (when unmuted) microphone audio to this provider.";
             if (Uri.TryCreate(context.TermsUrl, UriKind.Absolute, out var terms) && terms.Scheme == Uri.UriSchemeHttps &&
                 ProviderEndpointPolicy.HasOrigin(terms) && ProviderEndpointPolicy.IsPublicHost(terms))
             {

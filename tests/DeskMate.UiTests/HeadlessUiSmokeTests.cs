@@ -204,8 +204,12 @@ public sealed class HeadlessUiSmokeTests
             var blockedParent = System.IO.Path.Combine(directory, "occupied");
             File.WriteAllText(blockedParent, "sentinel");
             var preferences = new JsonFileUserPreferencesStore(System.IO.Path.Combine(blockedParent, "settings.json"), TimeSpan.FromHours(1));
-            using var services = new AppServices(preferencesStore: preferences,
-                globalHotkeyService: NullGlobalHotkeyService.Instance, credentialVault: new InMemoryCredentialVault(),
+            using var services = new AppServices(
+                preferencesStore: preferences,
+                modelCatalogService: new DeskMate.Application.Catalog.MockModelCatalogService(TimeSpan.Zero),
+                updateCheckService: new DeskMate.Application.Updates.MockUpdateCheckService(TimeSpan.Zero),
+                globalHotkeyService: NullGlobalHotkeyService.Instance,
+                credentialVault: new InMemoryCredentialVault(),
                 historyRepository: new InMemoryHistoryRepository(),
                 screenCaptureService: new MockScreenCaptureService(new CaptureScopeGuard()));
             var window = new MainWindow(services);
@@ -2372,6 +2376,133 @@ public sealed class HeadlessUiSmokeTests
             window.Close();
             SessionOverlayWindow.CloseAllOpenOverlays();
             Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void EmptyReleaseCatalog_RendersCleanlyAcrossModelSettingsHomeAndHistoryCopy()
+    {
+        var emptyCatalog = new DeskMate.Application.Catalog.MockModelCatalogService(
+            TimeSpan.Zero,
+            builtInProviders: Array.Empty<ProviderCatalogEntry>(),
+            registryProviders: Array.Empty<ProviderCatalogEntry>());
+        var emptyStore = new MockUiStateStore(
+            NullUserPreferencesStore.Instance,
+            emptyCatalog,
+            new InMemoryCredentialVault(),
+            new InMemoryHistoryRepository());
+        var services = AppServices.CreateInMemory(emptyStore);
+        var window = new MainWindow(services);
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Null(emptyStore.Settings.SelectedModelId);
+            Assert.Empty(emptyStore.InstalledModels);
+
+            var navTabs = window.FindControl<StackPanel>("NavigationTabs")!.Children.OfType<Button>().ToArray();
+
+            // 1. ModelView shows empty-state onboarding card with Browse button.
+            navTabs.Single(b => (string?)b.Tag == "Model").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            var modelView = window.GetVisualDescendants().OfType<ModelView>().Single();
+            var modelCards = modelView.FindControl<StackPanel>("ModelCards")!;
+            Assert.Single(modelCards.Children);
+            var cardTexts = modelCards.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToArray();
+            Assert.Contains("No models installed yet", cardTexts);
+
+            // 2. SettingsView disables empty DefaultModelSelector with clean placeholder.
+            navTabs.Single(b => (string?)b.Tag == "Settings").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            var settingsView = window.GetVisualDescendants().OfType<SettingsView>().Single();
+            var modelCombo = settingsView.FindControl<ComboBox>("DefaultModelSelector")!;
+            Assert.False(modelCombo.IsEnabled);
+            Assert.Equal("No models installed", modelCombo.PlaceholderText);
+
+            // 3. HistoryView uses production subtitle without "session previews".
+            navTabs.Single(b => (string?)b.Tag == "History").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            var historyView = window.GetVisualDescendants().OfType<HistoryView>().Single();
+            var historyTexts = historyView.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToArray();
+            Assert.Contains("Review sessions from the last 90 days.", historyTexts);
+            Assert.DoesNotContain(historyTexts, text => text is not null && text.Contains("session previews", StringComparison.OrdinalIgnoreCase));
+
+            // 4. ApiKeySetupDialog handles 0 installed providers without crashes or false "all configured" claims.
+            var keyDialog = new ApiKeySetupDialog(emptyStore);
+            Assert.Equal("No providers installed", keyDialog.FindControl<TextBlock>("ConfiguredCountText")!.Text);
+            Assert.False(keyDialog.FindControl<Button>("AddApiKeyButton")!.IsEnabled);
+            Assert.False(keyDialog.FindControl<Button>("EmptyAddApiKeyButton")!.IsEnabled);
+            keyDialog.Close();
+        }
+        finally
+        {
+            window.Close();
+            SessionOverlayWindow.CloseAllOpenOverlays();
+            Dispatcher.UIThread.RunJobs();
+            services.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_TrayPresenceAndBackgroundHotkey_HideRestoresOnlyForBlockingSetup()
+    {
+        var fakeHotkey = new FakeGlobalHotkeyService();
+        var guard = new CaptureScopeGuard();
+        var store = new MockUiStateStore(
+            NullUserPreferencesStore.Instance,
+            new DeskMate.Application.Catalog.MockModelCatalogService(TimeSpan.Zero),
+            new InMemoryCredentialVault(),
+            new InMemoryHistoryRepository());
+        store.SetCloseBehavior(CloseBehavior.HideToTray);
+        store.SetDefaultCaptureSourceFromSettings(CaptureSource.FullScreen);
+        store.SaveProviderCredential("example-provider-a", "demo-key", out _);
+        store.MarkModelDisclosureAcknowledged("example-provider-a/example-a-guided");
+
+        var services = new AppServices(
+            NullUserPreferencesStore.Instance,
+            store.CatalogService,
+            new DeskMate.Application.Updates.MockUpdateCheckService(TimeSpan.Zero),
+            fakeHotkey,
+            store,
+            captureScopeGuard: guard,
+            windowPickerService: new MockWindowPickerService(scopeGuard: guard),
+            screenCaptureService: new MockScreenCaptureService(guard),
+            audioPlaybackService: new DeskMate.Application.Audio.MockAudioPlaybackService(),
+            audioCaptureService: new DeskMate.Application.Audio.MockAudioCaptureService());
+        var window = new MainWindow(services)
+        {
+            IsTrayAvailable = true
+        };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(window.ShellActions.HasLiveSystemTray);
+
+            // Closing with HideToTray & live tray hides MainWindow instead of shutting down.
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(window.IsVisible);
+
+            // FullScreen background hotkey with acknowledged model & credential starts connecting without restoring MainWindow.
+            fakeHotkey.SimulatePressed();
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(window.IsVisible);
+            Assert.Equal(DeskMate.Domain.Session.SessionState.Connecting, services.SessionCoordinator.State);
+
+            // Stop session via hotkey keeps MainWindow tucked in tray since tray is live.
+            fakeHotkey.SimulatePressed();
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(window.IsVisible);
+        }
+        finally
+        {
+            window.IsTrayAvailable = false;
+            window.Close();
+            SessionOverlayWindow.CloseAllOpenOverlays();
+            Dispatcher.UIThread.RunJobs();
+            services.Dispose();
         }
     }
 
