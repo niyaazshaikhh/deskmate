@@ -178,10 +178,12 @@ Update states (`AboutView`):
 Model registry labels & toasts (`ModelView`):
 
 - `Installed` | `Browse`
-- `Download` / `Downloading...` / `Update` / `Update available` / `Remove` (`Remove provider`)
+- `Download` / `Downloading...` / `Adapter unavailable` / `Update` / `Update available` / `Remove` (`Remove provider`)
 - Provenance badges & links: `Local · Unverified` badge on unsigned local `.dll` packs, and `View source` link button when a provider declares an `https://` `sourceUrl`
 - `Offline — showing cached providers` / `Remote registry not configured — showing local packs.`
 - In-window `ToastOverlay` confirmations & errors: `"Provider installed"`, `"Provider updated"`, `"Provider removed"`, `"Developer mode enabled for local unsigned packs"`, `"Developer mode disabled for local unsigned packs"`, `"Stop the active session before installing or updating this provider."`, `"Verification failed — package did not match expected checksum or signature."`
+- A provider whose manifest requires a missing protocol adapter reports `"This provider requires a protocol adapter that is unavailable in this build."` if installation is attempted. Catalog errors use the warning icon and wrap in the in-window toast.
+- Unexpected catalog operation errors show `"Provider operation failed. Try again."`
 
 All update and registry feedback stays strictly in-window as card status or in `ToastOverlay`. Never create Windows OS toast notifications.
 

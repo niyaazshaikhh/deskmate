@@ -256,7 +256,7 @@ public static class RemoteRegistryIndexParser
             }
         }
 
-        var protocolAdapter = ReadOptionalText(item, "protocolAdapter") ?? "external";
+        var protocolAdapter = ReadOptionalText(item, "protocolAdapter") ?? RemoteRegistryProviderEntry.UnspecifiedProtocolAdapter;
         if (!TryParseModels(item, providerId, out var models, out error))
         {
             return false;

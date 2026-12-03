@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using DeskMate.App;
 using DeskMate.App.Updates;
 using DeskMate.Application;
 using DeskMate.Application.Catalog;
@@ -157,6 +158,92 @@ public sealed class RemoteRegistryAndUpdateTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RemoteModelCatalogService_ReleasedPackUsesProductionTrustAndNotifiesOutsideLock(bool tamperWithAssembly)
+    {
+        // Unmodified Sign-Pack outputs from deskmate-registry.pages.dev, captured on 2026-12-03.
+        const string providerId = "example-tier2-provider";
+        const string providerPath = "/providers/" + providerId;
+        var fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Registry");
+        var indexBytes = await File.ReadAllBytesAsync(Path.Combine(fixtures, "index.json"), Token);
+        var manifestBytes = await File.ReadAllBytesAsync(Path.Combine(fixtures, "manifest.json"), Token);
+        var assemblyBytes = await File.ReadAllBytesAsync(Path.Combine(fixtures, "ExampleProviderAdapter.dll.fixture"), Token);
+        if (tamperWithAssembly)
+        {
+            assemblyBytes[^1] ^= 1;
+        }
+
+        using var handler = new FakeHttpMessageHandler(request => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            RequestMessage = request,
+            Content = new ByteArrayContent(request.RequestUri!.AbsolutePath switch
+            {
+                "/index.json" => indexBytes,
+                providerPath + "/manifest.json" => manifestBytes,
+                providerPath + "/ExampleProviderAdapter.dll" => assemblyBytes,
+                _ => throw new InvalidOperationException("Unexpected registry fixture request.")
+            })
+        });
+        using var downloader = new VerifiedHttpDownloader(handler);
+        var tempRoot = Directory.CreateTempSubdirectory("DeskMateSignedRegistryFixture_");
+        try
+        {
+            var providersDir = Path.Combine(tempRoot.FullName, "providers");
+            var registry = new ModelProtocolAdapterRegistry();
+            var verifier = new EcdsaAdapterPackVerifier(ReleaseTrustConfiguration.PinnedAdapterSigningPublicKeysPem);
+            var validator = new ProviderManifestValidator(registry, "0.1.0");
+            using var host = new ExternalModelPackLoader(registry, verifier, validator, providersDir);
+            var catalog = new RemoteModelCatalogService(host, verifier, validator, downloader,
+                ReleaseTrustConfiguration.RegistryIndexUri, Path.Combine(tempRoot.FullName, "registry-cache.json"),
+                providersDir, builtInProviders: []);
+            await catalog.RefreshCatalogAsync(Token);
+
+            var states = new List<ProviderInstallState?>();
+            void QueryCatalogFromSubscriber(object? sender, EventArgs e)
+            {
+                ProviderInstallState? state = null;
+                // A same-thread read would still succeed if the publisher held its reentrant monitor.
+                var reader = new Thread(() => state = catalog.RemoteCatalogProviders
+                    .FirstOrDefault(provider => provider.Id == providerId)?.InstallState) { IsBackground = true };
+                reader.Start();
+                Assert.True(reader.Join(TimeSpan.FromSeconds(5)), "CatalogChanged blocked a catalog read on another thread.");
+                states.Add(state);
+            }
+
+            catalog.CatalogChanged += QueryCatalogFromSubscriber;
+            try
+            {
+                var result = await catalog.InstallProviderAsync(providerId, Token);
+                var finalState = tamperWithAssembly ? ProviderInstallState.Available : ProviderInstallState.Installed;
+                Assert.Equal([ProviderInstallState.Downloading, finalState], states);
+                Assert.Equal(tamperWithAssembly ? CatalogInstallStatus.VerificationFailed : CatalogInstallStatus.VerifiedInstalled, result.Status);
+                Assert.Equal(!tamperWithAssembly, registry.TryResolve("example-tier2-adapter", out _));
+                Assert.Equal(!tamperWithAssembly, Directory.Exists(Path.Combine(providersDir, providerId)));
+                if (tamperWithAssembly)
+                {
+                    Assert.Contains("checksum", result.ErrorMessage);
+                    Assert.Empty(catalog.InstalledProviders);
+                }
+                else
+                {
+                    Assert.NotNull(result.VerifiedArtifact);
+                    Assert.Equal(providerId, Assert.Single(catalog.InstalledProviders).Id);
+                    Assert.Empty(Directory.EnumerateDirectories(providersDir, ".staging-*"));
+                }
+            }
+            finally
+            {
+                catalog.CatalogChanged -= QueryCatalogFromSubscriber;
+            }
+        }
+        finally
+        {
+            tempRoot.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public async Task RemoteModelCatalogService_InstallsUpdatesAndRemovesVerifiedTier1AndTier2Packs()
     {
@@ -254,6 +341,7 @@ public sealed class RemoteRegistryAndUpdateTests
             Assert.True(tier1Install.Succeeded);
             Assert.Equal(CatalogInstallStatus.VerifiedInstalled, tier1Install.Status);
             Assert.Contains(catalog.InstalledProviders, p => p.Id == "acme-tier1" && p.ManifestVersion == "1.0.0");
+            Assert.Equal(ProviderInstallState.Installed, catalog.RemoteCatalogProviders.Single(p => p.Id == "acme-tier1").InstallState);
 
             // 3. Update Tier 1 pack to v1.1.0.
             serveV2 = true;
@@ -265,10 +353,20 @@ public sealed class RemoteRegistryAndUpdateTests
             var tier1Update = await catalog.UpdateProviderAsync("acme-tier1", Token);
             Assert.True(tier1Update.Succeeded);
             Assert.Contains(catalog.InstalledProviders, p => p.Id == "acme-tier1" && p.ManifestVersion == "1.1.0");
+            browseTier1 = Assert.Single(catalog.RemoteCatalogProviders, p => p.Id == "acme-tier1");
+            Assert.Equal(ProviderInstallState.Installed, browseTier1.InstallState);
+            Assert.Equal("1.1.0", browseTier1.ManifestVersion);
+            Assert.Null(browseTier1.AvailableVersion);
 
             // 4. Install Tier 2 ECDSA-signed pack and verify adapter registration + active-session guard + clean removal.
+            var tier2States = new List<ProviderInstallState>();
+            EventHandler observeTier2 = (_, _) => tier2States.Add(
+                catalog.RemoteCatalogProviders.Single(p => p.Id == "google-gemini").InstallState);
+            catalog.CatalogChanged += observeTier2;
             var tier2Install = await catalog.InstallProviderAsync("google-gemini", Token);
+            catalog.CatalogChanged -= observeTier2;
             Assert.True(tier2Install.Succeeded);
+            Assert.Equal([ProviderInstallState.Downloading, ProviderInstallState.Installed], tier2States);
             Assert.True(registry.TryResolve("gemini-live-bidi", out _));
 
             state.SelectModelFromModelPage("google-gemini/gemini-3.8-live-extended-thinking", ExtendedThinkingLevel.Low);
@@ -288,6 +386,7 @@ public sealed class RemoteRegistryAndUpdateTests
             coordinator.CancelConnecting();
 
             Assert.True(await catalog.RemoveProviderAsync("google-gemini", Token));
+            Assert.Equal(ProviderInstallState.Available, catalog.RemoteCatalogProviders.Single(p => p.Id == "google-gemini").InstallState);
             Assert.False(registry.TryResolve("gemini-live-bidi", out _));
             Assert.False(Directory.Exists(Path.Combine(providersDir, "google-gemini")));
             Assert.NotEqual("google-gemini/gemini-3.8-live-extended-thinking", state.Settings.SelectedModelId);
@@ -445,6 +544,125 @@ public sealed class RemoteRegistryAndUpdateTests
             {
                 Directory.Delete(tempRoot.FullName, recursive: true);
             }
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RemoteModelCatalogService_RejectsTier1WithoutRegisteredAdapter(bool registryDeclaresAdapter)
+    {
+        var tempRoot = Directory.CreateTempSubdirectory("DeskMateUnsupportedAdapter_");
+        try
+        {
+            var providersDir = Path.Combine(tempRoot.FullName, "providers");
+            var manifestBytes = Encoding.UTF8.GetBytes(BuildTier1ManifestJson("acme-tier1", "1.0.0"));
+            var manifestDigest = Sha256Digest.ComputeHex(manifestBytes);
+            var index = JsonNode.Parse(BuildRegistryIndexJson(
+                "1.0.0", manifestDigest, "https://providers.deskmate.dev/acme.json", manifestDigest, manifestDigest, null))!;
+            if (!registryDeclaresAdapter)
+            {
+                index["providers"]![0]!.AsObject().Remove("protocolAdapter");
+            }
+
+            var registry = new ModelProtocolAdapterRegistry();
+            var verifier = new EcdsaAdapterPackVerifier();
+            var validator = new ProviderManifestValidator(registry, "0.1.0");
+            using var host = new ExternalModelPackLoader(registry, verifier, validator, providersDir);
+            using var handler = new FakeHttpMessageHandler(request => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                RequestMessage = request,
+                Content = new ByteArrayContent(request.RequestUri!.AbsolutePath == "/registry.json"
+                    ? Encoding.UTF8.GetBytes(index.ToJsonString())
+                    : manifestBytes)
+            });
+            using var downloader = new VerifiedHttpDownloader(handler);
+            var catalog = new RemoteModelCatalogService(host, verifier, validator, downloader, TrustedRegistryIndexUrl,
+                Path.Combine(tempRoot.FullName, "registry-cache.json"), providersDir, builtInProviders: []);
+
+            await catalog.RefreshCatalogAsync(Token);
+            var tier1 = Assert.Single(catalog.RemoteCatalogProviders, p => p.Id == "acme-tier1");
+            Assert.Equal(registryDeclaresAdapter ? ProviderInstallState.Unavailable : ProviderInstallState.Available, tier1.InstallState);
+            var tier2 = Assert.Single(catalog.RemoteCatalogProviders, p => p.Id == "google-gemini");
+            Assert.Equal(ProviderInstallState.Available, tier2.InstallState);
+
+            var result = await catalog.InstallProviderAsync("acme-tier1", Token);
+            Assert.Equal(CatalogInstallStatus.Unavailable, result.Status);
+            Assert.Equal("This provider requires a protocol adapter that is unavailable in this build.", result.ErrorMessage);
+            Assert.Equal(registryDeclaresAdapter ? 1 : 2, handler.RequestCount);
+            Assert.Empty(catalog.InstalledProviders);
+            Assert.Empty(host.LoadedPacks);
+            Assert.False(Directory.Exists(providersDir));
+        }
+        finally
+        {
+            tempRoot.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task RemoteModelCatalogService_RefreshKeepsInstallBusyAndCancellationAllowsRetry()
+    {
+        var tempRoot = Directory.CreateTempSubdirectory("DeskMateCancelledRegistryInstall_");
+        try
+        {
+            var providersDir = Path.Combine(tempRoot.FullName, "providers");
+            var manifest = Encoding.UTF8.GetBytes(BuildTier1ManifestJson("acme-tier1", "1.0.0"));
+            var digest = Sha256Digest.ComputeHex(manifest);
+            var index = Encoding.UTF8.GetBytes(BuildRegistryIndexJson(
+                "1.0.0", digest, "https://providers.deskmate.dev/acme.json", digest, digest, null));
+            var waitingForManifest = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var stallDownload = true;
+            using var handler = new FakeHttpMessageHandler(async (request, token) =>
+            {
+                var isIndex = request.RequestUri!.AbsolutePath == "/registry.json";
+                if (!isIndex && stallDownload)
+                {
+                    waitingForManifest.SetResult();
+                    await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                }
+
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    RequestMessage = request,
+                    Content = new ByteArrayContent(isIndex ? index : manifest)
+                };
+            });
+
+            var registry = new ModelProtocolAdapterRegistry();
+            registry.Register(new MockProtocolAdapter());
+            var verifier = new EcdsaAdapterPackVerifier();
+            var validator = new ProviderManifestValidator(registry, "0.1.0");
+            using var host = new ExternalModelPackLoader(registry, verifier, validator, providersDir);
+            using var downloader = new VerifiedHttpDownloader(handler);
+            var catalog = new RemoteModelCatalogService(host, verifier, validator, downloader, TrustedRegistryIndexUrl,
+                Path.Combine(tempRoot.FullName, "registry-cache.json"), providersDir, builtInProviders: []);
+            await catalog.RefreshCatalogAsync(Token);
+
+            using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+            var pendingInstall = catalog.InstallProviderAsync("acme-tier1", cancellation.Token);
+            try
+            {
+                await waitingForManifest.Task.WaitAsync(TimeSpan.FromSeconds(5), Token);
+                await catalog.RefreshCatalogAsync(Token);
+                Assert.Equal(ProviderInstallState.Downloading, catalog.RemoteCatalogProviders.Single(p => p.Id == "acme-tier1").InstallState);
+                Assert.Equal(CatalogInstallStatus.Unavailable, (await catalog.InstallProviderAsync("ACME-TIER1", Token)).Status);
+            }
+            finally
+            {
+                cancellation.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pendingInstall);
+            }
+
+            Assert.Equal(ProviderInstallState.Available, catalog.RemoteCatalogProviders.Single(p => p.Id == "acme-tier1").InstallState);
+            Assert.Empty(catalog.InstalledProviders);
+            stallDownload = false;
+            Assert.True((await catalog.InstallProviderAsync("acme-tier1", Token)).Succeeded);
+            Assert.Equal(ProviderInstallState.Installed, catalog.RemoteCatalogProviders.Single(p => p.Id == "acme-tier1").InstallState);
+        }
+        finally
+        {
+            tempRoot.Delete(recursive: true);
         }
     }
 
@@ -978,15 +1196,22 @@ public sealed class RemoteRegistryAndUpdateTests
         """;
     }
 
-    private sealed class FakeHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
+    private sealed class FakeHttpMessageHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responder) : HttpMessageHandler
     {
-        public int RequestCount { get; private set; }
+        private int _requestCount;
+
+        public FakeHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responder)
+            : this((request, _) => Task.FromResult(responder(request)))
+        {
+        }
+
+        public int RequestCount => Volatile.Read(ref _requestCount);
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            RequestCount++;
-            return Task.FromResult(responder(request));
+            Interlocked.Increment(ref _requestCount);
+            return responder(request, cancellationToken);
         }
     }
 

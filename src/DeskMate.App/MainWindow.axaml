@@ -133,7 +133,7 @@
                                FontSize="12.5"
                                FontWeight="Medium"
                                Foreground="{DynamicResource PrimaryTextBrush}"
-                               TextTrimming="CharacterEllipsis"
+                               TextWrapping="Wrap"
                                MaxWidth="420"
                                VerticalAlignment="Center" />
                 </StackPanel>

@@ -382,6 +382,8 @@ public sealed partial class ProviderManifestValidator
         return raw;
     }
 
+    internal bool HasRegisteredProtocolAdapter(string adapterId) => _adapterRegistry.TryResolve(adapterId, out _);
+
     private string ReadAndValidateProtocolAdapter(
         JsonElement root,
         bool allowUnregisteredAdapter,
@@ -393,7 +395,7 @@ public sealed partial class ProviderManifestValidator
             return string.Empty;
         }
 
-        if (!allowUnregisteredAdapter && !_adapterRegistry.TryResolve(adapterId, out _))
+        if (!allowUnregisteredAdapter && !HasRegisteredProtocolAdapter(adapterId))
         {
             errors.Add(new ProviderManifestValidationError(
                 ProviderManifestValidationErrorCode.UnsupportedProtocolAdapter,

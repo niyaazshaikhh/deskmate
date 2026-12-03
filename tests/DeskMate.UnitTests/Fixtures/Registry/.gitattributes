@@ -1,0 +1,3 @@
+# Preserve the exact published bytes used for registry digests and signatures.
+*.json -text
+*.fixture binary

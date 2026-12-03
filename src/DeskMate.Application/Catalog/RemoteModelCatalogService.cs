@@ -38,6 +38,7 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
     private readonly IReadOnlyList<ProviderCatalogEntry> _builtInProviders;
     private readonly Version _currentAppVersion;
 
+    private readonly HashSet<string> _installingProviderIds = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<ProviderCatalogEntry> _localProviders = [];
     private List<RemoteRegistryEntryState> _registryEntries = [];
     private string? _cachedETag;
@@ -384,7 +385,6 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
         }
 
         RemoteRegistryProviderEntry entry;
-        ProviderInstallState previousState;
         lock (_sync)
         {
             if (_builtInProviders.Any(p => StringComparer.OrdinalIgnoreCase.Equals(p.Id, normalizedId)))
@@ -399,10 +399,15 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
             }
 
             var current = _registryEntries[index];
-            previousState = current.CatalogEntry.InstallState;
+            var installState = current.CatalogEntry.InstallState;
+            if (installState == ProviderInstallState.Unavailable)
+            {
+                return CatalogInstallResult.UnsupportedProtocolAdapter;
+            }
+
             if (isUpdate
-                ? previousState != ProviderInstallState.UpdateAvailable
-                : previousState != ProviderInstallState.Available)
+                ? installState != ProviderInstallState.UpdateAvailable
+                : installState != ProviderInstallState.Available)
             {
                 return CatalogInstallResult.Unavailable;
             }
@@ -416,18 +421,19 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
                     $"Provider requires DeskMate {entry.MinAppVersion} or newer.");
             }
 
+            _installingProviderIds.Add(normalizedId);
             _registryEntries[index] = current with
             {
-                CatalogEntry = current.CatalogEntry with { InstallState = ProviderInstallState.Downloading }
+                CatalogEntry = BuildRegistryCatalogEntryLocked(entry)
             };
         }
-
-        OnCatalogChanged();
 
         string? stagingDir = null;
         string? backupDir = null;
         try
         {
+            OnCatalogChanged();
+
             // 1. Download & SHA-256 verify manifest.json.
             var manifestDownload = await _downloader.DownloadVerifiedBytesAsync(
                 entry.ManifestUrl,
@@ -438,7 +444,6 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
 
             if (!manifestDownload.Succeeded || manifestDownload.Bytes is null || manifestDownload.Artifact is null)
             {
-                RestoreState(normalizedId, previousState);
                 return MapDownloadFailure(manifestDownload.Error, manifestDownload.ErrorMessage);
             }
 
@@ -456,16 +461,19 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
             }
             catch (DecoderFallbackException)
             {
-                RestoreState(normalizedId, previousState);
                 return CatalogInstallResult.VerificationFailed;
             }
 
             var validation = _manifestValidator.ParseAndValidate(manifestText);
+            if (validation.Errors is [{ Code: ProviderManifestValidationErrorCode.UnsupportedProtocolAdapter }])
+            {
+                return CatalogInstallResult.UnsupportedProtocolAdapter;
+            }
+
             if (!validation.IsValid || validation.Manifest is null ||
                 !StringComparer.OrdinalIgnoreCase.Equals(validation.Manifest.Id, entry.ProviderId) ||
                 !StringComparer.Ordinal.Equals(validation.Manifest.ManifestVersion, entry.Version))
             {
-                RestoreState(normalizedId, previousState);
                 return CatalogInstallResult.Failed(
                     CatalogInstallStatus.VerificationFailed,
                     "Verification failed — manifest did not match registry identity or schema.");
@@ -480,7 +488,6 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
                     entry.AdapterPackSha256 is null ||
                     !Equals(packDescriptor.Sha256, entry.AdapterPackSha256))
                 {
-                    RestoreState(normalizedId, previousState);
                     return CatalogInstallResult.VerificationFailed;
                 }
 
@@ -488,7 +495,6 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
                     !string.IsNullOrWhiteSpace(packDescriptor.Signature) &&
                     !StringComparer.Ordinal.Equals(entry.AdapterPackSignature, packDescriptor.Signature))
                 {
-                    RestoreState(normalizedId, previousState);
                     return CatalogInstallResult.VerificationFailed;
                 }
 
@@ -506,7 +512,6 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
 
                 if (!dllDownload.Succeeded || dllDownload.Bytes is null || dllDownload.Artifact is null)
                 {
-                    RestoreState(normalizedId, previousState);
                     return MapDownloadFailure(dllDownload.Error, dllDownload.ErrorMessage);
                 }
 
@@ -516,7 +521,6 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
                     isLocalDevPack: false);
                 if (!sigVerification.Succeeded)
                 {
-                    RestoreState(normalizedId, previousState);
                     return CatalogInstallResult.Failed(
                         CatalogInstallStatus.VerificationFailed,
                         sigVerification.FailureReason ?? "Adapter pack signature verification failed.");
@@ -529,7 +533,6 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
             // 4. Re-check active session before mutating disk or load contexts.
             if (_isProviderInUse?.Invoke(normalizedId) == true)
             {
-                RestoreState(normalizedId, previousState);
                 return CatalogInstallResult.ActiveSessionInProgress();
             }
 
@@ -559,7 +562,6 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
 
             if (_isProviderInUse?.Invoke(normalizedId) == true)
             {
-                RestoreState(normalizedId, previousState);
                 return CatalogInstallResult.ActiveSessionInProgress();
             }
 
@@ -590,7 +592,6 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
                     _externalPackHost.LoadPack(targetDir, isUserInstalled: true, isLocalDevPack: false, out _, out _);
                 }
 
-                RestoreState(normalizedId, previousState);
                 return CatalogInstallResult.Failed(
                     CatalogInstallStatus.VerificationFailed,
                     loadFailure ?? "External model pack failed validation.");
@@ -606,20 +607,12 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
             {
                 _localProviders = FilterNonConflictingLocalProviders(
                     _externalPackHost.LoadedPacks.Select(p => p.CatalogEntry));
-                RecomputeRegistryInstallStatesLocked();
             }
 
-            OnCatalogChanged();
             return CatalogInstallResult.FromVerifiedArtifact(verifiedArtifact);
-        }
-        catch (OperationCanceledException)
-        {
-            RestoreState(normalizedId, previousState);
-            throw;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            RestoreState(normalizedId, previousState);
             return CatalogInstallResult.Failed(
                 CatalogInstallStatus.Unavailable,
                 "Could not write provider pack to local storage.");
@@ -635,6 +628,14 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
             {
                 TryDeleteDirectoryIfRegular(backupDir);
             }
+
+            lock (_sync)
+            {
+                _installingProviderIds.Remove(normalizedId);
+                RecomputeRegistryInstallStatesLocked();
+            }
+
+            OnCatalogChanged();
         }
     }
 
@@ -652,7 +653,8 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
             var isRemovableExternal = _localProviders.Any(p =>
                 StringComparer.OrdinalIgnoreCase.Equals(p.Id, normalizedId) &&
                 p.Origin == ProviderOrigin.External);
-            if (!isRemovableExternal || !_externalPackHost.RemoveInstalledPack(normalizedId))
+            if (!isRemovableExternal || _installingProviderIds.Contains(normalizedId) ||
+                !_externalPackHost.RemoveInstalledPack(normalizedId))
             {
                 return Task.FromResult(false);
             }
@@ -700,11 +702,6 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
         for (var i = 0; i < _registryEntries.Count; i++)
         {
             var item = _registryEntries[i];
-            if (item.CatalogEntry.InstallState == ProviderInstallState.Downloading)
-            {
-                continue;
-            }
-
             _registryEntries[i] = item with
             {
                 CatalogEntry = BuildRegistryCatalogEntryLocked(item.Metadata)
@@ -716,12 +713,20 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
     {
         var installed = _localProviders.FirstOrDefault(p =>
             StringComparer.OrdinalIgnoreCase.Equals(p.Id, entry.ProviderId));
-        if (installed is null)
+        if (_installingProviderIds.Contains(entry.ProviderId))
         {
-            return entry.ToCatalogEntry(ProviderInstallState.Available);
+            return entry.ToCatalogEntry(ProviderInstallState.Downloading, installed?.ManifestVersion);
         }
 
-        var hasUpdate = ProviderManifestValidator.TryParseSemVer(entry.Version, out var remoteVer) &&
+        var canInstall = entry.AdapterPackUrl is not null ||
+                         entry.ProtocolAdapter == RemoteRegistryProviderEntry.UnspecifiedProtocolAdapter ||
+                         _manifestValidator.HasRegisteredProtocolAdapter(entry.ProtocolAdapter);
+        if (installed is null)
+        {
+            return entry.ToCatalogEntry(canInstall ? ProviderInstallState.Available : ProviderInstallState.Unavailable);
+        }
+
+        var hasUpdate = canInstall && ProviderManifestValidator.TryParseSemVer(entry.Version, out var remoteVer) &&
                         ProviderManifestValidator.TryParseSemVer(installed.ManifestVersion, out var localVer) &&
                         remoteVer > localVer;
 
@@ -741,29 +746,6 @@ public sealed class RemoteModelCatalogService : IModelCatalogService
         }
 
         return -1;
-    }
-
-    private void RestoreState(string providerId, ProviderInstallState previousState)
-    {
-        var changed = false;
-        lock (_sync)
-        {
-            var index = FindRegistryEntryIndexLocked(providerId);
-            if (index >= 0 && _registryEntries[index].CatalogEntry.InstallState == ProviderInstallState.Downloading)
-            {
-                var item = _registryEntries[index];
-                _registryEntries[index] = item with
-                {
-                    CatalogEntry = item.CatalogEntry with { InstallState = previousState }
-                };
-                changed = true;
-            }
-        }
-
-        if (changed)
-        {
-            OnCatalogChanged();
-        }
     }
 
     private void TryLoadCachedIndexLocked()

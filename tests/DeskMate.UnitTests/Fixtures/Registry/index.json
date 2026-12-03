@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "publishedAtUtc": "2026-12-03T12:47:00.0800430+00:00",
+  "providers": [
+    {
+      "providerId": "example-community-ai",
+      "displayName": "Example Community AI",
+      "version": "1.0.0",
+      "summary": "Community Tier 1 JSON manifest template using DeskMate's built-in protocol boundary.",
+      "manifestUrl": "https://deskmate-registry.pages.dev/providers/example-community-ai/manifest.json",
+      "manifestSha256": "890a2ce8e2a56b1afad56a3a4f1bcc797bd2b4f4e0ab4e155597fb3bd8e293de",
+      "minAppVersion": "0.1.0",
+      "protocolAdapter": "mock-guided",
+      "termsUrl": "https://community-ai.deskmate.dev/terms",
+      "models": [
+        {
+          "id": "community-guided-v1",
+          "displayName": "Community Guided v1",
+          "description": "Balanced screen and text guidance configured via declarative JSON manifest.",
+          "capabilities": [
+            "Text",
+            "Vision",
+            "Extended reasoning"
+          ],
+          "supportedExtendedThinkingLevels": [
+            "Low",
+            "Medium",
+            "High"
+          ],
+          "defaultExtendedThinkingLevel": "Low",
+          "isRecommended": true
+        }
+      ],
+      "sourceUrl": "https://github.com/niyaazshaikhh/deskmate-registry/tree/main/manifests/example-tier1"
+    },
+    {
+      "providerId": "example-tier2-provider",
+      "displayName": "Example Tier 2 Provider",
+      "version": "1.0.0",
+      "summary": "Skeleton open-source Tier 2 compiled protocol adapter referencing DeskMate.Contracts.",
+      "manifestUrl": "https://deskmate-registry.pages.dev/providers/example-tier2-provider/manifest.json",
+      "manifestSha256": "8dc47614430c2aa34a6e62a5eb29c728ebecc0c941fe0e3e1d7ce7158e94058e",
+      "adapterPackUrl": "https://deskmate-registry.pages.dev/providers/example-tier2-provider/ExampleProviderAdapter.dll",
+      "adapterPackSha256": "82c9470426e077d350680eae3037cdd47ce3dbfff15efefe43df1dd5b39610b1",
+      "adapterPackSignature": "D3ymPG+CcoRJgH88ljvNbs2IyQXfd5+QbAaCmRbdis9TaogpFL5MJ3D7Hr8wBbdRDDy503hrbe7tig57eT9uCQ==",
+      "minAppVersion": "0.1.0",
+      "protocolAdapter": "example-tier2-adapter",
+      "termsUrl": "https://example-tier2.deskmate.dev/terms",
+      "models": [
+        {
+          "id": "example-tier2-model",
+          "displayName": "Example Tier 2 Model",
+          "description": "Compiled plugin starter for custom streaming protocols.",
+          "capabilities": [
+            "Text",
+            "Vision",
+            "Extended reasoning"
+          ],
+          "supportedExtendedThinkingLevels": [
+            "Low",
+            "Medium",
+            "High"
+          ],
+          "defaultExtendedThinkingLevel": "Low",
+          "isRecommended": true
+        }
+      ],
+      "sourceUrl": "https://github.com/niyaazshaikhh/deskmate-registry/tree/main/adapters/example-tier2"
+    }
+  ]
+}

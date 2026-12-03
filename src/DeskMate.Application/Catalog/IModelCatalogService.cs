@@ -56,6 +56,9 @@ public sealed class CatalogInstallResult
     public static CatalogInstallResult Unavailable { get; } = new(
         CatalogInstallStatus.Unavailable,
         errorMessage: "This provider package is currently unavailable.");
+    internal static CatalogInstallResult UnsupportedProtocolAdapter { get; } = new(
+        CatalogInstallStatus.Unavailable,
+        errorMessage: "This provider requires a protocol adapter that is unavailable in this build.");
     public static CatalogInstallResult IdentityConflict { get; } = new(
         CatalogInstallStatus.IdentityConflict,
         errorMessage: "This provider ID conflicts with an existing provider.");

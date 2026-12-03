@@ -38,9 +38,11 @@ public sealed record RemoteRegistryProviderEntry(
     Sha256Digest? AdapterPackSha256 = null,
     string? AdapterPackSignature = null,
     string? TermsUrl = null,
-    string ProtocolAdapter = "external",
+    string ProtocolAdapter = RemoteRegistryProviderEntry.UnspecifiedProtocolAdapter,
     Uri? SourceUrl = null)
 {
+    public const string UnspecifiedProtocolAdapter = "external";
+
     public ProviderCatalogEntry ToCatalogEntry(
         ProviderInstallState installState,
         string? installedVersion = null,

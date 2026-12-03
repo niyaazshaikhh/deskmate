@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Controls.Primitives;
@@ -26,12 +27,14 @@ using DeskMate.Application.Catalog;
 using DeskMate.Application.Credentials;
 using DeskMate.Application.History;
 using DeskMate.Application.Hotkeys;
+using DeskMate.Application.Network;
 using DeskMate.Application.Providers;
 using DeskMate.Application.Session;
 using DeskMate.Application.Updates;
 using DeskMate.Domain;
 using DeskMate.Domain.Session;
 using DeskMate.Domain.Updates;
+using System.Net;
 using System.Runtime.CompilerServices;
 using Xunit;
 
@@ -1671,6 +1674,181 @@ public sealed class HeadlessUiSmokeTests
             window.Close();
             SessionOverlayWindow.CloseAllOpenOverlays();
             Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ModelView_BrowseCountMatchesCardsAndInstallFailuresUseReadableWarningToasts()
+    {
+        var unavailable = MockModelCatalog.RegistryProviders[0] with { InstallState = ProviderInstallState.Unavailable };
+        var available = MockModelCatalog.RegistryProviders[1];
+        var conflicting = MockModelCatalog.RegistryProviders[2];
+        var catalog = new MockModelCatalogService(TimeSpan.Zero,
+            builtInProviders: [conflicting], registryProviders: [unavailable, available, conflicting]);
+        using var state = new MockUiStateStore(NullUserPreferencesStore.Instance, catalog,
+            new InMemoryCredentialVault(), new InMemoryHistoryRepository());
+        using var services = AppServices.CreateInMemory(state);
+        var window = new MainWindow(services) { Width = 768, Height = 432 };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            PressKey(window, Key.D2, RawInputModifiers.Control, PhysicalKey.Digit2);
+            var model = Assert.IsType<ModelView>(window.FindControl<ContentControl>("PageContent")!.Content);
+            model.FindControl<Button>("BrowseTabButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            var cards = model.FindControl<StackPanel>("ModelCards")!;
+            var badge = model.FindControl<TextBlock>("BrowseBadgeText")!;
+            Assert.Equal(3, cards.Children.Count);
+            Assert.Equal("3", badge.Text);
+            var unavailableButton = Assert.Single(cards.GetVisualDescendants().OfType<Button>(),
+                button => Equals(button.Content, "Adapter unavailable"));
+            Assert.False(unavailableButton.IsEnabled);
+
+            var conflictingDownload = Assert.Single(cards.GetVisualDescendants().OfType<Button>(),
+                button => AutomationProperties.GetName(button) == $"Download {conflicting.DisplayName}");
+            conflictingDownload.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            var toast = window.FindControl<Border>("ToastOverlay")!;
+            var toastText = window.FindControl<TextBlock>("ToastTextBlock")!;
+            Assert.True(toast.IsVisible);
+            Assert.Contains("warning", toast.Classes);
+            Assert.Equal(CatalogInstallResult.IdentityConflict.ErrorMessage, toastText.Text);
+            Assert.True(window.TryFindResource("IconAlertTriangle", window.ActualThemeVariant, out var warningIcon));
+            Assert.Same(warningIcon, Assert.Single(toast.GetVisualDescendants().OfType<LucideIcon>()).IconData);
+
+            const string longWarning = "Verification failed — manifest did not match registry identity or schema. Refresh the provider catalog and try the download again.";
+            window.ShowToast(longWarning, isWarning: true);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(longWarning, toastText.Text);
+            Assert.Equal(TextWrapping.Wrap, toastText.TextWrapping);
+            Assert.Equal(TextTrimming.None, toastText.TextTrimming);
+            Assert.True(toastText.Bounds.Height > 2 * toastText.FontSize);
+
+            var download = Assert.Single(cards.GetVisualDescendants().OfType<Button>(),
+                button => AutomationProperties.GetName(button) == $"Download {available.DisplayName}");
+            download.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("Provider installed", toastText.Text);
+            Assert.DoesNotContain("warning", toast.Classes);
+            Assert.Equal("3", badge.Text);
+            Assert.Contains(cards.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Installed");
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ModelView_UnexpectedInstallErrorClearsBusyCardAndShowsWarning()
+    {
+        const string warningMessage = "Provider operation failed. Try again.";
+        var token = TestContext.Current.CancellationToken;
+        var tempRoot = Directory.CreateTempSubdirectory("DeskMateCatalogErrorUi_");
+        try
+        {
+            var providersDir = System.IO.Path.Combine(tempRoot.FullName, "providers");
+            const string registryIndex = """
+                {
+                  "schemaVersion": 1,
+                  "publishedAtUtc": "2026-12-03T00:00:00Z",
+                  "providers": [
+                    {
+                      "providerId": "fixture-provider",
+                      "displayName": "Fixture provider",
+                      "version": "1.0.0",
+                      "minAppVersion": "0.1.0",
+                      "summary": "Registry error fixture.",
+                      "manifestUrl": "https://registry.deskmate.dev/fixture.json",
+                      "manifestSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+                      "models": [{"id": "fixture-model", "displayName": "Fixture model", "description": "Registry error fixture.", "capabilities": ["Text"]}]
+                    }
+                  ]
+                }
+                """;
+            using var handler = new FailingRegistryDownload(registryIndex);
+            using var downloader = new VerifiedHttpDownloader(handler);
+            var registry = new ModelProtocolAdapterRegistry();
+            var verifier = new EcdsaAdapterPackVerifier();
+            var validator = new ProviderManifestValidator(registry, "0.1.0");
+            using var host = new ExternalModelPackLoader(registry, verifier, validator, providersDir);
+            var catalog = new RemoteModelCatalogService(host, verifier, validator, downloader,
+                new Uri("https://registry.deskmate.dev/index.json"), System.IO.Path.Combine(tempRoot.FullName, "registry-cache.json"),
+                providersDir, builtInProviders: []);
+            await catalog.RefreshCatalogAsync(token);
+            Assert.Equal(ProviderInstallState.Available, Assert.Single(catalog.RemoteCatalogProviders).InstallState);
+
+            using var state = new MockUiStateStore(NullUserPreferencesStore.Instance, catalog,
+                new InMemoryCredentialVault(), new InMemoryHistoryRepository());
+            using var services = AppServices.CreateInMemory(state);
+            var window = new MainWindow(services);
+            try
+            {
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+                PressKey(window, Key.D2, RawInputModifiers.Control, PhysicalKey.Digit2);
+                var model = Assert.IsType<ModelView>(window.FindControl<ContentControl>("PageContent")!.Content);
+                model.FindControl<Button>("BrowseTabButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Dispatcher.UIThread.RunJobs();
+
+                var cards = model.FindControl<StackPanel>("ModelCards")!;
+                ProviderInstallState? stateBeforeError = null;
+                var showedBusyButton = false;
+                handler.BeforeFailure = () =>
+                {
+                    stateBeforeError = catalog.RemoteCatalogProviders[0].InstallState;
+                    showedBusyButton = cards.GetVisualDescendants().OfType<Button>()
+                        .Any(button => Equals(button.Content, "Downloading...") && !button.IsEnabled);
+                };
+                Assert.Single(cards.GetVisualDescendants().OfType<Button>(), button =>
+                    AutomationProperties.GetName(button) == "Download Fixture provider")
+                    .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.Equal(ProviderInstallState.Downloading, stateBeforeError);
+                Assert.True(showedBusyButton);
+                Assert.Equal(ProviderInstallState.Available, Assert.Single(catalog.RemoteCatalogProviders).InstallState);
+                var download = Assert.Single(cards.GetVisualDescendants().OfType<Button>(), button =>
+                    AutomationProperties.GetName(button) == "Download Fixture provider");
+                Assert.True(download.IsEnabled);
+                Assert.Contains("warning", window.FindControl<Border>("ToastOverlay")!.Classes);
+                Assert.Equal(warningMessage, window.FindControl<TextBlock>("ToastTextBlock")!.Text);
+                Assert.False(Directory.Exists(providersDir));
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+        }
+        finally
+        {
+            tempRoot.Delete(recursive: true);
+        }
+    }
+
+    private sealed class FailingRegistryDownload(string index) : HttpMessageHandler
+    {
+        public Action? BeforeFailure { get; set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (request.RequestUri!.AbsolutePath == "/index.json")
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    RequestMessage = request,
+                    Content = new StringContent(index)
+                });
+            }
+
+            BeforeFailure?.Invoke();
+            throw new InvalidOperationException("Internal downloader test detail.");
         }
     }
 

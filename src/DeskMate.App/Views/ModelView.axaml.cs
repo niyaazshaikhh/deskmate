@@ -18,6 +18,8 @@ namespace DeskMate.App.Views;
 
 public partial class ModelView : UserControl
 {
+    private const string CatalogOperationFailureMessage = "Provider operation failed. Try again.";
+
     private enum CatalogTab
     {
         Installed,
@@ -51,7 +53,6 @@ public partial class ModelView : UserControl
         _owner = owner ?? throw new ArgumentNullException(nameof(owner));
         SubscribeCatalogEvents();
         ConfigureDebugControls();
-        UpdateToolbarState();
         RenderCatalog();
         TriggerDueAutoRefresh();
     }
@@ -64,7 +65,6 @@ public partial class ModelView : UserControl
         }
 
         SubscribeCatalogEvents();
-        UpdateToolbarState();
         if (ModelCards.Children.Count == 0)
         {
             RenderCatalog();
@@ -172,29 +172,16 @@ public partial class ModelView : UserControl
             return;
         }
 
-        UpdateToolbarState();
         RenderCatalog();
     }
 
-    private void UpdateToolbarState()
+    private void UpdateToolbarState(IReadOnlyList<ProviderCatalogEntry> remoteProviders)
     {
-        if (_catalogService is null)
-        {
-            return;
-        }
-
         SetSegmentSelection(InstalledTabButton, "Installed models", _activeTab == CatalogTab.Installed);
         SetSegmentSelection(BrowseTabButton, "Browse remote registry providers", _activeTab == CatalogTab.Browse);
 
-        var remoteProviders = _catalogService.RemoteCatalogProviders;
-        var updateCount = remoteProviders.Count(provider => provider.InstallState == ProviderInstallState.UpdateAvailable);
-        var availableCount = remoteProviders.Count(provider => provider.InstallState == ProviderInstallState.Available);
-        var badgeCount = updateCount > 0 ? updateCount : availableCount;
-        BrowseBadge.IsVisible = badgeCount > 0;
-        if (badgeCount > 0)
-        {
-            BrowseBadgeText.Text = updateCount > 0 ? $"{updateCount}↑" : badgeCount.ToString();
-        }
+        BrowseBadge.IsVisible = remoteProviders.Count > 0;
+        BrowseBadgeText.Text = remoteProviders.Count.ToString();
 
         var wasOffline = OfflineCacheBanner.IsVisible;
         OfflineCacheBanner.IsVisible = _catalogService.IsOfflineCache;
@@ -234,7 +221,6 @@ public partial class ModelView : UserControl
         }
 
         _activeTab = tab;
-        UpdateToolbarState();
         RenderCatalog();
         WindowMotion.AnimatePanelEnter(ModelCards, MotionTokens.SectionSwitch, MotionTokens.PanelEnterFromTransform);
     }
@@ -276,11 +262,12 @@ public partial class ModelView : UserControl
             return;
         }
 
+        var remoteProviders = _catalogService.RemoteCatalogProviders;
+        UpdateToolbarState(remoteProviders);
         ClearRenderedCards();
-
         if (_activeTab == CatalogTab.Browse)
         {
-            RenderBrowseCatalog();
+            RenderBrowseCatalog(remoteProviders);
         }
         else
         {
@@ -533,9 +520,9 @@ public partial class ModelView : UserControl
         return card;
     }
 
-    private void RenderBrowseCatalog()
+    private void RenderBrowseCatalog(IReadOnlyList<ProviderCatalogEntry> remoteProviders)
     {
-        if (_catalogService.RemoteCatalogProviders.Count == 0)
+        if (remoteProviders.Count == 0)
         {
             var emptyText = !_catalogService.IsRegistryConfigured
                 ? "Remote registry endpoint is not configured yet. Verified external packs in your local providers folder are still loaded automatically."
@@ -569,7 +556,7 @@ public partial class ModelView : UserControl
             return;
         }
 
-        foreach (var provider in _catalogService.RemoteCatalogProviders)
+        foreach (var provider in remoteProviders)
         {
             var leftColumn = new StackPanel
             {
@@ -699,6 +686,19 @@ public partial class ModelView : UserControl
                 break;
             }
 
+            case ProviderInstallState.Unavailable:
+            {
+                var unavailableButton = new Button
+                {
+                    Content = "Adapter unavailable",
+                    IsEnabled = false,
+                    Classes = { "model-action-outline" }
+                };
+                AutomationProperties.SetName(unavailableButton, $"{provider.DisplayName}: adapter unavailable");
+                panel.Children.Add(unavailableButton);
+                break;
+            }
+
             case ProviderInstallState.Installed:
             {
                 panel.Children.Add(CreateInstalledPill(provider.DisplayName));
@@ -816,68 +816,49 @@ public partial class ModelView : UserControl
         return button;
     }
 
-    private async Task ExecuteCatalogActionAsync(
+    private Task ExecuteCatalogActionAsync(
         Func<CancellationToken, Task<CatalogInstallResult>> operation,
-        string successToast)
-    {
-        CancelPendingCatalogOperation();
-        var cts = new CancellationTokenSource();
-        _catalogOperationCts = cts;
-        try
+        string successToast) =>
+        ExecuteCatalogActionAsync(async token =>
         {
-            var result = await operation(cts.Token);
-            if (!cts.IsCancellationRequested)
-            {
-                var toast = result.Succeeded
-                    ? successToast
-                    : (string.IsNullOrWhiteSpace(result.ErrorMessage) ? "Provider operation failed." : result.ErrorMessage);
-                if (!string.IsNullOrWhiteSpace(toast))
-                {
-                    (_owner as MainWindow)?.ShowToast(toast);
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // View detached or superseded by a newer operation.
-        }
-        finally
-        {
-            if (ReferenceEquals(_catalogOperationCts, cts))
-            {
-                _catalogOperationCts = null;
-            }
+            var result = await operation(token);
+            return result.Succeeded
+                ? (successToast, false)
+                : (string.IsNullOrWhiteSpace(result.ErrorMessage) ? CatalogOperationFailureMessage : result.ErrorMessage, true);
+        });
 
-            cts.Dispose();
-        }
-    }
-
-    private async Task ExecuteCatalogActionAsync(
+    private Task ExecuteCatalogActionAsync(
         Func<CancellationToken, Task<bool>> operation,
         string successToast,
-        string? failureToast = null)
+        string? failureToast = null) =>
+        ExecuteCatalogActionAsync(async token =>
+            await operation(token) ? (successToast, false) : (failureToast, true));
+
+    private async Task ExecuteCatalogActionAsync(
+        Func<CancellationToken, Task<(string? Message, bool IsWarning)>> operation)
     {
-        CancelPendingCatalogOperation();
+        var previousOperation = _catalogOperationCts;
         var cts = new CancellationTokenSource();
         _catalogOperationCts = cts;
         try
         {
-            var succeeded = await operation(cts.Token);
-            if (!cts.IsCancellationRequested)
+            previousOperation?.Cancel();
+            var (message, isWarning) = await operation(cts.Token);
+            if (!cts.IsCancellationRequested && !string.IsNullOrWhiteSpace(message))
             {
-                if (succeeded && !string.IsNullOrWhiteSpace(successToast))
-                {
-                    (_owner as MainWindow)?.ShowToast(successToast);
-                }
-                else if (!succeeded && !string.IsNullOrWhiteSpace(failureToast))
-                {
-                    (_owner as MainWindow)?.ShowToast(failureToast);
-                }
+                (_owner as MainWindow)?.ShowToast(message, isWarning);
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
             // View detached or superseded by a newer operation.
+        }
+        catch (Exception)
+        {
+            if (!cts.IsCancellationRequested)
+            {
+                (_owner as MainWindow)?.ShowToast(CatalogOperationFailureMessage, isWarning: true);
+            }
         }
         finally
         {

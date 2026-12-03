@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "example-tier2-provider",
+  "displayName": "Example Tier 2 Provider",
+  "manifestVersion": "1.0.0",
+  "minAppVersion": "0.1.0",
+  "protocolAdapter": "example-tier2-adapter",
+  "endpoint": "https://api.example-tier2.deskmate.dev/v1",
+  "auth": {
+    "credentialKey": "example-tier2-provider",
+    "mode": "BearerHeader"
+  },
+  "termsUrl": "https://example-tier2.deskmate.dev/terms",
+  "sourceUrl": "https://github.com/niyaazshaikhh/deskmate-registry/tree/main/adapters/example-tier2",
+  "summary": "Skeleton open-source Tier 2 compiled protocol adapter referencing DeskMate.Contracts.",
+  "adapterPack": {
+    "assemblyFile": "ExampleProviderAdapter.dll",
+    "sha256": "82c9470426e077d350680eae3037cdd47ce3dbfff15efefe43df1dd5b39610b1",
+    "minContractVersion": "0.1.0",
+    "signature": "D3ymPG+CcoRJgH88ljvNbs2IyQXfd5+QbAaCmRbdis9TaogpFL5MJ3D7Hr8wBbdRDDy503hrbe7tig57eT9uCQ=="
+  },
+  "models": [
+    {
+      "id": "example-tier2-model",
+      "displayName": "Example Tier 2 Model",
+      "description": "Compiled plugin starter for custom streaming protocols.",
+      "isRecommended": true,
+      "capabilities": [
+        "Text",
+        "Vision",
+        "Extended reasoning"
+      ],
+      "supportedExtendedThinkingLevels": [
+        "Low",
+        "Medium",
+        "High"
+      ],
+      "defaultExtendedThinkingLevel": "Low"
+    }
+  ]
+}

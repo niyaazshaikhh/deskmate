@@ -77,7 +77,10 @@ public enum ProviderInstallState
     Installed,
 
     /// <summary>Installed locally with a newer verified version available remotely.</summary>
-    UpdateAvailable
+    UpdateAvailable,
+
+    /// <summary>The provider requires a protocol adapter that is unavailable on this host.</summary>
+    Unavailable
 }
 
 /// <summary>A provider catalog entry and its declared models.</summary>

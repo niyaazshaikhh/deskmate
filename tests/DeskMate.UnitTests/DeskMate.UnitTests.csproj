@@ -24,5 +24,6 @@
 
   <ItemGroup>
     <None Include="..\..\VERSION" Link="VERSION" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures\Registry\*.json;Fixtures\Registry\*.fixture" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
