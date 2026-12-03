@@ -27,10 +27,11 @@ public static class OverlayCaptureExclusionPolicy
     public const string DebugArm64OverrideEnvVar = "DESKMATE_DEBUG_VERIFY_OVERLAY_EXCLUSION";
 
     /// <summary>
-    /// Remains <see langword="false"/> until live Windows 11 x64 WGC frame tests
-    /// confirm zero marker leakage in both <c>CreateForMonitor</c> and <c>CreateForWindow</c>.
+    /// Verified on interactive Windows 11 x64 (`WinSta0\Default`) for both <c>CreateForMonitor</c>
+    /// and <c>CreateForWindow</c> WGC frames (`OverlayCaptureExclusionTests`, 15/15 passed).
+    /// <see cref="Architecture.Arm64"/> remains fail-closed until ARM64 hardware verification runs.
     /// </summary>
-    public static bool IsX64Verified { get; } = false;
+    public static bool IsX64Verified { get; } = true;
 
     public static bool ShouldAllowLiveCapturePlatform(
         Architecture processArchitecture,

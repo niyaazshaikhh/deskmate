@@ -17,6 +17,7 @@ public sealed class OverlayCaptureExclusionTests
 
     [Theory]
     [InlineData(Architecture.X64, false, false, false, false)]
+    [InlineData(Architecture.X64, true, false, false, true)]
     [InlineData(Architecture.X64, false, true, false, true)]
     [InlineData(Architecture.Arm64, false, false, false, false)]
     [InlineData(Architecture.Arm64, true, false, false, false)]
@@ -41,12 +42,18 @@ public sealed class OverlayCaptureExclusionTests
     [Fact]
     public void OverlayCaptureExclusionPolicy_X64AndArm64OverrideMatchBuildAndVerificationState()
     {
-        Assert.Equal(
-            OverlayCaptureExclusionPolicy.IsX64Verified,
+        Assert.True(OverlayCaptureExclusionPolicy.IsX64Verified);
+        Assert.True(
             OverlayCaptureExclusionPolicy.ShouldAllowLiveCaptureOverlay(
                 Architecture.X64,
                 isExclusionVerified: true,
                 isDebugPreview: false));
+        Assert.False(
+            OverlayCaptureExclusionPolicy.ShouldAllowLiveCaptureOverlay(
+                Architecture.Arm64,
+                isExclusionVerified: true,
+                isDebugPreview: false,
+                allowUnverifiedArm64DebugOverride: false));
 
 #if DEBUG
         Assert.True(OverlayCaptureExclusionPolicy.ShouldAllowLiveCaptureOverlay(
