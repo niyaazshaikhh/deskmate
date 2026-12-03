@@ -186,6 +186,14 @@ Individual provider manifest (`<provider-id>.json`) example:
 
 ### Tier 2 — Verified Collectible `.NET` Adapter Packs (Milestone 6A)
 
+For a Tier 2 adapter targeting `net10.0`, add this `PackageReference` inside an `<ItemGroup>` in the adapter project. Use version `0.1.0` of [`DeskMate.Contracts` on NuGet](https://www.nuget.org/packages/DeskMate.Contracts).
+
+```xml
+<PackageReference ExcludeAssets="runtime" Include="DeskMate.Contracts" PrivateAssets="all" Version="0.1.0"/>
+```
+
+`ExcludeAssets="runtime"` keeps `DeskMate.Contracts.dll` out of the adapter output so the plug-in uses the host’s shared assembly. `PrivateAssets="all"` prevents NuGet from passing the contracts dependency to consumers of the adapter. [Adapter authoring guide](./MODEL_IMPLEMENTATION_GUIDE.md#install-the-adapter-sdk)
+
 `AssemblyLoadContext` provides **no security sandbox** — any loaded assembly runs with full user-process privileges. Milestone 6A implements the host-side cryptographic verification and collectible loading boundary ([`IExternalModelPackHost`](./src/DeskMate.Application/Catalog/ExternalModelPackLoader.cs), [`ExternalModelPackLoader`](./src/DeskMate.Application/Catalog/ExternalModelPackLoader.cs), and [`EcdsaAdapterPackVerifier`](./src/DeskMate.Application/Catalog/AdapterPackVerifier.cs)) for local packs under `%LocalAppData%\DeskMate\providers\<providerId>\` (`manifest.json` + optional `<AssemblyFile>.dll`):
 
 1. **Manifest `adapterPack` contract:** Optional `AdapterPackDescriptor` (`assemblyFile` filename-only `.dll` with no separators or traversal, 64-hex `sha256`, optional base64 ECDSA P-256 `signature`, optional SemVer `minContractVersion`). Manifests declaring `adapterPack` validate cleanly before dynamic registration; the loader then verifies the loaded assembly exports `manifest.ProtocolAdapter`.

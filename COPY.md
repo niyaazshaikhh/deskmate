@@ -165,7 +165,7 @@ These messages are UI proposals; Phase 3 uses only deterministic mock failures. 
 <a id="copy-updates-registry"></a>
 ### Updates & Remote Provider Registry (`AboutView` & `ModelView`)
 
-**Status:** **Active live verification contracts in `v0.1.0` (`RemoteUpdateCheckService` & `RemoteModelCatalogService`, failing closed on placeholder `example.com` endpoints; `#if DEBUG` retains mock preview controls when `MockUpdateCheckService`/`MockModelCatalogService` are injected).** Paired with [`./DESIGN.md`](./DESIGN.md#planned-ui-states--updates--remote-provider-registry) and [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md#phase-4-milestone-6b--verified-remote-registry-and-update-checks).
+**Status:** **Active live verification contracts in `v0.1.0` (`RemoteUpdateCheckService` & `RemoteModelCatalogService`, failing closed on placeholder `example.com` endpoints; `#if DEBUG` retains mock preview controls when `MockUpdateCheckService`/`MockModelCatalogService` are injected).** Paired with [`./DESIGN.md`](./DESIGN.md#planned-ui-states--updates--remote-provider-registry) and [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md#phase-4-milestone-6b--three-lane-open-source-trust-etag-cdn-caching-and-verified-updates).
 
 Update states (`AboutView`):
 

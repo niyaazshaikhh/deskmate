@@ -259,7 +259,7 @@ Review the shell and all screens at 100%, 125%, and 150% display scaling; check 
 
 ## Planned UI States — Updates & Remote Provider Registry
 
-**Status:** **UI states & mock ports implemented (mock-only in `v0.1.0`; awaits UI-lock review).** [`AboutView`](./src/DeskMate.App/Views/AboutView.axaml) (`MockUpdateCheckService`) and [`ModelView`](./src/DeskMate.App/Views/ModelView.axaml) (`MockModelCatalogService` via [`AppServices`](./src/DeskMate.App/AppServices.cs)) implement all interactive states with zero HTTP calls; live `RemoteUpdateCheckService` and `RemoteModelCatalogService` remain Phase 4/5 work. Backend contracts and canonical strings live in [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md#planned-0-distribution--extensibility-architecture-phase-45-blueprint), [`./API.md`](./API.md#modular-provider-registry--plugin-architecture-planned), and [`./COPY.md`](./COPY.md#copy-updates-registry).
+**Status:** **UI states & mock ports implemented (mock-only in `v0.1.0`; awaits UI-lock review).** [`AboutView`](./src/DeskMate.App/Views/AboutView.axaml) (`MockUpdateCheckService`) and [`ModelView`](./src/DeskMate.App/Views/ModelView.axaml) (`MockModelCatalogService` via [`AppServices`](./src/DeskMate.App/AppServices.cs)) implement all interactive states with zero HTTP calls; live `RemoteUpdateCheckService` and `RemoteModelCatalogService` remain Phase 4/5 work. Backend contracts and canonical strings live in [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md#planned-0-distribution--extensibility-architecture-phase-45-blueprint), [`./API.md`](./API.md#modular-provider-registry--plugin-architecture), and [`./COPY.md`](./COPY.md#copy-updates-registry).
 
 ### `AboutView` manual update states
 

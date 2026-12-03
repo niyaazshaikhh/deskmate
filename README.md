@@ -54,6 +54,18 @@ Debug adds developer-only state switchers and shortcuts for the installer (`Ctrl
 
 ---
 
+## Develop a provider adapter
+
+For a Tier 2 adapter targeting `net10.0`, add this `PackageReference` inside an `<ItemGroup>` in the adapter project. Use version `0.1.0` of [`DeskMate.Contracts` on NuGet](https://www.nuget.org/packages/DeskMate.Contracts).
+
+```xml
+<PackageReference ExcludeAssets="runtime" Include="DeskMate.Contracts" PrivateAssets="all" Version="0.1.0"/>
+```
+
+`ExcludeAssets="runtime"` keeps `DeskMate.Contracts.dll` out of the adapter output so the plug-in uses the host’s shared assembly. `PrivateAssets="all"` prevents NuGet from passing the contracts dependency to consumers of the adapter. [Adapter authoring guide](./MODEL_IMPLEMENTATION_GUIDE.md#install-the-adapter-sdk)
+
+---
+
 ## Project Structure
 
 ```text
@@ -102,7 +114,7 @@ Owner-approved target baseline for the planned Windows MVP (cross-publish verifi
 | Roadmap & Log | [`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md) | Active phase, UI-lock gate, open decisions, `$0` architecture blueprint, progress log |
 | Technical Design | [`./ARCHITECTURE.md`](./ARCHITECTURE.md) | Module graph, threat model, Windows portability checklist, Linux plan |
 | API & Registry | [`./API.md`](./API.md) | Provider contract, disclosure rules, Tier 1 JSON manifest schema |
-| Model Guide | [`./MODEL_IMPLEMENTATION_GUIDE.md`](./MODEL_IMPLEMENTATION_GUIDE.md) | Step-by-step walkthrough for Tier 1 manifests, planned Tier 2 adapters, testing & PR checklist |
+| Model Guide | [`./MODEL_IMPLEMENTATION_GUIDE.md`](./MODEL_IMPLEMENTATION_GUIDE.md) | Step-by-step walkthrough for Tier 1 manifests, Tier 2 adapter authoring, testing & PR checklist |
 | UI & Tokens | [`./DESIGN.md`](./DESIGN.md) | Design tokens, motion architecture, scaling matrix, screen states |
 | Copy Deck | [`./COPY.md`](./COPY.md) | Canonical UI labels, disclosures, error strings |
 | UI Reference Notes | [`./RESOURCES/UI/deskmate_ui_context.md`](./RESOURCES/UI/deskmate_ui_context.md) | Screen behavior notes paired with SVG concept samples |

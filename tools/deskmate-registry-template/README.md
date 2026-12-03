@@ -21,10 +21,20 @@ DeskMate loads external providers through three strict lanes:
 ## Repository Layout
 
 - `manifests/<provider-id>/manifest.json` — Declarative Tier 1 manifests (`manifests/example-tier1/` starter included).
-- `adapters/<provider-id>/` — Open-source Tier 2 `.NET 10` C# adapter projects compiled solely against the NuGet `DeskMate.Contracts` package (`adapters/example-tier2/` starter included).
+- `adapters/<provider-id>/` — Open-source Tier 2 C# adapter projects and an [example adapter project](./adapters/example-tier2/ExampleProviderAdapter.csproj).
 - `scripts/Sign-Pack.ps1` — Zero-dependency PowerShell + .NET `ECDsa` script for ECDSA P-256 key generation, `.dll` + `manifest.json` validation/signing, and deterministic `dist/index.json` emission.
 - `.github/workflows/pr-validate.yml` — PR check building all adapters and validating all manifests.
 - `.github/workflows/publish-registry.yml` — Main-branch pipeline that compiles adapters, signs `.dll` packs using `DESKMATE_SIGNING_PRIVATE_KEY_PEM`, attaches GitHub build provenance attestations, builds `dist/`, and deploys to Cloudflare Pages.
+
+## Develop a Tier 2 adapter
+
+For a Tier 2 adapter targeting `net10.0`, add this `PackageReference` inside an `<ItemGroup>` in the adapter project. Use version `0.1.0` of [`DeskMate.Contracts` on NuGet](https://www.nuget.org/packages/DeskMate.Contracts).
+
+```xml
+<PackageReference ExcludeAssets="runtime" Include="DeskMate.Contracts" PrivateAssets="all" Version="0.1.0"/>
+```
+
+`ExcludeAssets="runtime"` keeps `DeskMate.Contracts.dll` out of the adapter output so the plug-in uses the host’s shared assembly. `PrivateAssets="all"` prevents NuGet from passing the contracts dependency to consumers of the adapter. [Template contributor guide](./docs/CONTRIBUTING_MODELS.md#lane-1--submit-a-tier-2-open-source-c-adapter-pack-deskmatecontracts)
 
 ## Quick Setup
 

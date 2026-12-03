@@ -34,7 +34,7 @@ Automated coding agents contributing to this repository follow [`./AGENTS.md`](.
 6. **Dependencies, assets & secrets:** Never commit API keys, credentials, or local machine paths (absolute drive/user-home paths or `file://` URIs). Prefer permissive dependencies (MIT/Apache-2.0/BSD/ISC) and record exact package versions, SPDX licenses, and Windows `x64`/`ARM64` compatibility in [`./ARCHITECTURE.md`](./ARCHITECTURE.md). Keep bundled Inter OFL (`RESOURCES/Font/inter/OFL.txt`) and static Lucide notices (`LUCIDE-LICENSE.txt`) intact.
 7. **Sync docs in the same PR:** Update affected docs ([`./DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md), [`./DESIGN.md`](./DESIGN.md), [`./COPY.md`](./COPY.md), [`./API.md`](./API.md), [`./TODO.md`](./TODO.md), [`./CHANGELOG.md`](./CHANGELOG.md)) using relative `./` links. **Never** add internal developer links or notes into [`./TERMS.md`](./TERMS.md).
 
-8. **Adding models or provider integrations:** Follow [`./MODEL_IMPLEMENTATION_GUIDE.md`](./MODEL_IMPLEMENTATION_GUIDE.md) for Tier 1 declarative JSON manifest rules, planned Tier 2 adapter boundaries, `termsUrl` disclosures, and OS credential isolation.
+8. **Adding models or provider integrations:** Follow the [model implementation guide](./MODEL_IMPLEMENTATION_GUIDE.md) for manifest rules and provider disclosures. Tier 2 adapters use version `0.1.0` of [`DeskMate.Contracts` on NuGet](https://www.nuget.org/packages/DeskMate.Contracts) and target `net10.0`. Use the [adapter project reference snippet](./MODEL_IMPLEMENTATION_GUIDE.md#install-the-adapter-sdk).
 
 ---
 
