@@ -146,6 +146,7 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
     private const uint SwpNoZOrder = 0x0004;
     private const uint SwpNoActivate = 0x0010;
     private const uint SwpFrameChanged = 0x0020;
+    private const uint SwpShowWindow = 0x0040;
     private const uint GaRoot = 2;
     private const int SwRestore = 9;
 
@@ -183,6 +184,24 @@ public sealed class WindowsWindowPickerService : IWindowPickerService
                 0,
                 SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpFrameChanged);
         }
+    }
+
+    /// <summary>Places a non-activated floating overlay at the top of the Win32 topmost Z-order.</summary>
+    internal static void PromoteTopmostWithoutActivating(nint windowHandle)
+    {
+        if (!OperatingSystem.IsWindows() || windowHandle == nint.Zero)
+        {
+            return;
+        }
+
+        _ = SetWindowPos(
+            windowHandle,
+            new nint(-1),
+            0,
+            0,
+            0,
+            0,
+            SwpNoMove | SwpNoSize | SwpNoActivate | SwpShowWindow);
     }
 
     public Task<IReadOnlyList<OpenWindowCandidate>> GetOpenWindowsAsync(CancellationToken ct = default)

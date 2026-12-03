@@ -315,9 +315,15 @@ public partial class CaptureView : UserControl
         {
             var count = capture.CapturedFrameCount;
             var label = _streamingProvider?.Invoke() is { } provider ? $"Capture active · Streaming to {provider}" : "Capture active (local)";
-            UpdateCaptureLabel(capture.LastFrameMetadata is { } frame
+            var text = capture.LastFrameMetadata is { } frame
                 ? $"{label} · {count} frames · {frame.Width}x{frame.Height} · {frame.ByteCount / 1024d:0.#} KB"
-                : $"{label} · 0 frames");
+                : $"{label} · 0 frames";
+            if (!string.IsNullOrWhiteSpace(SessionOverlayWindow.LastOverlayDebugStatus))
+            {
+                text = $"{text} · {SessionOverlayWindow.LastOverlayDebugStatus}";
+            }
+
+            UpdateCaptureLabel(text);
         }
     }
 #endif

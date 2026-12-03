@@ -86,14 +86,14 @@ public sealed class OverlayCaptureExclusionTests
     public void TryExcludeOverlay_ReturnsFalseForZeroHandle()
     {
         Assert.False(WindowsScreenCaptureService.TryExcludeOverlay(nint.Zero));
+        Assert.False(WindowsScreenCaptureService.TryExcludeOverlay(nint.Zero, out var win32Error, out var actualAffinity));
+        Assert.Equal(0, win32Error);
+        Assert.Equal(0u, actualAffinity);
     }
 
     [Fact]
-    public void ZeroFlashLifecycle_HoldsZeroOpacityBeforeOpen_FailsClosedWhenExclusionFails_AndRevealsOnlyWhenVerified()
+    public void ZeroFlashLifecycle_KeepsWindowOpacityConfigured_HidesRootUntilVerified_AndFailsClosed()
     {
-        Assert.Equal(0d, OverlayCaptureExclusionPolicy.ResolvePreOpenOpacity(holdHiddenUntilExclusionVerified: true, configuredOpacity: 0.85));
-        Assert.Equal(0.85, OverlayCaptureExclusionPolicy.ResolvePreOpenOpacity(holdHiddenUntilExclusionVerified: false, configuredOpacity: 0.85), precision: 3);
-
         var failedAffinity = OverlayCaptureExclusionPolicy.EvaluateOpenedVerificationCore(
             Architecture.X64,
             requireCaptureExclusion: true,
@@ -105,7 +105,9 @@ public sealed class OverlayCaptureExclusionTests
         Assert.False(failedAffinity.IsCaptureExclusionVerified);
         Assert.False(failedAffinity.ShouldReveal);
         Assert.True(failedAffinity.ShouldCloseFailClosed);
-        Assert.Equal(0d, failedAffinity.EffectiveOpacity);
+        Assert.Equal(1.0, failedAffinity.WindowOpacity, precision: 3);
+        Assert.False(failedAffinity.RootIsVisible);
+        Assert.Equal(0d, failedAffinity.RootOpacity);
         Assert.False(failedAffinity.Topmost);
 
         var unverifiedX64 = OverlayCaptureExclusionPolicy.EvaluateOpenedVerificationCore(
@@ -120,7 +122,8 @@ public sealed class OverlayCaptureExclusionTests
         Assert.False(unverifiedX64.IsPolicyAllowed);
         Assert.False(unverifiedX64.ShouldReveal);
         Assert.True(unverifiedX64.ShouldCloseFailClosed);
-        Assert.Equal(0d, unverifiedX64.EffectiveOpacity);
+        Assert.False(unverifiedX64.RootIsVisible);
+        Assert.Equal(0d, unverifiedX64.RootOpacity);
 
         var verifiedX64 = OverlayCaptureExclusionPolicy.EvaluateOpenedVerificationCore(
             Architecture.X64,
@@ -134,7 +137,9 @@ public sealed class OverlayCaptureExclusionTests
         Assert.True(verifiedX64.IsPolicyAllowed);
         Assert.True(verifiedX64.ShouldReveal);
         Assert.False(verifiedX64.ShouldCloseFailClosed);
-        Assert.Equal(0.75, verifiedX64.EffectiveOpacity, precision: 3);
+        Assert.Equal(0.75, verifiedX64.WindowOpacity, precision: 3);
+        Assert.True(verifiedX64.RootIsVisible);
+        Assert.Equal(1.0, verifiedX64.RootOpacity, precision: 3);
         Assert.True(verifiedX64.Topmost);
     }
 

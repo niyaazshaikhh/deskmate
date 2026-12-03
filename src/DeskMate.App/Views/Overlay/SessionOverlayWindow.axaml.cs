@@ -84,6 +84,10 @@ public partial class SessionOverlayWindow : Window
     public bool IsCaptureExclusionVerified { get; private set; }
     public bool IsClosed => _isClosed;
 
+#if DEBUG
+    internal static string? LastOverlayDebugStatus { get; set; }
+#endif
+
     public bool IsContextMenuOpen => OverlayContextMenu.IsOpen;
 
     public static event Action<double>? SessionOpacityChanged;
@@ -526,9 +530,10 @@ public partial class SessionOverlayWindow : Window
         var sizeChanged = _currentAppearance.SizePercent != clampedState.SizePercent;
         _currentAppearance = clampedState;
 
-        Opacity = OverlayCaptureExclusionPolicy.ResolvePreOpenOpacity(
-            _requireCaptureExclusion && !_exclusionRevealReady,
-            clampedState.OpacityPercent / 100d);
+        Opacity = Math.Clamp(clampedState.OpacityPercent / 100d, 0d, 1d);
+        var holdRootHidden = _requireCaptureExclusion && !_exclusionRevealReady;
+        OverlayTile.IsVisible = !holdRootHidden;
+        OverlayTile.Opacity = holdRootHidden ? 0d : 1d;
 
         var metrics = CalculateScaledDimensions(clampedState.SizePercent);
         MinWidth = 0;
@@ -644,6 +649,8 @@ public partial class SessionOverlayWindow : Window
     {
         IsCaptureExclusionVerified = false;
         _exclusionRevealReady = false;
+        var win32Error = 0;
+        uint actualAffinity = 0;
         var hwnd = TryGetPlatformHandle()?.Handle ?? nint.Zero;
         if (OperatingSystem.IsWindows() && hwnd != nint.Zero)
         {
@@ -653,10 +660,11 @@ public partial class SessionOverlayWindow : Window
         if (_excludeOverlayOverride is not null)
         {
             IsCaptureExclusionVerified = _excludeOverlayOverride(hwnd);
+            actualAffinity = IsCaptureExclusionVerified ? Capture.WindowsScreenCaptureService.WdaExcludeFromCapture : 0u;
         }
         else if (OperatingSystem.IsWindows() && hwnd != nint.Zero)
         {
-            IsCaptureExclusionVerified = Capture.WindowsScreenCaptureService.TryExcludeOverlay(hwnd);
+            IsCaptureExclusionVerified = Capture.WindowsScreenCaptureService.TryExcludeOverlay(hwnd, out win32Error, out actualAffinity);
         }
 
         var architecture = _architectureOverride ?? RuntimeInformation.ProcessArchitecture;
@@ -678,13 +686,19 @@ public partial class SessionOverlayWindow : Window
                 configuredOpacity);
 
 #if DEBUG
+        LastOverlayDebugStatus = transition.ShouldCloseFailClosed
+            ? (!IsCaptureExclusionVerified
+                ? $"overlay: exclude-failed (err={win32Error}, aff=0x{actualAffinity:X})"
+                : $"overlay: policy-blocked ({architecture})")
+            : $"overlay: excluded-ok @ {Position.X},{Position.Y}";
         Debug.WriteLine(
-            $"DeskMate SessionOverlayWindow.OnOpened: arch={architecture}, isLiveCapture={_requireCaptureExclusion}, hwndPresent={hwnd != nint.Zero}, isExclusionVerified={IsCaptureExclusionVerified}, policyAllowed={transition.IsPolicyAllowed}, position={Position}, isVisible={IsVisible}");
+            $"DeskMate SessionOverlayWindow.OnOpened: policyAllowed={transition.IsPolicyAllowed}, hwndPresent={hwnd != nint.Zero}, tryExcludeResult={IsCaptureExclusionVerified}, win32Error={win32Error}, affinity=0x{actualAffinity:X}, position={Position}, bounds={Bounds}, isVisible={IsVisible}, rootVisible={transition.RootIsVisible}");
 #endif
 
         if (transition.ShouldCloseFailClosed)
         {
-            Opacity = 0d;
+            OverlayTile.IsVisible = false;
+            OverlayTile.Opacity = 0d;
             Hide();
             Close();
             return;
@@ -692,8 +706,23 @@ public partial class SessionOverlayWindow : Window
 
         ApplyClampedCurrentPosition(persistIfChanged: true);
         _exclusionRevealReady = true;
+        Opacity = transition.WindowOpacity;
         Topmost = transition.Topmost;
-        Opacity = transition.EffectiveOpacity;
+        OverlayTile.IsVisible = transition.RootIsVisible;
+        OverlayTile.Opacity = transition.RootOpacity;
+        OverlayTile.InvalidateVisual();
+        InvalidateVisual();
+        if (OperatingSystem.IsWindows() && hwnd != nint.Zero && transition.Topmost)
+        {
+            Capture.WindowsWindowPickerService.PromoteTopmostWithoutActivating(hwnd);
+        }
+
+#if DEBUG
+        if (!transition.ShouldCloseFailClosed)
+        {
+            LastOverlayDebugStatus = $"overlay: excluded-ok @ {Position.X},{Position.Y}";
+        }
+#endif
 
         if (!OpenOverlays.Contains(this))
         {

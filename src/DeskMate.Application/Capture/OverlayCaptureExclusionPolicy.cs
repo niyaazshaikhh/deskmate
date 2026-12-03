@@ -4,13 +4,18 @@ namespace DeskMate.Application.Capture;
 
 /// <summary>
 /// Evaluated zero-flash visibility transition once an overlay <c>HWND</c> exists.
+/// Keeps top-level <see cref="WindowOpacity"/> at the configured opacity and toggles the
+/// root visual container (<see cref="RootIsVisible"/> / <see cref="RootOpacity"/>) so Win32
+/// transparent composition never stalls at <c>Window.Opacity = 0</c>.
 /// </summary>
 public readonly record struct OverlayExclusionTransitionResult(
     bool IsCaptureExclusionVerified,
     bool IsPolicyAllowed,
     bool ShouldReveal,
     bool ShouldCloseFailClosed,
-    double EffectiveOpacity,
+    double WindowOpacity,
+    bool RootIsVisible,
+    double RootOpacity,
     bool Topmost);
 
 /// <summary>
@@ -36,11 +41,6 @@ public static class OverlayCaptureExclusionPolicy
             isExclusionVerified: true,
             isDebugPreview,
             allowUnverifiedArm64DebugOverride);
-
-    public static double ResolvePreOpenOpacity(bool holdHiddenUntilExclusionVerified, double configuredOpacity) =>
-        holdHiddenUntilExclusionVerified
-            ? 0d
-            : Math.Clamp(double.IsFinite(configuredOpacity) ? configuredOpacity : 1d, 0d, 1d);
 
     public static OverlayExclusionTransitionResult EvaluateOpenedVerification(
         Architecture processArchitecture,
@@ -74,7 +74,9 @@ public static class OverlayCaptureExclusionPolicy
                 IsPolicyAllowed: true,
                 ShouldReveal: true,
                 ShouldCloseFailClosed: false,
-                EffectiveOpacity: clampedOpacity,
+                WindowOpacity: clampedOpacity,
+                RootIsVisible: true,
+                RootOpacity: 1d,
                 Topmost: true);
         }
 
@@ -91,7 +93,9 @@ public static class OverlayCaptureExclusionPolicy
             IsPolicyAllowed: policyAllowed,
             ShouldReveal: shouldReveal,
             ShouldCloseFailClosed: !shouldReveal,
-            EffectiveOpacity: shouldReveal ? clampedOpacity : 0d,
+            WindowOpacity: clampedOpacity,
+            RootIsVisible: shouldReveal,
+            RootOpacity: shouldReveal ? 1d : 0d,
             Topmost: shouldReveal);
     }
 

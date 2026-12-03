@@ -220,8 +220,12 @@ public sealed class WindowsScreenCaptureService(
 
     public static bool HasUsableSize(int width, int height) => width > 0 && height > 0;
 
-    public static bool TryExcludeOverlay(nint hwnd)
+    public static bool TryExcludeOverlay(nint hwnd) => TryExcludeOverlay(hwnd, out _, out _);
+
+    public static bool TryExcludeOverlay(nint hwnd, out int win32Error, out uint actualAffinity)
     {
+        win32Error = 0;
+        actualAffinity = 0;
         if (hwnd == nint.Zero || !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
         {
             return false;
@@ -229,11 +233,17 @@ public sealed class WindowsScreenCaptureService(
 
         if (!SetWindowDisplayAffinity(hwnd, WdaExcludeFromCapture))
         {
+            win32Error = Marshal.GetLastWin32Error();
             return false;
         }
 
-        return GetWindowDisplayAffinity(hwnd, out var actualAffinity) &&
-               actualAffinity == WdaExcludeFromCapture;
+        if (!GetWindowDisplayAffinity(hwnd, out actualAffinity))
+        {
+            win32Error = Marshal.GetLastWin32Error();
+            return false;
+        }
+
+        return actualAffinity == WdaExcludeFromCapture;
     }
 
     private sealed class CaptureRun(
@@ -503,11 +513,11 @@ public sealed class WindowsScreenCaptureService(
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern nint MonitorFromPoint(Point point, uint flags);
 
-    [DllImport("user32.dll", ExactSpelling = true)]
+    [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetWindowDisplayAffinity(nint hwnd, uint affinity);
 
-    [DllImport("user32.dll", ExactSpelling = true)]
+    [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetWindowDisplayAffinity(nint hwnd, out uint affinity);
 

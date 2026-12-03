@@ -1708,8 +1708,15 @@ public partial class HomeView : UserControl
         ActiveTimerText.Text = FormatElapsed(_session.ActiveElapsed(DateTimeOffset.UtcNow));
         if (_session.CurrentDisclosure is { } activeContext && state == SessionState.Active)
         {
+            var liveDetails = $"{activeContext.SourceLabel} · Capturing locally · Stop in DeskMate or use your session shortcut.";
+#if DEBUG
+            if (liveSession && !string.IsNullOrWhiteSpace(SessionOverlayWindow.LastOverlayDebugStatus))
+            {
+                liveDetails = $"{liveDetails} · {SessionOverlayWindow.LastOverlayDebugStatus}";
+            }
+#endif
             ActiveStateDetails.Text = liveSession
-                ? $"{activeContext.SourceLabel} · Capturing locally · Stop in DeskMate or use your session shortcut."
+                ? liveDetails
                 : $"{activeContext.ProviderName} · {activeContext.ModelName} · {activeContext.SourceLabel} · Microphone {(activeContext.MicrophoneEnabled ? "On" : "Off")}";
         }
         if (liveProvider)
@@ -1802,6 +1809,16 @@ public partial class HomeView : UserControl
                 }
             }
 
+#if DEBUG
+            SessionOverlayWindow.LastOverlayDebugStatus = !active
+                ? null
+                : unavailable
+                    ? "overlay: mock-unavailable"
+                    : RuntimeInformation.ProcessArchitecture == Architecture.X64 && !OverlayCaptureExclusionPolicy.IsX64Verified
+                        ? "overlay: suppressed (x64-gate)"
+                        : $"overlay: suppressed ({RuntimeInformation.ProcessArchitecture}-gate)";
+#endif
+
             LogOverlaySync(isLiveCapture, platformAllowed, _sessionOverlay);
             return;
         }
@@ -1860,7 +1877,7 @@ public partial class HomeView : UserControl
 #if DEBUG
         var hwndPresent = overlay?.TryGetPlatformHandle()?.Handle is { } hwnd && hwnd != nint.Zero;
         Debug.WriteLine(
-            $"DeskMate HomeView.SynchronizeOverlay: arch={RuntimeInformation.ProcessArchitecture}, isLiveCapture={isLiveCapture}, hwndPresent={hwndPresent}, isExclusionVerified={overlay?.IsCaptureExclusionVerified ?? false}, policyAllowed={policyAllowed}, position={overlay?.Position}, isVisible={overlay?.IsVisible ?? false}");
+            $"DeskMate HomeView.SynchronizeOverlay: arch={RuntimeInformation.ProcessArchitecture}, isLiveCapture={isLiveCapture}, policyAllowed={policyAllowed}, hwndPresent={hwndPresent}, tryExcludeResult={overlay?.IsCaptureExclusionVerified ?? false}, position={overlay?.Position}, bounds={overlay?.Bounds}, isVisible={overlay?.IsVisible ?? false}, status={SessionOverlayWindow.LastOverlayDebugStatus ?? "none"}");
 #endif
     }
 

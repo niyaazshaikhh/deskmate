@@ -822,8 +822,11 @@ public sealed class HeadlessUiSmokeTests
             x64VerifiedOverride: true,
             architectureOverride: System.Runtime.InteropServices.Architecture.X64);
 
-        // Before Show()/Opened, Opacity stays 0 and IsCaptureExclusionVerified is false.
-        Assert.Equal(0d, verifiedOverlay.Opacity);
+        var verifiedTile = verifiedOverlay.FindControl<Border>("OverlayTile")!;
+        // Before Show()/Opened, Window.Opacity remains configured while the root visual stays hidden (zero-flash).
+        Assert.Equal(0.8d, verifiedOverlay.Opacity, precision: 3);
+        Assert.False(verifiedTile.IsVisible);
+        Assert.Equal(0d, verifiedTile.Opacity);
         Assert.False(verifiedOverlay.IsCaptureExclusionVerified);
         Assert.False(verifiedOverlay.IsClosed);
 
@@ -836,6 +839,7 @@ public sealed class HeadlessUiSmokeTests
             excludeOverlayOverride: _ => false,
             x64VerifiedOverride: true,
             architectureOverride: System.Runtime.InteropServices.Architecture.X64);
+        var failedTile = failedOverlay.FindControl<Border>("OverlayTile")!;
 
         try
         {
@@ -847,13 +851,16 @@ public sealed class HeadlessUiSmokeTests
             Assert.False(verifiedOverlay.IsClosed);
             Assert.True(verifiedOverlay.Topmost);
             Assert.Equal(0.8d, verifiedOverlay.Opacity, precision: 3);
+            Assert.True(verifiedTile.IsVisible);
+            Assert.Equal(1d, verifiedTile.Opacity, precision: 3);
             Assert.True(verifiedOverlay.Position.X >= 0 && verifiedOverlay.Position.Y >= 0);
 
             failedOverlay.Show();
             Dispatcher.UIThread.RunJobs();
 
             Assert.False(failedOverlay.IsCaptureExclusionVerified);
-            Assert.Equal(0d, failedOverlay.Opacity);
+            Assert.False(failedTile.IsVisible);
+            Assert.Equal(0d, failedTile.Opacity);
             Assert.False(failedOverlay.IsVisible);
             Assert.True(failedOverlay.IsClosed);
         }
