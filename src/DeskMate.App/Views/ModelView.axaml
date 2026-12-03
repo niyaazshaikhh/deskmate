@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:DeskMate.App"
              xmlns:controls="clr-namespace:DeskMate.App.Controls"
              xmlns:views="clr-namespace:DeskMate.App.Views"
              x:Class="DeskMate.App.Views.ModelView"
@@ -113,6 +114,16 @@
                     </Button>
                 </StackPanel>
             </Grid>
+
+            <StackPanel x:Name="BrowseHelpPanel" IsVisible="False" Spacing="2" Margin="0,0,0,8">
+                <TextBlock Text="Browse integrations from the DeskMate registry. Download adds the provider to DeskMate. Model access requires your own authorized API key."
+                           FontSize="12.5"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           TextWrapping="Wrap" />
+                <HyperlinkButton Content="How the provider registry works"
+                                 NavigateUri="{x:Static app:AppLinks.RegistryGuideUri}"
+                                 HorizontalAlignment="Left" />
+            </StackPanel>
 
             <!-- Offline cache notice banner -->
             <Border x:Name="OfflineCacheBanner"

@@ -1,8 +1,18 @@
 # DeskMate
 
-> **Status:** `v0.1.0` · Phase 3 UI lock approved. Phase 4 is active with Windows Credential Manager, SQLite History, and local Windows Graphics Capture. Live provider sessions and remote downloads require separate authorization.
+> **Status:** `v0.1.0` · Windows Credential Manager, SQLite History, local Windows Graphics Capture, and verified registry downloads are implemented. Provider-specific release reviews are tracked in the registry.
 
-A **privacy-first, provider-neutral BYOK (Bring Your Own Key)** desktop workspace built with **C# / .NET 10 LTS** and **Avalonia 12.2** for guided, visual assistance over your screen.
+DeskMate is a **bring-your-own-key (BYOK)** Windows desktop app for guided, visual assistance. Bring authorized API credentials from a supported provider to learn how its models behave, test integrations, or use supported models in practical workflows your account and the provider's terms allow.
+
+[DeskMate Registry](https://github.com/niyaazshaikhh/deskmate-registry) is the separate repository for provider and model integrations. Developers can study their API calls, contribute support to DeskMate, or adapt integrations for another host that supports the format, subject to applicable licensing and provider terms.
+
+## Browse and use models
+
+1. **Browse models** in **Model → Browse**. DeskMate reads the public registry catalog and shows provider cards with model counts, capabilities, and integration source links when available. Browsing requires no provider key.
+2. **Add an integration** using **Download**. DeskMate verifies and installs the provider's manifest and, when present, its signed adapter. A listing or installation grants no model access.
+3. **Use a model** after adding a key in **Settings → Set up API key**. Saving the key is local. Starting a live session contacts the selected provider. After the required disclosure and capture consent, that integration sends supported prompts, screen frames, or microphone audio. Provider charges can apply.
+
+Keep API keys out of commits, issues, screenshots, logs, and shared configuration. Check your provider's account permissions, billing, and intended-use rules before starting. [How the registry and sessions work](./API.md#using-the-provider-registry) · [Provider-specific reviews](https://github.com/niyaazshaikhh/deskmate-registry/blob/main/docs/PROVIDER_REVIEWS.md)
 
 <!-- Add docs/media/deskmate-demo.gif (15s walkthrough) and Light/Dark screenshots before public announcement -->
 
@@ -19,10 +29,10 @@ A **privacy-first, provider-neutral BYOK (Bring Your Own Key)** desktop workspac
 ## Security & Privacy
 
 - The picker renders thumbnails on-device. A window session locks to its selected `(HWND, PID)`. Losing that target ends sharing with no fallback to another window or the full screen.
-- DeskMate has no telemetry or hidden analytics and saves no transcripts or captured media. History keeps 90 days of local operational session metadata and excludes window titles and process names.
+- The app's session paths have no DeskMate analytics or crash uploader and do not save transcripts or captured media. History keeps 90 days of local operational session metadata and excludes window titles and process names. Providers handle data they receive under their own policies.
 - The first session with a model requires its provider disclosure. DeskMate remembers that choice for the provider/model pair and clears it when that provider’s credential changes.
 - Provider manifests use declarative JSON and reviewed adapters. The MVP excludes unreviewed third-party DLLs.
-- Both Windows builds store API keys in Windows Credential Manager. The installer preview discards key drafts. Screen capture runs locally with the Windows capture border. Provider sessions and update checks remain previews.
+- Windows builds store API keys in Windows Credential Manager. The installer preview discards key drafts. The current registry adapters connect directly to their provider APIs. [Credential, network, and diagnostic boundaries](./API.md#credentials-and-validation)
 
 [Current safeguards, planned live controls, and private reporting](./SECURITY.md)
 
@@ -35,7 +45,7 @@ A **privacy-first, provider-neutral BYOK (Bring Your Own Key)** desktop workspac
 - **.NET 10 SDK** (`10.0.404` pinned via [`./global.json`](./global.json); targets `net10.0`)
 
 ```powershell
-git clone <repo-url> deskmate && cd deskmate
+git clone https://github.com/niyaazshaikhh/deskmate.git deskmate && cd deskmate
 dotnet test DeskMate.sln -c Release
 dotnet run --project src/DeskMate.App/DeskMate.App.csproj
 ```

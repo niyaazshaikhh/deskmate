@@ -108,7 +108,7 @@
 <a id="copy-api-key-setup"></a>
 ### API key setup
 
-- Settings labels a Windows credential **Configured · Stored in Windows Credential Manager** and a fallback credential **Configured (preview · in-memory only)**. The form explains where the key is stored and prompts for a sample key with the example providers. **Saving a key makes no provider request.** [API key dialog](./src/DeskMate.App/Views/Dialogs/ApiKeySetupDialog.axaml)
+- Settings labels a Windows credential **Configured · Stored in Windows Credential Manager** and a fallback credential **Configured (preview · in-memory only)**. The form asks for a key from the user's own provider account with access to the model. Debug example providers accept sample keys. **Saving a key makes no provider request. Using a model can incur provider charges.** The **About API keys and billing** link opens the credential guide. [API key dialog](./src/DeskMate.App/Views/Dialogs/ApiKeySetupDialog.axaml)
 - The manager confirms **Saved the key for {provider}**, **Replaced the key for {provider}**, or **Removed the key for {provider}**. Removal deletes the local entry. Send users to the provider dashboard for revocation. Vault errors are shown in the form or list without including the entered key. [Dialog feedback](./src/DeskMate.App/Views/Dialogs/ApiKeySetupDialog.axaml.cs)
 
 - Proposal in `RESOURCES/UI/setup-api-key-refined-sample.svg`: supported-provider selector and generic masked API-key entry. User chooses a provider and enters that provider's own key. Secure-storage message: “DeskMate stores this key in your operating system’s secure credential store. It is not written to app settings or logs.” **Status: proposal only; copy not approved.** Leave the field blank and **Skip & Continue** advances without setting up a credential. If non-empty, validate before secure storage and continue only on success; after a failure the user may correct or clear the field to continue without a key. The single **Skip & Continue** action handles both paths. The field remains masked with no reveal control; validation failure stays on this step with an inline recovery message.
@@ -178,6 +178,7 @@ Update states (`AboutView`):
 Model registry labels & toasts (`ModelView`):
 
 - `Installed` | `Browse`
+- Browse explains that **Download** adds an integration and model access requires the user's own authorized API key. **How the provider registry works** opens the browse and install guide. [Model view](./src/DeskMate.App/Views/ModelView.axaml)
 - `Download` / `Downloading...` / `Adapter unavailable` / `Update` / `Update available` / `Remove` (`Remove provider`)
 - Provenance badges & links: `Local · Unverified` badge on unsigned local `.dll` packs, and `View source` link button when a provider declares an `https://` `sourceUrl`
 - `Offline — showing cached providers` / `Remote registry not configured — showing local packs.`

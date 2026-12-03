@@ -172,6 +172,10 @@ public sealed class HeadlessUiSmokeTests
             Dispatcher.UIThread.RunJobs();
             var input = dialog.FindControl<TextBox>("ApiKeyInput")!;
             dialog.FindControl<Button>("EmptyAddApiKeyButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var keyHelp = Assert.Single(dialog.GetVisualDescendants().OfType<HyperlinkButton>(),
+                button => Equals(button.Content, "About API keys and billing"));
+            Assert.True(keyHelp.IsEffectivelyVisible);
+            Assert.Equal(AppLinks.CredentialGuideUri, keyHelp.NavigateUri);
             input.Text = "  sample-key  ";
             dialog.FindControl<Button>("SaveButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
@@ -1695,9 +1699,14 @@ public sealed class HeadlessUiSmokeTests
             Dispatcher.UIThread.RunJobs();
             PressKey(window, Key.D2, RawInputModifiers.Control, PhysicalKey.Digit2);
             var model = Assert.IsType<ModelView>(window.FindControl<ContentControl>("PageContent")!.Content);
+            var browseHelp = model.FindControl<StackPanel>("BrowseHelpPanel")!;
+            Assert.False(browseHelp.IsVisible);
             model.FindControl<Button>("BrowseTabButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
 
+            Assert.True(browseHelp.IsEffectivelyVisible);
+            var registryHelp = Assert.Single(browseHelp.Children.OfType<HyperlinkButton>());
+            Assert.Equal(AppLinks.RegistryGuideUri, registryHelp.NavigateUri);
             var cards = model.FindControl<StackPanel>("ModelCards")!;
             var badge = model.FindControl<TextBlock>("BrowseBadgeText")!;
             Assert.Equal(3, cards.Children.Count);

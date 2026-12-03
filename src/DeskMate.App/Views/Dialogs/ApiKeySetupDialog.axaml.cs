@@ -140,7 +140,7 @@ public partial class ApiKeySetupDialog : Window
         AddApiKeyButton.IsEnabled = canAddMore;
         EmptyAddApiKeyButton.IsEnabled = providerCount > 0;
         EmptyStateDescriptionText.Text = providerCount == 0
-            ? "Install a model provider in the Model tab first before adding an API key."
+            ? "Open Model → Browse to install a provider before adding its key."
             : "Add a key for a provider installed in DeskMate.";
         AllProvidersConfiguredHint.Text = providerCount == 0
             ? "Install a provider in Model first before adding an API key."
@@ -260,9 +260,9 @@ public partial class ApiKeySetupDialog : Window
         DialogSubtitleText.Text = "Choose a provider and enter a key.";
         ApiKeyFieldLabel.Text = "API key";
         ProviderHelperText.Text = !HomeView.IsDebugBuild
-            ? "Enter the API key issued by your selected provider."
+            ? "Use a key from your own provider account with access to the model."
             : _state.Providers.Any(provider => provider.Origin is ProviderOrigin.LocalTesting or ProviderOrigin.External)
-                ? "Use your own API key for a local testing or external provider. Example providers accept sample keys."
+                ? "Use an authorized key from your provider account for live integrations. Use sample keys for example providers."
                 : "Use a sample key with the example providers.";
 
         var unconfigured = _state.GetUnconfiguredProviders();

@@ -16,6 +16,12 @@ public static class AppLinks
     /// <summary>Official DeskMate GitHub repository URL.</summary>
     public const string GitHubUrl = "https://github.com/niyaazshaikhh/deskmate";
 
+    /// <summary>Help for discovering and installing provider integrations.</summary>
+    public static Uri RegistryGuideUri { get; } = new(GitHubUrl + "/blob/main/API.md#using-the-provider-registry");
+
+    /// <summary>Help for provider account access and credential handling.</summary>
+    public static Uri CredentialGuideUri { get; } = new(GitHubUrl + "/blob/main/API.md#credentials-and-validation");
+
     /// <summary>Pre-release placeholder for the developer LinkedIn profile URL.</summary>
     public const string LinkedInUrl = "https://example.com/deskmate/linkedin";
 

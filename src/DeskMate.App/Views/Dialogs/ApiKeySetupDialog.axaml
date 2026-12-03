@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="clr-namespace:DeskMate.App"
         xmlns:controls="clr-namespace:DeskMate.App.Controls"
         x:Class="DeskMate.App.Views.Dialogs.ApiKeySetupDialog"
         Title="Set up API key"
@@ -191,7 +192,7 @@
                                       HorizontalAlignment="Stretch"
                                       AutomationProperties.Name="Provider" />
                             <TextBlock x:Name="ProviderHelperText"
-                                       Text="Use a sample key with the example providers."
+                                       Text="Use a key from your own provider account with access to the model."
                                        FontSize="11.5"
                                        Foreground="{DynamicResource AccessibleTertiaryTextBrush}"
                                        TextWrapping="Wrap" />
@@ -237,10 +238,15 @@
                             </Grid>
                         </Border>
 
-                        <TextBlock Text="Saving a key makes no provider request."
-                                   FontSize="12"
-                                   Foreground="{DynamicResource SecondaryTextBrush}"
-                                   TextWrapping="Wrap" />
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Saving a key makes no provider request. Using a model can incur provider charges."
+                                       FontSize="12"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       TextWrapping="Wrap" />
+                            <HyperlinkButton Content="About API keys and billing"
+                                             NavigateUri="{x:Static app:AppLinks.CredentialGuideUri}"
+                                             HorizontalAlignment="Left" />
+                        </StackPanel>
 
                         <TextBlock x:Name="SaveFeedback"
                                    Classes="api-validation-message"

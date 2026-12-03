@@ -264,6 +264,7 @@ public partial class ModelView : UserControl
 
         var remoteProviders = _catalogService.RemoteCatalogProviders;
         UpdateToolbarState(remoteProviders);
+        BrowseHelpPanel.IsVisible = _activeTab == CatalogTab.Browse;
         ClearRenderedCards();
         if (_activeTab == CatalogTab.Browse)
         {
@@ -309,7 +310,7 @@ public partial class ModelView : UserControl
                     },
                     new TextBlock
                     {
-                        Text = "Install a verified provider pack from Browse or add a provider folder under %LocalAppData%\\DeskMate\\providers\\.",
+                        Text = "Browse the registry to find a model and download its provider integration.",
                         FontSize = 13,
                         TextWrapping = TextWrapping.Wrap,
                         Classes = { "model-description" }

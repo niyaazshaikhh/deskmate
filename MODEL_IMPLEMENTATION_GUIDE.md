@@ -311,8 +311,9 @@ Because session orchestration talks strictly to [`IModelProtocolAdapter`](./src/
 
 ## 7. Submitting to the Official DeskMate Registry / Repository
 
-Before opening a PR (to `deskmate-providers` once live in Phase 5, or proposing an adapter RFC in `DeskMate`):
+Submit provider integrations to the separate [DeskMate Registry](https://github.com/niyaazshaikhh/deskmate-registry). Before opening a PR:
 
+- [ ] Identify the provider, exact API and model IDs, official API docs and applicable terms, and review date. Describe credential storage and transport, request recipients and data, billing and access restrictions, and known limitations. Record unresolved questions in the registry provider reviews. [Registry contributor guide](https://github.com/niyaazshaikhh/deskmate-registry/blob/main/docs/CONTRIBUTING_MODELS.md)
 - [ ] Pass manifest validation, including provider-owned `credentialKey`, reviewed HTTPS/WSS endpoints with no user info or nonpublic IP literals, loopback-only local adapters, public HTTPS `termsUrl`, safe IDs, and payload/option caps. [Manifest checklist](./API.md#manifest-security-checklist) · [Exact validator limits](./SECURITY.md#provider-manifests-consent-and-artifacts)
 - [ ] **Planned (Phase 4/5).** Verify manifest bytes with `Sha256Digest` before activation and test that cross-origin redirects carry no credentials. [Live transport and artifact requirements](./SECURITY.md#provider-manifests-consent-and-artifacts)
 - [ ] Zero real API keys, bearer tokens, private URLs, or personal machine paths appear anywhere in manifests, code, screenshots, or tests.
