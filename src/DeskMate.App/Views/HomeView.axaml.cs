@@ -891,6 +891,8 @@ public partial class HomeView : UserControl
                 }
 
                 ModelSessionStartRequest? request = null;
+                var supportsMicrophone = adapter is { IsLive: true, SupportsLiveAudio: true } &&
+                                         model.Capabilities?.Contains("Live audio", StringComparer.OrdinalIgnoreCase) == true;
                 if (adapter?.IsLive == true)
                 {
                     if (!_sharedState.HasAcknowledgedModelDisclosure(model.QualifiedId))
@@ -906,7 +908,8 @@ public partial class HomeView : UserControl
                         ?? System.Collections.ObjectModel.ReadOnlyDictionary<string, string>.Empty;
                     request = new(provider, model, secret, settings.SelectedModelId == model.QualifiedId
                         ? settings.ExtendedThinkingLevel : model.DefaultExtendedThinkingLevel, false, options);
-                    _liveModel = LiveModelSession.Create(adapter, provider.DisplayName, _audioPlayback, _audioCapture);
+                    _liveModel = LiveModelSession.Create(adapter, provider.DisplayName, _audioPlayback,
+                        supportsMicrophone ? _audioCapture : null);
                 }
 
                 var activated = await _session.TryActivateCaptureAsync(capture, _liveModel, request, startup.Token);
@@ -923,7 +926,7 @@ public partial class HomeView : UserControl
                         await OpenSettingsApiSetupAsync(provider.Id);
                     }
                 }
-                else
+                else if (_session.State == SessionState.Active)
                 {
                     if (_liveModel is { } live)
                     {
@@ -931,6 +934,11 @@ public partial class HomeView : UserControl
                         live.StreamingStarted += OnLiveStreamingStarted;
                         live.AudioStateChanged += OnLiveAudioStateChanged;
                         live.StartForwarding(capture);
+                        if (supportsMicrophone && _sharedState.Settings.DefaultMicrophoneOn)
+                        {
+                            live.SetMicrophoneEnabled(true);
+                        }
+
                         RefreshLiveReply();
                     }
 

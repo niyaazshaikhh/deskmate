@@ -39,9 +39,11 @@ public partial class ProviderDisclosureDialog : Window
                 ? $"Recipient: {context.ProviderName} · Live API"
                 : $"Recipient: {context.ProviderName} · External provider API";
             ProviderDataUseText.Text = context.ProviderDataUse ?? ProviderDataUseText.Text;
-            ContentSharingText.Text = context.IsLocalTesting
-                ? "Local professional testing only. By continuing, confirm you are 18 or older, your plan and region are eligible under the provider terms, and you will share only non-sensitive test content. While active, DeskMate sends JPEG frames from the selected source and the prompts you submit. If you unmute the microphone in Home, DeskMate also sends your microphone audio to this provider until you mute or stop the session."
-                : "By continuing, confirm you are 18 or older and your account, region, and intended use meet the provider’s terms. The integration can send your prompts and frames from the selected source, plus microphone audio if the model supports it and you unmute. Provider charges may apply. Avoid sharing sensitive or confidential content.";
+            const string microphoneSharing = "For models with live audio, DeskMate sends microphone audio while unmuted. If you enabled Start sessions with microphone on in Settings, it can start unmuted once the session is active.";
+            var sharing = context.IsLocalTesting
+                ? "Local professional testing only. By continuing, confirm you are 18 or older, your plan and region are eligible under the provider terms, and you will share only non-sensitive test content. While active, DeskMate sends JPEG frames from the selected source and the prompts you submit."
+                : "By continuing, confirm you are 18 or older and your account, region, and intended use meet the provider’s terms. The integration can send your prompts and frames from the selected source. Provider charges may apply. Avoid sharing sensitive or confidential content.";
+            ContentSharingText.Text = $"{sharing} {microphoneSharing}";
             if (Uri.TryCreate(context.TermsUrl, UriKind.Absolute, out var terms) && terms.Scheme == Uri.UriSchemeHttps &&
                 ProviderEndpointPolicy.HasOrigin(terms) && ProviderEndpointPolicy.IsPublicHost(terms))
             {

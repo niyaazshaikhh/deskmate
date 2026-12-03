@@ -207,6 +207,36 @@ public sealed class UserPreferencesPersistenceTests
     }
 
     [Fact]
+    public void DefaultMicrophonePreference_ReloadsLegacyOffAndPersistsBothValues()
+    {
+        var filePath = CreateTempSettingsPath(out var directory);
+        try
+        {
+            File.WriteAllText(filePath, """{"SchemaVersion":1}""");
+            foreach (var enabled in new[] { true, false })
+            {
+                using var preferences = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero);
+                using var state = new MockUiStateStore(preferences);
+                Assert.Equal(!enabled, state.Settings.DefaultMicrophoneOn);
+
+                state.SetDefaultMicrophoneOn(enabled);
+                state.FlushPreferences();
+
+                using var saved = JsonDocument.Parse(File.ReadAllText(filePath));
+                Assert.Equal(enabled, saved.RootElement.GetProperty("DefaultMicrophoneOn").GetBoolean());
+                Assert.False(File.Exists(filePath + ".tmp"));
+
+                using var reopened = new JsonFileUserPreferencesStore(filePath, TimeSpan.Zero);
+                Assert.Equal(enabled, reopened.Load()!.Settings.DefaultMicrophoneOn);
+            }
+        }
+        finally
+        {
+            SafeDeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
     public void RoundTripSaveAndReload_PersistsAllAppSettingsOverlayAndWindowPlacement()
     {
         var filePath = CreateTempSettingsPath(out var tempDir);

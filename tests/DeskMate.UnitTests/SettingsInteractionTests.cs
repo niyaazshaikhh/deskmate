@@ -3,6 +3,7 @@ using Avalonia.Input;
 using DeskMate.App.Views;
 using DeskMate.App.Views.Dialogs;
 using DeskMate.App.Views.Overlay;
+using DeskMate.Application;
 using DeskMate.Domain;
 using Xunit;
 
@@ -10,6 +11,25 @@ namespace DeskMate.UnitTests;
 
 public sealed class SettingsInteractionTests
 {
+    [Fact]
+    public void DefaultMicrophonePreference_IsOffByDefaultAndNotifiesOnChanges()
+    {
+        using var store = new MockUiStateStore();
+        var notifications = new List<bool>();
+        store.SettingsChanged += settings => notifications.Add(settings.DefaultMicrophoneOn);
+
+        Assert.False(AppSettings.Defaults.DefaultMicrophoneOn);
+        Assert.False(store.Settings.DefaultMicrophoneOn);
+        Assert.NotEqual(AppSettings.Defaults, AppSettings.Defaults with { DefaultMicrophoneOn = true });
+
+        store.SetDefaultMicrophoneOn(true);
+        store.SetDefaultMicrophoneOn(true);
+        store.SetDefaultMicrophoneOn(false);
+
+        Assert.Equal([true, false], notifications);
+        Assert.False(store.Settings.DefaultMicrophoneOn);
+    }
+
     [Fact]
     public void ShortcutRecorder_IgnoresModifiersAndAppliesOneFixedCtrlAltKey()
     {

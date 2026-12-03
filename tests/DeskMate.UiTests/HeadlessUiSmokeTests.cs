@@ -46,7 +46,7 @@ public sealed class HeadlessUiSmokeTests
     public async Task HomeLivePromptEnterSendsOnlyWithoutModifiersAndReturnsFocus()
     {
         using var state = new MockUiStateStore();
-        var model = Assert.IsType<ModelCatalogEntry>(state.FindInstalledModel("example-a-guided"));
+        var model = Assert.IsType<ModelCatalogEntry>(state.FindInstalledModel("example-b-guided"));
         state.SetDefaultModelFromSettings(model.QualifiedId);
         state.SelectCaptureSourceFromCapturePage(CaptureSource.FullScreen);
         Assert.True(state.SaveProviderCredential(model.ProviderId!, "test-key", out _));
@@ -110,15 +110,139 @@ public sealed class HeadlessUiSmokeTests
         Assert.False(playback.IsPlaying);
     }
 
-    private sealed class MockLiveUiAdapter : IModelProtocolAdapter
+    [AvaloniaTheory]
+    [InlineData(false, true, true, null, 0, false)]
+    [InlineData(true, true, true, null, 1, true)]
+    [InlineData(true, false, true, null, 0, false)]
+    [InlineData(true, true, true, "Windows denied microphone access.", 1, false)]
+    [InlineData(true, true, false, "Microphone unavailable.", 0, false)]
+    public async Task Home_DefaultMicrophonePreferenceAppliesOnlyAfterActivation(
+        bool defaultOn, bool modelSupportsAudio, bool deviceSupported, string? failure, int attempts, bool microphoneOn)
     {
-        public string AdapterId => "openai-compatible";
+        using var state = new MockUiStateStore();
+        var model = Assert.IsType<ModelCatalogEntry>(state.FindInstalledModel(
+            modelSupportsAudio ? "example-b-guided" : "example-a-guided"));
+        var provider = Assert.Single(state.Providers, provider => provider.Id == model.ProviderId);
+        state.SetDefaultModelFromSettings(model.QualifiedId);
+        state.SelectCaptureSourceFromCapturePage(CaptureSource.FullScreen);
+        Assert.True(state.SaveProviderCredential(provider.Id, "test-key", out _));
+        state.MarkModelDisclosureAcknowledged(model.QualifiedId);
+
+        var scope = new CaptureScopeGuard();
+        var coordinator = new MockSessionCoordinator(state, scope);
+        await using var screen = new MockScreenCaptureService(scope);
+        using var microphone = new MockAudioCaptureService(deviceSupported, failure);
+        using var playback = new MockAudioPlaybackService();
+        var client = new DelayedLiveUiClient();
+        var registry = new ModelProtocolAdapterRegistry();
+        registry.Register(new MockLiveUiAdapter(provider.ProtocolAdapter, client));
+        var home = new HomeView();
+        home.Initialize(state, sessionCoordinator: coordinator, screenCapture: screen, usesLiveCapture: true,
+            protocolAdapters: registry, audioPlayback: playback, audioCapture: microphone);
+        var window = new Window { Content = home, Width = 960, Height = 700 };
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(5));
+
+        try
+        {
+            window.Show();
+            state.SetDefaultMicrophoneOn(defaultOn);
+            Assert.Equal(SessionState.Idle, home.CurrentSessionState);
+            Assert.Equal(0, microphone.StartAttempts);
+
+            home.FindControl<Button>("StartSessionButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await client.ConnectionStarted.Task.WaitAsync(deadline.Token);
+            Assert.Equal(SessionState.Connecting, home.CurrentSessionState);
+            Assert.Equal(0, microphone.StartAttempts);
+            Assert.False(microphone.IsCapturing);
+
+            client.AllowConnection.TrySetResult();
+            var activeDetails = home.FindControl<TextBlock>("ActiveStateDetails")!;
+            while (home.CurrentSessionState != SessionState.Active || !activeDetails.IsVisible)
+            {
+                await Task.Delay(10, deadline.Token);
+            }
+
+            var toggle = home.FindControl<Button>("LiveMicrophoneButton")!;
+            var notice = home.FindControl<TextBlock>("LiveAudioNotice")!;
+            Assert.Equal(attempts, microphone.StartAttempts);
+            Assert.Equal(microphoneOn, microphone.IsCapturing);
+            Assert.Equal(modelSupportsAudio && deviceSupported, toggle.IsVisible);
+            Assert.Equal(microphoneOn ? "Mute microphone" : "Unmute microphone", toggle.Content);
+            Assert.Equal(failure is not null, notice.IsVisible);
+            Assert.Contains(microphoneOn ? "Microphone On" : "Microphone Off", activeDetails.Text);
+            if (failure is not null)
+            {
+                Assert.Contains(failure, notice.Text);
+                Assert.True(screen.IsCapturing);
+            }
+
+            if (microphoneOn)
+            {
+                toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.False(microphone.IsCapturing);
+                Assert.True(state.Settings.DefaultMicrophoneOn);
+                toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.True(microphone.IsCapturing);
+            }
+
+            Assert.True(home.StopSessionFromShell());
+            Assert.Equal(SessionState.Stopping, home.CurrentSessionState);
+            Assert.False(microphone.IsCapturing);
+            Assert.Equal(defaultOn, state.Settings.DefaultMicrophoneOn);
+        }
+        finally
+        {
+            client.AllowConnection.TrySetResult();
+            home.ForceEndSessionOnExit();
+            home.DisposeOnShellClosed();
+            window.Close();
+        }
+
+        Assert.False(microphone.IsCapturing);
+    }
+
+    private sealed class MockLiveUiAdapter(string adapterId = "example-live-bidi", IModelSessionClient? client = null)
+        : IModelProtocolAdapter
+    {
+        public string AdapterId => adapterId;
         public bool IsLive => true;
         public bool SupportsLiveAudio => true;
         public bool SupportsScreenFrames => true;
         public bool SupportsExtendedThinking => true;
         public bool CanHandle(ProviderCatalogEntry provider, ModelCatalogEntry model) => provider.ProtocolAdapter == AdapterId;
-        public IModelSessionClient CreateSessionClient() => new MockModelSessionClient();
+        public IModelSessionClient CreateSessionClient() => client ?? new MockModelSessionClient();
+    }
+
+    private sealed class DelayedLiveUiClient : IModelSessionClient
+    {
+        private readonly MockModelSessionClient _client = new();
+
+        public TaskCompletionSource ConnectionStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource AllowConnection { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public ModelInteractionStatus InteractionStatus => _client.InteractionStatus;
+
+        public async Task ConnectAsync(ModelSessionStartRequest request, CancellationToken cancellationToken = default)
+        {
+            ConnectionStarted.TrySetResult();
+            await AllowConnection.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            await _client.ConnectAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+
+        public Task SendTextAsync(string text, bool interruptActiveGeneration = false, CancellationToken cancellationToken = default) =>
+            _client.SendTextAsync(text, interruptActiveGeneration, cancellationToken);
+
+        public Task SendScreenFrameAsync(ReadOnlyMemory<byte> encodedImage, string mimeType, CancellationToken cancellationToken = default) =>
+            _client.SendScreenFrameAsync(encodedImage, mimeType, cancellationToken);
+
+        public Task SendAudioChunkAsync(ReadOnlyMemory<byte> pcmBytes, string mimeType, CancellationToken cancellationToken = default) =>
+            _client.SendAudioChunkAsync(pcmBytes, mimeType, cancellationToken);
+
+        public IAsyncEnumerable<ModelSessionEvent> ReceiveEventsAsync(CancellationToken cancellationToken = default) =>
+            _client.ReceiveEventsAsync(cancellationToken);
+
+        public Task DisconnectAsync(CancellationToken cancellationToken = default) => _client.DisconnectAsync(cancellationToken);
+        public ValueTask DisposeAsync() => _client.DisposeAsync();
     }
 
     [AvaloniaFact]
@@ -132,7 +256,9 @@ public sealed class HeadlessUiSmokeTests
         Assert.Contains("Live API", dialog.FindControl<TextBlock>("RecipientText")!.Text);
         Assert.Contains("Windows Main monitor", dialog.FindControl<TextBlock>("SourceText")!.Text);
         Assert.Equal("Microphone audio: Off", dialog.FindControl<TextBlock>("MicrophoneText")!.Text);
-        Assert.Contains("sends JPEG frames", dialog.FindControl<TextBlock>("ContentSharingText")!.Text);
+        var sharing = dialog.FindControl<TextBlock>("ContentSharingText")!.Text;
+        Assert.Contains("sends JPEG frames", sharing);
+        Assert.Contains("Start sessions with microphone on", sharing);
         Assert.Contains("incur charges", dialog.FindControl<TextBlock>("ProviderDataUseText")!.Text);
         Assert.Equal("Open provider terms and data-use policy ↗", dialog.FindControl<Button>("TermsLinkButton")!.Content);
         dialog.Close();
@@ -881,6 +1007,38 @@ public sealed class HeadlessUiSmokeTests
             failedOverlay.Close();
             SessionOverlayWindow.CloseAllOpenOverlays();
             Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void SettingsView_DefaultMicrophoneToggle_DefaultsOffAndSynchronizesWithStore()
+    {
+        using var store = new MockUiStateStore();
+        var settingsView = new SettingsView();
+        var window = new Window { Content = settingsView, Width = 960, Height = 700 };
+        settingsView.Initialize(store, window);
+        try
+        {
+            window.Show();
+            var toggle = settingsView.FindControl<ToggleSwitch>("DefaultMicrophoneOnToggle")!;
+            Assert.Equal("Start sessions with microphone on", AutomationProperties.GetName(toggle));
+            Assert.Contains("becomes active", AutomationProperties.GetHelpText(toggle));
+            Assert.False(toggle.IsChecked == true);
+
+            toggle.IsChecked = true;
+            Assert.True(store.Settings.DefaultMicrophoneOn);
+            store.SetDefaultMicrophoneOn(false);
+            Assert.False(toggle.IsChecked == true);
+
+            window.Content = null;
+            store.SetDefaultMicrophoneOn(true);
+            Assert.False(toggle.IsChecked == true);
+            window.Content = settingsView;
+            Assert.True(toggle.IsChecked);
+        }
+        finally
+        {
+            window.Close();
         }
     }
 

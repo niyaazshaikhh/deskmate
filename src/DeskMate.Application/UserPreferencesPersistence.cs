@@ -473,6 +473,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
                 : null,
             ModelOptions: ModelOptionSecurity.SanitizeModelOptions(settings.ModelOptions, _modelLookup),
             FocusSharedWindowOnStart: settings.FocusSharedWindowOnStart,
+            DefaultMicrophoneOn: settings.DefaultMicrophoneOn,
             AllowUnsignedLocalPacks: settings.AllowUnsignedLocalPacks,
             AcknowledgedDisclosureModelIds: PersistedUserState.ResolveAcknowledgements(
                     state.AcknowledgedDisclosureModelIds, _modelLookup, _legacyModelLookup)
@@ -528,6 +529,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
             ExtendedThinkingLevel = thinkingLevel,
             CaptureSource = captureSource,
             FocusSharedWindowOnStart = focusSharedWindowOnStart,
+            DefaultMicrophoneOn = ReadOptionalBool(root, nameof(AppSettings.DefaultMicrophoneOn)) ?? defaults.DefaultMicrophoneOn,
             Theme = theme,
             CloseBehavior = closeBehavior,
             Shortcut = shortcut,
@@ -756,5 +758,6 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore, IDispo
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ModelOptions = null,
         bool FocusSharedWindowOnStart = true,
+        bool DefaultMicrophoneOn = false,
         bool AllowUnsignedLocalPacks = false);
 }

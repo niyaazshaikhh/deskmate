@@ -230,6 +230,7 @@ public partial class SettingsView : UserControl
             .FirstOrDefault(item => StringComparer.Ordinal.Equals(item.Tag as string, settings.CloseBehavior.ToString()));
         ShortcutReadout.Text = settings.Shortcut.ToString();
         ApplyThemeChoice(settings.Theme);
+        DefaultMicrophoneOnToggle.IsChecked = settings.DefaultMicrophoneOn;
         AllowUnsignedLocalPacksCheckBox.IsChecked = settings.AllowUnsignedLocalPacks;
         SessionOverlayWindow.SetSessionAppearance(
             settings.SessionIconOpacity.Value,
@@ -319,6 +320,14 @@ public partial class SettingsView : UserControl
         }
 
         _state.SetCloseBehavior(closeBehavior);
+    }
+
+    private void OnDefaultMicrophoneOnChanged(object? sender, RoutedEventArgs e)
+    {
+        if (!_initializing && _state is not null)
+        {
+            _state.SetDefaultMicrophoneOn(DefaultMicrophoneOnToggle.IsChecked == true);
+        }
     }
 
     private void OnAllowUnsignedLocalPacksChanged(object? sender, RoutedEventArgs e)

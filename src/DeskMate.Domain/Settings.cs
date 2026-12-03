@@ -78,6 +78,7 @@ public sealed record AppSettings
     public ExtendedThinkingLevel? ExtendedThinkingLevel { get; init; }
     public CaptureSource CaptureSource { get; init; } = CaptureSource.Window;
     public bool FocusSharedWindowOnStart { get; init; } = true;
+    public bool DefaultMicrophoneOn { get; init; }
     public AppearanceTheme Theme { get; init; } = AppearanceTheme.System;
     public CloseBehavior CloseBehavior { get; init; } = CloseBehavior.HideToTray;
     public SessionShortcut Shortcut { get; init; } = new('G');
@@ -115,6 +116,7 @@ public sealed record AppSettings
                ExtendedThinkingLevel == other.ExtendedThinkingLevel &&
                CaptureSource == other.CaptureSource &&
                FocusSharedWindowOnStart == other.FocusSharedWindowOnStart &&
+               DefaultMicrophoneOn == other.DefaultMicrophoneOn &&
                Theme == other.Theme &&
                CloseBehavior == other.CloseBehavior &&
                Shortcut == other.Shortcut &&
@@ -132,6 +134,7 @@ public sealed record AppSettings
         hash.Add(ExtendedThinkingLevel);
         hash.Add(CaptureSource);
         hash.Add(FocusSharedWindowOnStart);
+        hash.Add(DefaultMicrophoneOn);
         hash.Add(Theme);
         hash.Add(CloseBehavior);
         hash.Add(Shortcut);

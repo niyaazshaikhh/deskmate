@@ -35,7 +35,8 @@ public sealed partial class LiveModelSession
     {
         lock (_gate)
         {
-            if (!_audioStarted || _faulted || _audioCapture?.IsSupported != true || enabled == (_microphone is not null))
+            if (!_audioStarted || _faulted || enabled == (_microphone is not null) ||
+                (enabled && _capture?.IsCapturing != true))
             {
                 return;
             }
@@ -44,6 +45,10 @@ public sealed partial class LiveModelSession
             if (!enabled)
             {
                 StopMicrophone();
+            }
+            else if (_audioCapture?.IsSupported != true)
+            {
+                _microphoneNotice = DefaultMicrophoneFailure;
             }
             else
             {

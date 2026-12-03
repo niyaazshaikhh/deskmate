@@ -22,9 +22,9 @@
         </StackPanel>
 
         <StackPanel x:Name="SettingsBody">
-        <!-- Full-width General preference -->
+        <!-- Full-width General preferences -->
         <Border Classes="content-card settings-card">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="12">
                 <Grid Grid.Column="0"
                       ColumnDefinitions="20,*"
                       RowDefinitions="Auto,Auto,Auto"
@@ -68,6 +68,29 @@
                     <ComboBoxItem Tag="HideToTray" Content="Hide to tray" />
                     <ComboBoxItem Tag="CloseApplication" Content="Close the application" />
                 </ComboBox>
+
+                <Grid Grid.Row="1" Grid.ColumnSpan="2"
+                      ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="32,0,0,0">
+                    <StackPanel Spacing="3" VerticalAlignment="Center">
+                        <TextBlock Text="Start sessions with microphone on"
+                                   FontSize="13"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Text="Turns on automatically when a live audio session becomes active. Mute it anytime in Home."
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="DefaultMicrophoneOnToggle"
+                                  Grid.Column="1"
+                                  OnContent="" OffContent=""
+                                  HorizontalAlignment="Right"
+                                  VerticalAlignment="Center"
+                                  IsCheckedChanged="OnDefaultMicrophoneOnChanged"
+                                  AutomationProperties.Name="Start sessions with microphone on"
+                                  AutomationProperties.HelpText="Turns on automatically when a live audio session becomes active. Mute it anytime in Home." />
+                </Grid>
             </Grid>
         </Border>
 

@@ -648,6 +648,9 @@ public sealed class MockUiStateStore : IDisposable
     public void SetFocusSharedWindowOnStart(bool value) =>
         UpdateIfChanged(settings => settings with { FocusSharedWindowOnStart = value });
 
+    public void SetDefaultMicrophoneOn(bool enabled) =>
+        UpdateIfChanged(settings => settings with { DefaultMicrophoneOn = enabled });
+
     public void SetTheme(AppearanceTheme theme) => Update(settings => settings with { Theme = theme });
 
     public void SetCloseBehavior(CloseBehavior behavior) => Update(settings => settings with { CloseBehavior = behavior });
