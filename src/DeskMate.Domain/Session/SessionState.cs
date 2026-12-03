@@ -14,19 +14,6 @@ public enum SessionState
     Stopping
 }
 
-/// <summary>Safe, content-free causes suitable for UI state and operational diagnostics.</summary>
-public enum SessionFailureCode
-{
-    ModelRequired,
-    CredentialRequired,
-    SourceUnavailable,
-    PermissionDenied,
-    ConnectionFailed,
-    ProviderDisconnected,
-    CaptureSourceLost,
-    RecoveryCancelled
-}
-
 public readonly record struct SessionStateTransition(SessionState From, SessionState To);
 
 /// <summary>Single source of truth for legal session lifecycle transitions.</summary>

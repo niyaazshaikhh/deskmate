@@ -1,54 +1,6 @@
 using DeskMate.Domain;
-using DeskMate.Domain.Session;
 
 namespace DeskMate.Application.Providers;
-
-/// <summary>
-/// Unified session transport contract supporting both live bidirectional WebSocket streams
-/// and standard request/response turn-based providers.
-/// </summary>
-public interface IModelSessionClient : IAsyncDisposable
-{
-    ModelInteractionStatus InteractionStatus { get; }
-
-    Task ConnectAsync(ModelSessionStartRequest request, CancellationToken cancellationToken = default);
-
-    Task SendTextAsync(
-        string text,
-        bool interruptActiveGeneration = false,
-        CancellationToken cancellationToken = default);
-
-    Task SendScreenFrameAsync(
-        ReadOnlyMemory<byte> encodedImage,
-        string mimeType,
-        CancellationToken cancellationToken = default);
-
-    Task SendAudioChunkAsync(
-        ReadOnlyMemory<byte> pcmBytes,
-        string mimeType,
-        CancellationToken cancellationToken = default);
-
-    IAsyncEnumerable<ModelSessionEvent> ReceiveEventsAsync(CancellationToken cancellationToken = default);
-
-    Task DisconnectAsync(CancellationToken cancellationToken = default);
-}
-
-/// <summary>
-/// Pluggable protocol adapter boundary isolating vendor wire formatting, headers, and framing
-/// from DeskMate's UI, session coordinator, and domain layers.
-/// </summary>
-public interface IModelProtocolAdapter
-{
-    bool IsLive => false;
-    string AdapterId { get; }
-    bool SupportsLiveAudio { get; }
-    bool SupportsScreenFrames { get; }
-    bool SupportsExtendedThinking { get; }
-
-    bool CanHandle(ProviderCatalogEntry provider, ModelCatalogEntry model);
-
-    IModelSessionClient CreateSessionClient();
-}
 
 /// <summary>Registry resolving reviewed protocol adapters by manifest <c>protocolAdapter</c> ID.</summary>
 public interface IModelProtocolAdapterRegistry

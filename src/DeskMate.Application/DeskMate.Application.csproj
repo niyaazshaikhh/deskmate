@@ -7,6 +7,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\DeskMate.Contracts\DeskMate.Contracts.csproj" />
     <ProjectReference Include="..\DeskMate.Domain\DeskMate.Domain.csproj" />
   </ItemGroup>
 </Project>

@@ -7,23 +7,34 @@ namespace DeskMate.Domain;
 /// <summary>Authentication transport strategy declared by a provider manifest (non-secret metadata only).</summary>
 public enum ProviderAuthMode
 {
+    /// <summary>No API credential required (for example local loopback runtimes).</summary>
     None,
+
+    /// <summary>Send credential as an HTTP <c>Authorization: Bearer</c> header.</summary>
     BearerHeader,
+
+    /// <summary>Send credential in a named HTTP header.</summary>
     CustomHeader,
+
+    /// <summary>Send credential in a named URL query parameter.</summary>
     QueryParam
 }
 
 /// <summary>Declarative authentication binding mapping an OS Credential Store slot onto HTTP/WebSocket transport.</summary>
+/// <param name="CredentialKey">Credential vault key binding (must match the provider ID when auth is enabled).</param>
+/// <param name="Mode">Transport placement strategy for the credential.</param>
+/// <param name="HeaderOrParamName">HTTP header or query parameter name for custom auth modes.</param>
 public sealed record ProviderAuthContract(
     string CredentialKey,
     ProviderAuthMode Mode,
     string? HeaderOrParamName = null)
 {
+    /// <summary>Returns <c>true</c> when the credential slot belongs strictly to <paramref name="providerId"/>.</summary>
     public bool UsesProviderNamespace(string providerId) =>
         (Mode == ProviderAuthMode.None && CredentialKey.Length == 0) ||
         (!string.IsNullOrWhiteSpace(providerId) && StringComparer.Ordinal.Equals(CredentialKey, providerId));
 
-    /// <summary>The approved origin is supplied by the adapter's trusted provider configuration.</summary>
+    /// <summary>Checks whether sending a credential to <paramref name="requestUri"/> matches the approved provider origin.</summary>
     public bool CanSendCredential(string providerId, Uri approvedOrigin, Uri requestUri) =>
         Mode != ProviderAuthMode.None && UsesProviderNamespace(providerId) &&
         ProviderEndpointPolicy.IsSameOrigin(approvedOrigin, requestUri) &&
@@ -35,12 +46,23 @@ public sealed record ProviderAuthContract(
 /// <summary>UI input kind for a plug-in model's optional non-secret runtime preference.</summary>
 public enum ModelSettingKind
 {
+    /// <summary>Free-form short non-secret text input.</summary>
     Text,
+
+    /// <summary>Enumerated single-selection dropdown option.</summary>
     Choice,
+
+    /// <summary>Boolean toggle option.</summary>
     Boolean
 }
 
 /// <summary>Capability-driven non-secret model setting schema declared inside a provider manifest.</summary>
+/// <param name="Key">Unique non-secret setting key stored under model options.</param>
+/// <param name="Label">Human-readable label for Settings UI.</param>
+/// <param name="Kind">Control/validation kind.</param>
+/// <param name="DefaultValue">Default serialized value.</param>
+/// <param name="AllowedValues">Optional finite list of permitted string values.</param>
+/// <param name="Description">Optional concise helper copy.</param>
 public sealed record ModelSettingDefinition(
     string Key,
     string Label,
@@ -50,6 +72,16 @@ public sealed record ModelSettingDefinition(
     string? Description = null);
 
 /// <summary>Validated model definition parsed from a <see cref="ProviderManifest"/>.</summary>
+/// <param name="Id">Unique model identifier within the provider.</param>
+/// <param name="DisplayName">Human-readable model name.</param>
+/// <param name="Description">Concise description shown in model lists.</param>
+/// <param name="Capabilities">Capability badges declared by this model.</param>
+/// <param name="SupportedExtendedThinkingLevels">Supported thinking effort levels.</param>
+/// <param name="DefaultExtendedThinkingLevel">Default thinking level when supported.</param>
+/// <param name="IsRecommended">Whether this model is flagged as recommended.</param>
+/// <param name="ApiModelPath">Upstream API path/identifier for the adapter.</param>
+/// <param name="SettingDefinitions">Optional non-secret model setting definitions.</param>
+/// <param name="AdapterOptions">Optional non-secret model-level adapter flags.</param>
 public sealed record ProviderManifestModel(
     string Id,
     string DisplayName,
@@ -62,6 +94,7 @@ public sealed record ProviderManifestModel(
     IReadOnlyList<ModelSettingDefinition>? SettingDefinitions = null,
     IReadOnlyDictionary<string, string>? AdapterOptions = null)
 {
+    /// <summary>Converts this manifest model entry into a <see cref="ModelCatalogEntry"/>.</summary>
     public ModelCatalogEntry ToModelCatalogEntry(string? providerId = null) =>
         new(
             Id: Id,
@@ -78,6 +111,10 @@ public sealed record ProviderManifestModel(
 }
 
 /// <summary>Optional Tier 2 compiled protocol adapter pack descriptor declared by a provider manifest.</summary>
+/// <param name="AssemblyFile">Filename-only <c>.dll</c> assembly name inside the pack folder.</param>
+/// <param name="Sha256">Expected 64-hex SHA-256 digest of the assembly bytes.</param>
+/// <param name="Signature">Optional base64 ECDSA P-256 signature over the assembly bytes.</param>
+/// <param name="MinContractVersion">Optional minimum compatible host <c>DeskMate.Contracts</c> version.</param>
 public sealed record AdapterPackDescriptor(
     string AssemblyFile,
     Sha256Digest Sha256,
@@ -85,6 +122,20 @@ public sealed record AdapterPackDescriptor(
     string? MinContractVersion = null);
 
 /// <summary>Non-executable declarative provider manifest aligned with DeskMate's schema contract.</summary>
+/// <param name="SchemaVersion">Manifest schema version (currently <c>1</c>).</param>
+/// <param name="Id">Unique lowercase provider slug.</param>
+/// <param name="DisplayName">Human-readable provider name.</param>
+/// <param name="ManifestVersion">Semantic version (<c>MAJOR.MINOR.PATCH</c>) of the manifest pack.</param>
+/// <param name="MinAppVersion">Minimum required DeskMate host version.</param>
+/// <param name="ProtocolAdapter">Registered adapter identifier.</param>
+/// <param name="Endpoint">Primary API or WebSocket endpoint URL.</param>
+/// <param name="Auth">Declarative non-secret credential binding.</param>
+/// <param name="TermsUrl">Public HTTPS terms URL shown before first session use.</param>
+/// <param name="Summary">Short one-sentence summary shown in catalog cards.</param>
+/// <param name="Models">Non-empty list of models exposed by this provider.</param>
+/// <param name="AdapterOptions">Optional non-secret provider-level adapter options.</param>
+/// <param name="AdapterPack">Optional Tier 2 compiled adapter assembly descriptor.</param>
+/// <param name="SourceUrl">Optional public HTTPS link to the open-source provider repository.</param>
 public sealed record ProviderManifest(
     int SchemaVersion,
     string Id,
@@ -128,9 +179,16 @@ public sealed record ProviderManifest(
 /// <summary>Single security helper blocking API keys, tokens, and credential secrets from non-secret model options.</summary>
 public static class ModelOptionSecurity
 {
+    /// <summary>Maximum number of model option buckets persisted.</summary>
     public const int MaxModelBuckets = 32;
+
+    /// <summary>Maximum number of options persisted per model.</summary>
     public const int MaxOptionsPerModel = 16;
+
+    /// <summary>Maximum length of an option key.</summary>
     public const int MaxKeyLength = 64;
+
+    /// <summary>Maximum length of an option value.</summary>
     public const int MaxValueLength = 256;
 
     private static readonly HashSet<string> ForbiddenExactTokens = new(StringComparer.Ordinal)
@@ -163,6 +221,7 @@ public static class ModelOptionSecurity
         "signing"
     };
 
+    /// <summary>Returns <c>true</c> if <paramref name="key"/> resembles a credential, password, or token name.</summary>
     public static bool IsForbiddenSecretKey(string? key)
     {
         if (string.IsNullOrWhiteSpace(key))
@@ -193,6 +252,7 @@ public static class ModelOptionSecurity
                tokens.Any(token => SecretKeyQualifiers.Contains(token));
     }
 
+    /// <summary>Finds a declared non-secret <see cref="ModelSettingDefinition"/> for <paramref name="model"/>.</summary>
     public static ModelSettingDefinition? FindDefinition(ModelCatalogEntry model, string? key)
     {
         if (string.IsNullOrWhiteSpace(key) || key.Length > MaxKeyLength || IsForbiddenSecretKey(key))
@@ -242,6 +302,7 @@ public static class ModelOptionSecurity
         return true;
     }
 
+    /// <summary>Sanitizes raw persisted model option maps against installed model schemas.</summary>
     public static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? SanitizeModelOptions(
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? rawOptions,
         Func<string, ModelCatalogEntry?> findInstalledModel) =>
@@ -250,6 +311,7 @@ public static class ModelOptionSecurity
                 .Select(pair => (pair.Key, pair.Value.Select(option => (option.Key, (string?)option.Value)))),
             findInstalledModel);
 
+    /// <summary>Sanitizes raw enumerable model option pairs against installed model schemas.</summary>
     public static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? SanitizeModelOptions(
         IEnumerable<(string ModelId, IEnumerable<(string Key, string? Value)> Options)> rawOptions,
         Func<string, ModelCatalogEntry?> findInstalledModel)

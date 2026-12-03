@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using System.Xml.Linq;
 using DeskMate.App;
 using DeskMate.Application;
 using DeskMate.Application.Capture;
@@ -462,6 +463,79 @@ public sealed class ExternalModelPackTests
                 Directory.Delete(tempRoot.FullName, recursive: true);
             }
         }
+    }
+
+    [Fact]
+    public void DeskMateContracts_AndGeminiLive_IsolateExternalContractClosure()
+    {
+        var contractsAssembly = typeof(IModelProtocolAdapter).Assembly;
+        Assert.Equal("DeskMate.Contracts", contractsAssembly.GetName().Name);
+        Assert.Equal(contractsAssembly, typeof(ProviderManifest).Assembly);
+        Assert.Equal(contractsAssembly, typeof(Sha256Digest).Assembly);
+        Assert.DoesNotContain(
+            contractsAssembly.GetReferencedAssemblies(),
+            asm => asm.Name is not null && asm.Name.StartsWith("DeskMate.", StringComparison.OrdinalIgnoreCase));
+
+        var geminiRefs = typeof(GeminiLiveBidiAdapter).Assembly.GetReferencedAssemblies()
+            .Select(asm => asm.Name)
+            .ToArray();
+        Assert.Contains("DeskMate.Contracts", geminiRefs, StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain("DeskMate.Domain", geminiRefs, StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain("DeskMate.Application", geminiRefs, StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain("DeskMate.App", geminiRefs, StringComparer.OrdinalIgnoreCase);
+
+        var repoRoot = FindRepositoryRoot();
+        var csprojPath = Path.Combine(repoRoot, "src", "DeskMate.Providers.GeminiLive", "DeskMate.Providers.GeminiLive.csproj");
+        var doc = XDocument.Load(csprojPath);
+        var projectRefs = doc.Descendants("ProjectReference")
+            .Select(el => el.Attribute("Include")?.Value ?? string.Empty)
+            .ToArray();
+        var singleRef = Assert.Single(projectRefs);
+        Assert.Contains("DeskMate.Contracts.csproj", singleRef, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(doc.Descendants("PackageReference"));
+    }
+
+    [Fact]
+    public void RegistryTemplateExampleTier1Manifest_PassesProviderManifestValidator()
+    {
+        var repoRoot = FindRepositoryRoot();
+        var templateManifestPath = Path.Combine(
+            repoRoot,
+            "tools",
+            "deskmate-registry-template",
+            "manifests",
+            "example-tier1",
+            "manifest.json");
+        Assert.True(File.Exists(templateManifestPath), "Template example-tier1 manifest.json must exist.");
+
+        var registry = new ModelProtocolAdapterRegistry();
+        registry.Register(new MockProtocolAdapter());
+        var validator = new ProviderManifestValidator(registry, "0.1.0");
+
+        var json = File.ReadAllText(templateManifestPath);
+        var result = validator.ParseAndValidate(json);
+
+        Assert.True(result.IsValid, string.Join(Environment.NewLine, result.Errors));
+        var manifest = Assert.IsType<ProviderManifest>(result.Manifest);
+        Assert.Equal("example-community-ai", manifest.Id);
+        Assert.NotNull(manifest.SourceUrl);
+        Assert.Single(manifest.Models);
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "DeskMate.sln")))
+            {
+                return dir.FullName;
+            }
+
+            dir = dir.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Could not locate DeskMate.sln from test base directory.");
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

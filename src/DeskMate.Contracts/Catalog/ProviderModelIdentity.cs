@@ -1,7 +1,9 @@
 namespace DeskMate.Domain;
 
+/// <summary>Builds and resolves provider-qualified model identifiers (<c>providerId/modelId</c>).</summary>
 public static class ProviderModelIdentity
 {
+    /// <summary>Creates a normalized <c>providerId/modelId</c> identifier.</summary>
     public static string Create(string providerId, string modelId) =>
         string.Concat(providerId.ToLowerInvariant(), "/", modelId.ToLowerInvariant());
 

@@ -74,7 +74,9 @@ deskmate/
 │   │   │   └── Icons/LUCIDE-LICENSE.txt ISC + Feather-derived MIT notice
 │   │   ├── packages.Debug.lock.json   Debug graph, including diagnostics tooling
 │   │   └── packages.Release.lock.json Release graph, without diagnostics tooling
-│   ├── DeskMate.Domain/               Platform-independent domain project (`MockCatalog`, `Catalog/ProviderManifestModels`, `Session/CaptureScopeLock`, `Session/ModelSessionContracts`, `Settings`)
+│   ├── DeskMate.Contracts/            Zero-dependency, NuGet-packable adapter contracts (`IModelProtocolAdapter`, `ProviderManifest`, `CatalogModels`, `ModelSessionContracts`, `Sha256Digest`, `ProviderEndpointPolicy`, `ModelOptionSecurity`)
+│   │   └── packages.lock.json         NuGet lock file
+│   ├── DeskMate.Domain/               Platform-independent domain project referencing `DeskMate.Contracts` (`MockCatalog`, `RemoteRegistryModels`, `AppUpdateModels`, `Session/CaptureScopeLock`, `Settings`)
 │   │   └── packages.lock.json         NuGet lock file
 │   ├── DeskMate.Application/          Application layer referencing Domain; mock state, capture (`Capture/`, `ICaptureScopeGuard`), catalog (`Catalog/` + `ProviderManifestValidator`), providers (`Providers/`), updates, hotkeys (`Hotkeys/`), navigation history
 │   │   ├── Audio/                     Playback and microphone ports, mocks and PCM conversion
@@ -83,10 +85,13 @@ deskmate/
 │   │   ├── History/                   `IHistoryRepository.cs` and `InMemoryHistoryRepository.cs`
 │   │   ├── Storage/                   Shared regular-path checks (`LocalStoragePaths.cs`)
 │   │   └── packages.lock.json         NuGet lock file
-│   ├── DeskMate.Providers.GeminiLive/ Isolated .NET 10 adapter, session client and WebSocket transport. Debug app only.
+│   ├── DeskMate.Providers.GeminiLive/ Isolated .NET 10 adapter compiling solely against `DeskMate.Contracts` (`Private=false`). Staged in Debug only.
+│   │   └── packages.lock.json         NuGet lock file
 │   └── DeskMate.App/Controls/         Shared Avalonia controls
 │       └── LucideIcon.cs              Lucide-style icon binding control
 ├── providers/                        Declarative local testing manifests copied to Debug output
+├── tools/
+│   └── deskmate-registry-template/    Self-contained starter repo blueprint (`README.md`, `CONTRIBUTING_MODELS.md`, `manifests/`, `adapters/`, `scripts/Sign-Pack.ps1`, `.github/workflows/`)
 ├── tests/
 │   ├── DeskMate.UnitTests/            xUnit v3 unit tests
 │   │   ├── CredentialVaultTests.cs    Vault validation, hydration, persistence and provider isolation

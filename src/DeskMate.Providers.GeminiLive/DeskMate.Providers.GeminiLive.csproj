@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <ProjectReference Include="../DeskMate.Domain/DeskMate.Domain.csproj" />
-    <ProjectReference Include="../DeskMate.Application/DeskMate.Application.csproj" />
+    <ProjectReference Include="..\DeskMate.Contracts\DeskMate.Contracts.csproj">
+      <Private>false</Private>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </ProjectReference>
   </ItemGroup>
 </Project>

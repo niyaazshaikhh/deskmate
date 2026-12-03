@@ -19,6 +19,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DeskMate.UiTests", "tests\D
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DeskMate.Providers.GeminiLive", "src\DeskMate.Providers.GeminiLive\DeskMate.Providers.GeminiLive.csproj", "{CF3EB540-67E1-4056-8B9A-C061F95E8A19}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DeskMate.Contracts", "src\DeskMate.Contracts\DeskMate.Contracts.csproj", "{45A4FEF0-1886-410C-A8A4-9A6D88B024E9}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -101,6 +103,18 @@ Global
 		{CF3EB540-67E1-4056-8B9A-C061F95E8A19}.Release|x64.Build.0 = Release|Any CPU
 		{CF3EB540-67E1-4056-8B9A-C061F95E8A19}.Release|x86.ActiveCfg = Release|Any CPU
 		{CF3EB540-67E1-4056-8B9A-C061F95E8A19}.Release|x86.Build.0 = Release|Any CPU
+		{45A4FEF0-1886-410C-A8A4-9A6D88B024E9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{45A4FEF0-1886-410C-A8A4-9A6D88B024E9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{45A4FEF0-1886-410C-A8A4-9A6D88B024E9}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{45A4FEF0-1886-410C-A8A4-9A6D88B024E9}.Debug|x64.Build.0 = Debug|Any CPU
+		{45A4FEF0-1886-410C-A8A4-9A6D88B024E9}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{45A4FEF0-1886-410C-A8A4-9A6D88B024E9}.Debug|x86.Build.0 = Debug|Any CPU
+		{45A4FEF0-1886-410C-A8A4-9A6D88B024E9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{45A4FEF0-1886-410C-A8A4-9A6D88B024E9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{45A4FEF0-1886-410C-A8A4-9A6D88B024E9}.Release|x64.ActiveCfg = Release|Any CPU
+		{45A4FEF0-1886-410C-A8A4-9A6D88B024E9}.Release|x64.Build.0 = Release|Any CPU
+		{45A4FEF0-1886-410C-A8A4-9A6D88B024E9}.Release|x86.ActiveCfg = Release|Any CPU
+		{45A4FEF0-1886-410C-A8A4-9A6D88B024E9}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -112,5 +126,6 @@ Global
 		{17B4DCAA-C11B-4169-B3EF-7861E3EF9BBA} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{E2DE555E-BE56-44A3-BF86-7968029D56A5} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{CF3EB540-67E1-4056-8B9A-C061F95E8A19} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{45A4FEF0-1886-410C-A8A4-9A6D88B024E9} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

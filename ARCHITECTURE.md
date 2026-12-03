@@ -468,10 +468,16 @@ deskmate/
 │   │   └── Assets/Icons/LUCIDE-LICENSE.txt # Lucide ISC + Feather-derived MIT notices
 │   │   ├── packages.Debug.lock.json     # Debug graph; includes diagnostics tooling
 │   │   └── packages.Release.lock.json   # Release graph; excludes diagnostics tooling
-│   ├── DeskMate.Domain/                 # platform-independent domain contracts, CaptureScopeLock, settings, catalog, manifests & session events
+│   ├── DeskMate.Contracts/              # zero-dependency NuGet-packable adapter SDK (`IModelProtocolAdapter`, `ProviderManifest`, `ModelSessionContracts`, `Sha256Digest`, `ProviderEndpointPolicy`)
 │   │   └── packages.lock.json
-│   └── DeskMate.Application/            # OS-agnostic workflows, Capture/ (ICaptureScopeGuard, picker contracts), Catalog/, Providers/, Updates/, Hotkeys/, persistence
+│   ├── DeskMate.Domain/                 # platform-independent domain entities referencing DeskMate.Contracts (`CaptureScopeLock`, `Settings`, `History`, `MockModelCatalog`, `RemoteRegistryModels`, `AppUpdateModels`)
+│   │   └── packages.lock.json
+│   └── DeskMate.Application/            # OS-agnostic workflows referencing Domain & Contracts (`Capture/`, `Catalog/`, `Network/`, `Providers/`, `Updates/`, `Hotkeys/`, persistence)
 │       └── packages.lock.json
+│   └── DeskMate.Providers.GeminiLive/   # isolated Debug adapter pack compiling solely against `DeskMate.Contracts`
+│       └── packages.lock.json
+├── tools/
+│   └── deskmate-registry-template/      # non-compiled public `deskmate-registry` template (manifests, Tier 2 adapter skeleton, `Sign-Pack.ps1`, PR/publish GitHub Actions)
 ├── tests/
 │   └── DeskMate.UnitTests/              # xUnit v3 test project; version-source check
 ├── scripts/                            # planned; not scaffolded
@@ -503,7 +509,8 @@ flowchart TD
 
 ### Placement and dependency rules
 
-- `DeskMate.Domain/` contains provider-neutral session, model, settings, and history types/rules. It must not import Avalonia, provider packages, or operating-system APIs.
+- `DeskMate.Contracts/` defines the minimal, zero-dependency, NuGet-packable external-adapter contract closure (`IModelProtocolAdapter`, `IModelSessionClient`, `ProviderManifest`, `AdapterPackDescriptor`, `ProviderCatalogEntry`, `ModelSessionContracts`, `SessionFailureCode`, `Sha256Digest`, `ProviderEndpointPolicy`). `ExternalModelPackLoader.PluginAssemblyLoadContext` unifies `DeskMate.Contracts` across plugin boundaries so external packs require zero host runtime DLLs.
+- `DeskMate.Domain/` contains provider-neutral session, settings, remote registry/update metadata, and history types/rules referencing `DeskMate.Contracts`. It must not import Avalonia, provider packages, or operating-system APIs.
 - `DeskMate.Application/` coordinates user workflows through interfaces. It does not implement native capture, tray, keyboard hooks, persistence, or network clients.
 - `DeskMate.Providers/` owns provider protocol/client usage and model-specific request/response mapping. Prefer built-in .NET networking and keep the catalog developer-maintained and provider-neutral at its boundary.
 - `DeskMate.Platform.Windows/` and future `DeskMate.Platform.Linux/` own native integrations. UI and shared workflows call them through interfaces.
@@ -514,7 +521,7 @@ flowchart TD
 - Keep the required product and workflow Markdown files at the repository root. Add a focused `docs/decisions/` record only when a consequential decision is not already captured in the canonical documents.
 - Add package folders only when implementation needs them; avoid empty placeholder packages and broad catch-all modules.
 
-The logical boundaries remain owner-locked. The solution contains `DeskMate.App`, `DeskMate.Domain`, `DeskMate.Application`, and the unit and headless UI test projects. [Current runtime status](#current-status) · [Project map](./PROJECT_MAP.md)
+The logical boundaries remain owner-locked. The solution contains `DeskMate.Contracts`, `DeskMate.Domain`, `DeskMate.Application`, `DeskMate.App`, `DeskMate.Providers.GeminiLive`, and the unit and headless UI test projects. [Current runtime status](#current-status) · [Project map](./PROJECT_MAP.md)
 
 ## Portability rules
 

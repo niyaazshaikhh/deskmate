@@ -349,17 +349,23 @@
       "deskmate.application": {
         "type": "Project",
         "dependencies": {
+          "DeskMate.Contracts": "[0.1.0, )",
           "DeskMate.Domain": "[0.1.0, )"
         }
       },
-      "deskmate.domain": {
+      "deskmate.contracts": {
         "type": "Project"
+      },
+      "deskmate.domain": {
+        "type": "Project",
+        "dependencies": {
+          "DeskMate.Contracts": "[0.1.0, )"
+        }
       },
       "deskmate.providers.geminilive": {
         "type": "Project",
         "dependencies": {
-          "DeskMate.Application": "[0.1.0, )",
-          "DeskMate.Domain": "[0.1.0, )"
+          "DeskMate.Contracts": "[0.1.0, )"
         }
       },
       "Avalonia": {

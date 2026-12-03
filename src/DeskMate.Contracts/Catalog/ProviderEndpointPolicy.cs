@@ -5,16 +5,19 @@ namespace DeskMate.Domain;
 /// <summary>Checks URL metadata without contacting a provider or doing DNS resolution.</summary>
 public static class ProviderEndpointPolicy
 {
+    /// <summary>Returns <c>true</c> when <paramref name="uri"/> is absolute, has a non-empty host, and omits user info.</summary>
     public static bool HasOrigin(Uri uri) =>
         uri.IsAbsoluteUri && !string.IsNullOrEmpty(uri.Host) && string.IsNullOrEmpty(uri.UserInfo) &&
         !uri.GetLeftPart(UriPartial.Authority).Contains('@');
 
+    /// <summary>Returns <c>true</c> when both URIs share the same scheme, IDN host, and port without user info.</summary>
     public static bool IsSameOrigin(Uri first, Uri second) =>
         HasOrigin(first) && HasOrigin(second) &&
         StringComparer.OrdinalIgnoreCase.Equals(first.Scheme, second.Scheme) &&
         StringComparer.OrdinalIgnoreCase.Equals(first.IdnHost, second.IdnHost) &&
         first.Port == second.Port;
 
+    /// <summary>Returns <c>true</c> when <paramref name="uri"/> uses RFC 2606 <c>example.com</c> placeholder hosts.</summary>
     public static bool IsPlaceholderHost(Uri uri)
     {
         if (!uri.IsAbsoluteUri || string.IsNullOrEmpty(uri.IdnHost))
@@ -27,6 +30,7 @@ public static class ProviderEndpointPolicy
                host.EndsWith(".example.com", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>Returns <c>true</c> when <paramref name="uri"/> targets a public DNS host or public IP literal.</summary>
     public static bool IsPublicHost(Uri uri)
     {
         var host = uri.IdnHost.TrimEnd('.');
@@ -45,6 +49,7 @@ public static class ProviderEndpointPolicy
         return IsPublicAddress(address);
     }
 
+    /// <summary>Returns <c>true</c> when <paramref name="address"/> is globally routable public unicast.</summary>
     public static bool IsPublicAddress(IPAddress address)
     {
         if (address.IsIPv4MappedToIPv6)

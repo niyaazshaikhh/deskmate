@@ -773,6 +773,7 @@ public sealed class ExternalModelPackLoader : IExternalModelPackHost
     {
         private static readonly HashSet<string> SharedHostAssemblies = new(StringComparer.OrdinalIgnoreCase)
         {
+            "DeskMate.Contracts",
             "DeskMate.Domain",
             "DeskMate.Application",
             "netstandard",
