@@ -102,7 +102,9 @@ public sealed class AppServices : IDisposable
         {
             if (useLiveNetworkServices)
             {
-                var packVerifier = CreatePackVerifier(trustedMaintainerPublicKeys, allowOptInUnsignedLocalUserPacks);
+                var packVerifier = CreatePackVerifier(
+                trustedMaintainerPublicKeys ?? ReleaseTrustConfiguration.PinnedAdapterSigningPublicKeysPem,
+                allowOptInUnsignedLocalUserPacks);
                 var validator = new ProviderManifestValidator(ProtocolAdapterRegistry);
                 ExternalModelPackHost = externalModelPackHost ?? CreateDefaultExternalPackHost(
                     ProtocolAdapterRegistry,
@@ -143,7 +145,8 @@ public sealed class AppServices : IDisposable
                 httpDownloader!,
                 updateManifestUrl ?? ResolveUpdateManifestUrl(),
                 AuthenticodeVerifier,
-                allowedInstallerThumbprints)
+                allowedInstallerThumbprints ?? ReleaseTrustConfiguration.PinnedInstallerPublisherThumbprints,
+                trustedDownloadOrigin: updateManifestUrl is null ? ReleaseTrustConfiguration.ReleaseDownloadOriginUri : null)
             : new MockUpdateCheckService(TimeSpan.Zero));
         GlobalHotkeyService = globalHotkeyService ?? CreateDefaultGlobalHotkeyService();
         CaptureScopeGuard = captureScopeGuard ?? sessionCoordinator?.CaptureScopeGuard ?? new CaptureScopeGuard();
@@ -370,7 +373,7 @@ public sealed class AppServices : IDisposable
             return debugUri!;
         }
 #endif
-        return new Uri(AppLinks.RegistryIndexUrl, UriKind.Absolute);
+        return ReleaseTrustConfiguration.RegistryIndexUri;
     }
 
     private static Uri ResolveUpdateManifestUrl()
@@ -381,7 +384,7 @@ public sealed class AppServices : IDisposable
             return debugUri!;
         }
 #endif
-        return new Uri(AppLinks.UpdateManifestUrl, UriKind.Absolute);
+        return ReleaseTrustConfiguration.UpdateManifestUri;
     }
 
 #if DEBUG

@@ -9,11 +9,11 @@ namespace DeskMate.App;
 /// </summary>
 public static class AppLinks
 {
-    /// <summary>Pre-release placeholder for the pinned remote model pack registry index JSON URL.</summary>
-    public const string RegistryIndexUrl = "https://example.com/deskmate/providers/registry.json";
+    /// <summary>Canonical reference to <see cref="ReleaseTrustConfiguration.RegistryIndexUrl"/>.</summary>
+    public const string RegistryIndexUrl = ReleaseTrustConfiguration.RegistryIndexUrl;
 
-    /// <summary>Pre-release placeholder for the pinned remote update manifest JSON URL.</summary>
-    public const string UpdateManifestUrl = "https://example.com/deskmate/updates/latest.json";
+    /// <summary>Canonical reference to <see cref="ReleaseTrustConfiguration.UpdateManifestUrl"/>.</summary>
+    public const string UpdateManifestUrl = ReleaseTrustConfiguration.UpdateManifestUrl;
 
     /// <summary>Pre-release placeholder for the official DeskMate GitHub repository URL.</summary>
     public const string GitHubUrl = "https://example.com/deskmate/github";

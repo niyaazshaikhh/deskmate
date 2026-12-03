@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Net;
 using DeskMate.App;
 using DeskMate.App.Views;
 using DeskMate.Application;
@@ -7,7 +9,10 @@ using DeskMate.Application.History;
 using DeskMate.Application.Hotkeys;
 using DeskMate.Application.Network;
 using DeskMate.Application.Session;
+using DeskMate.Application.Updates;
+using DeskMate.Domain;
 using DeskMate.Domain.Session;
+using DeskMate.Domain.Updates;
 using Xunit;
 
 namespace DeskMate.UnitTests;
@@ -170,6 +175,159 @@ public sealed class ReleaseGatingAndAppLinksTests
             {
                 Directory.Delete(tempRoot.FullName, recursive: true);
             }
+        }
+    }
+
+    [Fact]
+    public async Task ReleaseTrustConfiguration_FailsClosedByDefaultAndAlignsWithAppLinks()
+    {
+        Assert.Equal(AppLinks.RegistryIndexUrl, ReleaseTrustConfiguration.RegistryIndexUrl);
+        Assert.Equal(AppLinks.UpdateManifestUrl, ReleaseTrustConfiguration.UpdateManifestUrl);
+        Assert.Empty(ReleaseTrustConfiguration.PinnedAdapterSigningPublicKeysPem);
+        Assert.Empty(ReleaseTrustConfiguration.PinnedInstallerPublisherThumbprints);
+        Assert.False(ReleaseTrustConfiguration.IsLiveRegistryConfigured);
+        Assert.False(ReleaseTrustConfiguration.IsLiveUpdatesConfigured);
+        Assert.False(ReleaseTrustConfiguration.IsLiveTrustConfigured);
+
+        using var downloader = new VerifiedHttpDownloader(new HttpClientHandler());
+        var updateService = new RemoteUpdateCheckService(
+            downloader,
+            ReleaseTrustConfiguration.UpdateManifestUri,
+            allowedPublisherThumbprints: ReleaseTrustConfiguration.PinnedInstallerPublisherThumbprints,
+            trustedDownloadOrigin: ReleaseTrustConfiguration.ReleaseDownloadOriginUri);
+
+        var checkResult = await updateService.CheckForUpdatesAsync("0.1.0", TestContext.Current.CancellationToken);
+        Assert.Equal(AppUpdateStatus.Unconfigured, checkResult.Status);
+        Assert.False(updateService.IsConfigured);
+
+        var verifier = new EcdsaAdapterPackVerifier(
+            ReleaseTrustConfiguration.PinnedAdapterSigningPublicKeysPem,
+            allowUnsignedLocalDevPacks: false);
+        var payloadBytes = "deskmate-unsigned-pack-test"u8.ToArray();
+        var descriptor = new AdapterPackDescriptor(
+            "sample.dll",
+            new Sha256Digest(Sha256Digest.ComputeHex(payloadBytes)),
+            Signature: "AAAA");
+        var verifyResult = verifier.Verify(descriptor, payloadBytes, isLocalDevPack: false);
+        Assert.False(verifyResult.Succeeded);
+        Assert.Equal(AdapterPackVerificationFailure.NoTrustedKeys, verifyResult.Failure);
+    }
+
+    [Fact]
+    public async Task ReleasePipeline_NewUpdateManifestScript_GeneratesValidRemoteUpdateManifest()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var repoRoot = LocateRepositoryRoot();
+        var scriptPath = Path.Combine(repoRoot, "tools", "release", "New-UpdateManifest.ps1");
+        Assert.True(File.Exists(scriptPath), $"Missing script: {scriptPath}");
+
+        var tempDir = Directory.CreateTempSubdirectory("DeskMateUpdateManifest_");
+        try
+        {
+            var dummyX64 = Path.Combine(tempDir.FullName, "DeskMate-v0.2.0-win-x64-portable.zip");
+            var dummyArm64 = Path.Combine(tempDir.FullName, "DeskMate-v0.2.0-win-arm64-portable.zip");
+            await File.WriteAllBytesAsync(dummyX64, "deskmate-x64-payload"u8.ToArray(), TestContext.Current.CancellationToken);
+            await File.WriteAllBytesAsync(dummyArm64, "deskmate-arm64-payload"u8.ToArray(), TestContext.Current.CancellationToken);
+            var outputJsonPath = Path.Combine(tempDir.FullName, "update.json");
+
+            using var process = Process.Start(new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments =
+                    $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{scriptPath}\" " +
+                    $"-Version 0.2.0 " +
+                    $"-ReleaseNotesUrl \"https://releases.deskmate.dev/releases/v0.2.0\" " +
+                    $"-X64InstallerPath \"{dummyX64}\" " +
+                    $"-X64DownloadUrl \"https://releases.deskmate.dev/downloads/DeskMate-v0.2.0-win-x64-portable.zip\" " +
+                    $"-Arm64InstallerPath \"{dummyArm64}\" " +
+                    $"-Arm64DownloadUrl \"https://releases.deskmate.dev/downloads/DeskMate-v0.2.0-win-arm64-portable.zip\" " +
+                    $"-OutputPath \"{outputJsonPath}\"",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+
+            Assert.NotNull(process);
+            var stdout = await process!.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+            var stderr = await process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+            await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+            Assert.True(process.ExitCode == 0, $"New-UpdateManifest.ps1 failed ({process.ExitCode}): {stdout}\n{stderr}");
+
+            var manifestBytes = await File.ReadAllBytesAsync(outputJsonPath, TestContext.Current.CancellationToken);
+            var handler = new ManifestResponseHandler(manifestBytes);
+            using var downloader = new VerifiedHttpDownloader(handler);
+
+            foreach (var arch in new[] { "x64", "arm64" })
+            {
+                var service = new RemoteUpdateCheckService(
+                    downloader,
+                    new Uri("https://releases.deskmate.dev/update.json"),
+                    architecture: arch);
+                var result = await service.CheckForUpdatesAsync("0.1.0", TestContext.Current.CancellationToken);
+
+                Assert.Equal(AppUpdateStatus.UpdateAvailable, result.Status);
+                Assert.False(result.IsPreview);
+                Assert.NotNull(result.AvailableUpdate);
+                Assert.Equal("0.2.0", result.AvailableUpdate!.Version);
+                Assert.Equal($"https://releases.deskmate.dev/downloads/DeskMate-v0.2.0-win-{arch}-portable.zip", result.AvailableUpdate.DownloadUrl);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir.FullName))
+            {
+                Directory.Delete(tempDir.FullName, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void ReleasePipeline_ExcludesGeminiLiveFromReleaseProjectAndShipsAutomation()
+    {
+        var repoRoot = LocateRepositoryRoot();
+        var csprojText = File.ReadAllText(Path.Combine(repoRoot, "src", "DeskMate.App", "DeskMate.App.csproj"));
+        Assert.Contains("DeskMate.Providers.GeminiLive.csproj", csprojText, StringComparison.Ordinal);
+        Assert.Contains("Condition=\"'$(Configuration)' == 'Debug'\"", csprojText, StringComparison.Ordinal);
+        Assert.Contains("ReferenceOutputAssembly=\"false\"", csprojText, StringComparison.Ordinal);
+
+        Assert.True(File.Exists(Path.Combine(repoRoot, "tools", "release", "Publish-DeskMate.ps1")));
+        Assert.True(File.Exists(Path.Combine(repoRoot, "tools", "release", "New-UpdateManifest.ps1")));
+        Assert.True(File.Exists(Path.Combine(repoRoot, "tools", "release", "installer", "DeskMate.iss")));
+        Assert.True(File.Exists(Path.Combine(repoRoot, "tools", "release", "installer", "Build-Installer.ps1")));
+        Assert.True(File.Exists(Path.Combine(repoRoot, ".github", "workflows", "release.yml")));
+    }
+
+    private static string LocateRepositoryRoot()
+    {
+        var current = new DirectoryInfo(AppContext.BaseDirectory);
+        while (current is not null)
+        {
+            if (File.Exists(Path.Combine(current.FullName, "DeskMate.sln")))
+            {
+                return current.FullName;
+            }
+
+            current = current.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Could not locate DeskMate.sln from test base directory.");
+    }
+
+    private sealed class ManifestResponseHandler(byte[] manifestBytes) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                RequestMessage = request,
+                Content = new ByteArrayContent(manifestBytes)
+            };
+            return Task.FromResult(response);
         }
     }
 }
